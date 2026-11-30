@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
-// O Início: "Abrir foto ou vídeo" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
+// O Início: "Abrir foto, vídeo ou PDF" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
 // com este arquivo?", a ferramenta escolhida já aberta com o arquivo e as listas de ferramentas.
 
 const ONE_FILE = 'O que fazer com este arquivo?'
@@ -11,7 +11,7 @@ const MANY_FILES = 'O que fazer com estas imagens?'
 const HOME_TITLE = 'Edite fotos e vídeos'
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
-/** Seletor de "Abrir foto ou vídeo", que aceita várias fotos de uma vez. */
+/** Seletor de "Abrir foto, vídeo ou PDF", que aceita várias fotos de uma vez. */
 const multipleInput = (page: Page) => page.locator('input[type="file"][multiple]').first()
 const sheetInput = (page: Page) => page.getByRole('dialog').locator('input[type="file"]')
 
@@ -107,7 +107,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('arquivo que não é imagem nem vídeo: explica e continua no início', async ({ page }) => {
     await page.goto('/')
     await fileInput(page).setInputFiles(fixture('texto.png'))
-    await expect(page.getByRole('alert')).toContainText('"texto.png" não é uma imagem nem um vídeo que o Media Tools abre')
+    await expect(page.getByRole('alert')).toContainText('"texto.png" não é uma imagem, um vídeo nem um PDF que o Media Tools abre')
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -153,12 +153,13 @@ test.describe('Início: abrir foto ou vídeo', () => {
 })
 
 test.describe('Início: ferramentas', () => {
-  test('todas as ferramentas em duas listas, Vídeo e Imagem, sem atalhos rápidos', async ({ page }, testInfo) => {
+  test('todas as ferramentas em três listas, Vídeo, Imagem e Documento, sem atalhos rápidos', async ({ page }, testInfo) => {
     await page.goto('/')
     const video = page.getByRole('region', { name: 'Vídeo', exact: true })
     const image = page.getByRole('region', { name: 'Imagem', exact: true })
     await expect(video.getByRole('link')).toHaveCount(7)
     await expect(image.getByRole('link')).toHaveCount(6)
+    await expect(page.getByRole('region', { name: 'Documento', exact: true }).getByRole('link')).toHaveText([/^PDF para Word/])
     await expect(video.getByRole('link').first()).toHaveText(/^Editar vídeo/)
     await expect(page.getByText('Atalhos rápidos')).toHaveCount(0)
     await expectNoAxeViolations(page)

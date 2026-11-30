@@ -21,9 +21,9 @@ export default mergeConfig(
         },
         {
           extends: true,
-          // Importado só sob demanda, dentro do Worker: sem isto o Vite o descobre no meio dos testes e
+          // Importados só sob demanda, dentro de Workers: sem isto o Vite os descobre no meio dos testes e
           // recarrega a página, derrubando os que estiverem rodando.
-          optimizeDeps: { include: ['@mediabunny/mp3-encoder'] },
+          optimizeDeps: { include: ['@mediabunny/mp3-encoder', 'pdfjs-dist/legacy/build/pdf.mjs', 'pdfjs-dist/legacy/build/pdf.worker.mjs'] },
           test: {
             name: 'browser',
             include: ['src/**/*.test.tsx'],

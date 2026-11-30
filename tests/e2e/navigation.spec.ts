@@ -237,7 +237,7 @@ test.describe('teclado', () => {
 
     // O próximo Tab já é o primeiro controle do conteúdo, a entrada principal do início.
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('main').getByRole('button', { name: 'Abrir foto ou vídeo' })).toBeFocused()
+    await expect(page.getByRole('main').getByRole('button', { name: 'Abrir foto, vídeo ou PDF' })).toBeFocused()
   })
 
   test('ao trocar de página, o foco vai para o conteúdo', async ({ page }) => {

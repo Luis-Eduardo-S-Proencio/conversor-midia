@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { IMAGE_TOOLS, RECOMMENDED_TOOL, VIDEO_TOOLS, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
+import { DOCUMENT_TOOLS, IMAGE_TOOLS, RECOMMENDED_TOOL, VIDEO_TOOLS, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
 
 describe('catálogo de ferramentas', () => {
   it('GIF fica na aba Vídeos, com rota própria', () => {
@@ -50,7 +50,7 @@ describe('catálogo de ferramentas', () => {
   })
 
   it('a descrição cabe numa linha da lista no celular de 360 px', () => {
-    for (const tool of [...IMAGE_TOOLS, ...VIDEO_TOOLS]) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
+    for (const tool of [...IMAGE_TOOLS, ...VIDEO_TOOLS, ...DOCUMENT_TOOLS]) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
   })
 
   it('cada ferramenta diz o tipo de arquivo que abre, e o tipo leva às ferramentas certas', () => {
@@ -58,6 +58,13 @@ describe('catálogo de ferramentas', () => {
     expect(VIDEO_TOOLS.every((tool) => tool.media === 'video' && tool.to.startsWith('/videos/'))).toBe(true)
     expect(toolsFor('image')).toBe(IMAGE_TOOLS)
     expect(toolsFor('video')).toBe(VIDEO_TOOLS)
+    expect(DOCUMENT_TOOLS.every((tool) => tool.media === 'document' && tool.to.startsWith('/documentos/'))).toBe(true)
+    expect(toolsFor('document')).toBe(DOCUMENT_TOOLS)
+  })
+
+  it('PDF para Word: rota própria e única opção de um PDF aberto', () => {
+    expect(toolByPath('/documentos/pdf-para-word')?.title).toBe('PDF para Word')
+    expect(toolsForOpened('document', 1).map((tool) => tool.id)).toEqual(['document-pdf-to-word'])
   })
 
   it('todas as ferramentas de vídeo planejadas estão disponíveis', () => {

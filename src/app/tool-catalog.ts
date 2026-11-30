@@ -1,4 +1,4 @@
-import { ArrowLeftRight, Crop, ImagePlay, LayoutDashboard, Minimize2, Monitor, Music, RotateCw, Scaling, Scissors, type LucideIcon } from 'lucide-react'
+import { ArrowLeftRight, Crop, FileText, ImagePlay, LayoutDashboard, Minimize2, Monitor, Music, RotateCw, Scaling, Scissors, type LucideIcon } from 'lucide-react'
 import type { MediaKind } from '../core/media-kind'
 
 /** Uma ferramenta do catálogo: destino, ícone e o tipo de arquivo que ela abre. */
@@ -128,25 +128,42 @@ export const VIDEO_TOOLS: readonly ToolEntry[] = [
   },
 ]
 
+export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
+  {
+    id: 'document-pdf-to-word',
+    title: 'PDF para Word',
+    description: 'Um documento que dá para editar',
+    icon: FileText,
+    media: 'document',
+    to: '/documentos/pdf-para-word',
+  },
+]
+
+const ALL_TOOLS: readonly ToolEntry[] = [...IMAGE_TOOLS, ...VIDEO_TOOLS, ...DOCUMENT_TOOLS]
+
+const TOOLS_BY_MEDIA: Record<MediaKind, readonly ToolEntry[]> = { image: IMAGE_TOOLS, video: VIDEO_TOOLS, document: DOCUMENT_TOOLS }
+
 /** Lista de ferramentas de cada tipo de arquivo: o "pai" das páginas de ferramenta (para onde o voltar leva). */
 export const MEDIA_PARENTS: Record<MediaKind, { to: string; label: string }> = {
   image: { to: '/imagens', label: 'Imagens' },
   video: { to: '/videos', label: 'Vídeos' },
+  // Documentos não têm página própria: a lista deles fica no Início.
+  document: { to: '/', label: 'Início' },
 }
 
 /** A ferramenta deste endereço (ex.: "/videos/comprimir"), se houver. */
 export function toolByPath(pathname: string): ToolEntry | undefined {
-  return [...IMAGE_TOOLS, ...VIDEO_TOOLS].find((tool) => tool.to === pathname)
+  return ALL_TOOLS.find((tool) => tool.to === pathname)
 }
 
 /** Ferramentas que abrem este tipo de arquivo. */
 export function toolsFor(media: MediaKind): readonly ToolEntry[] {
-  return media === 'image' ? IMAGE_TOOLS : VIDEO_TOOLS
+  return TOOLS_BY_MEDIA[media]
 }
 
 function pick(...ids: string[]): ToolEntry[] {
   return ids.map((id) => {
-    const tool = [...IMAGE_TOOLS, ...VIDEO_TOOLS].find((entry) => entry.id === id)
+    const tool = ALL_TOOLS.find((entry) => entry.id === id)
     if (!tool) throw new Error(`Ferramenta inexistente no catálogo: ${id}`)
     return tool
   })
@@ -161,6 +178,7 @@ export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { video: 'vi
  */
 export function toolsForOpened(kind: MediaKind, count: number): readonly ToolEntry[] {
   if (kind === 'video') return pick('video-edit', 'video-compress', 'video-convert', 'video-audio', 'video-resize', 'video-crop', 'video-gif')
+  if (kind === 'document') return DOCUMENT_TOOLS
   return IMAGE_TOOLS.filter((tool) => (count === 1 || !tool.single) && count >= (tool.minFiles ?? 1))
 }
 

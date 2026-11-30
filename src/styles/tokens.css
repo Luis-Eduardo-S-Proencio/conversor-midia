@@ -59,6 +59,9 @@
   /* Fundo escurecido atrás de painéis e diálogos */
   --color-scrim: rgb(0 0 0 / 0.64);
 
+  /* Folha de papel na prévia de um documento (as cores do texto são as do próprio documento) */
+  --color-paper: #ffffff;
+
   /* Fundo quadriculado da pré-visualização (mostra transparência) */
   --color-checker-a: #141416;
   --color-checker-b: #1c1c1f;

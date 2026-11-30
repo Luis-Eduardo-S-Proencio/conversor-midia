@@ -20,11 +20,15 @@ describe('detectMediaKind', () => {
     expect(detectMediaKind(bytes)).toBe('video')
   })
 
+  it('reconhece PDF como documento', () => {
+    expect(detectMediaKind(concat('%PDF-1.7\n'))).toBe('document')
+    expect(detectMedia(concat('%PDF-1.7\n'))).toEqual({ kind: 'document', formatLabel: 'PDF' })
+  })
+
   it.each([
     ['GIF', concat('GIF89a', [1, 0, 1, 0])],
     ['HEIC', ftypBytes('heic')],
     ['MKV', ebmlBytes('matroska')],
-    ['PDF', concat('%PDF-1.7\n')],
     ['texto', concat('olá, isto não é mídia')],
     ['vazio', new Uint8Array()],
   ])('recusa %s', (_, bytes) => {
@@ -66,9 +70,9 @@ describe('planOpening', () => {
   it('diz qual arquivo não é aceito', () => {
     const plan = planOpening([
       { name: 'a.jpg', kind: 'image' },
-      { name: 'documento.pdf', kind: null },
+      { name: 'planilha.xlsx', kind: null },
     ])
-    expect(plan).toEqual({ ok: false, message: expect.stringContaining('"documento.pdf"') })
+    expect(plan).toEqual({ ok: false, message: expect.stringContaining('"planilha.xlsx"') })
   })
 
   it('não mistura imagens e vídeo', () => {
@@ -85,6 +89,22 @@ describe('planOpening', () => {
       { name: 'b.webm', kind: 'video' },
     ])
     expect(plan).toEqual({ ok: false, message: expect.stringContaining('um de cada vez') })
+  })
+
+  it('abre um PDF de cada vez, sem misturar', () => {
+    expect(planOpening([{ name: 'a.pdf', kind: 'document' }])).toEqual({ ok: true, kind: 'document' })
+    expect(
+      planOpening([
+        { name: 'a.pdf', kind: 'document' },
+        { name: 'b.pdf', kind: 'document' },
+      ]),
+    ).toEqual({ ok: false, message: expect.stringContaining('um de cada vez') })
+    expect(
+      planOpening([
+        { name: 'a.pdf', kind: 'document' },
+        { name: 'b.jpg', kind: 'image' },
+      ]),
+    ).toEqual({ ok: false, message: expect.stringContaining('só um PDF') })
   })
 
   it('explica quando nada foi escolhido', () => {

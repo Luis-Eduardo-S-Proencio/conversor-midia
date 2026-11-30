@@ -1,4 +1,6 @@
+import { FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
+import { Icon } from '../../components/ui/Icon'
 import { MetaChips, type MetaItem } from '../../components/ui/MetaChips'
 import { formatBytes, formatDimensions } from '../../core/format'
 import { formatTime } from '../../core/video/time'
@@ -20,6 +22,7 @@ function Thumbnail({ file, kind, onMeta }: { file: File; kind: OpenedMedia['kind
   const video = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
+    if (kind === 'document') return
     const url = URL.createObjectURL(file)
     const element = kind === 'image' ? image.current : video.current
     // "#t=0.1": o Safari só mostra um quadro do vídeo parado quando o tempo inicial é pedido.
@@ -31,6 +34,13 @@ function Thumbnail({ file, kind, onMeta }: { file: File; kind: OpenedMedia['kind
   }, [file, kind])
 
   const box = 'size-16 shrink-0 rounded-md border border-border object-cover'
+  if (kind === 'document') {
+    return (
+      <span className="grid size-16 shrink-0 place-items-center rounded-md border border-border bg-surface-3 text-fg-muted">
+        <Icon icon={FileText} size="lg" />
+      </span>
+    )
+  }
   if (kind === 'image') {
     return (
       <img
@@ -57,7 +67,7 @@ function Thumbnail({ file, kind, onMeta }: { file: File; kind: OpenedMedia['kind
   )
 }
 
-/** O que foi aberto: miniatura, nome e dados (formato, medidas, duração, tamanho) com algarismos tabulares. */
+/** O que foi aberto: miniatura (no PDF, um ícone), nome e dados (formato, medidas, duração, tamanho) com algarismos tabulares. */
 export function OpenedSummary({ opened }: { opened: OpenedMedia }) {
   const [first] = opened.files
   const [meta, setMeta] = useState<{ file: File; value: MediaMeta }>()

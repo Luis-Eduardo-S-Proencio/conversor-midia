@@ -24,7 +24,10 @@ interface MediaPageText {
   listTitle: string
 }
 
-const TEXT: Record<MediaKind, MediaPageText> = {
+/** Documentos não têm página própria: a lista deles fica no Início. */
+type ListedMedia = Exclude<MediaKind, 'document'>
+
+const TEXT: Record<ListedMedia, MediaPageText> = {
   image: {
     tabTitle: 'Imagens · Media Tools',
     title: 'Imagens',
@@ -45,7 +48,7 @@ const TEXT: Record<MediaKind, MediaPageText> = {
  * Imagens e Vídeos: título, o que dá para abrir, o botão de abrir (que leva a "O que fazer com este
  * arquivo?") e a lista das ferramentas do tipo. Soltar e colar valem em qualquer ponto da página.
  */
-export function MediaToolsPage({ media }: { media: MediaKind }) {
+export function MediaToolsPage({ media }: { media: ListedMedia }) {
   const text = TEXT[media]
   const listTitleId = useId()
   const { opened, error, open, close } = useOpenMedia()

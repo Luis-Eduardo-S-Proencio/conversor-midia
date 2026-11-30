@@ -22,7 +22,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          As imagens e os vídeos que você abre são lidos e processados pelo próprio navegador, no seu aparelho.
+          As imagens, os vídeos e os PDFs que você abre são lidos e processados pelo próprio navegador, no seu aparelho.
           Eles <Strong>não são enviados</Strong> a nenhum servidor, não passam por nós e não são vistos por
           ninguém.
         </p>
@@ -87,7 +87,7 @@ const SECTIONS: readonly LegalSection[] = [
       <p>
         O Media Tools <Strong>não usa cookies</Strong> nem guarda informações suas no armazenamento do navegador.
         Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes e
-        ícones), nunca as suas fotos e vídeos; ela some se você apagar os dados do site nas configurações do
+        ícones), nunca as suas fotos, vídeos e documentos; ela some se você apagar os dados do site nas configurações do
         navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
         rastrear a sua visita. Se você instalar o app, o sistema também guarda o atalho, como faz com qualquer app.
       </p>

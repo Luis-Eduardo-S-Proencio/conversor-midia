@@ -45,6 +45,7 @@ Nomes do Tailwind e nomes curtos do guia de redesenho (as variáveis curtas, com
 | `brand-start`, `brand-end` | — | degradê da marca: **só o símbolo do logo** (`bg-brand`) |
 | `success`, `warning`, `danger` (+ `-subtle`) | iguais | texto/ícone de estado e fundo da mensagem |
 | `scrim` | — | fundo escurecido atrás de painéis e diálogos |
+| `paper` | — | folha branca na prévia de um documento (as cores do texto são as do próprio documento) |
 | `checker-a`, `checker-b` | — | fundo quadriculado da pré-visualização (transparência) |
 
 Regras:
@@ -139,7 +140,7 @@ Componentes de `ui/` e `tool/` não processam arquivos: recebem dados por props.
 
 **Instalar o app.** Fica no menu (☰), como "Instalar app", enquanto o app não está instalado. No Chromium (Chrome, Edge, Samsung Internet), o aviso de que o app pode ser instalado (`beforeinstallprompt`) é guardado sem a faixa automática do navegador, e o item abre o pedido de instalação dele. Sem esse pedido (iPhone e iPad, Firefox, ou o Chrome antes de liberar), o item mostra dentro do menu o passo a passo do aparelho (`InstallSteps`: Safari → Compartilhar → Adicionar à Tela de Início; Android → menu do navegador → Instalar app; computador → ícone de instalar na barra de endereço ou Adicionar ao Dock no Safari do Mac).
 
-**Início.** Título "Edite fotos e vídeos", a frase "Tudo é feito no seu aparelho. Nada é enviado." e **Abrir foto ou vídeo** (no celular, a largura toda); no computador também **Colar** (Ctrl+V) e, à direita, a área de soltar. Soltar um arquivo em qualquer ponto mostra "Solte para abrir"; colar uma imagem também abre. Escolhido o arquivo, sobe **"O que fazer com este arquivo?"** (`FileActionSheet`): miniatura, formato, medidas, duração e tamanho, e as ferramentas que o abrem (no vídeo, Editar vídeo primeiro, como recomendado; com várias imagens, só as de lote). Fechar cancela. Embaixo, todas as ferramentas em duas listas agrupadas, **Vídeo** (7) e **Imagem** (5), lado a lado no computador. Sem atalhos rápidos (pedido de 26/11/2026); os endereços com a ferramenta já ajustada (`?destino=whatsapp`, `?formato=pdf`, `?formato=mp3`, `?proporcao=9:16`) continuam valendo.
+**Início.** Título "Edite fotos e vídeos", a frase "Tudo é feito no seu aparelho. Nada é enviado." e **Abrir foto, vídeo ou PDF** (no celular, a largura toda); no computador também **Colar** (Ctrl+V) e, à direita, a área de soltar. Soltar um arquivo em qualquer ponto mostra "Solte para abrir"; colar uma imagem também abre. Escolhido o arquivo, sobe **"O que fazer com este arquivo?"** (`FileActionSheet`): miniatura, formato, medidas, duração e tamanho, e as ferramentas que o abrem (no vídeo, Editar vídeo primeiro, como recomendado; com várias imagens, só as de lote). Fechar cancela. Embaixo, todas as ferramentas em três listas agrupadas: **Vídeo** (7), **Imagem** (6) e **Documento** (1); no computador, Vídeo de um lado e as outras duas do outro. Sem atalhos rápidos (pedido de 26/11/2026); os endereços com a ferramenta já ajustada (`?destino=whatsapp`, `?formato=pdf`, `?formato=mp3`, `?proporcao=9:16`) continuam valendo.
 
 **Página.** Telas raiz: `Container` + `PageHeader` (h1 único) + conteúdo. Telas internas: `TopAppBar` (o título dela é o h1) + `Container` + conteúdo. Defina o título da aba com `<title>Nome · Media Tools</title>` dentro da página.
 

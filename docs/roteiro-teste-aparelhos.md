@@ -113,7 +113,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 **Visual novo** (redesenho de 24/11/2026; itens novos, no fim para não mudar a numeração acima)
 
 48. Abra o site: aparece a logo nova (lâminas de câmera brancas num quadrado violeta e rosa). No celular, as abas Início, Imagens e Vídeos ficam embaixo, e os três pontos no canto do cabeçalho abrem "Instalar o app" e "Sobre o Media Tools"; no computador ou no tablet, as abas ficam numa barra à esquerda, e o Sobre, no rodapé. Se o app já estiver instalado na tela inicial, o ícone novo pode demorar a aparecer: o aparelho guarda o antigo por um tempo (desinstalar e instalar de novo resolve).
-49. No Início, toque em "Abrir foto ou vídeo" e escolha uma foto: aparece "O que fazer com [nome da foto]?" com as ferramentas de imagem. Toque em "Comprimir imagem": a ferramenta já abre com a foto, sem escolher de novo.
+49. No Início, toque em "Abrir foto, vídeo ou PDF" e escolha uma foto: aparece "O que fazer com [nome da foto]?" com as ferramentas de imagem. Toque em "Comprimir imagem": a ferramenta já abre com a foto, sem escolher de novo.
 50. Volte ao Início e abra um vídeo: aparecem as 7 ferramentas de vídeo. "Editar vídeo" abre com o vídeo.
 51. No Início, escolha 3 fotos de uma vez: aparece "O que fazer com as 3 imagens?". Em "Converter imagem", as 3 estão na lista.
 52. Numa ferramenta de imagem com fotos abertas, use a fileira de ferramentas do alto (Converter, Comprimir, Tamanho, Recortar, Girar): ao trocar, as fotos continuam abertas. Com várias fotos, toque na miniatura de uma delas: ela aparece grande.
@@ -148,6 +148,17 @@ Marque ✔ ou ✘ e anote o que estranhar.
 69. Ainda no modo avião, converta uma foto em Converter imagem, corte um vídeo em Editar vídeo e extraia o som de um vídeo em MP3: tudo funciona e baixa como com internet. Anote qualquer tela em branco ou mensagem de erro.
 70. Depois de uma publicação nova do site, abra o app com internet, feche e abra de novo: a versão nova aparece (o número em Sobre muda, se a versão tiver mudado).
 
+### PDF para Word
+
+Separe no aparelho: um PDF feito no Word ou no Google Docs (contrato, trabalho), um PDF com tabela e um PDF escaneado (foto de papel).
+
+71. No Início, toque em "Abrir foto, vídeo ou PDF" e escolha o PDF feito no Word: aparece "O que fazer com este arquivo?" com "PDF para Word". Toque nele: a ferramenta abre com o PDF, o número de páginas e a primeira página.
+72. Toque em Converter. Em "Como ficou", confira o texto, os títulos, as listas e as tabelas; toque em "Original" para comparar. Anote o tempo e o número de páginas.
+73. Baixe e abra o arquivo no app do Word (ou no Word do computador): o texto é editável (apague e escreva no meio de um parágrafo; o texto se ajeita), as tabelas são tabelas e as listas são listas. Anote o que saiu diferente do PDF.
+74. Converta o PDF com tabela: mude um valor numa célula, no Word, e confira se as colunas continuam alinhadas.
+75. Escolha o PDF escaneado: a ferramenta explica que ele não tem texto, e nada trava.
+76. Com um PDF de muitas páginas, toque em Converter e depois em Voltar: o app pergunta se quer parar. Toque em "Sair e cancelar": volta ao Início. **No iPhone, anote se a página recarregar sozinha ou fechar** (o navegador de teste parecido com o Safari cai ao voltar com a animação de troca de tela).
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -168,6 +179,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Texto no Editar vídeo: com texto, o vídeo é sempre refeito (mais lento que só cortar). No Safari, o texto do arquivo salvo pode sair numa fonte um pouco diferente da prévia (lá, a fonte do app não carrega na parte que salva o vídeo). **Anote se acontecer.**
 - Criar colagem: o arquivo sai em JPG, com até 2048 px no lado maior (menos, se as fotos forem pequenas). Sobre a prévia, arrastar move a foto e não rola a página: para rolar, toque fora da colagem.
 - Sem internet: o app precisa ter sido aberto uma vez com internet. Versão nova do site só chega com internet: ela é baixada numa abertura e aparece na seguinte. No iPhone, pelo Safari sem instalar, o sistema pode apagar a cópia guardada depois de algumas semanas sem uso; instalado na Tela de Início, não. Pelo endereço http da rede local, não funciona (o navegador só permite em https).
+- PDF para Word: o PDF guarda letras em posições, não parágrafos nem tabelas; o app deduz a estrutura. Textos comuns saem bem; revistas, folhetos e formulários complicados precisam de ajuste no Word. Se o aparelho não tem a fonte do PDF, o Word usa uma parecida, e as quebras de linha mudam um pouco. Ao abrir um arquivo baixado, o Word pode mostrar a faixa "Modo de exibição protegido": é só tocar em "Habilitar edição". PDF escaneado (sem texto) e PDF com senha são recusados, com explicação. A prévia mostra só o começo, sem cabeçalho, rodapé nem colunas lado a lado.
 - Criar GIF: o GIF não tem som e usa no máximo 256 cores (degradês podem aparecer em faixas). Com fundo parado ele fica leve; com a câmera em movimento, pesa vários MB (no computador, cerca de 2 MB para 5 s em 480 px).
 
 ## 5. Resultado
@@ -185,5 +197,6 @@ Extrair áudio (vídeo longo): ___ s em M4A · ___ s em MP3
 Mudar resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB
 Converter vídeo (vídeo longo): ___ s em Compatível (iPhone) · ___ s para WEBM · ___ MB → ___ MB
 Criar GIF (3 s, 480 px, Normal): ___ s · ___ MB
+PDF para Word: ___ páginas · ___ MB · ___ s
 Prints ou gravação de tela dos problemas
 ```

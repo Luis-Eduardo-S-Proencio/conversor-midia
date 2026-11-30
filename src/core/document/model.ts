@@ -1,0 +1,136 @@
+/** O documento montado, pronto para virar Word (ou prévia na tela). Medidas em pontos. */
+import type { CellBorders, Border } from './grid'
+import type { Align } from './paragraphs'
+import type { MarkerKind } from './markers'
+
+export interface TextProps {
+  font: string
+  size: number
+  bold: boolean
+  italic: boolean
+  color: string
+  underline?: boolean
+  strike?: boolean
+  vertical?: 'super' | 'sub'
+  shade?: string
+}
+
+/** Figura solta na página: posição em relação à folha. */
+export interface FloatPosition {
+  x: number
+  y: number
+  behind: boolean
+}
+
+export type Inline =
+  | { kind: 'text'; text: string; props: TextProps; link?: string }
+  | { kind: 'tab'; props: TextProps }
+  | { kind: 'break'; type: 'page' | 'column' }
+  | { kind: 'field'; field: 'page' | 'pages'; props: TextProps }
+  | { kind: 'image'; image: number; width: number; height: number; float?: FloatPosition }
+
+/** Parágrafo num lugar fixo da folha, com o texto em pé. */
+export interface Frame {
+  x: number
+  y: number
+  width: number
+  height: number
+  direction: 'down' | 'up'
+}
+
+export interface TabStop {
+  at: number
+  align: 'left' | 'right'
+  leader?: 'dot'
+}
+
+export interface Paragraph {
+  kind: 'paragraph'
+  /** Nível do título (1 a 3); 0 é texto comum. */
+  heading: 0 | 1 | 2 | 3
+  align: Align
+  left: number
+  right: number
+  firstLine: number
+  before: number
+  after: number
+  /** Entrelinha em múltiplos da altura natural da linha. */
+  lineHeight: number
+  list?: { id: number; props: TextProps }
+  tabs: TabStop[]
+  children: Inline[]
+  frame?: Frame
+  /** Filete embaixo do parágrafo, e a distância do texto até ele. */
+  rule?: Border & { space: number }
+}
+
+export interface Cell {
+  columnSpan: number
+  /** Célula mesclada na vertical: onde começa e onde continua. */
+  merge?: 'start' | 'continue'
+  borders: CellBorders
+  shade?: string
+  valign: 'top' | 'center' | 'bottom'
+  content: DocBlock[]
+}
+
+export interface Row {
+  height: number
+  cells: Cell[]
+}
+
+export interface Table {
+  kind: 'table'
+  indent: number
+  widths: number[]
+  /** Margens internas das células, à esquerda e à direita. */
+  padding: { left: number; right: number }
+  rows: Row[]
+}
+
+export type DocBlock = Paragraph | Table
+
+export interface ListDef {
+  id: number
+  kind: Exclude<MarkerKind, 'outline'>
+  /** "%1.", "(%1)"; no marcador, o próprio símbolo. */
+  text: string
+  start: number
+  /** O que separa o número do texto. */
+  suffix: 'tab' | 'space'
+}
+
+export interface Margins {
+  top: number
+  right: number
+  bottom: number
+  left: number
+  header: number
+  footer: number
+}
+
+export interface SectionColumn {
+  width: number
+  gap: number
+}
+
+export interface Section {
+  width: number
+  height: number
+  margins: Margins
+  start: 'page' | 'continuous'
+  columns: SectionColumn[]
+  blocks: DocBlock[]
+}
+
+export interface Doc {
+  base: TextProps
+  sections: Section[]
+  header: DocBlock[]
+  footer: DocBlock[]
+  /** A primeira página não tem cabeçalho nem rodapé. */
+  plainFirstPage: boolean
+  lists: ListDef[]
+  /** Imagens usadas, na ordem dos índices. */
+  images: string[]
+}

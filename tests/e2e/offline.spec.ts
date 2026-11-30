@@ -4,6 +4,7 @@ import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { expect, test as base, type Page } from '@playwright/test'
 import { preview } from 'vite'
+import { PdfPage, buildPdf } from '../../src/test/pdf-builder.ts'
 import { button, download, expectImage, fileInput, fixture, openImageTool } from './image-tool.ts'
 import { OPEN_TIMEOUT, audioSignature, probeAudio, trackCspViolations, videoFixture } from './video-tool.ts'
 
@@ -114,6 +115,21 @@ test.describe('Sem internet', () => {
     const result = await download(page, button(page, 'Baixar imagem'))
     expect(result.name).toBe('quadrantes.webp')
     expectImage(result.bytes, 'webp', 64, 64)
+  })
+
+  test('transforma um PDF em Word (leitor de PDF no Worker de documentos)', async ({ page, site }, testInfo) => {
+    test.skip(!['desktop', 'firefox', 'webkit'].includes(testInfo.project.name), 'não depende da largura')
+    await cacheApp(page)
+    await goOffline(site, page)
+
+    await page.goto('/documentos/pdf-para-word')
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF para Word' })).toBeVisible()
+    const buffer = Buffer.from(buildPdf([new PdfPage(595, 842).text('Sem internet', 72, 100)]))
+    await fileInput(page).setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer })
+    await expect(button(page, 'Converter')).toBeEnabled({ timeout: OPEN_TIMEOUT })
+    await button(page, 'Converter').click()
+    await expect(page.getByRole('heading', { name: 'Documento convertido' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
+    expect((await download(page, button(page, 'Baixar Word'))).name).toBe('nota.docx')
   })
 
   test('extrai o som em MP3 (Worker de vídeo e codificador em WebAssembly)', async ({ page, site }, testInfo) => {

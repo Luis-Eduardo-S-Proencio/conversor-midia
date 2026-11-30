@@ -12,7 +12,7 @@ interface DropPanelProps {
 }
 
 /**
- * Computador: área grande de soltar a foto ou o vídeo, ao lado do título. Clicar também abre o seletor;
+ * Computador: área grande de soltar a foto, o vídeo ou o PDF, ao lado do título. Clicar também abre o seletor;
  * soltar funciona em qualquer ponto da página.
  */
 export function DropPanel({ onFiles, dragging, className }: DropPanelProps) {
@@ -36,10 +36,10 @@ export function DropPanel({ onFiles, dragging, className }: DropPanelProps) {
             <Icon icon={ImagePlus} size="lg" />
           </span>
           <span className="grid gap-1">
-            <span className="text-label text-fg">Solte uma foto ou um vídeo aqui</span>
+            <span className="text-label text-fg">Solte uma foto, um vídeo ou um PDF aqui</span>
             <span className="text-secondary text-fg-muted">ou clique para escolher no computador</span>
           </span>
-          <span className="text-caption font-normal text-fg-subtle">Fotos em JPG, PNG e WEBP. Vídeos em MP4, MOV e WEBM, até 1 GB.</span>
+          <span className="text-caption font-normal text-fg-subtle">Fotos em JPG, PNG e WEBP. Vídeos em MP4, MOV e WEBM, até 1 GB. PDF até 100 MB.</span>
         </span>
       </button>
       <input

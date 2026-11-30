@@ -164,6 +164,15 @@ export const router = createBrowserRouter([
         },
       },
       {
+        // O leitor de PDF (pdf.js) só carrega nesta página, dentro do Worker de documentos.
+        path: 'documentos/pdf-para-word',
+        handle: TOOL,
+        lazy: async () => {
+          const { PdfToWordPage } = await import('../features/document-tools/pdf-to-word/PdfToWordPage')
+          return { Component: PdfToWordPage }
+        },
+      },
+      {
         // Vitrine de tokens e componentes: publicada, mas fora da navegação (e sem indexação).
         path: '_design',
         handle: TOOL,

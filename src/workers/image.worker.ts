@@ -7,7 +7,7 @@ import { encodeBmp } from '../core/image/encode/bmp'
 import { icoHeader, icoSizes } from '../core/image/encode/ico'
 import { pdfParts } from '../core/image/encode/pdf'
 import type { PixelSource } from '../core/image/encode/pixels'
-import { PNG_END, planPng, pngChunk, pngHeader, pngScanlines, type PngOptions } from '../core/image/encode/png'
+import type { PngOptions } from '../core/image/encode/png'
 import { encodeTiff } from '../core/image/encode/tiff'
 import { OUTPUT_FORMAT_INFO, type OutputFormat } from '../core/image/formats'
 import type { ProcessingErrorCode } from '../core/image/messages'
@@ -27,6 +27,7 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
+import { encodePngStream } from './png-stream'
 
 class JobError extends Error {
   readonly code: ProcessingErrorCode
@@ -206,31 +207,7 @@ function blobFromParts(parts: Iterable<Uint8Array<ArrayBuffer>>, type: string): 
 async function encodePng(surface: Surface, options: PngOptions = {}): Promise<Blob> {
   if (typeof CompressionStream === 'undefined') return encode(surface.canvas, 'image/png')
   try {
-    const source = pixelSource(surface)
-    const plan = planPng(source, options)
-    const deflate = new CompressionStream('deflate') // formato zlib, o que o PNG pede
-    const writer = deflate.writable.getWriter()
-    const blocks: Blob[] = []
-    const collecting = (async () => {
-      const reader = deflate.readable.getReader()
-      for (;;) {
-        const { done, value } = await reader.read()
-        if (done) return
-        // Cada pedaço comprimido vira um bloco IDAT: a imagem nunca fica inteira na memória.
-        blocks.push(new Blob([pngChunk('IDAT', value)]))
-      }
-    })()
-    const writing = (async () => {
-      try {
-        for (const scanlines of pngScanlines(source, plan)) await writer.write(scanlines)
-        await writer.close()
-      } catch (error) {
-        await writer.abort(error) // encerra a compressão: a leitura acima também termina com erro
-        throw error
-      }
-    })()
-    await Promise.all([writing, collecting])
-    return new Blob([pngHeader(source.width, source.height, plan), ...blocks, PNG_END], { type: 'image/png' })
+    return await encodePngStream(pixelSource(surface), options)
   } catch (error) {
     if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
     throw new JobError('encode-failed')

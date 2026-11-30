@@ -8,6 +8,7 @@ import { Accordion, type AccordionItem } from '../components/ui/Accordion'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import { useToast } from '../components/ui/toast-context'
+import { PDF_LIMITS } from '../core/document/inspect'
 import { formatBytes } from '../core/format'
 import { IMAGE_FORMATS, OUTPUT_FORMATS, OUTPUT_FORMAT_INFO } from '../core/image/formats'
 import { IMAGE_LIMITS } from '../core/image/inspect'
@@ -28,7 +29,7 @@ const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; text: string }> 
   {
     icon: MonitorSmartphone,
     title: 'Feito no seu aparelho',
-    text: 'As fotos e os vídeos são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado para servidor.',
+    text: 'As fotos, os vídeos e os PDFs são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado para servidor.',
   },
   {
     icon: ArchiveX,
@@ -45,6 +46,7 @@ const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
   { subject: 'Vídeos abertos', value: joinList(labels(VIDEO_FORMATS)) },
   { subject: 'Vídeos salvos', value: joinList([...labels(VIDEO_FORMATS), 'GIF']) },
   { subject: 'Som do vídeo', value: joinList(labels(AUDIO_FORMATS)) },
+  { subject: 'Documentos', value: 'PDF para Word (.docx)' },
 ]
 
 const LIMITS: ReadonlyArray<{ subject: string; value: string }> = [
@@ -52,6 +54,7 @@ const LIMITS: ReadonlyArray<{ subject: string; value: string }> = [
   { subject: 'Foto', value: `até ${formatBytes(IMAGE_LIMITS.maxFileBytes)} e ${IMAGE_LIMITS.maxPixels / 1_000_000} megapixels` },
   { subject: 'Várias fotos', value: `até ${IMAGE_LIMITS.maxFiles} de uma vez` },
   { subject: 'GIF', value: `até ${MAX_GIF_SECONDS} segundos de vídeo` },
+  { subject: 'PDF', value: `até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas, um por vez` },
 ]
 
 const FAQ: readonly AccordionItem[] = [
@@ -60,8 +63,8 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Meus arquivos vão para algum servidor?',
     content: (
       <p>
-        Não. O Media Tools abre e processa as fotos e os vídeos no próprio navegador, no seu aparelho. Nenhum arquivo é enviado,
-        e nada fica guardado depois que você fecha a página.
+        Não. O Media Tools abre e processa as fotos, os vídeos e os PDFs no próprio navegador, no seu aparelho. Nenhum
+        arquivo é enviado, e nada fica guardado depois que você fecha a página.
       </p>
     ),
   },

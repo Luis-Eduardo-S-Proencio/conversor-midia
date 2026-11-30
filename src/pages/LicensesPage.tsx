@@ -40,6 +40,19 @@ export function LicensesPage() {
             </li>
             <li className="px-4 py-4">
               <p>
+                Os PDFs são lidos com o{' '}
+                <a href="https://github.com/mozilla/pdf.js" rel="noopener noreferrer" className={LINK}>
+                  PDF.js
+                </a>
+                , da Mozilla, e com os decodificadores de imagem OpenJPEG e PDFium, sob as{' '}
+                <a href="/licencas/pdfjs.txt" className={LINK}>
+                  licenças Apache 2.0 e BSD
+                </a>
+                .
+              </p>
+            </li>
+            <li className="px-4 py-4">
+              <p>
                 As fontes Inter, Dancing Script, Playfair Display, Courier Prime, Fredoka, Bebas Neue e Caveat usam a licença OFL, e os
                 ícones Lucide, a licença ISC.
               </p>

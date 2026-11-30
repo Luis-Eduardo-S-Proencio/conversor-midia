@@ -1,6 +1,6 @@
 import { ClipboardPaste, Plus } from 'lucide-react'
 import { useId } from 'react'
-import { IMAGE_TOOLS, VIDEO_TOOLS } from '../app/tool-catalog'
+import { DOCUMENT_TOOLS, IMAGE_TOOLS, VIDEO_TOOLS } from '../app/tool-catalog'
 import { Container } from '../components/layout/Container'
 import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
@@ -16,9 +16,9 @@ import { useOpenMedia } from '../features/open/useOpenMedia'
 import { DropPanel } from './home/DropPanel'
 
 /**
- * Início: o título, "Abrir foto ou vídeo" (que leva a "O que fazer com este arquivo?") e todas as
- * ferramentas, em duas listas: Vídeo e Imagem (lado a lado no computador). No computador, também a
- * área de soltar e "Colar"; soltar e colar valem em qualquer ponto da página.
+ * Início: o título, "Abrir foto, vídeo ou PDF" (que leva a "O que fazer com este arquivo?") e todas as
+ * ferramentas, em três listas: Vídeo, Imagem e Documento (no computador, Vídeo de um lado e as outras do
+ * outro). No computador, também a área de soltar e "Colar"; soltar e colar valem em qualquer ponto da página.
  */
 export function HomePage() {
   const { opened, error, open, close } = useOpenMedia()
@@ -27,6 +27,7 @@ export function HomePage() {
   const toast = useToast()
   const videoTitleId = useId()
   const imageTitleId = useId()
+  const documentTitleId = useId()
 
   async function paste() {
     const files = await readClipboardFiles()
@@ -53,7 +54,7 @@ export function HomePage() {
             )}
             <div className="flex flex-wrap gap-3">
               <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={open} className="max-sm:w-full">
-                Abrir foto ou vídeo
+                Abrir foto, vídeo ou PDF
               </FilePickerButton>
               <Button
                 size="lg"
@@ -77,12 +78,20 @@ export function HomePage() {
             </h2>
             <ToolList tools={VIDEO_TOOLS} labelledBy={videoTitleId} />
           </section>
-          <section aria-labelledby={imageTitleId} className="grid content-start gap-3">
-            <h2 id={imageTitleId} className="text-section text-fg">
-              Imagem
-            </h2>
-            <ToolList tools={IMAGE_TOOLS} labelledBy={imageTitleId} />
-          </section>
+          <div className="grid content-start gap-10">
+            <section aria-labelledby={imageTitleId} className="grid content-start gap-3">
+              <h2 id={imageTitleId} className="text-section text-fg">
+                Imagem
+              </h2>
+              <ToolList tools={IMAGE_TOOLS} labelledBy={imageTitleId} />
+            </section>
+            <section aria-labelledby={documentTitleId} className="grid content-start gap-3">
+              <h2 id={documentTitleId} className="text-section text-fg">
+                Documento
+              </h2>
+              <ToolList tools={DOCUMENT_TOOLS} labelledBy={documentTitleId} />
+            </section>
+          </div>
         </div>
       </Container>
 

@@ -11,6 +11,7 @@ import { ToolList } from './ToolList'
 const SHEET_TITLE: Record<MediaKind, string> = {
   image: 'Ferramentas de imagem',
   video: 'Ferramentas de vídeo',
+  document: 'Ferramentas de documento',
 }
 
 /**

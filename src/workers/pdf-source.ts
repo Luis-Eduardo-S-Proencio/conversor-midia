@@ -1,0 +1,210 @@
+/**
+ * Ponte com o pdf.js, o leitor de PDF do Firefox, dentro do Worker de documentos. A parte dele que interpreta o
+ * arquivo costuma rodar num Worker próprio; aqui ela é importada e roda neste mesmo: um Worker só, que ao
+ * cancelar encerra tudo de uma vez. Scripts e formulários interativos do PDF nunca rodam.
+ */
+import { OPS, getDocument, type PDFDocumentProxy, type PDFPageProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import 'pdfjs-dist/legacy/build/pdf.worker.mjs'
+import jbig2Url from 'pdfjs-dist/wasm/jbig2.wasm?url'
+import openJpegUrl from 'pdfjs-dist/wasm/openjpeg.wasm?url'
+import type { Matrix, Rect } from '../core/document/geometry'
+import type { LinkArea } from '../core/document/page-content'
+import { readPage, type OperatorTable, type PdfFont, type ReadPage } from '../core/document/read-page'
+import { readTags, type PageTags } from '../core/document/structure'
+
+/** Imagem maior que isto (em pixels) não é decodificada: passaria da memória de um celular. */
+const MAX_IMAGE_PIXELS = 64_000_000
+
+/** Decodificadores de imagem em WebAssembly (JPEG 2000 e JBIG2), baixados só quando o PDF os usa. */
+const WASM_FILES: Readonly<Record<string, string>> = { 'openjpeg.wasm': openJpegUrl, 'jbig2.wasm': jbig2Url }
+
+class SiteFiles {
+  async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
+    const url = WASM_FILES[filename]
+    // Tabelas de idiomas asiáticos e fontes padrão não vêm com o site: o pdf.js segue sem elas.
+    if (!url) throw new Error(`Arquivo não incluído: ${filename}`)
+    const response = await fetch(url)
+    if (!response.ok) throw new Error(`Não foi possível ler ${filename}`)
+    return new Uint8Array(await response.arrayBuffer())
+  }
+}
+
+interface CanvasEntry {
+  canvas: OffscreenCanvas | null
+  context: OffscreenCanvasRenderingContext2D | null
+}
+
+/** Canvas para o pdf.js desenhar fora da página (ele espera um documento, que o Worker não tem). */
+class WorkerCanvasFactory {
+  create(width: number, height: number): CanvasEntry {
+    const canvas = new OffscreenCanvas(width, height)
+    return { canvas, context: canvas.getContext('2d', { willReadFrequently: true }) }
+  }
+
+  reset(entry: CanvasEntry, width: number, height: number): void {
+    if (!entry.canvas) return
+    entry.canvas.width = width
+    entry.canvas.height = height
+  }
+
+  destroy(entry: CanvasEntry): void {
+    if (entry.canvas) entry.canvas.width = entry.canvas.height = 0
+    entry.canvas = null
+    entry.context = null
+  }
+
+  getNoAlphaContext(canvas: OffscreenCanvas): OffscreenCanvasRenderingContext2D | null {
+    return canvas.getContext('2d', { alpha: false, willReadFrequently: true })
+  }
+}
+
+/** Sem filtros SVG no Worker: o pdf.js usa as contas dele. */
+class NoFilters {
+  addFilter = () => 'none'
+  addHCMFilter = () => 'none'
+  addAlphaFilter = () => 'none'
+  addLuminosityFilter = () => 'none'
+  addKnockoutFilter = () => 'none'
+  addHighlightHCMFilter = () => 'none'
+  addSelectionHCMFilter = () => 'none'
+  addSelectionFilter = () => 'none'
+  createSelectionStyle = () => null
+  destroy = () => {}
+}
+
+/** Pixels como o pdf.js os entrega: 1 bit por pixel, RGB ou RGBA. */
+export interface PdfImageData {
+  width: number
+  height: number
+  kind?: number
+  data: Uint8Array | Uint8ClampedArray
+}
+
+export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
+  const options = {
+    data: new Uint8Array(await file.arrayBuffer()),
+    verbosity: 0,
+    // As fontes do PDF só servem para desenhar figuras, por contorno: o Worker não tem onde instalá-las.
+    disableFontFace: true,
+    useSystemFonts: false,
+    fontExtraProperties: true,
+    // Pixels crus, iguais em todos os navegadores, no lugar de ImageBitmap.
+    isOffscreenCanvasSupported: false,
+    isImageDecoderSupported: false,
+    disableWorkerRendering: true,
+    maxImageSize: MAX_IMAGE_PIXELS,
+    useWorkerFetch: false,
+    wasmUrl: '/',
+    BinaryDataFactory: SiteFiles,
+    CanvasFactory: WorkerCanvasFactory,
+    FilterFactory: NoFilters,
+  }
+  return getDocument(options).promise
+}
+
+/** Objeto do PDF já recebido do leitor (fonte ou imagem); `null` quando ele falhou. */
+function resolveObject(page: PDFPageProxy, id: string): Promise<unknown> {
+  const store = id.startsWith('g_') ? page.commonObjs : page.objs
+  return new Promise((resolve) => {
+    store.get(id, resolve, () => resolve(null))
+  })
+}
+
+export async function readImage(page: PDFPageProxy, id: string): Promise<PdfImageData | null> {
+  return asImageData(await resolveObject(page, id))
+}
+
+export function asImageData(value: unknown): PdfImageData | null {
+  if (typeof value !== 'object' || value === null) return null
+  const image = value as Partial<PdfImageData>
+  const isBytes = image.data instanceof Uint8Array || image.data instanceof Uint8ClampedArray
+  return isBytes && Number.isInteger(image.width) && Number.isInteger(image.height) && (image.width ?? 0) > 0 && (image.height ?? 0) > 0 ? (image as PdfImageData) : null
+}
+
+function describeFont(value: unknown): PdfFont | null {
+  if (typeof value !== 'object' || value === null) return null
+  const font = value as { name?: unknown; bold?: unknown; black?: unknown; italic?: unknown; isSerifFont?: unknown; isMonospace?: unknown; fontMatrix?: ArrayLike<number>; vertical?: unknown }
+  return {
+    name: typeof font.name === 'string' ? font.name : '',
+    bold: Boolean(font.bold ?? font.black),
+    italic: Boolean(font.italic),
+    serif: Boolean(font.isSerifFont),
+    monospace: Boolean(font.isMonospace),
+    widthScale: Math.abs(font.fontMatrix?.[0] ?? 0.001) || 0.001,
+    vertical: Boolean(font.vertical),
+  }
+}
+
+async function readLinks(page: PDFPageProxy, viewport: { convertToViewportPoint: (x: number, y: number) => number[] }): Promise<LinkArea[]> {
+  const annotations = (await page.getAnnotations()) as Array<{ subtype?: string; url?: unknown; rect?: ArrayLike<number> }>
+  return annotations.flatMap((annotation): LinkArea[] => {
+    const { rect, url } = annotation
+    if (annotation.subtype !== 'Link' || typeof url !== 'string' || !rect) return []
+    const [ax = 0, ay = 0] = viewport.convertToViewportPoint(rect[0] ?? 0, rect[1] ?? 0)
+    const [bx = 0, by = 0] = viewport.convertToViewportPoint(rect[2] ?? 0, rect[3] ?? 0)
+    return [{ x0: Math.min(ax, bx), x1: Math.max(ax, bx), y0: Math.min(ay, by), y1: Math.max(ay, by), url }]
+  })
+}
+
+export interface PdfPageResult {
+  read: ReadPage
+  tags: PageTags | undefined
+  /** Rotação usada na leitura: figuras desenhadas depois precisam da mesma. */
+  rotation: number
+}
+
+/** Conteúdo de uma página. Texto quase todo deitado (tabela larga em folha em pé) faz a página ser lida girada. */
+export async function readPdfPage(doc: PDFDocumentProxy, page: PDFPageProxy): Promise<PdfPageResult> {
+  const operators = await page.getOperatorList()
+  const layers = await doc.getOptionalContentConfig()
+  const fonts = new Map<string, PdfFont>()
+  for (let index = 0; index < operators.fnArray.length; index += 1) {
+    if (operators.fnArray[index] !== OPS.dependency) continue
+    for (const id of operators.argsArray[index] as string[]) {
+      if (!id.startsWith('g_') || fonts.has(id)) continue
+      const font = describeFont(await resolveObject(page, id))
+      if (font) fonts.set(id, font)
+    }
+  }
+  const read = async (rotation: number) => {
+    const viewport = page.getViewport({ scale: 1, rotation })
+    return readPage({
+      operators: OPS as unknown as OperatorTable,
+      fnArray: operators.fnArray,
+      argsArray: operators.argsArray,
+      viewport: viewport.transform as unknown as Matrix,
+      width: viewport.width,
+      height: viewport.height,
+      font: (id) => fonts.get(id),
+      isVisible: (properties) => Boolean(layers.isVisible(properties)),
+      links: await readLinks(page, viewport),
+    })
+  }
+  const tags = readTags(await page.getStructTree(), `p${page.pageNumber}`)
+  const upright = await read(page.rotate)
+  const [normal, right, , left] = upright.directions
+  const lying = Math.max(right, left)
+  if (lying < 40 || lying < normal * 3) return { read: upright, tags, rotation: page.rotate }
+  // Texto que desce (90°) fica em pé girando a página 270°, e vice-versa.
+  const rotation = (page.rotate + (right > left ? 270 : 90)) % 360
+  return { read: await read(rotation), tags, rotation }
+}
+
+/** Desenha a página (ou uma área dela) num canvas; `null` onde o Worker não tem canvas. */
+export async function drawPage(page: PDFPageProxy, rotation: number, area: Rect, scale: number): Promise<OffscreenCanvas | null> {
+  if (typeof OffscreenCanvas === 'undefined') return null
+  const canvas = new OffscreenCanvas(Math.max(1, Math.ceil((area.x1 - area.x0) * scale)), Math.max(1, Math.ceil((area.y1 - area.y0) * scale)))
+  const context = canvas.getContext('2d')
+  if (!context) return null
+  context.fillStyle = '#ffffff'
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  const parameters = {
+    canvas: null,
+    // O pdf.js só usa o que os dois contextos têm em comum.
+    canvasContext: context as unknown as CanvasRenderingContext2D,
+    viewport: page.getViewport({ scale, rotation }),
+    transform: [1, 0, 0, 1, -area.x0 * scale, -area.y0 * scale],
+  }
+  await page.render(parameters).promise
+  return canvas
+}

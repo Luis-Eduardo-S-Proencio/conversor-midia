@@ -1,22 +1,23 @@
+import { isPdf } from './document/signature'
 import { IMAGE_FORMATS } from './image/formats'
 import { detectImageType } from './image/signature'
 import { VIDEO_FORMATS } from './video/formats'
 import { detectVideoType } from './video/signature'
 
-/** O que o Media Tools sabe abrir: foto (JPG, PNG, WEBP) ou vídeo (MP4, MOV, WEBM). */
-export type MediaKind = 'image' | 'video'
+/** O que o Media Tools sabe abrir: foto (JPG, PNG, WEBP), vídeo (MP4, MOV, WEBM) ou documento (PDF). */
+export type MediaKind = 'image' | 'video' | 'document'
 
-/** Bytes do começo do arquivo que bastam para reconhecer a imagem ou o vídeo. */
+/** Bytes do começo do arquivo que bastam para reconhecer a imagem, o vídeo ou o PDF. */
 export const MEDIA_SIGNATURE_BYTES = 4096
 
 /**
- * Foto ou vídeo aceitos, pelo conteúdo (nunca pela extensão nem pelo tipo informado);
+ * Foto, vídeo ou PDF aceitos, pelo conteúdo (nunca pela extensão nem pelo tipo informado);
  * `null` para todo o resto. Só encaminha o arquivo: a ferramenta escolhida faz a validação completa.
  */
 export function detectMediaKind(bytes: Uint8Array): MediaKind | null {
   if (detectImageType(bytes).kind === 'supported') return 'image'
   if (detectVideoType(bytes).kind === 'supported') return 'video'
-  return null
+  return isPdf(bytes) ? 'document' : null
 }
 
 export interface DetectedMedia {
@@ -31,7 +32,7 @@ export function detectMedia(bytes: Uint8Array): DetectedMedia | null {
   if (image.kind === 'supported') return { kind: 'image', formatLabel: IMAGE_FORMATS[image.format].label }
   const video = detectVideoType(bytes)
   if (video.kind === 'supported') return { kind: 'video', formatLabel: VIDEO_FORMATS[video.format].label }
-  return null
+  return isPdf(bytes) ? { kind: 'document', formatLabel: 'PDF' } : null
 }
 
 export interface ChosenMedia {
@@ -41,12 +42,12 @@ export interface ChosenMedia {
 
 export type OpeningPlan =
   | { ok: true; kind: 'image'; count: number }
-  | { ok: true; kind: 'video' }
+  | { ok: true; kind: 'video' | 'document' }
   | { ok: false; message: string }
 
 /**
  * Decide o que fazer com os arquivos escolhidos no início: várias imagens vão juntas
- * para as ferramentas de imagem; vídeo vai um por vez. Misturar não dá: cada ferramenta é de um tipo.
+ * para as ferramentas de imagem; vídeo e PDF vão um por vez. Misturar não dá: cada ferramenta é de um tipo.
  */
 export function planOpening(chosen: readonly ChosenMedia[]): OpeningPlan {
   if (chosen.length === 0) return { ok: false, message: 'Nenhum arquivo foi escolhido.' }
@@ -54,8 +55,14 @@ export function planOpening(chosen: readonly ChosenMedia[]): OpeningPlan {
   if (unknown) {
     return {
       ok: false,
-      message: `"${unknown.name}" não é uma imagem nem um vídeo que o Media Tools abre. Escolha JPG, PNG, WEBP, MP4, MOV ou WEBM.`,
+      message: `"${unknown.name}" não é uma imagem, um vídeo nem um PDF que o Media Tools abre. Escolha JPG, PNG, WEBP, MP4, MOV, WEBM ou PDF.`,
     }
+  }
+  const documents = chosen.filter((item) => item.kind === 'document').length
+  if (documents > 0) {
+    if (chosen.length === 1) return { ok: true, kind: 'document' }
+    if (documents === chosen.length) return { ok: false, message: 'Os PDFs são abertos um de cada vez. Escolha só um PDF.' }
+    return { ok: false, message: 'Escolha só um PDF, só imagens ou só um vídeo: cada ferramenta trabalha com um tipo de arquivo.' }
   }
   const videos = chosen.filter((item) => item.kind === 'video').length
   if (videos === 0) return { ok: true, kind: 'image', count: chosen.length }

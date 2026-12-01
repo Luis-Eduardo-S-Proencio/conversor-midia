@@ -27,7 +27,7 @@ const THUMBNAIL = 320
  * teclado. Marcar, girar, duplicar e excluir conforme a ferramenta.
  */
 export function PageBoard({ file, info, items, onChange, busy, can, selection = 'keep' }: PageBoardProps) {
-  const { urls, request } = usePdfPages(file, THUMBNAIL)
+  const { urls, request, broken } = usePdfPages(file, THUMBNAIL)
   const [dragged, setDragged] = useState<string | null>(null)
   const board = useRef<HTMLUListElement>(null)
   const selected = new Set(items.filter((item) => item.selected).map((item) => item.id))
@@ -110,7 +110,7 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
                 className="relative grid aspect-square place-items-center overflow-hidden rounded-md bg-bg p-2"
               >
                 <div className={cx('grid place-items-center transition-transform duration-(--dur-2)', leaving && 'opacity-40')} style={{ rotate: `${item.rotation}deg`, width: turned ? `${Math.min(1, 1 / Math.max(ratio, 1 / ratio)) * 100}%` : ratio >= 1 ? '100%' : `${ratio * 100}%` }}>
-                  <LazyPage ratio={ratio} url={item.page < 0 ? undefined : urls.get(item.page + 1)} alt="" onVisible={() => item.page >= 0 && request(item.page + 1)} className="w-full rounded-sm" />
+                  <LazyPage ratio={ratio} url={item.page < 0 ? undefined : urls.get(item.page + 1)} alt="" broken={broken.has(item.page + 1)} onVisible={() => item.page >= 0 && request(item.page + 1)} className="w-full rounded-sm" />
                 </div>
               </button>
               <div className="flex min-h-9 items-center justify-between gap-1">

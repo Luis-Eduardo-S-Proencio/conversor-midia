@@ -117,9 +117,17 @@ async function overview(doc: PDFDocumentProxy, thumbnailSide: number): Promise<P
 
 /* Sessão: um PDF aberto, com páginas desenhadas conforme aparecem. */
 
-let session: PDFDocumentProxy | null = null
+/** Promessa, e não o documento: a tela pede as páginas logo depois de mandar abrir, sem esperar a leitura. */
+let session: Promise<PDFDocumentProxy> | null = null
 
-function opened(): PDFDocumentProxy {
+async function reopen(previous: Promise<PDFDocumentProxy> | null, { file, password }: FileInput): Promise<PDFDocumentProxy> {
+  // Quem pediu o anterior já soube se ele não abriu.
+  const old = await previous?.catch(() => null)
+  await old?.loadingTask.destroy()
+  return load(file, password)
+}
+
+async function opened(): Promise<PDFDocumentProxy> {
   if (!session) throw new Error('Nenhum PDF aberto')
   return session
 }
@@ -150,15 +158,15 @@ const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
   inspect: (input: FileInput & { thumbnail?: number }) => withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96)),
 
-  async open({ file, password }: FileInput): Promise<PdfOverview> {
-    await session?.loadingTask.destroy()
-    session = await load(file, password)
-    return overview(session, 0)
+  async open(input: FileInput): Promise<PdfOverview> {
+    // Antes de qualquer espera: os pedidos de página que vierem em seguida já encontram esta sessão.
+    session = reopen(session, input)
+    return overview(await session, 0)
   },
 
   /** Uma página da sessão, com o maior lado em `side` pixels. */
   async render({ page, side }: { page: number; side: number }): Promise<Blob> {
-    const doc = opened()
+    const doc = await opened()
     const proxy = await doc.getPage(page)
     const { width, height } = proxy.getViewport({ scale: 1 })
     return renderPage(doc, page, side / Math.max(width, height), 'image/png')

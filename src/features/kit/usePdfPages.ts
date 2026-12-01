@@ -10,10 +10,13 @@ export interface PdfPages {
   urls: ReadonlyMap<number, string>
   /** Pede o desenho de uma página (uma vez só). */
   request: (page: number) => void
+  /** Páginas que não puderam ser desenhadas, pelo número (a partir de 1). */
+  broken: ReadonlySet<number>
   failed: boolean
 }
 
 const NONE: ReadonlyMap<number, string> = new Map()
+const NO_PAGES: ReadonlySet<number> = new Set()
 
 /**
  * Páginas de um PDF desenhadas conforme são pedidas, num Worker aberto enquanto a tela precisar.
@@ -22,6 +25,7 @@ const NONE: ReadonlyMap<number, string> = new Map()
 export function usePdfPages(file: Blob | undefined, side: number, password?: string): PdfPages {
   const [pages, setPages] = useState<readonly PdfPageBox[]>([])
   const [urls, setUrls] = useState<ReadonlyMap<number, string>>(NONE)
+  const [broken, setBroken] = useState(NO_PAGES)
   const [failed, setFailed] = useState(false)
   const session = useRef<TaskSession<PdfReaderTasks> | null>(null)
   const asked = useRef(new Set<number>())
@@ -51,6 +55,7 @@ export function usePdfPages(file: Blob | undefined, side: number, password?: str
       for (const url of created) URL.revokeObjectURL(url)
       setPages([])
       setUrls(NONE)
+      setBroken(NO_PAGES)
       setFailed(false)
     }
   }, [file, password])
@@ -68,15 +73,17 @@ export function usePdfPages(file: Blob | undefined, side: number, password?: str
           setUrls((previous) => new Map(previous).set(page, url))
         },
         (error: unknown) => {
-          // Página que não desenha fica sem imagem; o arquivo continua utilizável.
-          if (!isAbort(error) && import.meta.env.DEV) console.warn(error)
+          if (isAbort(error) || session.current !== opened) return
+          // Página que não desenha fica sem imagem, com aviso; o arquivo continua utilizável.
+          if (import.meta.env.DEV) console.warn(error)
+          setBroken((previous) => new Set(previous).add(page))
         },
       )
     },
     [side],
   )
 
-  return { pages, urls, request, failed }
+  return { pages, urls, request, broken, failed }
 }
 
 /** Endereços criados por sessão, para liberar todos juntos. */

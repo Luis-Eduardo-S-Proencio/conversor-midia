@@ -12,6 +12,7 @@ import { Toggle } from '../../../components/ui/Toggle'
 import { acceptOf } from '../../../core/file-kind'
 import { LINE_HEIGHT, textHeight, textLines, type FontFamily, type PdfElement } from '../../../core/pdf/elements'
 import type { PdfInfo } from '../common'
+import { BrokenPage } from '../../kit/PdfPreview'
 import { usePdfPages } from '../../kit/usePdfPages'
 import { newElementId, resizeElement, useElementHistory, type Handle } from './editor-state'
 import { SignatureDialog, type Signature } from './SignatureDialog'
@@ -147,7 +148,7 @@ const describe = (element: PdfElement) => (element.kind === 'text' ? `Texto: ${e
  * Mouse, toque e teclado (setas movem, Delete apaga, Ctrl+Z desfaz).
  */
 export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEditorProps) {
-  const { urls: pageUrls, request } = usePdfPages(file, PAGE_SIDE)
+  const { urls: pageUrls, request, broken } = usePdfPages(file, PAGE_SIDE)
   const [page, setPage] = useState(0)
   const [tool, setTool] = useState<EditorTool>('select')
   const [selectedId, setSelectedId] = useState<string | null>(null)
@@ -400,6 +401,7 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
           style={{ aspectRatio: box.width / box.height }}
         >
           {url && <img src={url} alt="" draggable={false} className="pointer-events-none absolute inset-0 size-full" />}
+          {broken.has(page + 1) && <BrokenPage />}
           {here.map((element) => (
             <div
               key={element.id}

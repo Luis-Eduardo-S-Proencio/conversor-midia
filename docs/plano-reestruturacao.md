@@ -1,0 +1,198 @@
+# Plano de reestruturação: menos ferramentas, editores completos
+
+Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fase 0 concluída em 01/12/2026 (branch `feat/editores`); a próxima é a fase 1. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
+
+Base antes de começar: 1.219 testes do Vitest, typecheck e lint passando. Os testes E2E não foram rodados nesta etapa.
+
+## 1. Auditoria
+
+### O que existe
+
+89 ferramentas em cinco categorias: 20 de imagem, 22 de vídeo, 30 de PDF e documentos, 10 de áudio e 7 utilitários. Algumas aparecem em mais de uma página, e por isso a página mostra mais cartões do que isso (Imagens, 22; Áudio, 11; Utilitários, 11).
+
+| Página | Cartões | Altura no celular (360 px) |
+|---|---|---|
+| PDF e documentos | 30 | 3.244 px (4 telas) |
+| Imagens | 22 | 2.514 px |
+| Vídeos | 22 | 2.430 px |
+| Áudio | 11 | 1.541 px |
+| Utilitários | 11 | 1.386 px |
+
+### Problemas encontrados
+
+1. **Cada operação refaz o arquivo.** Para girar, pôr legenda e marca d'água num vídeo, a pessoa passa por três ferramentas e o vídeo é recodificado três vezes, perdendo qualidade a cada uma. O mesmo vale para JPG. Juntar só as telas não resolveria: o ganho real é **um projeto com todas as edições e uma exportação só**.
+2. **Três telas-molde diferentes** (`ImageToolPage`, `VideoToolPage`, `KitToolPage`) e dois históricos de desfazer diferentes (vídeo e PDF). As ferramentas de imagem e de áudio não têm desfazer.
+3. **Lógica repetida**: duas marcas d'água (imagem e vídeo), dois modelos de texto (12 estilos no vídeo, outro na foto), dois motores de cor, duas quebras de linha (texto e legenda).
+4. **Ferramentas que são a mesma coisa**: Comprimir e Otimizar para sites; Comprimir vídeo, Mudar resolução e FPS e bitrate; Organizar, Girar, Extrair e Excluir páginas; velocidade dentro e fora do Editar vídeo.
+5. **Editor espremido**: painel abaixo da imagem, texto de ajuda de 4 linhas, foto pequena mostrada minúscula, ação longe do conteúdo.
+6. **Bug: página do PDF em branco.** Em Editar e Assinar, a página 1 não aparece; em Organizar e Girar, as miniaturas não aparecem (Chromium e Firefox). Extrair e Excluir páginas usam o mesmo quadro de páginas. Causa: `usePdfPages` pede o desenho antes de o Worker terminar de abrir o arquivo, e a falha é engolida (`pdf-reader.worker.ts`, tarefa `render`). Os testes conferem só o arquivo salvo, não a tela.
+
+## 2. Nova estrutura
+
+De 89 ferramentas para **32**: 20 principais, Gravar áudio e 11 utilitários (33 se a transcrição for aprovada). Os números entre parênteses são quantas ferramentas atuais cada uma reúne.
+
+| Imagens | Vídeos | PDF e documentos | Áudio | Utilitários |
+|---|---|---|---|---|
+| **Editar imagem** (9) | **Editar vídeo** (16) | **Editar PDF** (5) | **Editar áudio** (7) | QR Code |
+| Converter imagem (1) | Converter vídeo (2) | Converter PDF (8) | Converter áudio (1) | Código de barras |
+| Comprimir imagem (2) | Comprimir vídeo (3) | Organizar PDF (6) | Comprimir áudio (1) | Senhas |
+| Melhorar imagem (2) | Criar GIF (1) | Comprimir PDF (1) | Gravar áudio (1) | Unidades |
+| Remover fundo (1) | | Assinar PDF (1) | *Transcrever (decisão)* | Informações do arquivo |
+| Criar colagem (1) | | Proteger PDF (2) | | ZIP (2) |
+| | | OCR e extrair (5) | | Extrair cores |
+| | | | | Criar favicon |
+| | | | | Metadados (2) |
+| | | | | Comparar imagens |
+| | | | | Reparar PDF |
+
+Extrair cores, favicon, metadados e comparar aparecem também no pé da página Imagens, e Extrair som também no Áudio (já existe o mecanismo, `alsoIn`).
+
+## 3. Para onde vai cada uma das 89
+
+### Imagens (20)
+
+| Hoje | Passa a ser |
+|---|---|
+| Recortar, Redimensionar, Girar e espelhar, Para redes sociais | Editar imagem > Recorte e tamanho |
+| Ajustar cores | Editar imagem > Ajustes |
+| Adicionar texto, Marca d'água | Editar imagem > Texto e elementos |
+| Bordas e cantos | Editar imagem > Bordas |
+| Ocultar partes | Editar imagem > Privacidade |
+| Converter imagem | Converter imagem |
+| Comprimir, Otimizar para sites | Comprimir imagem (modos "Equilibrado" e "Para sites") |
+| Ampliar, Melhorar nitidez | Melhorar imagem |
+| Remover fundo, Criar colagem | Independentes |
+| Extrair cores, Criar favicon, Metadados, Comparar | Utilitários (e pé de Imagens) |
+
+**Novo:** exposição, filtros prontos (os 12 do vídeo, mesma matriz de cor), desfoque da imagem inteira, formas, desenho livre, comparar com o original, desfazer e refazer, redução de ruído (por cálculo, sem IA), qualidade livre e comparação no Comprimir.
+
+### Vídeos (22)
+
+| Hoje | Passa a ser |
+|---|---|
+| Editar, Dividir, Unir, Ao contrário, Congelar | Editar vídeo > Edição |
+| Mudar velocidade | Editar vídeo > Velocidade |
+| Remover áudio, Adicionar ou trocar áudio, Silenciar trechos | Editar vídeo > Áudio |
+| Marca d'água, Adicionar legendas | Editar vídeo > Texto e legendas |
+| Recortar, Mudar proporção, Girar e espelhar | Editar vídeo > Enquadramento |
+| Converter, Extrair áudio | Converter vídeo (saída "Só o som") |
+| Comprimir, Mudar resolução, FPS e bitrate | Comprimir vídeo (modos "Nível", "Até X MB", "Resolução" e "Avançado") |
+| Criar GIF | Independente |
+| Extrair quadros, Criar miniatura | Editar vídeo > Exportar (quadros e capa) |
+
+**Novo:** imagens sobre o vídeo, velocidade por pedaço, vários vídeos na mesma linha do tempo, MKV na entrada do Editar, Converter, Comprimir e GIF e na saída do Converter.
+
+### PDF e documentos (30)
+
+| Hoje | Passa a ser |
+|---|---|
+| Editar, Preencher formulário, Numerar, Cabeçalho e rodapé, Marca d'água | Editar PDF |
+| PDF para Word, Excel, PowerPoint e imagem; Word, Excel, PowerPoint e imagens para PDF | Converter PDF (reconhece o arquivo e mostra os destinos possíveis) |
+| Unir, Dividir, Organizar, Extrair, Excluir, Girar páginas | Organizar PDF |
+| Comprimir PDF | Comprimir PDF |
+| Assinar PDF | Assinar PDF (o mesmo editor, aberto na assinatura) |
+| Proteger, Desbloquear | Proteger PDF |
+| OCR, Escaneado para Word, Extrair texto, imagens e tabelas | OCR e extrair conteúdo |
+| Metadados do PDF, Reparar PDF | Utilitários |
+
+**Novo:** miniaturas das páginas no editor (com reordenar, girar, duplicar e excluir), tudo salvo de uma vez, comparação antes e depois no Comprimir.
+
+### Áudio (10)
+
+| Hoje | Passa a ser |
+|---|---|
+| Cortar, Juntar, Dividir, Volume, Velocidade, Remover silêncio, Reduzir ruído | Editar áudio |
+| Converter, Comprimir, Gravar | Independentes |
+
+**Novo:** desfazer e refazer, vários cortes, ouvir o resultado antes de exportar.
+
+### Utilitários (7)
+
+QR Code, Código de barras, Senhas, Unidades e Informações continuam. Compactar e Extrair viram **ZIP**. Metadados da foto e do PDF viram **Metadados**, que reconhece o arquivo.
+
+## 4. Os editores
+
+Um casco só (`features/editor/`), quatro editores sobre ele.
+
+```
+Computador                                         Celular
+┌──────────────────────────────────────────────┐   ┌────────────────────┐
+│ ← nome   ↶ ↷   Original       Exportar ▾     │   │ ←  ↶ ↷   Exportar  │
+├────┬───────────────────────────┬─────────────┤   ├────────────────────┤
+│    │                           │ Propriedades│   │                    │
+│ab- │     prévia grande         │ do que está │   │      prévia        │
+│as  │                           │ selecionado │   │                    │
+├────┴───────────────────────────┴─────────────┤   ├────────────────────┤
+│ linha do tempo (vídeo, áudio) ou miniaturas  │   │ linha do tempo     │
+│ (PDF, várias imagens)                        │   ├────────────────────┤
+└──────────────────────────────────────────────┘   │ abas com rolagem   │
+                                                   └────────────────────┘
+```
+
+- Um painel aberto por vez. No celular ele sobe como folha (`BottomSheet`, que já existe).
+- Exportar abre as opções de formato e qualidade, processa com progresso e cancelamento e mostra o resultado com baixar e compartilhar.
+- Desfazer e refazer comuns (um histórico só, com agrupamento de gestos), teclas Ctrl+Z, Ctrl+Y, Delete e setas.
+- Escolhas ficam na sessão (`sessionStorage`): só opções, nunca arquivos.
+
+| Editor | Grupos |
+|---|---|
+| Imagem | Ajustes, Recorte e tamanho, Texto e elementos, Efeitos, Bordas, Privacidade |
+| Vídeo | Edição, Velocidade, Áudio, Texto e legendas, Efeitos, Enquadramento |
+| PDF | Inserir, Marcar, Assinar, Formulário, Páginas, Em todas as páginas |
+| Áudio | Cortes, Volume, Velocidade, Limpeza |
+
+## 5. Arquitetura
+
+1. **Catálogo com funções.** `ToolEntry` ganha `features`: cada ferramenta antiga vira um item pesquisável que abre o editor no painel certo. Buscar "marca d'água" continua funcionando.
+2. **Endereços antigos** redirecionam: `/imagens/texto` → `/imagens/editar?painel=texto`. Links salvos, favoritos e "recentes" não quebram.
+3. **Motor de imagem:** o Worker aplica hoje uma edição (`ImageEdit`). Passa a aplicar uma **lista em ordem fixa** (recorte e giro → tamanho → cor → efeitos → privacidade → elementos → bordas), decodificando e gravando uma vez. As funções atuais são reaproveitadas.
+4. **Motor de áudio:** as tarefas já são geradores de blocos (`AsyncIterable<Planes>`). Passam a ser encadeadas num `renderAudio` único.
+5. **Motor de PDF:** uma tarefa que, num documento aberto uma vez, preenche o formulário, desenha os elementos, carimba e, só se as páginas mudaram, remonta.
+6. **Motor de vídeo:** `VideoProject` (pedaços de um ou mais arquivos, velocidade, inverso, congelado, enquadramento, cor, camadas com tempo, som) e uma tarefa `render` que grava uma vez. **Caminhos sem recodificar são preservados**: só cortar (quando o início permite), só tirar o som, só trocar o som e só silenciar trechos continuam copiando a imagem, como hoje.
+7. Os moldes atuais continuam para as ferramentas simples (converter, comprimir, utilitários).
+
+Sem dependência nova nas fases 0 a 6.
+
+## 6. O que não pode ser como no pedido
+
+| Pedido | Situação |
+|---|---|
+| AVI | Não. O Mediabunny não lê nem grava AVI, e os codecs comuns dele (DivX, Xvid) os navegadores não decodificam. Só com FFmpeg (cerca de 31 MB, GPL), já descartado no projeto. |
+| Gerar HEIC | Só entrada, como hoje. Não há codificador viável no navegador. |
+| TIFF na entrada | Hoje só saída. Dá para ler os TIFF comuns (sem compressão, LZW, Deflate) com leitor próprio; está na fase 2. |
+| Vídeo ao contrário na prévia | O arquivo já sai com imagem e som invertidos. Nenhum navegador toca um vídeo de trás para a frente, então a prévia usará uma cópia leve do pedaço, já invertida com o som, feita no aparelho (espera curta ao ligar, com progresso). Limite de 3 minutos por pedaço, como hoje. No Firefox, sem AAC, o som invertido de MP4 e MOV pode não ser gerado: a cópia da prévia sai em WEBM. |
+| Melhorar e reduzir ruído | Por cálculo, sem IA. A tela diz isso. |
+| Reescrever o texto original do PDF | Continua impossível: o que se põe entra por cima. O aviso fica. |
+| Formulário com páginas reorganizadas | Os campos viram texto fixo, como hoje, com aviso. |
+
+### Cuidado: processar em lote
+
+Recortar trabalha com uma imagem, mas girar, redimensionar, cores, bordas e marca d'água hoje aceitam **várias fotos de uma vez**. Um editor de uma foto só perderia isso. Por isso o Editar imagem aceita várias, com miniaturas embaixo: ajustes, tamanho, giro, bordas e marca d'água podem valer para **esta** ou para **todas**, e a exportação sai em ZIP.
+
+## 7. Fases
+
+Cada fase termina com testes, typecheck e lint passando, e o app funcionando. Uma ferramenta antiga só sai da navegação **depois** que a função equivalente estiver pronta e testada no editor.
+
+| Fase | Entrega | Tamanho |
+|---|---|---|
+| 0 | Corrigir a página em branco do PDF, com teste que confere a tela | pequeno |
+| 1 | Casco do editor, histórico comum, catálogo com funções, redirecionamentos, busca; Início e categorias novos | médio |
+| 2 | Editar imagem, Melhorar, Comprimir e Converter imagem | grande |
+| 3 | Editar áudio | médio |
+| 4 | Editar, Organizar, Converter, Proteger PDF e OCR | grande |
+| 5 | Editar vídeo, Comprimir e Converter vídeo | muito grande |
+| 6 | Utilitários reunidos, limpeza do código antigo, acessibilidade, celular, documentação, E2E completo nos três navegadores | médio |
+| 7 | Transcrever áudio, se aprovado (só opção gratuita) | médio |
+| 8 | Layout e design finais: revisão visual de todas as telas e dos editores juntos (hierarquia, espaçamentos, tipografia, ícones, cartões, estados, animações discretas, vazio, carregando e erro), em 360, 768 e 1280 px, com capturas de antes e depois | grande |
+
+### Testes que provam que nada se perdeu
+
+- Um teste percorre as 89 ferramentas antigas e confere que cada uma tem destino (editor e painel) e que o endereço antigo chega lá.
+- Os testes E2E atuais de arquivo (formato real, medidas, pixels, pacotes copiados) são **levados** para os editores, não apagados.
+- Por editor: várias operações juntas numa exportação só, desfazer e refazer, cancelar, arquivo inválido, 360, 768 e 1280 px, axe e nenhum erro no console.
+- Aparelhos reais: `docs/roteiro-teste-aparelhos.md` é atualizado, mas o teste em si precisa ser feito por você.
+
+## 8. Decisões pendentes
+
+1. **Transcrever áudio.** Opções: (a) Whisper no aparelho, gratuito, baixando de 40 a 80 MB no primeiro uso, sem enviar nada (recomendado); (b) deixar para depois. A API paga foi descartada pelo usuário (01/12/2026: nada pago). Até decidir, não aparece na interface.
+2. **Branch.** Recomendado: `feat/editores`, a partir da `main`, sem commits até você pedir.

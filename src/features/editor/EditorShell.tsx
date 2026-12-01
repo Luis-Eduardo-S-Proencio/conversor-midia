@@ -1,5 +1,5 @@
 import { ArrowLeft, Download, Eye, Redo2, Undo2 } from 'lucide-react'
-import { useId, useState, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { EXPORT_PANEL } from '../../app/catalog/homes'
 import { useBack } from '../../components/layout/useBack'
@@ -30,6 +30,8 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
   history: Pick<EditHistory<unknown>, 'undo' | 'redo' | 'canUndo' | 'canRedo'>
   /** O que está sendo editado, como vai ficar. */
   preview: ReactNode
+  /** Ações a mais no alto (trocar de ferramenta); no celular não cabem. */
+  actions?: ReactNode
   /** Linha do tempo ou miniaturas. */
   footer?: ReactNode
   /** Ver o original no lugar da edição. */
@@ -37,6 +39,14 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
   exporter: Exporter
   exportOptions: ReactNode
   exportBlocker?: string
+  /** O grupo aberto agora (`null`: nenhum, só no celular): a prévia pode mudar conforme ele. */
+  onPanelChange?: (id: string | null) => void
+  /** Um objeto novo abre o grupo (algo dele foi tocado na prévia). Só no computador: no celular, a folha taparia o que se está mexendo. */
+  panelRequest?: PanelRequest
+}
+
+export interface PanelRequest {
+  panel: string
 }
 
 /** Painel ao lado da prévia a partir daqui; abaixo, ele sobe como folha. */
@@ -50,7 +60,7 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, fileName, backTo, panels, history, preview, footer, original, exporter, exportOptions, exportBlocker, onDelete, onNudge }: EditorShellProps) {
+export function EditorShell({ title, fileName, backTo, panels, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
   const back = useBack(backTo)
   const baseId = useId()
@@ -69,11 +79,24 @@ export function EditorShell({ title, fileName, backTo, panels, history, preview,
     if (wanted === EXPORT_PANEL) setExporting(true)
   }
 
+  const [seenRequest, setSeenRequest] = useState(panelRequest)
+  if (panelRequest !== seenRequest) {
+    setSeenRequest(panelRequest)
+    if (wide && panelRequest) setOpenPanel(panelRequest.panel)
+  }
+
   const busy = exporter.phase === 'processing'
   const dirty = history.canUndo && exporter.phase !== 'done'
   // No computador há sempre um grupo aberto; no celular, só quando a pessoa abre.
   const active = panels.find((panel) => panel.id === openPanel) ?? (wide ? panels[0] : undefined)
   const sheetOpen = !wide && active !== undefined
+
+  const notifyPanel = useRef(onPanelChange)
+  useLayoutEffect(() => {
+    notifyPanel.current = onPanelChange
+  })
+  const activeId = active?.id ?? null
+  useEffect(() => notifyPanel.current?.(activeId), [activeId])
 
   const undo = () => {
     if (!history.canUndo) return
@@ -103,6 +126,7 @@ export function EditorShell({ title, fileName, backTo, panels, history, preview,
           <IconButton icon={Redo2} label="Refazer" shortcut="Ctrl+Y" disabled={!history.canRedo || busy} onClick={redo} />
           {original && <IconButton icon={Eye} label="Original" aria-pressed={original.active} onClick={() => original.onChange(!original.active)} />}
         </div>
+        {actions && <div className="flex items-center max-sm:hidden">{actions}</div>}
         <Button variant="primary" icon={Download} aria-haspopup="dialog" onClick={() => setExporting(true)} className="ml-1">
           Exportar
         </Button>

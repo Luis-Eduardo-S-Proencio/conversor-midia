@@ -31,11 +31,9 @@ const kitNamed = <K extends string>(load: () => Promise<Record<K, AnyTool>>, nam
  * A chave é o identificador no catálogo, que dá o endereço.
  */
 const LOADERS: Record<string, LoadPage> = {
+  'image-edit': page(() => import('../features/image-tools/edit/ImageEditPage'), 'ImageEditPage'),
   'image-convert': page(() => import('../features/image-tools/convert/ConvertPage'), 'ConvertPage'),
   'image-compress': page(() => import('../features/image-tools/compress/CompressPage'), 'CompressPage'),
-  'image-resize': page(() => import('../features/image-tools/resize/ResizePage'), 'ResizePage'),
-  'image-rotate-flip': page(() => import('../features/image-tools/rotate/RotatePage'), 'RotatePage'),
-  'image-crop': page(() => import('../features/image-tools/crop/CropPage'), 'CropPage'),
   'image-collage': page(() => import('../features/image-tools/collage/CollagePage'), 'CollagePage'),
 
   'video-edit': page(() => import('../features/video-tools/edit/EditPage'), 'EditPage'),
@@ -76,16 +74,10 @@ const LOADERS: Record<string, LoadPage> = {
   'excel-to-pdf': kitNamed(() => import('../features/pdf-tools/office-tools'), 'excel'),
   'pdf-ocr': kitNamed(() => import('../features/pdf-tools/ocr-tools'), 'searchable'),
   'pdf-scan-to-word': kitNamed(() => import('../features/pdf-tools/ocr-tools'), 'toWord'),
-  'image-adjust': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'adjust'),
   'image-sharpen': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'sharpen'),
   'image-upscale': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'upscale'),
-  'image-border': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'borders'),
-  'image-watermark': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'watermark'),
   'image-background': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'background'),
   'image-web': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'web'),
-  'image-social': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'social'),
-  'image-hide': kitNamed(() => import('../features/image-tools/kit/stage-tools'), 'hide'),
-  'image-text': kitNamed(() => import('../features/image-tools/kit/stage-tools'), 'text'),
   'image-colors': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'colors'),
   'image-favicon': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'favicon'),
   'image-metadata': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'metadata'),

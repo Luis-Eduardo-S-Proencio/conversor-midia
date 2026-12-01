@@ -11,24 +11,23 @@ const PROCESS_TIMEOUT = 30_000
 
 test.describe('Ver como ficou', () => {
   test('imagem única: o resultado aparece no lugar da prévia; dá para ver o original e voltar', async ({ page }) => {
-    await openImageTool(page, '/imagens/girar', 'Girar e espelhar')
-    await fileInput(page).setInputFiles(fixture('foto.jpg')) // 64 × 48, deitada
-    await button(page, 'Girar à direita').click()
-    await button(page, 'Ajustar').click()
-    await expect(page.getByRole('heading', { name: 'Imagem ajustada' })).toBeFocused()
+    await openImageTool(page, '/imagens/converter', 'Converter imagem')
+    await fileInput(page).setInputFiles(fixture('foto.jpg')) // 64 × 48
+    await page.getByRole('radio', { name: 'PNG' }).click()
+    await button(page, 'Converter').click()
+    await expect(page.getByRole('heading', { name: 'Imagem convertida' })).toBeFocused()
 
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
-    // É o arquivo gerado, já em pé, e não a prévia girada por CSS.
-    await expect.poll(() => naturalSize(page, 'Como ficou: foto.jpg')).toEqual([48, 64])
+    await expect.poll(() => naturalSize(page, 'Como ficou: foto.png')).toEqual([64, 48])
     await page.getByRole('radio', { name: 'Original' }).click()
     await expect.poll(() => naturalSize(page, 'Pré-visualização de foto.jpg')).toEqual([64, 48])
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.jpg' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toHaveCount(0)
 
     // "Ver como ficou", no painel do resultado, volta ao resultado e leva o foco até a escolha.
     await button(page, 'Ver como ficou').click()
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeFocused()
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.jpg' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toBeVisible()
 
     // Mudar as opções descarta o resultado: a comparação some e a prévia volta a ser a de antes de processar.
     await button(page, 'Alterar opções').click()

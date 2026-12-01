@@ -53,7 +53,7 @@ export function formatFields<O extends FormatOptions>(): FieldSpec<O>[] {
 }
 
 /** Aplica a mesma edição em cada imagem, uma de cada vez. */
-export async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult & { outputs: Array<{ width: number; height: number; removed?: number }> }> {
+async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult & { outputs: Array<{ width: number; height: number; removed?: number }> }> {
   const { files, options, signal, onProgress } = context
   const results: RunResult['files'] = []
   const outputs: Array<{ width: number; height: number; removed?: number }> = []

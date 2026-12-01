@@ -33,9 +33,7 @@ describe('catálogo de ferramentas', () => {
     const known = {
       '/imagens/converter': 'Converter imagem',
       '/imagens/comprimir': 'Comprimir imagem',
-      '/imagens/redimensionar': 'Redimensionar imagem',
-      '/imagens/girar': 'Girar e espelhar',
-      '/imagens/recortar': 'Recortar imagem',
+      '/imagens/editar': 'Editar imagem',
       '/imagens/colagem': 'Criar colagem',
       '/videos/editar': 'Editar vídeo',
       '/videos/recortar': 'Recortar vídeo',
@@ -68,10 +66,12 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('audio', 2))).not.toContain('audio-trim')
   })
 
-  it('imagens: recortar só com uma; colagem e comparar, a partir de duas', () => {
-    expect(ids(toolsForOpened('image', 1))).toContain('image-crop')
+  it('imagens: o editor é o indicado, com uma ou várias; colagem e comparar, a partir de duas', () => {
+    expect(RECOMMENDED_TOOL.image).toBe('image-edit')
+    expect(ids(toolsForOpened('image', 1))[0]).toBe('image-edit')
     expect(ids(toolsForOpened('image', 1))).not.toContain('image-collage')
-    expect(ids(toolsForOpened('image', 3))).not.toContain('image-crop')
+    expect(ids(toolsForOpened('image', 3))).toContain('image-edit')
+    expect(ids(toolsForOpened('image', 3))).not.toContain('image-background')
     expect(ids(toolsForOpened('image', 2))).toEqual(expect.arrayContaining(['image-collage', 'image-compare', 'images-to-pdf']))
     expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('images-to-pdf')
   })

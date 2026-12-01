@@ -1,6 +1,6 @@
 # Plano de reestruturação: menos ferramentas, editores completos
 
-Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0 e 1 concluídas em 01/12/2026 (branch `feat/editores`); a próxima é a fase 2. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
+Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0 e 1 concluídas em 01/12/2026 (branch `feat/editores`); da fase 2, o **Editar imagem** está pronto (01/12/2026). Faltam dela, para os próximos passos: **Melhorar, Comprimir e Converter imagem**. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
 
 Base antes de começar: 1.219 testes do Vitest, typecheck e lint passando. Os testes E2E não foram rodados nesta etapa.
 
@@ -192,6 +192,15 @@ Cada fase termina com testes, typecheck e lint passando, e o app funcionando. Um
 - **Catálogo:** as 32 ferramentas (`homes.ts`), o destino das 89 (`legacy.ts`) e `features`. A única função ativa é Cortar vídeo, do antigo `/videos/cortar`, que já redirecionava; as 89 continuam no ar, cada uma no próprio endereço.
 - **Páginas:** as principais em cima e as demais compactas, pelo editor em que vão entrar. No celular: Imagens, 2.514 → 1.533 px; Vídeos, 2.430 → 1.507; PDF, 3.244 → 2.015; Áudio, 1.541 → 1.085; Utilitários, 1.386 → 1.350; Início, 1.957 → 1.454. Cada bloco some quando as ferramentas dele entram no editor.
 - **Mudou junto:** a Política de privacidade passou a citar as opções guardadas até fechar a aba.
+
+### O que a fase 2 já deixou pronto (Editar imagem)
+
+- **Editar imagem** (`/imagens/editar`): as nove ferramentas saíram do catálogo e viraram funções dele; os endereços antigos levam ao grupo certo (`?proporcao=1:1` também). Catálogo: 89 → 81 ferramentas.
+- **Novo no editor:** exposição, 12 filtros, desfoque da foto inteira, formas, linha, seta, desenho livre, comparar com o original, desfazer e refazer, "Todas as fotos" ou "Só esta" (ajustes, giro, tamanho, efeitos, bordas e marca d'água; recorte, elementos e privacidade são de cada foto).
+- **Motor:** `workers/photo` aplica a receita (`core/image/photo-edit.ts`) numa ordem fixa, decodificando e gravando uma vez; a prévia usa o mesmo caminho. Elementos e áreas escondidas ficam presos à foto: recortar ou girar não tira a tarja do lugar, e o que foi escondido não reaparece no fundo borrado.
+- **Corrigido junto:** canto redondo salvo em JPG saía preto (agora branco); contorno escuro no desfoque de imagem transparente; setas do teclado no recorte de foto pequena, que não saíam do lugar.
+- **Para reaproveitar:** `useKitFiles` (abrir e validar arquivos, comum ao kit e aos próximos editores), `FilterGrid` (a mesma grade de filtros do Editar vídeo), `drawScaled` (reduzir sem moiré, comum aos dois Workers de imagem); o casco ganhou `onPanelChange`, `panelRequest` e `actions`.
+- **Ficou para depois:** TIFF na entrada (vai com o Converter, porque o leitor serve a todas); "Usar em outra ferramenta" no resultado do editor; tirar as sobras que só as ferramentas antigas usavam (`singleImage`, `renderPreview`, `orientation` e `overlayCompare` do `ImageToolPage`; `crop`, `orientation` e `resize` da tarefa `convert` do Worker de imagens), ao refazer Comprimir e Converter ou na fase 6.
 
 ### Testes que provam que nada se perdeu
 

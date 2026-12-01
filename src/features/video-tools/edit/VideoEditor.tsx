@@ -1,5 +1,7 @@
 import { Pause, Play, Redo2, SquareSplitHorizontal, Trash2, Undo2, ZoomIn, ZoomOut } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
+import { filterIdBase } from '../../../components/tool/filter-id'
+import { ColorFilterDefs } from '../../../components/tool/FilterGrid'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { formatTime } from '../../../core/video/time'
 import type { VideoText } from '../../../core/video/text'
@@ -18,10 +20,10 @@ import {
   type Selection,
 } from '../../../core/video/timeline'
 import { EditTimeline } from './EditTimeline'
-import { ColorFilterDefs, EffectsButton, EffectsPanel } from './EffectsPanel'
+import { EffectsButton, EffectsPanel } from './EffectsPanel'
 import { TextLayer } from './TextLayer'
 import { TextButton, TextPanel } from './TextPanel'
-import { ZOOM_LEVELS, filterIdBase, initialZoom } from './settings'
+import { ZOOM_LEVELS, initialZoom } from './settings'
 import type { Thumbnails } from './useEditTool'
 
 /** A emenda é tratada um pouco antes do fim do pedaço: o player avança aos saltos de um quadro. */

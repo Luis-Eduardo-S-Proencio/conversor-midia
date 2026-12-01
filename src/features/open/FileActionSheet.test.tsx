@@ -53,23 +53,22 @@ describe('"O que fazer com este arquivo?"', () => {
     await expect.element(sheet.getByText('praia.jpg')).toBeVisible()
     await expect.element(sheet.getByText('JPG', { exact: true })).toBeVisible()
     const names = sheet.getByRole('link').elements().map((link) => link.textContent ?? '')
-    expect(names[0]).toMatch(/^Converter imagem/)
-    expect(names.some((name) => name.startsWith('Recortar imagem'))).toBe(true)
+    expect(names[0]).toMatch(/^Editar imagem.*Recomendado/)
     // Precisam de duas ou mais.
     expect(names.some((name) => name.startsWith('Criar colagem') || name.startsWith('Comparar imagens'))).toBe(false)
     const groups = sheet.getByRole('heading', { level: 3 }).elements().map((heading) => heading.textContent)
-    expect(groups).toEqual(['Principais', 'Editar imagem', 'Melhorar imagem', 'Mais ferramentas'])
+    expect(groups).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
   })
 
-  it('várias fotos: só as ferramentas de lote, e avisa como recortar', async () => {
+  it('várias fotos: só as ferramentas que trabalham com várias', async () => {
     const { screenPromise } = renderSheet({ kind: 'image', files: [photo, logo], formatLabel: 'JPG' })
     const screen = await screenPromise
     const sheet = screen.getByRole('dialog', { name: 'O que fazer com estas imagens?' })
     await expect.element(sheet).toBeVisible()
     await expect.element(sheet.getByText('2 imagens')).toBeVisible()
-    expect(sheet.getByRole('link', { name: /Recortar imagem/ }).elements()).toHaveLength(0)
+    expect(sheet.getByRole('link', { name: /Remover fundo/ }).elements()).toHaveLength(0)
     await expect.element(sheet.getByRole('link', { name: /Criar colagem/ })).toBeVisible()
-    await expect.element(sheet.getByText('Para recortar, abra uma imagem de cada vez.')).toBeVisible()
+    await expect.element(sheet.getByRole('link', { name: /Editar imagem/ })).toBeVisible()
   })
 
   it('um vídeo: o editor vem primeiro, como recomendado', async () => {

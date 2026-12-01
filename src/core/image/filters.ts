@@ -6,61 +6,6 @@ export interface Pixels {
   data: Uint8ClampedArray
 }
 
-export interface ColorSettings {
-  /** De -100 a 100; 0 não muda. */
-  brightness: number
-  contrast: number
-  saturation: number
-  temperature: number
-  /** De 0 a 100. */
-  grayscale: number
-  sepia: number
-}
-
-export const NEUTRAL_COLOR: ColorSettings = { brightness: 0, contrast: 0, saturation: 0, temperature: 0, grayscale: 0, sepia: 0 }
-
-/** Ajustes de cor numa conta só, com tabelas para o que é por canal. */
-export function adjustColor({ data }: Pixels, settings: ColorSettings): void {
-  const { brightness, contrast, saturation, temperature, grayscale, sepia } = settings
-  const factor = contrast >= 0 ? 1 + (contrast / 100) * 1.5 : 1 + contrast / 100
-  const lift = (brightness / 100) * 128
-  const table = new Uint8ClampedArray(256)
-  for (let value = 0; value < 256; value += 1) table[value] = (value + lift - 128) * factor + 128
-  const warm = (temperature / 100) * 40
-  const red = new Uint8ClampedArray(256)
-  const blue = new Uint8ClampedArray(256)
-  for (let value = 0; value < 256; value += 1) {
-    red[value] = (table[value] ?? 0) + warm
-    blue[value] = (table[value] ?? 0) - warm
-  }
-  const vivid = 1 + saturation / 100
-  const gray = grayscale / 100
-  const old = sepia / 100
-  for (let index = 0; index < data.length; index += 4) {
-    let r = red[data[index] ?? 0] ?? 0
-    let g = table[data[index + 1] ?? 0] ?? 0
-    let b = blue[data[index + 2] ?? 0] ?? 0
-    if (vivid !== 1 || gray > 0) {
-      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-      const amount = vivid * (1 - gray)
-      r = luma + (r - luma) * amount
-      g = luma + (g - luma) * amount
-      b = luma + (b - luma) * amount
-    }
-    if (old > 0) {
-      const sr = 0.393 * r + 0.769 * g + 0.189 * b
-      const sg = 0.349 * r + 0.686 * g + 0.168 * b
-      const sb = 0.272 * r + 0.534 * g + 0.131 * b
-      r += (sr - r) * old
-      g += (sg - g) * old
-      b += (sb - b) * old
-    }
-    data[index] = r
-    data[index + 1] = g
-    data[index + 2] = b
-  }
-}
-
 /** Média por caixas, em duas passadas (horizontal e vertical): borra sem pesar com o raio. */
 function boxBlur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const side = Math.max(1, Math.round(radius))
@@ -128,13 +73,29 @@ export function pixelate({ width, height, data }: Pixels, block: number): void {
   }
 }
 
+/** Desfoque suave. Com transparência, cada cor pesa pelo quanto aparece: o contorno não escurece. */
 export function blurPixels({ width, height, data }: Pixels, radius: number): void {
-  for (let channel = 0; channel < 4; channel += 1) {
-    let plane = new Float32Array(width * height)
-    for (let pixel = 0; pixel < plane.length; pixel += 1) plane[pixel] = data[pixel * 4 + channel] ?? 0
-    for (let pass = 0; pass < 3; pass += 1) plane = boxBlur(plane, width, height, radius) as Float32Array<ArrayBuffer>
-    for (let pixel = 0; pixel < plane.length; pixel += 1) data[pixel * 4 + channel] = plane[pixel] ?? 0
+  const total = width * height
+  const soften = (plane: Float32Array): Float32Array => {
+    let current = plane
+    for (let pass = 0; pass < 3; pass += 1) current = boxBlur(current, width, height, radius)
+    return current
   }
+  const alpha = new Float32Array(total)
+  let opaque = true
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    const value = data[pixel * 4 + 3] ?? 0
+    alpha[pixel] = value / 255
+    if (value < 255) opaque = false
+  }
+  const softAlpha = opaque ? null : soften(alpha)
+  for (let channel = 0; channel < 3; channel += 1) {
+    const plane = new Float32Array(total)
+    for (let pixel = 0; pixel < total; pixel += 1) plane[pixel] = (data[pixel * 4 + channel] ?? 0) * (alpha[pixel] ?? 0)
+    const soft = soften(plane)
+    for (let pixel = 0; pixel < total; pixel += 1) data[pixel * 4 + channel] = (soft[pixel] ?? 0) / (softAlpha ? Math.max(softAlpha[pixel] ?? 0, 1 / 255) : 1)
+  }
+  if (softAlpha) for (let pixel = 0; pixel < total; pixel += 1) data[pixel * 4 + 3] = (softAlpha[pixel] ?? 0) * 255
 }
 
 /** Distância entre cores, pesando o que o olho mais nota (de 0 a cerca de 765). */

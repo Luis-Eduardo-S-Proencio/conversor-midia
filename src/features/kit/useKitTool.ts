@@ -1,155 +1,24 @@
-import { useCallback, useEffect, useRef, useState } from 'react'
+import { useCallback, useRef, useState } from 'react'
 import { openedKind, toolById } from '../../app/tool-catalog'
-import { FILE_KINDS, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
-import { formatBytes } from '../../core/format'
-import { UserError, isAbort } from '../../core/user-error'
 import { useHandedOffFiles, useOpenFilesSource } from '../shared/file-handoff'
-import type { InputSpec, KitFile, ToolDefinition } from './types'
+import type { KitFile, ToolDefinition } from './types'
+import { useKitFiles } from './useKitFiles'
 import { useRun } from './useRun'
 
-let lastId = 0
-
-function rejection(file: File, kind: FileKind, input: InputSpec): string | null {
-  if (file.size === 0) return 'O arquivo está vazio.'
-  if (file.size > input.maxBytes) return `O arquivo tem mais de ${formatBytes(input.maxBytes)}, o limite por arquivo.`
-  if (input.kinds.includes(kind)) return null
-  const expected = `Escolha ${kindList(input.kinds)}.`
-  if (kind === 'legacy-office') return 'É um documento do Office no formato antigo (.doc, .xls, .ppt) ou com senha. Salve uma cópia no formato atual, sem senha, e escolha a cópia.'
-  if (kind === 'unknown') return `O conteúdo deste arquivo não é de um formato aceito. ${expected}`
-  return `Este arquivo é ${FILE_KINDS[kind].label}, que esta ferramenta não abre. ${expected}`
-}
-
-/**
- * Estado de uma ferramenta do kit: arquivos (validados pelo conteúdo), opções, processamento e resultado.
- * URLs temporárias são liberadas ao remover o arquivo, descartar o resultado ou sair da tela.
- */
+/** Estado de uma ferramenta do kit: arquivos, opções, processamento e resultado. */
 export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
-  const [files, setFiles] = useState<ReadonlyArray<KitFile<I>>>([])
   const [options, setOptions] = useState<O>(tool.defaults)
-  const [notice, setNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
   const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: tool.busyLabel, doneLabel: tool.doneLabel, announce: setAnnouncement })
-
-  const filesRef = useRef(files)
   const optionsRef = useRef(options)
-  const urls = useRef(new Map<string, string>())
-  const opening = useRef(new Map<string, AbortController>())
 
-  const commitFiles = useCallback((next: ReadonlyArray<KitFile<I>>) => {
-    filesRef.current = next
-    setFiles(next)
-  }, [])
-
-  const releaseFile = useCallback((id: string) => {
-    opening.current.get(id)?.abort()
-    opening.current.delete(id)
-    const url = urls.current.get(id)
-    if (url) URL.revokeObjectURL(url)
-    urls.current.delete(id)
-  }, [])
-
-  useEffect(() => {
-    const openingFiles = opening.current
-    const thumbnails = urls.current
-    return () => {
-      for (const controller of openingFiles.values()) controller.abort()
-      openingFiles.clear()
-      for (const url of thumbnails.values()) URL.revokeObjectURL(url)
-      thumbnails.clear()
-    }
-  }, [])
-
-  const patch = useCallback(
-    (id: string, changes: Partial<KitFile<I>>) => {
-      commitFiles(filesRef.current.map((item) => (item.id === id ? { ...item, ...changes } : item)))
-      if (changes.status !== 'ready') return
-      const adjusted = tool.onFiles?.(filesRef.current, optionsRef.current)
-      if (!adjusted) return
-      optionsRef.current = { ...optionsRef.current, ...adjusted }
-      setOptions(optionsRef.current)
-    },
-    [commitFiles, tool],
-  )
-
-  const open = useCallback(
-    async (id: string, file: File) => {
-      const { input, inspect } = tool
-      if (!input) return
-      const controller = new AbortController()
-      opening.current.set(id, controller)
-      const reject = (message: string) => {
-        patch(id, { status: 'rejected', message })
-        setAnnouncement(`${file.name} recusado. ${message}`)
-      }
-      try {
-        const kind = await detectFileKind(file)
-        if (controller.signal.aborted) return
-        const reason = rejection(file, kind, input)
-        if (reason) return reject(reason)
-        const inspected = inspect ? await inspect(file, kind, controller.signal) : undefined
-        if (controller.signal.aborted) return
-        let thumbnailUrl: string | undefined
-        if (inspected?.thumbnail) {
-          thumbnailUrl = URL.createObjectURL(inspected.thumbnail)
-          urls.current.set(id, thumbnailUrl)
-        }
-        patch(id, { kind, status: 'ready', meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
-        setAnnouncement(`${file.name} pronto.`)
-      } catch (failure) {
-        if (isAbort(failure) || controller.signal.aborted) return
-        if (import.meta.env.DEV) console.error(failure)
-        reject(failure instanceof UserError ? failure.message : 'Não foi possível abrir este arquivo. Ele pode estar corrompido.')
-      } finally {
-        opening.current.delete(id)
-      }
-    },
-    [tool, patch],
-  )
-
-  const addFiles = useCallback(
-    (incoming: File[]) => {
-      const { input } = tool
-      if (!input || incoming.length === 0 || isRunning()) return
-      const max = input.max ?? 1
-      dropResult()
-      let current = filesRef.current
-      if (max === 1) {
-        for (const item of current) releaseFile(item.id)
-        current = []
-      }
-      const accepted = incoming.slice(0, Math.max(0, max - current.length)).map((file) => ({ id: `item-${++lastId}`, file, kind: 'unknown' as FileKind, status: 'opening' as const }))
-      const left = incoming.length - accepted.length
-      setNotice(left === 0 ? '' : max === 1 ? 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um por vez.' : `${left === 1 ? '1 arquivo ficou' : `${left} arquivos ficaram`} de fora: o limite é de ${max} por vez.`)
-      commitFiles([...current, ...accepted])
-      setAnnouncement('Abrindo…')
-      for (const item of accepted) void open(item.id, item.file)
-    },
-    [tool, commitFiles, dropResult, isRunning, open, releaseFile],
-  )
-
-  const removeFile = useCallback(
-    (id: string) => {
-      if (isRunning()) return
-      releaseFile(id)
-      dropResult()
-      commitFiles(filesRef.current.filter((item) => item.id !== id))
-    },
-    [commitFiles, dropResult, isRunning, releaseFile],
-  )
-
-  const moveFile = useCallback(
-    (id: string, step: -1 | 1) => {
-      const from = filesRef.current.findIndex((item) => item.id === id)
-      const to = from + step
-      const item = filesRef.current[from]
-      if (isRunning() || !item || to < 0 || to >= filesRef.current.length) return
-      const next = filesRef.current.toSpliced(from, 1).toSpliced(to, 0, item)
-      dropResult()
-      commitFiles(next)
-      setAnnouncement(`${item.file.name}: posição ${to + 1} de ${next.length}.`)
-    },
-    [commitFiles, dropResult, isRunning],
-  )
+  const adjustOptions = (files: ReadonlyArray<KitFile<I>>) => {
+    const adjusted = tool.onFiles?.(files, optionsRef.current)
+    if (!adjusted) return
+    optionsRef.current = { ...optionsRef.current, ...adjusted }
+    setOptions(optionsRef.current)
+  }
+  const { files, notice, addFiles, removeFile, moveFile, clearFiles, readyFiles } = useKitFiles<I>({ input: tool.input, inspect: tool.inspect, announce: setAnnouncement, isLocked: isRunning, onListChange: dropResult, onReady: adjustOptions })
 
   const updateOptions = useCallback(
     (changes: Partial<O>) => {
@@ -163,14 +32,12 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
 
   const reset = useCallback(() => {
     stop()
-    for (const item of filesRef.current) releaseFile(item.id)
     dropResult()
-    commitFiles([])
+    clearFiles()
     optionsRef.current = tool.defaults
     setOptions(tool.defaults)
-    setNotice('')
     setAnnouncement('')
-  }, [commitFiles, dropResult, releaseFile, stop, tool])
+  }, [clearFiles, dropResult, stop, tool])
 
   const ready = files.filter((item) => item.status === 'ready')
   const opened = files.some((item) => item.status === 'opening')
@@ -178,20 +45,11 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const problem = ready.length < min ? null : (tool.validate?.(options, ready) ?? null)
   const canStart = !opened && ready.length >= min && problem === null && phase !== 'processing'
 
-  const start = useCallback(
-    () => startRun((task) => tool.run({ ...task, files: filesRef.current.filter((item) => item.status === 'ready'), options: optionsRef.current })),
-    [startRun, tool],
-  )
+  const start = useCallback(() => startRun((task) => tool.run({ ...task, files: readyFiles(), options: optionsRef.current })), [startRun, readyFiles, tool])
 
   const kind = openedKind(toolById(tool.id))
-  const acceptsHandOff = useCallback(
-    (incoming: File[]) => {
-      if (tool.input) addFiles(incoming)
-    },
-    [tool, addFiles],
-  )
-  useHandedOffFiles(kind, acceptsHandOff, reset)
-  useOpenFilesSource(kind, () => filesRef.current.filter((item) => item.status === 'ready').map((item) => item.file))
+  useHandedOffFiles(kind, addFiles, reset)
+  useOpenFilesSource(kind, () => readyFiles().map((item) => item.file))
 
   return { files, ready, options, phase, progress, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
 }

@@ -22,6 +22,13 @@ describe('pesquisa de ferramentas', () => {
     ['descompactar zip', 'util-unzip'],
     ['câmera lenta', 'video-speed'],
     ['esconder rosto', 'image-hide'],
+    ['editar imagem', 'image-edit'],
+    ['editar foto', 'image-edit'],
+    ['recortar foto', 'image-crop'],
+    ['girar foto', 'image-rotate-flip'],
+    ['escrever na foto', 'image-text'],
+    ['marca dagua na foto', 'image-watermark'],
+    ['tamanho para instagram', 'image-social'],
     ['foto em pdf', 'images-to-pdf'],
     ['vídeo ao contrário', 'video-reverse'],
     ['comprmir pdf', 'pdf-compress'],
@@ -36,6 +43,7 @@ describe('pesquisa de ferramentas', () => {
   it('a função abre a ferramenta no lugar certo e diz em qual fica', () => {
     const [hit] = searchTools('cortar vídeo')
     expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
+    expect(searchTools('redimensionar imagem')[0]).toMatchObject({ to: '/imagens/editar?painel=recorte', place: 'Editar imagem' })
     expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/unir', place: 'PDF e documentos' })
   })
 

@@ -19,22 +19,16 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { MetaChips } from '../../components/ui/MetaChips'
 import { ProgressBar } from '../../components/ui/ProgressBar'
-import { FILE_KINDS, acceptOf, kindList } from '../../core/file-kind'
+import { FILE_KINDS } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
-import type { InputSpec, KitFile, ToolDefinition } from './types'
+import type { KitFile, ToolDefinition } from './types'
+import { acceptFor, inputHint } from './useKitFiles'
 import { useKitTool } from './useKitTool'
 
 const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
-
-const acceptFor = (input: InputSpec) => (input.anyFile ? '' : acceptOf(input.kinds))
-
-function inputHint({ kinds, max = 1, maxBytes, noun, hint, anyFile }: InputSpec): string {
-  const size = `até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`
-  return [`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${size}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : []), ...(hint ? [hint] : [])].join('. ')
-}
 
 function metaOf(item: KitFile<unknown>) {
   return [

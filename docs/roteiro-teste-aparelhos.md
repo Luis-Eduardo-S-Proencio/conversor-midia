@@ -39,24 +39,18 @@ Marque ✔ ou ✘ e anote o que estranhar.
 11. Print de tela (PNG): no Android, sai em WEBP menor. No iPhone, sai em JPG.
 12. Comprima de novo um arquivo que já foi comprimido: aparece "Já estava otimizada: mantida a original".
 
-**Redimensionar** (`/imagens/redimensionar`)
+**Editar imagem** (`/imagens/editar`; era Redimensionar, Girar, Recortar, Texto, Marca d'água, Bordas, Ocultar, Ajustar cores e Redes sociais, e os endereços antigos levam para cá)
 
-13. Foto da câmera a 50%: o tamanho final aparece antes de processar. O arquivo baixado tem metade da largura e da altura, e o nome termina com as medidas (ex.: `-2016x1512`).
+13. Abra uma foto da câmera e, em Recorte e tamanho › Tamanho, escolha "Em porcentagem" (50%): as medidas do arquivo aparecem antes de exportar. Exporte: o arquivo tem metade da largura e da altura. Anote o tempo.
 14. A foto tirada em pé continua em pé, com a largura menor que a altura.
-15. Em Pixels, com o cadeado fechado, preencha só a largura com 1080 e redimensione as 5 fotos de uma vez. Todas saem com 1080 px de largura, sem deformar. Uma foto que já seja mais estreita volta com o aviso "Já cabe no tamanho pedido".
-16. Foto grande a 50%: anote o tempo. Se a conversão dessa foto falhou por falta de memória (item 9), veja se o redimensionamento funciona.
-
-**Girar e espelhar** (`/imagens/girar`)
-
-17. Toque em "Direita": a prévia gira na hora. Toque em "Ajustar" e baixe. A foto baixada aparece girada na galeria e em outros apps, com o mesmo nome.
-18. Uma selfie espelhada: "Horizontal" desfaz o espelho, e o texto que aparecer na foto fica legível.
-19. Selecione as 5 fotos, toque em "Esquerda" e ajuste todas de uma vez: todas saem giradas para o mesmo lado.
-
-**Recortar** (`/imagens/recortar`)
-
-20. Abra uma foto e arraste um canto com o dedo: a área muda e a página não rola junto. Arraste a área pelo meio para mudar de lugar.
-21. Escolha 1:1, toque em "Recortar" e baixe: a foto sai quadrada, com o que estava dentro da área. Numa foto tirada em pé, as opções aparecem como 3:4 e 9:16.
-22. Digite a largura e a altura nos campos: a área na foto acompanha. "Trocar imagem" abre outra foto e recomeça a área.
+15. Abra 5 fotos de uma vez. Em "Em pixels", com o cadeado fechado, preencha só a largura com 1080 e exporte: sai um ZIP com todas em 1080 px de largura, sem deformar. Uma que já seja mais estreita sai como era, com o aviso.
+16. Foto grande (24 MP ou mais): mexa em Exposição arrastando o controle. A prévia acompanha o dedo? Exporte e anote o tempo. Se faltar memória, a mensagem explica.
+17. Em "Recorte e giro", toque em "Direita": a prévia gira na hora. A foto exportada aparece girada na galeria e em outros apps.
+18. Uma selfie espelhada: "Horizontal" desfaz o espelho, e o texto que aparecer na foto fica legível. Com 5 fotos e "Todas as fotos", todas giram; com "Só esta", só a da tela.
+19. Abra Recorte, escolha 1:1, feche a folha e arraste um canto com o dedo: a área muda e a tela não rola junto. Toque em "Concluir": a foto aparece quadrada.
+20. Em Texto e elementos, adicione um texto, escreva, feche a folha e arraste o texto com o dedo; puxe a alça para aumentar. Ponha uma seta e mova as pontas. Toque em "Desenhar", feche a folha e desenhe com o dedo.
+21. Em Privacidade, feche a folha e arraste sobre um rosto: a área fica escondida. Depois recorte e gire: a tarja continua sobre o rosto, e no arquivo também.
+22. Ponha um filtro, cantos redondos e uma marca d'água, toque em "Original" (o olho) e volte, desfaça dois passos e refaça um. Exporte: tudo sai junto, numa vez só. Ao voltar sem exportar, a tela pede confirmação.
 
 **Editar vídeo** (`/videos/editar`; era o Cortar trecho, e o endereço antigo `/videos/cortar` leva para cá)
 
@@ -83,7 +77,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 
 **Uso geral**
 
-34. Os botões são fáceis de tocar, e a ação principal fica no rodapé, ao alcance do polegar. Com o celular em pé e deitado, nada fica cortado nem obriga a rolar para o lado. Em Pixels e no Recortar, os campos abrem o teclado numérico.
+34. Os botões são fáceis de tocar, e a ação principal fica no rodapé, ao alcance do polegar. Com o celular em pé e deitado, nada fica cortado nem obriga a rolar para o lado. Nos campos de pixels e de recorte, abre o teclado numérico.
 35. Opcional: com o VoiceOver ou o TalkBack ligado, o fim da conversão é anunciado ("Imagem convertida. Pronta para baixar."), cada toque em girar ou espelhar diz como a imagem ficou, e a área de recorte e os cantos têm nomes em português. No Editar vídeo, "Dividir" e "Excluir" anunciam o que aconteceu, e as alças dizem o tempo da ponta.
 36. Opcional, só no endereço https, instale o app pelo menu do site: os três pontos no canto do cabeçalho › "Instalar o app". No Android (Chrome), abre o pedido de instalação do próprio Chrome. No iPhone, aparecem as instruções: Compartilhar › Adicionar à Tela de Início. Aberto pelo ícone, o app aparece sem a barra do navegador e com o ícone certo, e o menu não mostra mais "Instalar o app".
 
@@ -116,7 +110,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 49. No Início, toque em "Abrir foto, vídeo ou PDF" e escolha uma foto: aparece "O que fazer com [nome da foto]?" com as ferramentas de imagem. Toque em "Comprimir imagem": a ferramenta já abre com a foto, sem escolher de novo.
 50. Volte ao Início e abra um vídeo: aparecem as 7 ferramentas de vídeo. "Editar vídeo" abre com o vídeo.
 51. No Início, escolha 3 fotos de uma vez: aparece "O que fazer com as 3 imagens?". Em "Converter imagem", as 3 estão na lista.
-52. Numa ferramenta de imagem com fotos abertas, use a fileira de ferramentas do alto (Converter, Comprimir, Tamanho, Recortar, Girar): ao trocar, as fotos continuam abertas. Com várias fotos, toque na miniatura de uma delas: ela aparece grande.
+52. Numa ferramenta de imagem com fotos abertas, use a fileira de ferramentas do alto (Converter, Comprimir): ao trocar, as fotos continuam abertas. Com várias fotos, toque na miniatura de uma delas: ela aparece grande.
 53. Numa ferramenta de vídeo com um vídeo aberto, troque de ferramenta (por exemplo, Editar, depois GIF, depois Converter): o vídeo continua aberto em cada uma.
 54. Gire o celular (paisagem) e, se tiver, abra num tablet ou computador: a barra lateral aparece à esquerda e nada fica cortado para os lados.
 

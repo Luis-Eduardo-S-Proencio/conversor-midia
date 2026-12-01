@@ -26,9 +26,8 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('as principais na ordem do plano; as outras, pelo editor em que vão entrar', () => {
-    expect(titles(pageSections('image'))).toEqual(['Principais', 'Editar imagem', 'Melhorar imagem', 'Mais ferramentas'])
-    expect(inSection('image', 'Principais')).toEqual(['image-convert', 'image-compress', 'image-background', 'image-collage'])
-    expect(inSection('image', 'Editar imagem')).toHaveLength(9)
+    expect(titles(pageSections('image'))).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
+    expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-background', 'image-collage'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
     expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
@@ -64,6 +63,6 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('valem também para as opções de um arquivo aberto', () => {
-    expect(titles(groupTools(toolsForOpened('image', 1), 'image'))).toEqual(['Principais', 'Editar imagem', 'Melhorar imagem', 'Mais ferramentas'])
+    expect(titles(groupTools(toolsForOpened('image', 1), 'image'))).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
   })
 })

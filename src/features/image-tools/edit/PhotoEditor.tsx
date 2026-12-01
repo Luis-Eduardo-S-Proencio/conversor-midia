@@ -1,0 +1,331 @@
+import { Check, Crop, EyeOff, Frame, SlidersHorizontal, Sparkles, Type, X, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
+import { HOMES } from '../../../app/catalog/homes'
+import { toolById } from '../../../app/tool-catalog'
+import { CropArea } from '../../../components/tool/CropArea'
+import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
+import { Alert } from '../../../components/ui/Alert'
+import { Button, IconButton } from '../../../components/ui/Button'
+import { Field } from '../../../components/ui/Field'
+import { SegmentedControl } from '../../../components/ui/SegmentedControl'
+import { Select } from '../../../components/ui/Select'
+import { Slider } from '../../../components/ui/Slider'
+import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
+import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
+import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
+import { NEUTRAL_EDIT, NO_BORDER, framePlan, lengthForContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoElement, type SharedEdit } from '../../../core/image/photo-edit'
+import { PEN_SHARE, elementBox, moveElementTo, moveRegionTo, regionBox } from '../../../core/image/photo-elements'
+import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
+import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
+import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
+import { useSessionOptions } from '../../editor/session-options'
+import { useEditHistory } from '../../editor/useEditHistory'
+import { useExport } from '../../editor/useExport'
+import type { InputSpec } from '../../kit/types'
+import { acceptFor } from '../../kit/useKitFiles'
+import type { RunTask } from '../../kit/useRun'
+import { CropPanel, type CropTab } from './CropPanel'
+import { EMPTY_STATE, changeContent, changeShared, editOf, nextId, orient, type EditorState, type Scope } from './edit-state'
+import { ElementsPanel } from './ElementsPanel'
+import { EXPORT_CHECKS, EXPORT_DEFAULTS, FORMAT_CHOICES, QUALITY_RANGE, exportPhotos, keepsOriginal, type PhotoFile } from './export-photos'
+import { AdjustPanel, BorderPanel, EffectsPanel } from './LookPanels'
+import type { PanelContext } from './panel-context'
+import { PhotoStage, type Pen, type StageMode } from './PhotoStage'
+import { PhotoStrip } from './PhotoStrip'
+import { PrivacyPanel } from './PrivacyPanel'
+import { usePhotoPreview } from './usePhotoPreview'
+
+const TOOL = toolById('image-edit')
+
+const PANEL_ICONS: Record<string, LucideIcon> = { ajustes: SlidersHorizontal, recorte: Crop, texto: Type, efeitos: Sparkles, bordas: Frame, privacidade: EyeOff }
+
+const SCOPES: ReadonlyArray<{ value: Scope; label: string }> = [
+  { value: 'all', label: 'Todas as fotos' },
+  { value: 'one', label: 'Só esta' },
+]
+
+/** Cor de formas e caneta novas: aparece sobre foto clara ou escura. */
+const DRAW_COLOR = '#ff453a'
+
+/** Quanto uma tecla de seta anda, em parte da imagem (com Shift, dez vezes isso). */
+const NUDGE = 0.005
+
+/** Muda só quando alguma das partes muda: diz se o resultado pronto ainda vale. */
+function useStamp(...parts: unknown[]): unknown {
+  const [stamp, setStamp] = useState(parts)
+  if (parts.some((part, index) => part !== stamp[index])) setStamp(parts)
+  return stamp
+}
+
+/** No celular, com a folha fechada: o que arrastar faz agora, e o botão para terminar. */
+const MODE_HINTS: Partial<Record<StageMode, string>> = { crop: 'Arraste os cantos para recortar.', hide: 'Arraste sobre o que quer esconder.', draw: 'Arraste para desenhar.' }
+
+interface PhotoEditorProps {
+  /** As que abriram. */
+  photos: readonly PhotoFile[]
+  /** Todas, com as que ainda estão abrindo. */
+  files: readonly PhotoFile[]
+  /** O que a pessoa precisa saber sobre o que não abriu. */
+  problems: readonly string[]
+  onDismissProblems: () => void
+  input: InputSpec
+  onAdd: (files: File[]) => void
+  onRemove: (id: string) => void
+  /** Exportando: nenhuma foto entra nem sai. */
+  onBusy: (busy: boolean) => void
+}
+
+/** O editor com pelo menos uma foto aberta. */
+export function PhotoEditor({ photos, files, problems, onDismissProblems, input, onAdd, onRemove, onBusy }: PhotoEditorProps) {
+  const [params] = useSearchParams()
+  // Um atalho pode pedir a proporção (?proporcao=9:16): as fotos já abrem recortadas nela.
+  const [startAspect] = useState(() => parseAspect(params.get('proporcao')))
+  const [state, setState] = useState<EditorState>(EMPTY_STATE)
+  const history = useEditHistory(state, setState)
+  const [chosenId, setChosenId] = useState<string | null>(null)
+  const [scope, setScope] = useState<Scope>('all')
+  const [original, setOriginal] = useState(false)
+  const [selectedId, setSelectedId] = useState<string | null>(null)
+  const [panelOpen, setPanelOpen] = useState(false)
+  const [focusPanel, setFocusPanel] = useState<string | null>(null)
+  const [panelRequest, setPanelRequest] = useState<PanelRequest>()
+  const [cropTab, setCropTab] = useState<CropTab>('crop')
+  const [aspect, setAspect] = useState<{ id: string; choice: AspectChoice }>()
+  const [drawing, setDrawing] = useState(false)
+  const [penChoice, setPenChoice] = useState<Pen | null>(null)
+  const [options, setOptions] = useSessionOptions('editar-imagem', EXPORT_DEFAULTS, EXPORT_CHECKS)
+
+  const photo = photos.find((item) => item.id === chosenId) ?? (photos[0] as PhotoFile)
+  const size = photo.info ?? { width: 1, height: 1 }
+  const many = photos.length > 1
+  const { change, endGroup } = history
+
+  // Foto nova com proporção pedida no endereço: não é um passo de desfazer, é como ela abre.
+  const startRatio = startAspect && aspectRatio(startAspect)
+  const untouched = startRatio ? photos.filter(({ id, info }) => info && !state.photos[id]) : []
+  if (startRatio && untouched.length > 0) setState((current) => untouched.reduce((next, { id, info }) => (info ? changeContent(next, id, { crop: centeredAspectCrop(info, startRatio) }) : next), current))
+
+  const edit = useMemo(() => editOf(state, photo.id), [state, photo.id])
+  const plan = framePlan(size, edit)
+  const pen = penChoice ?? { color: DRAW_COLOR, thickness: lengthForContent(plan, PEN_SHARE), opacity: 1 }
+
+  const mode: StageMode = original ? 'view' : focusPanel === 'recorte' && cropTab === 'crop' ? 'crop' : focusPanel === 'privacidade' ? 'hide' : focusPanel === 'texto' && drawing ? 'draw' : 'select'
+
+  const stageEdit = useMemo(() => (original ? NEUTRAL_EDIT : mode === 'crop' ? uncropped(edit) : edit), [original, mode, edit])
+  const { bitmap, shown, error } = usePhotoPreview(photo.file, stageEdit)
+  // As medidas na tela são as da receita já desenhada: a de agora chega um instante depois.
+  const stagePlan = framePlan(size, shown ?? stageEdit)
+  const isWhole = shown !== null && shown.crop === null && shown.size === ORIGINAL_SIZE && shown.border === NO_BORDER
+  const stageMode: StageMode = mode === 'crop' && !isWhole ? 'view' : mode
+
+  /* Mudanças */
+
+  const changeSharedEdit = (changes: Partial<SharedEdit>, group?: string) => change((present) => changeShared(present, photo.id, many ? scope : 'all', changes), group && `${photo.id}-${group}`)
+  const changePhoto = (changes: Partial<PhotoContent> | ((edit: PhotoContent) => Partial<PhotoContent>), group?: string) =>
+    change((present) => changeContent(present, photo.id, typeof changes === 'function' ? changes(editOf(present, photo.id)) : changes), group && `${photo.id}-${group}`)
+
+  const updateElement = (next: PhotoElement, group?: string) => changePhoto(({ elements }) => ({ elements: elements.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
+  const updateRegion = (next: HideRegion, group?: string) => changePhoto(({ regions }) => ({ regions: regions.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
+
+  function addElement(element: PhotoElement) {
+    changePhoto(({ elements }) => ({ elements: [...elements, element] }))
+    setSelectedId(element.id)
+  }
+
+  function addRegion(area: Pick<HideRegion, 'x' | 'y' | 'width' | 'height'>) {
+    const last = edit.regions.at(-1)
+    const region: HideRegion = { id: nextId(), mode: last?.mode ?? 'pixelate', color: last?.color ?? '#000000', ellipse: last?.ellipse ?? false, ...area }
+    changePhoto(({ regions }) => ({ regions: [...regions, region] }))
+    setSelectedId(region.id)
+  }
+
+  function remove(id: string) {
+    changePhoto(({ elements, regions }) => ({ elements: elements.filter((item) => item.id !== id), regions: regions.filter((item) => item.id !== id) }))
+    setSelectedId(null)
+  }
+
+  function changeCrop(crop: CropRect, group?: string) {
+    changePhoto({ crop: isFullCrop(crop, plan.oriented) ? null : crop }, group)
+  }
+
+  function turn(step: OrientationStep) {
+    change((present) => orient(present, photos.flatMap(({ id, info }) => (info ? [{ id, size: info }] : [])), photo.id, many ? scope : 'all', step))
+    // Deitada, a proporção escolhida já não é a mesma.
+    if (step === 'rotate-left' || step === 'rotate-right') setAspect({ id: photo.id, choice: 'free' })
+  }
+
+  function select(id: string | null) {
+    setSelectedId(id)
+    // No computador, tocar num elemento abre os ajustes dele.
+    if (id !== null && mode === 'select' && focusPanel !== 'texto') setPanelRequest({ panel: 'texto' })
+  }
+
+  function nudge(dx: number, dy: number) {
+    const step = (box: { x: number; y: number }) => ({ x: box.x + dx * NUDGE * plan.output.width, y: box.y + dy * NUDGE * plan.output.height })
+    const element = edit.elements.find((item) => item.id === selectedId)
+    if (element) updateElement(moveElementTo(plan, element, step(elementBox(plan, element))), 'setas')
+    const region = edit.regions.find((item) => item.id === selectedId)
+    if (region) updateRegion(moveRegionTo(plan, region, step(regionBox(plan, region))), 'setas')
+  }
+
+  const canNudge = selectedId !== null && (mode === 'select' || mode === 'hide') && [...edit.elements, ...edit.regions].some((item) => item.id === selectedId)
+
+  /* Exportação */
+
+  const stamp = useStamp(state, options, photos.map(({ id }) => id).join())
+  const run = useCallback((task: RunTask) => exportPhotos(photos, state, options, task), [photos, state, options])
+  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: many ? 'Imagens prontas' : 'Imagem pronta' })
+  const busy = exporter.phase === 'processing'
+  useEffect(() => onBusy(busy), [busy, onBusy])
+
+  const problem = photos.flatMap((item) => {
+    const { size: wanted, watermark } = editOf(state, item.id)
+    return sizeProblem(wanted) ?? watermarkProblem(watermark) ?? []
+  })[0]
+  const opening = files.some((item) => item.status === 'opening')
+  const blocker = opening ? 'Espere as fotos abrirem.' : (problem ?? (photos.every((item) => keepsOriginal(item, state, options)) ? 'Mude alguma coisa na foto (ou o formato) antes de exportar.' : undefined))
+
+  /* Grupos */
+
+  const context: PanelContext = { edit, plan, changeShared: changeSharedEdit, changeContent: changePhoto }
+  const scopeField = many ? <SegmentedControl label="Aplicar em" options={SCOPES} value={scope} onChange={setScope} /> : null
+  const aspectChoice = aspect?.id === photo.id ? aspect.choice : (startAspect ?? 'free')
+  const penProps = { drawing, onDrawing: setDrawing, pen, onPen: setPenChoice }
+
+  const contents: Record<string, ShellPanel['content']> = {
+    ajustes: (
+      <div className="grid gap-5">
+        {scopeField}
+        <AdjustPanel {...context} />
+      </div>
+    ),
+    recorte: <CropPanel key={photo.id} {...context} tab={cropTab} onTab={setCropTab} aspect={aspectChoice} onAspect={(choice) => setAspect({ id: photo.id, choice })} onCrop={changeCrop} onTurn={turn} scope={scopeField} />,
+    texto: <ElementsPanel {...context} {...penProps} selectedId={selectedId} onSelect={setSelectedId} onAdd={addElement} onUpdate={updateElement} onRemove={remove} scope={scopeField} />,
+    efeitos: (
+      <div className="grid gap-5">
+        {scopeField}
+        <EffectsPanel {...context} thumbnailUrl={photo.thumbnailUrl} />
+      </div>
+    ),
+    bordas: (
+      <div className="grid gap-5">
+        {scopeField}
+        <BorderPanel {...context} />
+      </div>
+    ),
+    privacidade: <PrivacyPanel {...context} selectedId={selectedId} onSelect={setSelectedId} onAdd={addRegion} onRemove={remove} />,
+  }
+  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+
+  function handlePanel(id: string | null) {
+    setPanelOpen(id !== null)
+    if (id === null) return
+    // Trocar de grupo muda o que se pode tocar na prévia: a escolha de antes não vale.
+    if (id !== focusPanel) setSelectedId((current) => (id === 'texto' && edit.elements.some((item) => item.id === current) ? current : null))
+    if (id !== 'texto') setDrawing(false)
+    setFocusPanel(id)
+  }
+
+  function finishMode() {
+    setFocusPanel(null)
+    setDrawing(false)
+    setSelectedId(null)
+  }
+
+  const hint = panelOpen ? undefined : MODE_HINTS[mode]
+  const gestureKey = useRef(0)
+
+  return (
+    <EditorShell
+      title={TOOL.title}
+      fileName={many ? `${photo.file.name} (${photos.indexOf(photo) + 1} de ${photos.length})` : photo.file.name}
+      backTo="/imagens"
+      history={history}
+      original={{ active: original, onChange: setOriginal }}
+      actions={<ToolMenuButton media="image" />}
+      onPanelChange={handlePanel}
+      panelRequest={panelRequest}
+      onDelete={canNudge && selectedId !== null ? () => remove(selectedId) : undefined}
+      onNudge={canNudge ? nudge : undefined}
+      preview={
+        <div className="flex size-full flex-col gap-2">
+          {problems.length > 0 && (
+            <Alert variant="error" title="Nem tudo foi aberto" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+              <ul className="grid gap-1">
+                {problems.map((text) => (
+                  <li key={text}>{text}</li>
+                ))}
+              </ul>
+            </Alert>
+          )}
+          <div className="min-h-0 flex-1">
+            <PhotoStage
+              key={photo.id}
+              bitmap={bitmap}
+              error={error}
+              label={`${original ? 'Original' : 'Prévia'}: ${photo.file.name}`}
+              plan={stagePlan}
+              mode={stageMode}
+              elements={edit.elements}
+              regions={edit.regions}
+              selectedId={selectedId}
+              pen={pen}
+              onSelect={select}
+              onElement={(next) => updateElement(next, `gesto-${gestureKey.current}`)}
+              onRegion={(next) => updateRegion(next, `gesto-${gestureKey.current}`)}
+              onAddRegion={addRegion}
+              onAddStroke={(points) => changePhoto(({ elements }) => ({ elements: [...elements, { id: nextId(), kind: 'draw', points, ...pen }] }))}
+              onGestureEnd={() => {
+                gestureKey.current += 1
+                endGroup()
+              }}
+              renderCrop={(picture) => (
+                <CropArea bare size={stagePlan.oriented} crop={edit.crop ?? fullCrop(orientedDimensions(size, edit.orientation))} ratio={aspectRatio(aspectChoice)} onChange={(crop) => changeCrop(crop, 'area')} onEnd={endGroup}>
+                  {picture}
+                </CropArea>
+              )}
+            />
+          </div>
+          {hint && (
+            <div className="flex shrink-0 items-center justify-between gap-3">
+              <p className="text-caption font-normal text-fg-muted">{hint}</p>
+              <Button icon={Check} onClick={finishMode}>
+                Concluir
+              </Button>
+            </div>
+          )}
+        </div>
+      }
+      footer={
+        <PhotoStrip
+          photos={files}
+          currentId={photo.id}
+          onSelect={(id) => {
+            setChosenId(id)
+            setSelectedId(null)
+          }}
+          onRemove={onRemove}
+          onAdd={onAdd}
+          accept={acceptFor(input)}
+          canAdd={files.length < (input.max ?? 1)}
+          busy={busy}
+        />
+      }
+      panels={panels}
+      exporter={exporter}
+      exportBlocker={blocker}
+      exportOptions={
+        <div className="grid gap-5">
+          <Field label="Salvar em" hint={options.format === 'avif' ? 'AVIF é o mais leve, mas demora mais para gravar.' : undefined}>
+            {(control) => <Select {...control} options={FORMAT_CHOICES} value={options.format} onChange={(format) => setOptions({ format: format as ImageFormatChoice })} />}
+          </Field>
+          {options.format !== 'png' && (
+            <Slider label="Qualidade" min={QUALITY_RANGE.min} max={QUALITY_RANGE.max} value={options.quality} resetTo={EXPORT_DEFAULTS.quality} formatValue={(value) => `${value}%`} hint="Vale para JPG, WEBP e AVIF. Uma foto JPG nunca é gravada com qualidade acima da dela." onChange={(quality) => setOptions({ quality })} />
+          )}
+          <p className="text-caption font-normal text-fg-subtle">A imagem editada sai sem metadados, como localização e data da foto.</p>
+        </div>
+      }
+    />
+  )
+}

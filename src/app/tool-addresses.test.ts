@@ -91,8 +91,19 @@ describe('as 89 ferramentas de antes', () => {
 })
 
 describe('endereços antigos', () => {
-  it('o Cortar trecho abre o Editar vídeo no grupo de edição', () => {
-    expect(legacyRedirects()).toEqual([{ from: '/videos/cortar', to: '/videos/editar?painel=edicao' }])
+  it('os que já entraram em outra ferramenta abrem o grupo certo dela', () => {
+    expect(Object.fromEntries(legacyRedirects().map(({ from, to }) => [from, to]))).toEqual({
+      '/imagens/recortar': '/imagens/editar?painel=recorte',
+      '/imagens/redimensionar': '/imagens/editar?painel=recorte',
+      '/imagens/girar': '/imagens/editar?painel=recorte',
+      '/imagens/redes-sociais': '/imagens/editar?painel=recorte',
+      '/imagens/ajustar': '/imagens/editar?painel=ajustes',
+      '/imagens/texto': '/imagens/editar?painel=texto',
+      '/imagens/marca-dagua': '/imagens/editar?painel=texto',
+      '/imagens/bordas': '/imagens/editar?painel=bordas',
+      '/imagens/ocultar': '/imagens/editar?painel=privacidade',
+      '/videos/cortar': '/videos/editar?painel=edicao',
+    })
   })
 
   it('no fim, todos os que mudam de lugar redirecionam', () => {

@@ -41,25 +41,6 @@ const formatOf = (bytes: Uint8Array) => {
   return detected.kind === 'supported' ? detected.format : detected.kind === 'unsupported' ? detected.name : 'unknown'
 }
 
-test('ajustar cores: preto e branco tira a cor', async ({ page }) => {
-  await openTool(page, '/imagens/ajustar', 'Ajustar cores')
-  await chooseFiles(page, [await makeImage(page)])
-  await expect(action(page, 'Aplicar ajustes')).toBeDisabled()
-  await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
-  await expect(page.getByRole('img', { name: 'Prévia de alvo.png' })).toBeVisible()
-  const { bytes } = await process(page, 'Aplicar ajustes')
-  const [r = 0, g = 0, b = 0] = await pixelAt(page, bytes, 100, 60)
-  expect(Math.abs(r - g) + Math.abs(g - b)).toBeLessThan(6)
-  expect(formatOf(bytes)).toBe('png')
-})
-
-test('ajustar várias de uma vez: um ZIP com todas', async ({ page }) => {
-  await openTool(page, '/imagens/ajustar', 'Ajustar cores')
-  await chooseFiles(page, [fixture('foto.jpg'), fixture('quadrantes.png')])
-  await page.getByRole('slider', { name: 'Brilho' }).fill('30')
-  expect(Object.keys(unzip((await process(page, 'Aplicar ajustes')).bytes)).toSorted()).toEqual(['foto-ajustada.jpg', 'quadrantes-ajustada.png'])
-})
-
 test('nitidez: o contorno fica mais forte', async ({ page }) => {
   await openTool(page, '/imagens/nitidez', 'Melhorar nitidez')
   await chooseFiles(page, [await makeImage(page)])
@@ -74,40 +55,6 @@ test('ampliar 3×: medidas e cores certas', async ({ page }) => {
   const { bytes } = await process(page, 'Ampliar')
   expect(await sizeOf(page, bytes)).toEqual([600, 360])
   expectColor(await pixelAt(page, bytes, 300, 180), [208, 32, 32])
-})
-
-test('bordas: cantos redondos ficam transparentes, e JPG vira PNG', async ({ page }) => {
-  await openTool(page, '/imagens/bordas', 'Bordas e cantos')
-  await chooseFiles(page, [await makeImage(page, 'image/jpeg')])
-  await page.getByRole('slider', { name: 'Arredondamento' }).fill('40')
-  const { name, bytes } = await process(page, 'Aplicar')
-  expect(name).toBe('alvo-bordas.png')
-  expect((await pixelAt(page, bytes, 0, 0))[3]).toBe(0)
-  expect((await pixelAt(page, bytes, 100, 60))[3]).toBe(255)
-})
-
-test('marca d’água: aparece no lugar pedido', async ({ page }) => {
-  await openTool(page, '/imagens/marca-dagua', 'Marca d’água na imagem')
-  await chooseFiles(page, [await makeImage(page, 'image/png', 600, 400)])
-  await page.getByLabel('Texto', { exact: true }).fill('MARCA')
-  await page.getByRole('textbox', { name: 'Cor', exact: true }).fill('#0000ff')
-  await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
-  const { bytes } = await process(page, 'Aplicar marca d’água')
-  const blue = await page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]))
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const context = canvas.getContext('2d')
-    context?.drawImage(bitmap, 0, 0)
-    const count = (x: number, y: number, w: number, h: number) => {
-      const { data: pixels } = context?.getImageData(x, y, w, h) ?? { data: [] }
-      let found = 0
-      for (let index = 0; index < pixels.length; index += 4) if ((pixels[index] ?? 0) < 60 && (pixels[index + 2] ?? 0) > 200) found += 1
-      return found
-    }
-    return { corner: count(400, 340, 200, 60), top: count(0, 0, 600, 100) }
-  }, Array.from(bytes))
-  expect(blue.corner).toBeGreaterThan(100)
-  expect(blue.top).toBe(0)
 })
 
 test('remover fundo: o branco em volta some, o objeto fica', async ({ page }) => {
@@ -133,45 +80,6 @@ test('otimizar para sites: menor, em WEBP e em AVIF', async ({ page }) => {
   expect(avif.name).toBe('alvo-web.avif')
   expect(formatOf(avif.bytes)).toBe('AVIF')
   expect(await sizeOf(page, avif.bytes)).toEqual([1600, 1067])
-})
-
-test('redes sociais: medidas exatas, com fundo borrado', async ({ page }) => {
-  await openTool(page, '/imagens/redes-sociais', 'Para redes sociais')
-  await chooseFiles(page, [await makeImage(page)])
-  await page.getByLabel('Onde vai publicar').selectOption('story')
-  await page.getByRole('radio', { name: 'Fundo borrado' }).click()
-  expect(await sizeOf(page, (await process(page, 'Criar imagem')).bytes)).toEqual([1080, 1920])
-})
-
-test('ocultar: a área tapada perde o conteúdo', async ({ page }) => {
-  await openTool(page, '/imagens/ocultar', 'Ocultar partes')
-  await chooseFiles(page, [await makeImage(page)])
-  await page.getByRole('button', { name: 'Adicionar área' }).click()
-  await page.getByRole('radio', { name: 'Tapar' }).click()
-  const { bytes } = await process(page, 'Esconder')
-  expectColor(await pixelAt(page, bytes, 100, 60), [0, 0, 0])
-  expectColor(await pixelAt(page, bytes, 5, 5), [255, 255, 255])
-})
-
-test('texto: entra na imagem, e o teclado move', async ({ page }) => {
-  await openTool(page, '/imagens/texto', 'Adicionar texto')
-  await chooseFiles(page, [await makeImage(page, 'image/png', 600, 400)])
-  await page.getByRole('textbox', { name: 'Texto', exact: true }).fill('OI')
-  const item = page.getByRole('button', { name: 'Texto: OI' })
-  await item.focus()
-  await page.keyboard.press('ArrowUp')
-  const { bytes } = await process(page, 'Salvar imagem')
-  const white = await page.evaluate(async (data) => {
-    const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]))
-    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
-    const context = canvas.getContext('2d')
-    context?.drawImage(bitmap, 0, 0)
-    const { data: pixels } = context?.getImageData(250, 150, 100, 100) ?? { data: [] }
-    let found = 0
-    for (let index = 0; index < pixels.length; index += 4) if ((pixels[index] ?? 0) > 240 && (pixels[index + 1] ?? 0) > 240) found += 1
-    return found
-  }, Array.from(bytes))
-  expect(white).toBeGreaterThan(50)
 })
 
 test('cores: a paleta traz as da imagem', async ({ page }) => {
@@ -258,7 +166,7 @@ test('HEIC: abre nas ferramentas de sempre e converte para JPG e PNG', async ({ 
 })
 
 test('arquivo que não é imagem é recusado', async ({ page }) => {
-  await openTool(page, '/imagens/ajustar', 'Ajustar cores')
+  await openTool(page, '/imagens/nitidez', 'Melhorar nitidez')
   await chooseFiles(page, [fixture('texto.png')])
   await expect(page.getByText('O conteúdo deste arquivo não é de um formato aceito').first()).toBeVisible()
 })

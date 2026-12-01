@@ -67,7 +67,6 @@ export function FileActionSheet({ opened, onClose, onChooseAnother }: FileAction
             />
           </section>
         ))}
-        {count > 1 && shown.kind === 'image' && <p className="text-caption font-normal text-fg-subtle">Para recortar, abra uma imagem de cada vez.</p>}
       </div>
     </BottomSheet>
   )

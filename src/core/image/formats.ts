@@ -52,15 +52,6 @@ export function compressionFormat(input: ImageFormat, hasAlpha: boolean, canEnco
 }
 
 /**
- * Formato das ferramentas que não trocam o formato (redimensionar, girar e espelhar): o mesmo da original.
- * Onde o navegador não gera WEBP (Safari), WEBP vira PNG se tiver transparência (para não perdê-la) ou JPG.
- */
-export function preservedFormat(input: ImageFormat, hasAlpha: boolean, canEncodeWebp: boolean): ImageFormat {
-  if (input !== 'webp' || canEncodeWebp) return input
-  return hasAlpha ? 'png' : 'jpeg'
-}
-
-/**
  * Formato de saída sugerido: JPG, o mais compatível. Se todas as imagens já forem JPG,
  * WEBP (menor), ou PNG quando o navegador não consegue gerar WEBP.
  */

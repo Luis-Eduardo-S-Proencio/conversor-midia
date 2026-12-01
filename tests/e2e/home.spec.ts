@@ -37,8 +37,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog.getByText('JPG', { exact: true })).toBeVisible()
     await expect(dialog.getByText(/^\d+ × \d+$/)).toBeVisible() // medidas lidas da miniatura
     const tools = dialog.getByRole('link')
-    for (const name of ['Converter imagem', 'Comprimir imagem', 'Recortar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
-    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Editar imagem', 'Melhorar imagem', 'Mais ferramentas'])
+    for (const name of ['Converter imagem', 'Comprimir imagem', 'Editar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
 
     await tools.filter({ hasText: 'Converter imagem' }).click()
     await expect(page).toHaveURL(/\/imagens\/converter$/)
@@ -59,8 +59,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     const dialog = sheet(page, MANY_FILES)
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('2 imagens')).toBeVisible()
-    await expect(dialog.getByRole('link', { name: /Recortar imagem/ })).toHaveCount(0)
-    await expect(dialog.getByText('Para recortar, abra uma imagem de cada vez.')).toBeVisible()
+    await expect(dialog.getByRole('link', { name: /Remover fundo/ })).toHaveCount(0)
+    await expect(dialog.getByRole('link', { name: /^Editar imagem/ })).toBeVisible()
 
     await dialog.getByRole('link', { name: /^Comprimir imagem/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
@@ -86,7 +86,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('voltar ao início não reabre o arquivo na próxima ferramenta', async ({ page }) => {
     await page.goto('/')
     await fileInput(page).setInputFiles(fixture('foto.jpg'))
-    await sheet(page).getByRole('link', { name: /^Girar e espelhar/ }).click()
+    await sheet(page).getByRole('link', { name: /^Converter imagem/ }).click()
     await expect(page.getByText('foto.jpg', { exact: true }).first()).toBeVisible()
 
     await page.goto('/imagens/comprimir')

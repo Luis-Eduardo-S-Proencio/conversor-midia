@@ -1,0 +1,746 @@
+import { readFile } from 'node:fs/promises'
+import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectColor, expectImage, expectNoAxeViolations, expectUniformGray, fixture, hasOffscreenCanvas, pixelAt, redRowAt, stripesPng } from './image-tool.ts'
+import { errorsOf, unzip, watchErrors, type Downloaded, type Payload } from './kit-tool.ts'
+import { horizontalOverflow } from './video-tool.ts'
+
+// Editar imagem: cada função que era uma ferramenta, conferida no arquivo, e o que só o editor faz (várias edições
+// numa exportação só, desfazer, esta ou todas).
+
+test.describe.configure({ timeout: 90_000 })
+
+test.afterEach(({ page }) => {
+  expect(errorsOf(page)).toEqual([])
+})
+
+const EXPORT_TIMEOUT = 60_000
+const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
+const exportSheet = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
+const preview = (page: Page, name: string) => page.getByRole('img', { name: `Prévia: ${name}`, includeHidden: true })
+const field = (page: Page, name: string) => page.getByRole('textbox', { name, exact: true })
+const cropArea = (page: Page) => page.getByRole('group', { name: /Área de recorte/ })
+
+/** Abre o editor com as imagens, já no grupo pedido. */
+async function openEditor(page: Page, files: string[] | Payload[], query = '') {
+  watchErrors(page)
+  await page.goto(`/imagens/editar${query}`)
+  await expect(page.getByRole('heading', { level: 1, name: 'Editar imagem' })).toBeVisible()
+  test.skip(!(await hasOffscreenCanvas(page)), 'Este motor não tem OffscreenCanvas (WebKit do Playwright no Windows).')
+  await page.locator('input[type="file"]').first().setInputFiles(files)
+  await expect(page.getByRole('img', { name: /^Prévia: /, includeHidden: true })).toBeAttached({ timeout: 30_000 })
+}
+
+async function openPanel(page: Page, name: string) {
+  if (isWide(page)) {
+    await page.getByRole('tab', { name, exact: true }).click()
+    await expect(page.getByRole('tabpanel', { name, exact: true })).toBeVisible()
+    return
+  }
+  await closePanel(page)
+  await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true }).click()
+  await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible()
+}
+
+/** No celular, fecha a folha do grupo; no computador, o painel fica. */
+async function closePanel(page: Page) {
+  if (isWide(page)) return
+  const sheet = page.getByRole('dialog')
+  if ((await sheet.count()) === 0) return
+  await sheet.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(sheet).toHaveCount(0)
+}
+
+const sizeTab = (page: Page) => page.getByRole('tab', { name: 'Tamanho', exact: true }).click()
+
+/** Exporta e baixa (o ZIP, com várias). */
+async function exportImage(page: Page, doneLabel = 'Imagem pronta'): Promise<Downloaded> {
+  await closePanel(page)
+  await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+  const sheet = exportSheet(page)
+  await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+  await expect(sheet.getByRole('heading', { name: doneLabel })).toBeFocused({ timeout: EXPORT_TIMEOUT })
+  const [file] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: /^Baixar( \d+ arquivos em ZIP)?$/ }).click()])
+  return { name: file.suggestedFilename(), bytes: new Uint8Array(await readFile(await file.path())) }
+}
+
+/** Fundo branco com um quadrado vermelho no meio (ou quatro quadrantes coloridos). */
+async function makeImage(page: Page, { type = 'image/png', width = 200, height = 120, quadrants = false }: { type?: 'image/png' | 'image/jpeg'; width?: number; height?: number; quadrants?: boolean } = {}): Promise<Payload> {
+  await page.goto('/imagens/editar')
+  test.skip(!(await hasOffscreenCanvas(page)), 'Este motor não tem OffscreenCanvas (WebKit do Playwright no Windows).')
+  const bytes = await page.evaluate(
+    async ({ type, width, height, quadrants }) => {
+      const canvas = new OffscreenCanvas(width, height)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('sem canvas')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, width, height)
+      context.fillStyle = '#d02020'
+      if (quadrants) {
+        for (const [index, color] of ['#ff0000', '#00ff00', '#0000ff', '#ffff00'].entries()) {
+          context.fillStyle = color
+          context.fillRect(((index % 2) * width) / 2, (Math.floor(index / 2) * height) / 2, width / 2, height / 2)
+        }
+      } else context.fillRect(width * 0.3, height * 0.3, width * 0.4, height * 0.4)
+      return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type, quality: 0.95 })).arrayBuffer()))
+    },
+    { type, width, height, quadrants },
+  )
+  return { name: type === 'image/png' ? 'alvo.png' : 'alvo.jpg', mimeType: type, buffer: Buffer.from(bytes) }
+}
+
+async function tabTo(page: Page, target: Locator) {
+  for (let presses = 0; presses < 60; presses += 1) {
+    if (await target.evaluate((element) => element === document.activeElement)) return
+    await page.keyboard.press('Tab')
+  }
+  throw new Error('O elemento não foi alcançado com Tab')
+}
+
+/** Quantos pixels passam na conta, num pedaço da imagem. */
+const countPixels = (page: Page, bytes: Uint8Array, area: [number, number, number, number], kind: 'white' | 'blue') =>
+  page.evaluate(
+    async ({ data, area: [x, y, width, height], kind }) => {
+      const bitmap = await createImageBitmap(new Blob([new Uint8Array(data)]))
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      context?.drawImage(bitmap, 0, 0)
+      const { data: pixels } = context?.getImageData(x, y, width, height) ?? { data: [] }
+      let found = 0
+      for (let index = 0; index < pixels.length; index += 4) {
+        const [r = 0, g = 0, b = 0] = [pixels[index], pixels[index + 1], pixels[index + 2]]
+        if (kind === 'white' ? r > 240 && g > 240 : r < 60 && b > 200) found += 1
+      }
+      return found
+    },
+    { data: Array.from(bytes), area, kind },
+  )
+
+test('sem os recursos necessários, a página explica que o navegador não é compatível', async ({ page }) => {
+  await page.goto('/imagens/editar')
+  test.skip(await hasOffscreenCanvas(page), 'este motor tem os recursos necessários')
+  await expect(page.getByText(/não tem os recursos necessários para processar arquivos/)).toBeVisible()
+  await expect(page.locator('input[type="file"]')).toHaveCount(0)
+})
+
+test.describe('giro', () => {
+  test('cada quadrante no lugar certo, com a transparência', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await page.getByRole('button', { name: 'Girar à direita' }).click()
+    await expect(page.getByText('Girada 90° para a direita.')).toBeVisible()
+    const { name, bytes } = await exportImage(page)
+    expect(name).toBe('quadrantes-editada.png')
+    expectImage(bytes, 'png', 64, 64)
+    expectColor(await pixelAt(page, bytes, 16, 16), [0, 0, 255]) // o azul, que estava embaixo à esquerda
+    expectColor(await pixelAt(page, bytes, 48, 16), [255, 0, 0])
+    expectColor(await pixelAt(page, bytes, 48, 48), [0, 255, 0])
+    expect((await pixelAt(page, bytes, 16, 48))[3]).toBe(0)
+  })
+
+  test('várias de uma vez: um ZIP, com a orientação EXIF respeitada, sem enviar nada', async ({ page, baseURL }) => {
+    const requests: string[] = []
+    page.on('request', (request) => {
+      const url = request.url()
+      if (url.startsWith('blob:') || url.startsWith('data:')) return
+      if (!url.startsWith(baseURL ?? '') || request.method() !== 'GET') requests.push(`${request.method()} ${url}`)
+    })
+    await openEditor(page, [fixture('foto.jpg'), fixture('foto-girada.jpg'), fixture('quadrantes.png')], '?painel=recorte')
+    await expect(page.getByRole('button', { name: 'Mostrar quadrantes.png', includeHidden: true })).toBeEnabled()
+    await page.getByRole('button', { name: 'Girar à esquerda' }).click()
+    const zip = await exportImage(page, 'Imagens prontas')
+    expect(zip.name).toBe('imagens-editadas.zip')
+    const files = unzip(zip.bytes)
+    expect(Object.keys(files).toSorted()).toEqual(['foto-editada.jpg', 'foto-girada-editada.jpg', 'quadrantes-editada.png'])
+    expectImage(files['foto-editada.jpg']!, 'jpeg', 48, 64)
+    // Aparece em pé (32 × 64) pela orientação EXIF: girada à esquerda, deita com o vermelho, que estava em cima, à esquerda.
+    expectImage(files['foto-girada-editada.jpg']!, 'jpeg', 64, 32)
+    expectColor(await pixelAt(page, files['foto-girada-editada.jpg']!, 16, 16), [255, 0, 0])
+    expectColor(await pixelAt(page, files['foto-girada-editada.jpg']!, 48, 16), [0, 0, 255])
+    expect(requests).toEqual([])
+  })
+
+  test('espelhar volta ao lugar com outro espelho, e o leitor de tela ouve cada passo', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')], '?painel=recorte')
+    await page.getByRole('button', { name: 'Espelhar na vertical' }).click()
+    await expect(page.getByText('Espelhada na vertical.')).toBeVisible()
+    await page.getByRole('button', { name: 'Espelhar na vertical' }).click()
+    await expect(page.getByText('Na posição original.')).toBeVisible()
+  })
+})
+
+test.describe('recorte', () => {
+  test('1:1: quadrado no meio, com as medidas antes de exportar', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')], '?painel=recorte') // 64 × 48
+    await page.getByRole('radio', { name: '1:1' }).click()
+    await expect(field(page, 'Margem esquerda')).toHaveValue('8')
+    await expect(field(page, 'Largura')).toHaveValue('48')
+    await expect(page.getByText('48 × 48', { exact: true })).toBeVisible()
+    const { name, bytes } = await exportImage(page)
+    expect(name).toBe('foto-editada.jpg')
+    expectImage(bytes, 'jpeg', 48, 48)
+  })
+
+  test('medidas digitadas: exatamente o quadrante pedido', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await field(page, 'Largura').fill('32')
+    await field(page, 'Altura').fill('32')
+    await field(page, 'Margem esquerda').fill('32')
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 32, 32)
+    expectColor(await pixelAt(page, bytes, 16, 16), [0, 255, 0]) // o verde, de cima à direita
+  })
+
+  test('arrastar o canto com o mouse: o arquivo sai com a área arrastada, e desfazer é um passo só', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'arrasto com mouse: conferido no Chromium e no Firefox')
+    const image = await makeImage(page, { width: 400, height: 300, quadrants: true })
+    await openEditor(page, [image], '?painel=recorte')
+    await expect(cropArea(page)).toBeVisible()
+    const stage = await page.getByRole('img', { name: 'Prévia: alvo.png' }).boundingBox()
+    const corner = await page.getByRole('button', { name: /Canto inferior direito/ }).boundingBox()
+    if (!corner || !stage) throw new Error('canto ausente')
+    const [x, y] = [corner.x + corner.width / 2, corner.y + corner.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - stage.width / 4, y - stage.height / 4, { steps: 6 })
+    await page.mouse.move(x - stage.width / 2 - 2, y - stage.height / 2 - 2, { steps: 6 })
+    await page.mouse.up()
+    const width = Number(await field(page, 'Largura').inputValue())
+    expect(Math.abs(width - 198)).toBeLessThanOrEqual(4)
+
+    const { bytes } = await exportImage(page)
+    expectColor(await pixelAt(page, bytes, 10, 10), [255, 0, 0])
+    expectColor(await pixelAt(page, bytes, width - 3, 100), [255, 0, 0]) // nada do verde ao lado
+    await exportSheet(page).getByRole('button', { name: 'Fechar', exact: true }).click()
+    await page.getByRole('button', { name: 'Desfazer' }).click()
+    await expect(field(page, 'Largura')).toHaveValue('400')
+  })
+
+  test('teclado: as setas movem a área', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'Tab segue a configuração do sistema no WebKit e não existe no celular')
+    await openEditor(page, [fixture('foto.jpg')], '?painel=recorte')
+    await page.getByRole('radio', { name: '1:1' }).click()
+    await expect(field(page, 'Margem esquerda')).toHaveValue('8')
+    await cropArea(page).focus()
+    // A foto de 64 px aparece ampliada: um passo da seta é uma fração de pixel, que precisa se somar às outras.
+    await page.keyboard.press('Shift+ArrowLeft')
+    await expect(field(page, 'Margem esquerda')).toHaveValue('7')
+    for (let press = 0; press < 16; press += 1) await page.keyboard.press('ArrowRight')
+    await expect(field(page, 'Margem esquerda')).toHaveValue('9')
+  })
+
+  test('medida errada aparece na hora; "Usar a imagem inteira" desfaz o recorte', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await field(page, 'Margem esquerda').fill('40') // com 64 px de largura, passa da borda
+    await expect(page.getByRole('alert')).toHaveText('A área passa da borda direita da imagem, que tem 64 px de largura. Diminua a margem esquerda ou a largura.')
+    await expect(field(page, 'Largura')).toHaveAttribute('aria-invalid', 'true')
+    await field(page, 'Largura').fill('24')
+    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText('24 × 64', { exact: true })).toBeVisible()
+
+    await page.getByRole('button', { name: 'Usar a imagem inteira' }).click()
+    await expect(field(page, 'Largura')).toHaveValue('64')
+    await expect(page.getByRole('radio', { name: 'Livre' })).toBeChecked()
+  })
+
+  test('foto com orientação EXIF: a área vale para a foto como ela aparece', async ({ page }) => {
+    await openEditor(page, [fixture('foto-girada.jpg')], '?painel=recorte') // em pé: 32 × 64, vermelho em cima
+    await field(page, 'Altura').fill('28')
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'jpeg', 32, 28)
+    expectColor(await pixelAt(page, bytes, 16, 14), [255, 0, 0])
+  })
+
+  test('girar depois de recortar leva a área junto', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await field(page, 'Largura').fill('32')
+    await field(page, 'Altura').fill('32')
+    await page.getByRole('button', { name: 'Girar à direita' }).click()
+    await expect(field(page, 'Margem esquerda')).toHaveValue('32')
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 32, 32)
+    expectColor(await pixelAt(page, bytes, 16, 16), [255, 0, 0])
+  })
+
+  test('?proporcao=1:1 (um atalho antigo) já abre recortado', async ({ page }) => {
+    watchErrors(page)
+    await page.goto('/imagens/recortar?proporcao=1:1')
+    await expect(page).toHaveURL(/\/imagens\/editar\?.*painel=recorte/)
+    test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
+    await page.locator('input[type="file"]').first().setInputFiles(fixture('foto.jpg'))
+    await expect(page.getByRole('radio', { name: '1:1' })).toBeChecked()
+    await expect(field(page, 'Largura')).toHaveValue('48')
+    await expect(page.getByRole('button', { name: 'Desfazer', includeHidden: true })).toBeDisabled()
+  })
+
+  test('celular: com a folha fechada dá para arrastar a área, e "Concluir" mostra o resultado', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'no computador o painel fica ao lado')
+    await openEditor(page, [fixture('foto.jpg')])
+    await openPanel(page, 'Recorte e tamanho')
+    await page.getByRole('radio', { name: '1:1' }).click()
+    await closePanel(page)
+    await expect(cropArea(page)).toBeVisible()
+    await expect(page.getByText('Arraste os cantos para recortar.')).toBeVisible()
+    await expectNoAxeViolations(page)
+    await page.getByRole('button', { name: 'Concluir' }).click()
+    await expect(cropArea(page)).toHaveCount(0)
+    const box = await preview(page, 'foto.jpg').boundingBox()
+    expect(box && Math.abs(box.width - box.height)).toBeLessThanOrEqual(1)
+  })
+})
+
+test.describe('tamanho', () => {
+  test('a 50%: metade das medidas, cores e transparência no lugar', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await sizeTab(page)
+    await page.getByLabel('Mudar o tamanho').selectOption('percent')
+    await expect(page.getByText('32 × 32', { exact: true })).toBeVisible()
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 32, 32)
+    expectColor(await pixelAt(page, bytes, 8, 8), [255, 0, 0])
+    expectColor(await pixelAt(page, bytes, 24, 8), [0, 255, 0])
+    expect((await pixelAt(page, bytes, 24, 24))[3]).toBe(0)
+  })
+
+  test('várias em pixels: cabem na largura, e a que já cabe sai como era', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('transparente.webp')], '?painel=recorte')
+    await expect(page.getByRole('button', { name: 'Mostrar transparente.webp', includeHidden: true })).toBeEnabled()
+    await sizeTab(page)
+    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    await field(page, 'Largura').fill('48')
+    const zip = await exportImage(page, 'Imagens prontas')
+    await expect(exportSheet(page).getByText('transparente.webp: sem mudanças, saiu a original, com os metadados.')).toBeVisible()
+    const files = unzip(zip.bytes)
+    expect(Object.keys(files).toSorted()).toEqual(['foto-editada.jpg', 'quadrantes-editada.png', 'transparente.webp'])
+    expectImage(files['foto-editada.jpg']!, 'jpeg', 48, 36)
+    expectImage(files['quadrantes-editada.png']!, 'png', 48, 48)
+    expect(Buffer.from(files['transparente.webp']!).equals(await readFile(fixture('transparente.webp')))).toBe(true)
+  })
+
+  test('sem manter a proporção: medidas exatas; campos por preencher impedem exportar', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')], '?painel=recorte')
+    await sizeTab(page)
+    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    const lock = page.getByRole('button', { name: 'Manter proporção' })
+    await lock.click()
+    await expect(lock).toHaveAttribute('aria-pressed', 'false')
+    await field(page, 'Largura').fill('12px')
+    await expect(field(page, 'Largura')).toHaveValue('12') // só algarismos
+    await field(page, 'Largura').fill('20000')
+    await expect(page.getByRole('alert')).toHaveText('Use um valor de 1 a 16384 px.')
+    await field(page, 'Largura').fill('100')
+    await closePanel(page)
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(exportSheet(page).getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
+    await expect(exportSheet(page).getByText('Sem manter a proporção, preencha a largura e a altura.')).toBeVisible()
+    await exportSheet(page).getByRole('button', { name: 'Fechar', exact: true }).click()
+    await expect(exportSheet(page)).toHaveCount(0)
+
+    await openPanel(page, 'Recorte e tamanho')
+    await field(page, 'Altura').fill('20')
+    await expect(page.getByText('100 × 20', { exact: true })).toBeVisible()
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'jpeg', 100, 20)
+  })
+
+  test('redução forte sem listras falsas (moiré), inclusive no Firefox', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'filtro da redução: conferido nos dois motores que processam aqui')
+    await makeImage(page)
+    const buffer = await stripesPng(page, 800, 40)
+    await openEditor(page, [{ name: 'listras.png', mimeType: 'image/png', buffer }], '?painel=recorte')
+    await sizeTab(page)
+    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    await field(page, 'Largura').fill('103')
+    const { bytes } = await exportImage(page)
+    expectUniformGray(await redRowAt(page, bytes, 2))
+  })
+
+  test('redes sociais: medidas exatas, com fundo borrado', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image], '?painel=recorte')
+    await sizeTab(page)
+    await page.getByLabel('Mudar o tamanho').selectOption('social')
+    await page.getByLabel('Onde vai publicar').selectOption('story')
+    await page.getByRole('radio', { name: 'Fundo borrado' }).click()
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 1080, 1920)
+    expectColor(await pixelAt(page, bytes, 540, 960), [208, 32, 32])
+  })
+})
+
+test.describe('cor e efeitos', () => {
+  test('preto e branco', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image], '?painel=ajustes')
+    await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
+    const { bytes } = await exportImage(page)
+    const [r = 0, g = 0, b = 0] = await pixelAt(page, bytes, 100, 60)
+    expect(Math.abs(r - g) + Math.abs(g - b)).toBeLessThan(6)
+    expectImage(bytes, 'png', 200, 120)
+  })
+
+  test('em todas as fotos ou só nesta', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image, { ...image, name: 'outra.png' }], '?painel=ajustes')
+    await expect(page.getByRole('button', { name: 'Mostrar outra.png', includeHidden: true })).toBeEnabled()
+    await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
+    await page.getByRole('radio', { name: 'Só esta' }).click()
+    await page.getByRole('slider', { name: 'Preto e branco' }).fill('0')
+    await page.getByRole('slider', { name: 'Exposição' }).fill('-50')
+    await closePanel(page)
+    await page.getByRole('button', { name: 'Mostrar outra.png' }).click()
+    await openPanel(page, 'Ajustes')
+    await expect(page.getByRole('slider', { name: 'Exposição' })).toHaveValue('0')
+    await expect(page.getByRole('slider', { name: 'Preto e branco' })).toHaveValue('100')
+
+    const files = unzip((await exportImage(page, 'Imagens prontas')).bytes)
+    expectColor(await pixelAt(page, files['alvo-editada.png']!, 100, 60), [104, 16, 16])
+    const [r = 0, g = 0] = await pixelAt(page, files['outra-editada.png']!, 100, 60)
+    expect(Math.abs(r - g)).toBeLessThan(4)
+  })
+
+  test('filtro e desfoque', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image], '?painel=efeitos')
+    await page.getByRole('radio', { name: 'P&B' }).click()
+    await page.getByRole('slider', { name: 'Força do filtro' }).fill('100')
+    await page.getByRole('slider', { name: 'Desfoque' }).fill('100')
+    const { bytes } = await exportImage(page)
+    const [r = 0, g = 0] = await pixelAt(page, bytes, 60, 60) // a borda do quadrado, agora borrada
+    expect(Math.abs(r - g)).toBeLessThan(4)
+    expect(r).toBeGreaterThan(90)
+    expect(r).toBeLessThan(230)
+  })
+})
+
+test.describe('texto e elementos', () => {
+  test('texto entra na imagem, e o teclado move', async ({ page }) => {
+    const image = await makeImage(page, { width: 600, height: 400 })
+    await openEditor(page, [image], '?painel=texto')
+    await page.getByRole('button', { name: 'Adicionar texto' }).click()
+    await page.getByRole('textbox', { name: 'Texto', exact: true }).fill('OI')
+    await closePanel(page)
+    const item = page.getByRole('group', { name: 'Foto editada' }).getByRole('button', { name: 'Texto: OI', exact: true })
+    const before = await item.boundingBox()
+    await item.focus()
+    await page.keyboard.press('Shift+ArrowUp')
+    await expect.poll(async () => (await item.boundingBox())?.y).toBeLessThan((before?.y ?? 0) - 5)
+    await page.keyboard.press('Shift+ArrowDown')
+    const { bytes } = await exportImage(page)
+    expect(await countPixels(page, bytes, [250, 150, 100, 100], 'white')).toBeGreaterThan(50)
+  })
+
+  test('Delete apaga o escolhido, e desfazer traz de volta', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name === 'mobile' || testInfo.project.name === 'tablet', 'teclado')
+    await openEditor(page, [fixture('foto.jpg')], '?painel=texto')
+    await page.getByRole('button', { name: 'Adicionar retângulo' }).click()
+    const list = page.getByRole('list', { name: 'Elementos da foto' })
+    await expect(list).toBeVisible()
+    await page.getByRole('group', { name: 'Foto editada' }).getByRole('button', { name: 'Retângulo' }).focus()
+    await page.keyboard.press('Delete')
+    await expect(list).toHaveCount(0)
+    await page.keyboard.press('Control+z')
+    await expect(list).toBeVisible()
+    await page.keyboard.press('Control+y')
+    await expect(list).toHaveCount(0)
+  })
+
+  test('forma, linha e desenho à mão saem no arquivo', async ({ page }, testInfo) => {
+    const image = await makeImage(page, { width: 400, height: 400 })
+    await openEditor(page, [image], '?painel=texto')
+    await page.getByRole('button', { name: 'Adicionar elipse' }).click()
+    await field(page, 'Cor').fill('#0000ff')
+    await page.getByRole('switch', { name: 'Pintar por dentro' }).click()
+    await page.getByRole('button', { name: 'Adicionar seta' }).click()
+    await page.getByRole('slider', { name: 'Posição vertical' }).fill('90')
+    // Desenhar com o mouse na prévia: no celular, com a folha fechada.
+    await page.getByRole('button', { name: 'Desenhar' }).click()
+    await closePanel(page)
+    const stage = await preview(page, 'alvo.png').boundingBox()
+    if (!stage) throw new Error('prévia ausente')
+    const at = (x: number, y: number) => [stage.x + stage.width * x, stage.y + stage.height * y] as const
+    await page.mouse.move(...at(0.1, 0.1))
+    await page.mouse.down()
+    await page.mouse.move(...at(0.5, 0.1), { steps: 8 })
+    await page.mouse.move(...at(0.9, 0.1), { steps: 8 })
+    await page.mouse.up()
+    if (testInfo.project.name === 'desktop') await expect(page.getByRole('list', { name: 'Elementos da foto' })).toContainText('Desenho')
+    const { bytes } = await exportImage(page)
+    expectColor(await pixelAt(page, bytes, 200, 200), [0, 0, 255])
+    expectColor(await pixelAt(page, bytes, 200, 40), [255, 69, 58])
+  })
+
+  test('marca d’água: aparece no lugar pedido', async ({ page }) => {
+    const image = await makeImage(page, { width: 600, height: 400 })
+    await openEditor(page, [image], '?painel=texto')
+    await page.getByRole('tab', { name: 'Marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+    await page.getByLabel('Texto da marca').fill('MARCA')
+    await field(page, 'Cor').fill('#0000ff')
+    await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
+    const { bytes } = await exportImage(page)
+    expect(await countPixels(page, bytes, [400, 340, 200, 60], 'blue')).toBeGreaterThan(100)
+    expect(await countPixels(page, bytes, [0, 0, 600, 100], 'blue')).toBe(0)
+  })
+})
+
+test('bordas: cantos redondos ficam transparentes, e JPG vira PNG', async ({ page }) => {
+  const image = await makeImage(page, { type: 'image/jpeg' })
+  await openEditor(page, [image], '?painel=bordas')
+  await page.getByRole('radio', { name: 'Redondos' }).click()
+  await page.getByRole('slider', { name: 'Arredondamento' }).fill('40')
+  const { name, bytes } = await exportImage(page)
+  expect(name).toBe('alvo-editada.png')
+  expect((await pixelAt(page, bytes, 0, 0))[3]).toBe(0)
+  expect((await pixelAt(page, bytes, 100, 60))[3]).toBe(255)
+})
+
+test.describe('privacidade', () => {
+  test('a área tapada perde o conteúdo', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image], '?painel=privacidade')
+    await page.getByRole('button', { name: 'Adicionar área' }).click()
+    await page.getByRole('radio', { name: 'Tapar' }).click()
+    const { bytes } = await exportImage(page)
+    expectColor(await pixelAt(page, bytes, 100, 60), [0, 0, 0])
+    expectColor(await pixelAt(page, bytes, 5, 5), [255, 255, 255])
+  })
+
+  test('arrastar sobre a foto marca a área, que continua no lugar depois de recortar', async ({ page }) => {
+    const image = await makeImage(page, { width: 400, height: 400, quadrants: true })
+    await openEditor(page, [image])
+    await openPanel(page, 'Privacidade')
+    await closePanel(page)
+    const stage = await preview(page, 'alvo.png').boundingBox()
+    if (!stage) throw new Error('prévia ausente')
+    await page.mouse.move(stage.x + stage.width * 0.55, stage.y + stage.height * 0.55)
+    await page.mouse.down()
+    await page.mouse.move(stage.x + stage.width * 0.95, stage.y + stage.height * 0.95, { steps: 8 })
+    await page.mouse.up()
+    await openPanel(page, 'Privacidade')
+    await page.getByRole('radio', { name: 'Tapar' }).click()
+    await openPanel(page, 'Recorte e tamanho')
+    await field(page, 'Largura').fill('200')
+    await field(page, 'Altura').fill('200')
+    await field(page, 'Margem esquerda').fill('200')
+    await field(page, 'Margem superior').fill('200')
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 200, 200)
+    expectColor(await pixelAt(page, bytes, 100, 100), [0, 0, 0])
+    expectColor(await pixelAt(page, bytes, 5, 5), [255, 255, 0])
+  })
+})
+
+test.describe('o editor', () => {
+  test('várias edições numa exportação só; desfazer e refazer', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
+    await field(page, 'Largura').fill('32')
+    await openPanel(page, 'Ajustes')
+    await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
+    await openPanel(page, 'Bordas')
+    await page.getByRole('slider', { name: 'Espessura da moldura' }).fill('25')
+    await closePanel(page)
+
+    const undo = page.getByRole('button', { name: 'Desfazer' })
+    await undo.click()
+    await undo.click()
+    await page.getByRole('button', { name: 'Refazer' }).click()
+    // Sobraram o recorte e o preto e branco; a moldura ficou desfeita.
+    const { bytes } = await exportImage(page)
+    expectImage(bytes, 'png', 32, 64)
+    const [r = 0, g = 0, b = 0] = await pixelAt(page, bytes, 16, 16)
+    expect(Math.abs(r - g) + Math.abs(g - b)).toBeLessThan(6)
+  })
+
+  test('ver o original e voltar', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')])
+    await openPanel(page, 'Bordas')
+    await page.getByRole('slider', { name: 'Espessura da moldura' }).fill('25')
+    await closePanel(page)
+    const original = page.getByRole('button', { name: 'Original' })
+    await original.click()
+    await expect(page.getByRole('img', { name: 'Original: foto.jpg' })).toBeVisible()
+    await expect(original).toHaveAttribute('aria-pressed', 'true')
+    await original.click()
+    await expect(preview(page, 'foto.jpg')).toBeVisible()
+  })
+
+  test('sem mudar nada, exportar fica desligado com o motivo; trocar o formato basta', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')], '?painel=exportar')
+    const sheet = exportSheet(page)
+    await expect(sheet.getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
+    await expect(sheet.getByText('Mude alguma coisa na foto (ou o formato) antes de exportar.')).toBeVisible()
+    await sheet.getByLabel('Salvar em').selectOption('webp')
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('heading', { name: 'Imagem pronta' })).toBeFocused({ timeout: EXPORT_TIMEOUT })
+    const [file] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Baixar', exact: true }).click()])
+    expect(file.suggestedFilename()).toBe('foto-editada.webp')
+    expectImage(new Uint8Array(await readFile(await file.path())), 'webp', 64, 48)
+  })
+
+  test('arquivo que não é imagem é recusado; junto de um bom, só o aviso', async ({ page }) => {
+    watchErrors(page)
+    await page.goto('/imagens/editar')
+    test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
+    const input = page.locator('input[type="file"]').first()
+    await input.setInputFiles(fixture('texto.png'))
+    await expect(page.getByRole('alert')).toContainText('texto.png: O conteúdo deste arquivo não é de um formato aceito')
+    await expectNoAxeViolations(page)
+    await input.setInputFiles([fixture('vazio.png'), fixture('foto.jpg')])
+    await expect(preview(page, 'foto.jpg')).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('vazio.png: O arquivo está vazio.')
+    await expectNoAxeViolations(page)
+    await page.getByRole('button', { name: 'Fechar aviso' }).click()
+    await expect(page.getByRole('alert')).toHaveCount(0)
+  })
+
+  test('pôr e tirar fotos: a que chega recebe o que vale para todas; sem nenhuma, volta ao começo', async ({ page }) => {
+    const image = await makeImage(page)
+    await openEditor(page, [image], '?painel=ajustes')
+    await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
+    await closePanel(page)
+    await page.locator('input[type="file"]').first().setInputFiles([{ ...image, name: 'outra.png' }])
+    await page.getByRole('button', { name: 'Mostrar outra.png' }).click()
+    await expect(preview(page, 'outra.png')).toBeVisible()
+    await openPanel(page, 'Ajustes')
+    await expect(page.getByRole('slider', { name: 'Preto e branco' })).toHaveValue('100')
+    await closePanel(page)
+    await page.getByRole('button', { name: 'Remover outra.png' }).click()
+    await expect(preview(page, 'alvo.png')).toBeVisible()
+    await page.getByRole('button', { name: 'Remover alvo.png' }).click()
+    await expect(page.getByRole('button', { name: 'Selecionar imagens' })).toBeFocused()
+  })
+
+  test('sair com edição não exportada pede confirmação; depois de exportar, não', async ({ page }) => {
+    watchErrors(page)
+    await page.goto('/imagens')
+    await page.getByRole('main').getByRole('link', { name: /^Editar imagem/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar imagem' })).toBeVisible()
+    test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
+    await page.locator('input[type="file"]').first().setInputFiles(fixture('foto.jpg'))
+    await openPanel(page, 'Bordas')
+    await page.getByRole('slider', { name: 'Espessura da moldura' }).fill('10')
+    await closePanel(page)
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    const guard = page.getByRole('alertdialog', { name: 'Descartar a edição?' })
+    await expect(guard).toBeVisible()
+    await guard.getByRole('button', { name: 'Continuar editando' }).click()
+    await exportImage(page)
+    await exportSheet(page).getByRole('button', { name: 'Fechar', exact: true }).click()
+    await expect(exportSheet(page)).toHaveCount(0)
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
+  })
+
+  test('cancelar no meio volta às opções, e a tentativa seguinte funciona', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'desktop', 'precisa de um processamento longo e previsível: conferido no Chromium desktop')
+    const image = await makeImage(page, { type: 'image/jpeg', width: 7000, height: 5000 })
+    await openEditor(page, [image], '?painel=efeitos')
+    await page.getByRole('slider', { name: 'Desfoque' }).fill('10')
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    const sheet = exportSheet(page)
+    await sheet.getByLabel('Salvar em').selectOption('png')
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('progressbar', { name: 'Exportando' })).toBeVisible()
+    await sheet.getByRole('button', { name: 'Cancelar' }).click()
+    await expect(sheet.getByRole('button', { name: 'Exportar', exact: true })).toBeEnabled()
+    await sheet.getByLabel('Salvar em').selectOption('jpeg')
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('heading', { name: 'Imagem pronta' })).toBeVisible({ timeout: EXPORT_TIMEOUT })
+  })
+
+  test('HEIC abre e sai em JPG', async ({ page }) => {
+    await openEditor(page, [fixture('quadrantes.heic')], '?painel=recorte')
+    await page.getByRole('button', { name: 'Girar à direita' }).click()
+    const { name, bytes } = await exportImage(page)
+    expect(name).toBe('quadrantes-editada.jpg')
+    expectImage(bytes, 'jpeg', 64, 64)
+  })
+
+  test('cada grupo: sem violações de acessibilidade, sem rolagem lateral e com alvos de toque de 44 px', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'tablet', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium, nas três larguras')
+    await openEditor(page, [fixture('foto.jpg'), fixture('quadrantes.png')])
+    await expect(page.getByRole('button', { name: 'Mostrar quadrantes.png' })).toBeEnabled()
+    expect(await page.evaluate(() => document.documentElement.scrollHeight - window.innerHeight)).toBeLessThanOrEqual(0)
+
+    const check = async (label: string) => {
+      await expectNoAxeViolations(page)
+      expect(await horizontalOverflow(page), label).toBe(0)
+      if (testInfo.project.name === 'desktop') return
+      const small = await page.evaluate(() =>
+        [...document.querySelectorAll<HTMLElement>('a, button, input, select, [role="radio"], [role="tab"]')]
+          .filter((element) => !element.closest('p, [inert]') && !element.closest('.crop-area') && element.getClientRects().length > 0 && getComputedStyle(element).visibility !== 'hidden')
+          .map((element) => ({ text: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '', height: (element.closest('label') ?? element).getBoundingClientRect().height }))
+          .filter(({ height }) => height > 1 && height < 43.5),
+      )
+      expect(small, label).toEqual([])
+    }
+
+    for (const name of ['Ajustes', 'Recorte e tamanho', 'Texto e elementos', 'Efeitos', 'Bordas', 'Privacidade']) {
+      await openPanel(page, name)
+      await check(name)
+      if (name === 'Recorte e tamanho') {
+        await sizeTab(page)
+        for (const mode of ['pixels', 'social']) {
+          await page.getByLabel('Mudar o tamanho').selectOption(mode)
+          await check(`${name}: ${mode}`)
+        }
+        await page.getByLabel('Mudar o tamanho').selectOption('original')
+      }
+      if (name === 'Texto e elementos') {
+        for (const item of ['texto', 'retângulo', 'seta']) {
+          await page.getByRole('button', { name: `Adicionar ${item}` }).click()
+          await check(`${name}: ${item}`)
+          // Um de cada vez: sobrepostos, um tapa parte do outro (a lista do painel é o outro jeito de pegar).
+          await page.getByRole('button', { name: /^Excluir (texto|elemento)$/ }).click()
+        }
+        await page.getByRole('tab', { name: 'Marca d’água' }).click()
+        await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+        await check(`${name}: marca d’água`)
+      }
+      if (name === 'Privacidade') {
+        await page.getByRole('button', { name: 'Adicionar área' }).click()
+        await check(`${name}: área`)
+      }
+      await closePanel(page)
+    }
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await check('exportar')
+  })
+
+  test('a 320 px, os grupos cabem sem rolagem lateral', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'reflow conferido no celular')
+    await page.setViewportSize({ width: 320, height: 640 })
+    await openEditor(page, [fixture('foto.jpg'), fixture('quadrantes.png')])
+    expect(await horizontalOverflow(page)).toBe(0)
+    for (const name of ['Recorte e tamanho', 'Texto e elementos', 'Efeitos', 'Privacidade']) {
+      await openPanel(page, name)
+      expect(await horizontalOverflow(page), name).toBe(0)
+      await closePanel(page)
+    }
+  })
+
+  test('fluxo completo só com o teclado', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'Tab segue a configuração do sistema no WebKit e não existe no celular')
+    watchErrors(page)
+    await page.goto('/imagens/editar')
+    await tabTo(page, page.getByRole('button', { name: 'Selecionar imagens' }))
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.keyboard.press('Enter')])
+    await chooser.setFiles(fixture('foto.jpg'))
+    await expect(preview(page, 'foto.jpg')).toBeVisible()
+
+    await tabTo(page, page.getByRole('tab', { name: 'Ajustes' }))
+    await page.keyboard.press('ArrowDown')
+    await expect(page.getByRole('tabpanel', { name: 'Recorte e tamanho' })).toBeVisible()
+    await tabTo(page, page.getByRole('button', { name: 'Espelhar na horizontal' }))
+    await page.keyboard.press('Enter')
+    await expect(page.getByText('Espelhada na horizontal.')).toBeVisible()
+    await page.getByRole('button', { name: 'Exportar', exact: true }).focus()
+    await page.keyboard.press('Enter')
+    const sheet = exportSheet(page)
+    await tabTo(page, sheet.getByRole('button', { name: 'Exportar', exact: true }))
+    await page.keyboard.press('Enter')
+    await expect(sheet.getByRole('heading', { name: 'Imagem pronta' })).toBeFocused({ timeout: EXPORT_TIMEOUT })
+    await tabTo(page, sheet.getByRole('button', { name: 'Baixar', exact: true }))
+    const [file] = await Promise.all([page.waitForEvent('download'), page.keyboard.press('Enter')])
+    expectImage(new Uint8Array(await readFile(await file.path())), 'jpeg', 64, 48)
+  })
+})

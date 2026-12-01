@@ -145,7 +145,7 @@ test.describe('Converter vídeo', () => {
   test('navegador que não gera AAC (Firefox): MP4 e MOV ficam indisponíveis quando o som precisa ser refeito, com explicação', async ({
     page,
   }) => {
-    await openTool(page)
+    await openWithDecoding(page)
     await load(page, 'som-pcm.mov')
     test.skip(await radio(page, 'MP4').isEnabled(), 'este motor gera AAC')
     await expect(radio(page, 'MP4')).toBeDisabled()
@@ -156,6 +156,18 @@ test.describe('Converter vídeo', () => {
     await load(page, 'quadrantes.webm')
     await expect(page.getByRole('alert')).toContainText('Conversão indisponível neste navegador')
     await expect(page.getByRole('alert')).toContainText('Para MP4 e MOV, o som precisa ser refeito em AAC, e este navegador não gera esse formato de som.')
+    await expect(button(page, 'Converter')).toBeDisabled()
+  })
+
+  test('navegador que não refaz vídeo nem som (WebKit do Windows): explica os dois motivos e não oferece converter', async ({ page }) => {
+    await openTool(page)
+    test.skip(await canDecodeVideo(page), 'este motor refaz vídeo')
+    await load(page, 'som-pcm.mov')
+    const alert = page.getByRole('alert')
+    await expect(alert).toContainText('Conversão indisponível neste navegador')
+    await expect(alert).toContainText('Para MP4, o som precisa ser refeito em AAC, e este navegador não gera esse formato de som.')
+    await expect(alert).toContainText('Para WEBM, o vídeo precisa ser refeito em VP9, e este navegador não consegue refazer vídeos H.264.')
+    await expect(targets(page)).toHaveCount(0)
     await expect(button(page, 'Converter')).toBeDisabled()
   })
 

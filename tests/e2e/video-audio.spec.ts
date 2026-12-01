@@ -2,7 +2,10 @@ import { expect, test, type Page } from '@playwright/test'
 import { button, download, expectNoAxeViolations, fileInput } from './image-tool.ts'
 import {
   OPEN_TIMEOUT,
+  UNSUPPORTED_DECODING,
   audioSignature,
+  canDecodeVideo,
+  canPlayMedia,
   horizontalOverflow,
   probeAudio,
   smallTouchTargets,
@@ -44,9 +47,16 @@ async function extract(page: Page) {
   await expect(page.getByRole('heading', { name: 'Áudio extraído' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
 }
 
-/** O player de som de "Como ficou" abre o arquivo gerado. */
+const UNPLAYABLE_AUDIO = 'Este navegador não consegue tocar este áudio. Baixe para ouvir como ficou.'
+
+/** O player de som de "Como ficou" abre o arquivo gerado; num motor que não toca som, o aviso no lugar dele. */
 async function expectPlayableResult(page: Page, duration: number) {
   const player = page.locator('audio')
+  if (!(await canPlayMedia(page))) {
+    await expect(page.getByText(UNPLAYABLE_AUDIO)).toBeVisible()
+    await expect(player).toHaveCount(0)
+    return
+  }
   await expect.poll(() => player.evaluate((audio: HTMLAudioElement) => audio.readyState)).toBeGreaterThanOrEqual(1)
   expect(await player.evaluate((audio: HTMLAudioElement) => audio.duration)).toBeCloseTo(duration, 0)
 }
@@ -69,11 +79,12 @@ test.describe('Extrair áudio', () => {
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
     await expectPlayableResult(page, 4)
     // O original continua a um toque, para comparar.
+    const plays = await canPlayMedia(page)
     await page.getByRole('radio', { name: 'Original' }).click()
-    await expect(page.locator('video')).toBeVisible()
+    await expect(plays ? page.locator('video') : page.getByText('Este navegador não consegue mostrar este vídeo.')).toBeVisible()
     await expect(page.locator('audio')).toHaveCount(0)
     await button(page, 'Ouvir como ficou').click()
-    await expect(page.locator('audio')).toBeVisible()
+    await expect(plays ? page.locator('audio') : page.getByText(UNPLAYABLE_AUDIO)).toBeVisible()
 
     const result = await download(page, button(page, 'Baixar áudio'))
     expect(result.name).toBe('segundos-audio.m4a')
@@ -151,11 +162,23 @@ test.describe('Extrair áudio', () => {
 
   test('navegador que não gera AAC (Firefox): M4A fica indisponível para WEBM, com explicação', async ({ page }) => {
     await openTool(page)
+    test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await load(page, 'segundos.webm')
     const m4a = page.getByRole('radio', { name: 'M4A' })
     test.skip(await m4a.isEnabled(), 'este motor gera AAC')
     await expect(m4a).toBeDisabled()
     await expect(page.getByText(/^M4A indisponível: este navegador não gera esse formato/)).toBeVisible()
+    await expect(button(page, 'Extrair áudio')).toBeEnabled() // a cópia em WEBM continua
+  })
+
+  test('navegador que não lê som (WebKit do Windows): M4A e MP3 ficam indisponíveis, com explicação', async ({ page }) => {
+    await openTool(page)
+    test.skip(await canDecodeVideo(page), 'este motor lê som')
+    await load(page, 'segundos.webm')
+    await expect(page.getByRole('radio', { name: 'M4A' })).toBeDisabled()
+    await expect(page.getByRole('radio', { name: 'MP3' })).toBeDisabled()
+    await expect(page.getByText('Este navegador não consegue ler o som deste vídeo para refazê-lo: M4A e MP3 ficam indisponíveis. Use o Chrome, o Edge ou o Safari.')).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'WEBM' })).toBeChecked()
     await expect(button(page, 'Extrair áudio')).toBeEnabled() // a cópia em WEBM continua
   })
 

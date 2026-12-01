@@ -25,15 +25,17 @@ function renderShell(initialPath = '/') {
   return { router, screenPromise: render(<RouterProvider router={router} />) }
 }
 
-function linkTexts(nav: { getByRole: (role: 'link') => { elements: () => Element[] } }): string[] {
+const ALL_TABS = ['Início', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários']
+
+function linkNames(nav: { getByRole: (role: 'link') => { elements: () => Element[] } }): string[] {
   return nav
     .getByRole('link')
     .elements()
-    .map((link) => link.textContent?.trim() ?? '')
+    .map((link) => link.getAttribute('aria-label') ?? '')
 }
 
 describe('AppShell no celular', () => {
-  it('telas raiz: menu (☰) e marca no alto e três abas embaixo, com a atual marcada', async () => {
+  it('telas raiz: menu (☰) e marca no alto e seis abas embaixo, com a atual marcada', async () => {
     await page.viewport(390, 844)
     const { screenPromise } = renderShell('/imagens')
     const screen = await screenPromise
@@ -42,7 +44,7 @@ describe('AppShell no celular', () => {
     await expect.element(screen.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeVisible()
     await expect.element(screen.getByRole('banner').getByRole('link', { name: 'Media Tools' })).toBeVisible()
     await expect.element(nav).toBeVisible()
-    expect(linkTexts(nav)).toEqual(['Início', 'Imagens', 'Vídeos'])
+    expect(linkNames(nav)).toEqual(ALL_TABS)
     await expect.element(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
     await expect.element(nav.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
     // As abas ficam embaixo, coladas ao fim da tela.
@@ -149,7 +151,7 @@ describe('AppShell a partir de 768 px', () => {
     const nav = banner.getByRole('navigation', { name: 'Principal' })
 
     await expect.element(banner.getByRole('button', { name: 'Menu' })).toBeVisible()
-    expect(linkTexts(nav)).toEqual(['Início', 'Imagens', 'Vídeos'])
+    expect(linkNames(nav)).toEqual(ALL_TABS)
     await expect.element(nav.getByRole('link', { name: 'Início' })).toHaveAttribute('aria-current', 'page')
     // Uma navegação principal só por largura (a das abas fica escondida).
     expect(screen.getByRole('navigation', { name: 'Principal' }).elements()).toHaveLength(1)

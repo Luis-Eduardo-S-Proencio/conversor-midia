@@ -19,7 +19,7 @@ import { BatchActions } from './BatchActions'
 import { BatchFiles } from './BatchFiles'
 import { BatchResult } from './BatchResult'
 import type { BatchItem } from './batch-state'
-import { ACCEPTED_TYPES, type BatchLabels } from './constants'
+import { ACCEPTED_LABEL, ACCEPTED_TYPES, type BatchLabels } from './constants'
 import type { ImageBatch } from './useImageBatch'
 
 
@@ -172,7 +172,7 @@ export function ImageToolPage({
               multiple={!singleImage}
               buttonLabel={singleImage ? 'Selecionar imagem' : 'Selecionar imagens'}
               dragLabel={singleImage ? 'Arraste uma imagem para cá' : 'Arraste imagens para cá'}
-              hint={singleImage ? 'JPG, PNG ou WEBP, até 50 MB' : 'JPG, PNG ou WEBP, até 50 MB cada e até 20 de uma vez'}
+              hint={singleImage ? `${ACCEPTED_LABEL}, até 50 MB` : `${ACCEPTED_LABEL}, até 50 MB cada e até 20 de uma vez`}
               className="lg:min-h-80"
             />
             {shortcuts}

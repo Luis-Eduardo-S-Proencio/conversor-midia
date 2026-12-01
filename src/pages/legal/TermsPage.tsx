@@ -25,8 +25,8 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          O Media Tools é uma ferramenta gratuita para converter, comprimir e editar imagens e vídeos e para
-          transformar PDF em documento do Word. Não exige cadastro, conta ou pagamento.
+          O Media Tools é um conjunto gratuito de ferramentas para converter, comprimir, editar e organizar imagens,
+          vídeos, PDFs, documentos e áudios, com utilitários para o dia a dia. Não exige cadastro, conta ou pagamento.
         </p>
         <p>
           Todo o processamento é feito <Strong>no seu próprio aparelho</Strong>, pelo navegador. O Media Tools não
@@ -61,6 +61,8 @@ const SECTIONS: readonly LegalSection[] = [
         <LegalList>
           <li>processar conteúdo ilegal, como material de abuso sexual infantil, ou que viole direitos de terceiros;</li>
           <li>violar direitos autorais, marcas, imagem ou privacidade de outras pessoas;</li>
+          <li>remover a proteção de um PDF sem ter autorização para isso;</li>
+          <li>falsificar documentos ou assinaturas;</li>
           <li>criar conteúdo para fraude, difamação, assédio ou para enganar alguém;</li>
           <li>tentar invadir, sobrecarregar, copiar em massa ou atrapalhar o funcionamento do site;</li>
           <li>apresentar o Media Tools ou partes dele como se fossem seus, ou revendê-lo.</li>

@@ -45,7 +45,7 @@ afterEach(() => {
 })
 
 describe('"O que fazer com este arquivo?"', () => {
-  it('uma foto: as cinco ferramentas de imagem, com o arquivo e o formato', async () => {
+  it('uma foto: as ferramentas de imagem, em grupos, com o arquivo e o formato', async () => {
     const { screenPromise } = renderSheet({ kind: 'image', files: [photo], formatLabel: 'JPG' })
     const screen = await screenPromise
     const sheet = screen.getByRole('dialog', { name: 'O que fazer com este arquivo?' })
@@ -53,9 +53,12 @@ describe('"O que fazer com este arquivo?"', () => {
     await expect.element(sheet.getByText('praia.jpg')).toBeVisible()
     await expect.element(sheet.getByText('JPG', { exact: true })).toBeVisible()
     const names = sheet.getByRole('link').elements().map((link) => link.textContent ?? '')
-    expect(names).toHaveLength(5)
     expect(names[0]).toMatch(/^Converter imagem/)
-    expect(names[3]).toMatch(/^Recortar imagem/)
+    expect(names.some((name) => name.startsWith('Recortar imagem'))).toBe(true)
+    // Precisam de duas ou mais.
+    expect(names.some((name) => name.startsWith('Criar colagem') || name.startsWith('Comparar imagens'))).toBe(false)
+    const groups = sheet.getByRole('heading', { level: 3 }).elements().map((heading) => heading.textContent)
+    expect(groups).toEqual(['Converter', 'Editar', 'Comprimir', 'Melhorar', 'Ferramentas adicionais'])
   })
 
   it('várias fotos: só as ferramentas de lote, e avisa como recortar', async () => {
@@ -73,7 +76,7 @@ describe('"O que fazer com este arquivo?"', () => {
     const { screenPromise } = renderSheet({ kind: 'video', files: [clip], formatLabel: 'MP4' })
     const screen = await screenPromise
     const links = screen.getByRole('dialog').getByRole('link')
-    expect(links.elements()).toHaveLength(7)
+    expect(links.elements().some((link) => (link.textContent ?? '').startsWith('Unir vídeos'))).toBe(false)
     expect(links.elements()[0]?.textContent).toMatch(/^Editar vídeo\s*Recomendado/)
   })
 

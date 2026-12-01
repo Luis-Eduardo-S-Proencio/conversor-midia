@@ -204,7 +204,7 @@ function PhotosTab({ collage, onRemove }: { collage: Collage; onRemove: (id: str
     <>
       <div className="flex items-center justify-between gap-3">
         <p className="text-sm text-fg-muted tabular-nums">{`${items.length} de ${COLLAGE_LIMITS.maxPhotos} fotos`}</p>
-        <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} disabled={full || phase !== 'editing'} size="sm" className="pointer-coarse:h-11">
+        <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} disabled={full || phase !== 'editing'} size="sm">
           Adicionar
         </FilePickerButton>
       </div>

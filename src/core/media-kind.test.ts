@@ -8,6 +8,9 @@ describe('detectMediaKind', () => {
     ['JPG', jpegBytes({ width: 4, height: 3 })],
     ['PNG', pngBytes({ width: 4, height: 3 })],
     ['WEBP', webpLossy(4, 3)],
+    ['GIF', concat('GIF89a', [1, 0, 1, 0])],
+    ['HEIC', ftypBytes('heic')],
+    ['AVIF', ftypBytes('avif')],
   ])('reconhece %s como imagem', (_, bytes) => {
     expect(detectMediaKind(bytes)).toBe('image')
   })
@@ -20,15 +23,32 @@ describe('detectMediaKind', () => {
     expect(detectMediaKind(bytes)).toBe('video')
   })
 
+  it.each([
+    ['M4A', ftypBytes('M4A ')],
+    ['MP3 com etiqueta', concat('ID3', [4, 0, 0, 0, 0, 0, 0])],
+    ['MP3 sem etiqueta', new Uint8Array([0xff, 0xfb, 0x90, 0x64, 0, 0, 0, 0])],
+    ['AAC', new Uint8Array([0xff, 0xf1, 0x50, 0x80, 0, 0, 0, 0])],
+    ['WAV', concat('RIFF', [0, 0, 0, 0], 'WAVEfmt ')],
+    ['OGG', concat('OggS', [0, 2])],
+    ['FLAC', concat('fLaC', [0, 0])],
+  ])('reconhece %s como som', (_, bytes) => {
+    expect(detectMediaKind(bytes)).toBe('audio')
+  })
+
   it('reconhece PDF como documento', () => {
     expect(detectMediaKind(concat('%PDF-1.7\n'))).toBe('document')
-    expect(detectMedia(concat('%PDF-1.7\n'))).toEqual({ kind: 'document', formatLabel: 'PDF' })
+    expect(detectMedia(concat('%PDF-1.7\n'))).toEqual({ kind: 'document', fileKind: 'pdf', formatLabel: 'PDF' })
+  })
+
+  it('reconhece Word, Excel e PowerPoint pelos nomes de dentro do pacote', () => {
+    expect(detectMedia(concat('PK', [3, 4], 'word/document.xml'))?.fileKind).toBe('docx')
+    expect(detectMedia(concat('PK', [3, 4], 'xl/workbook.xml'))?.fileKind).toBe('xlsx')
+    expect(detectMedia(concat('PK', [3, 4], 'ppt/presentation.xml'))?.fileKind).toBe('pptx')
   })
 
   it.each([
-    ['GIF', concat('GIF89a', [1, 0, 1, 0])],
-    ['HEIC', ftypBytes('heic')],
     ['MKV', ebmlBytes('matroska')],
+    ['ZIP comum', concat('PK', [3, 4], 'foto.jpg')],
     ['texto', concat('olá, isto não é mídia')],
     ['vazio', new Uint8Array()],
   ])('recusa %s', (_, bytes) => {
@@ -41,70 +61,43 @@ describe('detectMedia', () => {
     ['JPG', jpegBytes({ width: 4, height: 3 }), 'image'],
     ['PNG', pngBytes({ width: 4, height: 3 }), 'image'],
     ['WEBP', webpLossy(4, 3), 'image'],
+    ['HEIC', ftypBytes('heic'), 'image'],
     ['MP4', ftypBytes('isom'), 'video'],
     ['MOV', ftypBytes('qt  '), 'video'],
     ['WEBM', ebmlBytes('webm'), 'video'],
   ])('dá o tipo e o nome do formato de %s, pelo conteúdo', (label, bytes, kind) => {
-    expect(detectMedia(bytes)).toEqual({ kind, formatLabel: label })
-  })
-
-  it('o que não abre fica de fora', () => {
-    expect(detectMedia(ftypBytes('heic'))).toBeNull()
+    expect(detectMedia(bytes)).toMatchObject({ kind, formatLabel: label })
   })
 })
 
 describe('planOpening', () => {
-  it('leva várias imagens juntas para as ferramentas de imagem', () => {
-    expect(
-      planOpening([
-        { name: 'a.jpg', kind: 'image' },
-        { name: 'b.png', kind: 'image' },
-      ]),
-    ).toEqual({ ok: true, kind: 'image', count: 2 })
-  })
-
-  it('leva um vídeo para as ferramentas de vídeo', () => {
-    expect(planOpening([{ name: 'viagem.mp4', kind: 'video' }])).toEqual({ ok: true, kind: 'video' })
+  it.each(['image', 'video', 'document', 'audio'] as const)('leva vários do tipo %s juntos', (kind) => {
+    expect(planOpening([{ name: 'a', kind }, { name: 'b', kind }])).toEqual({ ok: true, kind, count: 2 })
+    expect(planOpening([{ name: 'a', kind }])).toEqual({ ok: true, kind, count: 1 })
   })
 
   it('diz qual arquivo não é aceito', () => {
     const plan = planOpening([
       { name: 'a.jpg', kind: 'image' },
-      { name: 'planilha.xlsx', kind: null },
+      { name: 'programa.exe', kind: null },
     ])
-    expect(plan).toEqual({ ok: false, message: expect.stringContaining('"planilha.xlsx"') })
+    expect(plan).toEqual({ ok: false, message: expect.stringContaining('"programa.exe"') })
   })
 
-  it('não mistura imagens e vídeo', () => {
+  it('não mistura tipos', () => {
     const plan = planOpening([
       { name: 'a.jpg', kind: 'image' },
       { name: 'b.mp4', kind: 'video' },
     ])
-    expect(plan).toEqual({ ok: false, message: expect.stringContaining('só imagens ou só um vídeo') })
+    expect(plan).toEqual({ ok: false, message: expect.stringContaining('arquivos de um tipo só') })
   })
 
-  it('abre um vídeo de cada vez', () => {
+  it('documentos do Office, um de cada vez', () => {
     const plan = planOpening([
-      { name: 'a.mp4', kind: 'video' },
-      { name: 'b.webm', kind: 'video' },
+      { name: 'a.docx', kind: 'document', fileKind: 'docx' },
+      { name: 'b.pdf', kind: 'document', fileKind: 'pdf' },
     ])
     expect(plan).toEqual({ ok: false, message: expect.stringContaining('um de cada vez') })
-  })
-
-  it('abre um PDF de cada vez, sem misturar', () => {
-    expect(planOpening([{ name: 'a.pdf', kind: 'document' }])).toEqual({ ok: true, kind: 'document' })
-    expect(
-      planOpening([
-        { name: 'a.pdf', kind: 'document' },
-        { name: 'b.pdf', kind: 'document' },
-      ]),
-    ).toEqual({ ok: false, message: expect.stringContaining('um de cada vez') })
-    expect(
-      planOpening([
-        { name: 'a.pdf', kind: 'document' },
-        { name: 'b.jpg', kind: 'image' },
-      ]),
-    ).toEqual({ ok: false, message: expect.stringContaining('só um PDF') })
   })
 
   it('explica quando nada foi escolhido', () => {

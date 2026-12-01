@@ -5,7 +5,7 @@ import { horizontalOverflow } from './video-tool.ts'
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
-const HOME_TITLE = 'Edite fotos e vídeos'
+const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
 
 const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' })
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
@@ -32,18 +32,22 @@ test.describe('navegação', () => {
     await expect(nav.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
   })
 
-  test('três abas embaixo no celular; no cabeçalho a partir de 768 px', async ({ page }, testInfo) => {
+  test('seis abas embaixo no celular; no cabeçalho a partir de 768 px', async ({ page }, testInfo) => {
     await page.goto('/')
     const box = await principal(page).boundingBox()
     const viewport = page.viewportSize()
     if (!box || !viewport) throw new Error('menu ou viewport ausente')
-    await expect(principal(page).getByRole('link')).toHaveText(['Início', 'Imagens', 'Vídeos'])
+    const mobile = testInfo.project.name === 'mobile'
+    const names = ['Início', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários']
+    await expect(principal(page).getByRole('link')).toHaveCount(names.length)
+    for (const [index, name] of names.entries()) await expect(principal(page).getByRole('link').nth(index)).toHaveAccessibleName(name)
 
-    if (testInfo.project.name === 'mobile') {
+    if (mobile) {
       expect(Math.round(box.y + box.height)).toBe(viewport.height)
     } else {
       expect(box.y).toBeLessThan(64)
       expect(box.x + box.width).toBeGreaterThan(viewport.width / 2)
+      expect(box.x + box.width).toBeLessThanOrEqual(viewport.width)
     }
   })
 
@@ -111,7 +115,11 @@ test.describe('navegação', () => {
     await page.goto('/termos')
     await page.getByRole('link', { name: 'Licenças de código aberto' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Licenças de código aberto' })).toBeVisible()
-    await expect(page.getByRole('link', { name: 'licença LGPL' })).toHaveAttribute('href', '/licencas/lame-lgpl.txt')
+    await expect(page.getByRole('link', { name: 'licença LGPL', exact: true })).toHaveAttribute('href', '/licencas/lame-lgpl.txt')
+    // Todo texto de licença citado existe e é texto mesmo (não a página do site).
+    const texts = await page.getByRole('main').locator('a[href^="/licencas/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
+    expect(texts).toHaveLength(6)
+    for (const href of texts) expect((await page.request.get(href)).headers()['content-type'], href).toContain('text/plain')
     await expectNoAxeViolations(page)
   })
 
@@ -143,14 +151,14 @@ test.describe('navegação', () => {
 
   test('tela nova abre no topo, e o voltar devolve à tela anterior na mesma posição', async ({ page }) => {
     await page.goto('/')
-    const gif = page.getByRole('main').getByRole('link', { name: /^Girar e espelhar/ })
+    const gif = page.getByRole('main').getByRole('link', { name: /^Converter áudio/ })
     // Inteiro na tela antes de medir: assim o clique não precisa rolar a página.
     await gif.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const before = await scrollY(page)
     test.skip(before === 0, 'nesta largura o início cabe inteiro na tela')
 
     await gif.click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Girar e espelhar' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter áudio' })).toBeVisible()
     expect(await scrollY(page)).toBe(0)
 
     await page.getByRole('button', { name: 'Voltar' }).click()
@@ -235,9 +243,9 @@ test.describe('teclado', () => {
     await page.keyboard.press('Enter')
     await expect(page.locator('#conteudo')).toBeFocused()
 
-    // O próximo Tab já é o primeiro controle do conteúdo, a entrada principal do início.
+    // O próximo Tab já é o primeiro controle do conteúdo, a pesquisa.
     await page.keyboard.press('Tab')
-    await expect(page.getByRole('main').getByRole('button', { name: 'Abrir foto, vídeo ou PDF' })).toBeFocused()
+    await expect(page.getByRole('main').getByRole('combobox')).toBeFocused()
   })
 
   test('ao trocar de página, o foco vai para o conteúdo', async ({ page }) => {

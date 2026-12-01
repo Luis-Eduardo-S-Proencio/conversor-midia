@@ -1,4 +1,5 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
+import { detectFileKind, type FileKind } from '../../../core/file-kind'
 import { IMAGE_LIMITS, inspectImageFile, type Inspection } from '../../../core/image/inspect'
 import { batchLimitMessage, processingErrorMessage, rejectionMessage } from '../../../core/image/messages'
 import { uniqueFileNames } from '../../../core/image/output-name'
@@ -12,6 +13,22 @@ let lastId = 0
 const nextId = () => `arquivo-${(lastId += 1)}`
 
 const errorCode = (error: unknown) => (error instanceof ImageJobError ? error.code : 'unexpected')
+
+/** Formatos que viram JPG ou PNG ao abrir; daí em diante, são imagens comuns. */
+const IMPORTED = new Set<FileKind>(['heic', 'avif', 'gif', 'bmp'])
+
+async function importIfNeeded(worker: ImageWorkerClient | null, file: File, signal: AbortSignal): Promise<File> {
+  if (!worker || file.size === 0 || file.size > IMAGE_LIMITS.maxFileBytes) return file // a inspeção recusa com o motivo
+  let kind: FileKind
+  try {
+    kind = await detectFileKind(file)
+  } catch {
+    return file // arquivo ilegível: a inspeção explica
+  }
+  if (!IMPORTED.has(kind)) return file
+  const { blob } = await worker.run({ kind: 'import', file }, signal)
+  return new File([blob], file.name, { type: blob.type, lastModified: file.lastModified })
+}
 
 type PrepareResult = 'ready' | 'rejected' | 'cancelled'
 
@@ -115,6 +132,12 @@ export function useImageBatch(
     const controller = new AbortController()
     preparing.current.set(id, controller)
     try {
+      const imported = await importIfNeeded(client.current, file, controller.signal)
+      if (controller.signal.aborted) return 'cancelled'
+      if (imported !== file) {
+        file = imported
+        files.current.set(id, file)
+      }
       let inspection: Inspection
       try {
         inspection = await inspectImageFile(file)

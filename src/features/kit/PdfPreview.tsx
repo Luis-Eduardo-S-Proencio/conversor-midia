@@ -1,0 +1,69 @@
+import { useEffect, useRef, type ReactNode } from 'react'
+import { cx } from '../../components/ui/cx'
+import { usePdfPages } from './usePdfPages'
+
+interface LazyPageProps {
+  /** Largura dividida pela altura. */
+  ratio: number
+  url: string | undefined
+  alt: string
+  onVisible: () => void
+  className?: string
+  children?: ReactNode
+}
+
+/** Uma página: o espaço dela já com a proporção certa, e o desenho quando chega perto da tela. */
+export function LazyPage({ ratio, url, alt, onVisible, className, children }: LazyPageProps) {
+  const box = useRef<HTMLDivElement>(null)
+  const notify = useRef(onVisible)
+  useEffect(() => {
+    notify.current = onVisible
+  })
+  useEffect(() => {
+    const element = box.current
+    if (!element) return
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) notify.current()
+      },
+      { rootMargin: '300px' },
+    )
+    observer.observe(element)
+    return () => observer.disconnect()
+  }, [])
+  return (
+    <div ref={box} className={cx('relative overflow-hidden bg-paper', className)} style={{ aspectRatio: ratio }}>
+      {url ? <img src={url} alt={alt} decoding="async" draggable={false} className="size-full object-contain" /> : <span className="sr-only">{alt}</span>}
+      {children}
+    </div>
+  )
+}
+
+const SIDE = 1100
+
+/** PDF na tela, com todas as páginas, numa área que rola. */
+export function PdfPreview({ file, name }: { file: Blob; name: string }) {
+  const { pages, urls, request, failed } = usePdfPages(file, SIDE)
+  if (failed) {
+    return (
+      <div className="grid min-h-48 place-items-center rounded-lg border border-border bg-bg p-6 text-center text-sm text-fg-muted">
+        <p>Não dá para mostrar este PDF aqui. Baixe para ver como ficou.</p>
+      </div>
+    )
+  }
+  return (
+    <section aria-label={`Páginas de ${name}`} tabIndex={0} className="flex max-h-[70dvh] min-h-48 flex-col items-center gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-3 sm:p-4">
+      {pages.length === 0 && <p className="my-auto text-sm text-fg-muted">Abrindo a prévia…</p>}
+      {pages.map((page, index) => (
+        <LazyPage
+          key={index}
+          ratio={page.width / page.height}
+          url={urls.get(index + 1)}
+          alt={`Página ${index + 1} de ${pages.length}`}
+          onVisible={() => request(index + 1)}
+          className="w-full max-w-2xl shrink-0 rounded-sm"
+        />
+      ))}
+    </section>
+  )
+}

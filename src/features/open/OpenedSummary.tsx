@@ -1,4 +1,4 @@
-import { FileText } from 'lucide-react'
+import { AudioLines, FileText } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Icon } from '../../components/ui/Icon'
 import { MetaChips, type MetaItem } from '../../components/ui/MetaChips'
@@ -22,7 +22,7 @@ function Thumbnail({ file, kind, onMeta }: { file: File; kind: OpenedMedia['kind
   const video = useRef<HTMLVideoElement>(null)
 
   useEffect(() => {
-    if (kind === 'document') return
+    if (kind === 'document' || kind === 'audio') return
     const url = URL.createObjectURL(file)
     const element = kind === 'image' ? image.current : video.current
     // "#t=0.1": o Safari só mostra um quadro do vídeo parado quando o tempo inicial é pedido.
@@ -34,10 +34,10 @@ function Thumbnail({ file, kind, onMeta }: { file: File; kind: OpenedMedia['kind
   }, [file, kind])
 
   const box = 'size-16 shrink-0 rounded-md border border-border object-cover'
-  if (kind === 'document') {
+  if (kind === 'document' || kind === 'audio') {
     return (
       <span className="grid size-16 shrink-0 place-items-center rounded-md border border-border bg-surface-3 text-fg-muted">
-        <Icon icon={FileText} size="lg" />
+        <Icon icon={kind === 'audio' ? AudioLines : FileText} size="lg" />
       </span>
     )
   }
@@ -79,7 +79,7 @@ export function OpenedSummary({ opened }: { opened: OpenedMedia }) {
   const items: MetaItem[] =
     count > 1
       ? [
-          { label: 'Arquivos', value: `${count} imagens` },
+          { label: 'Arquivos', value: opened.kind === 'image' ? `${count} imagens` : `${count} arquivos` },
           { label: 'Tamanho', value: formatBytes(total) },
         ]
       : [

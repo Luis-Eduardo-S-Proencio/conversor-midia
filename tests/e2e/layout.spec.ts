@@ -1,6 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { PUBLIC_ROUTES } from './routes.ts'
 
+// Alguns testes passam por todas as páginas, uma a uma.
+test.describe.configure({ timeout: 180_000 })
+
 for (const route of PUBLIC_ROUTES) {
   test(`${route.path}: título visível e sem rolagem horizontal`, async ({ page }, testInfo) => {
     await page.goto(route.path)
@@ -41,9 +44,9 @@ test('alvos de toque têm pelo menos 44 px no celular', async ({ page }, testInf
     await expect(page.getByRole('heading', { level: 1, name: route.heading })).toBeVisible()
     const small = await page.evaluate(() =>
       [...document.querySelectorAll<HTMLElement>('a, button, input, [role="radio"]')]
-        // Links dentro de frases são exceção da WCAG 2.5.8; elementos ocultos não contam.
+        // Links dentro de frases são exceção da WCAG 2.5.8; elementos ocultos não contam. O rótulo em volta também é alvo.
         .filter((element) => !element.closest('p') && element.getClientRects().length > 0)
-        .map((element) => ({ text: element.textContent?.trim() ?? '', height: element.getBoundingClientRect().height }))
+        .map((element) => ({ text: element.textContent?.trim() ?? '', height: (element.closest('label') ?? element).getBoundingClientRect().height }))
         .filter(({ height }) => height > 1 && height < 44),
     )
     expect(small, `alvos pequenos em ${route.path}`).toEqual([])

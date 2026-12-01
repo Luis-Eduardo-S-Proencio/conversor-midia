@@ -3,15 +3,15 @@ import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
-// O Início: "Abrir foto, vídeo ou PDF" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
-// com este arquivo?", a ferramenta escolhida já aberta com o arquivo e as listas de ferramentas.
+// O Início: pesquisa, "Abrir arquivo" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
+// com este arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias e as mais usadas.
 
 const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
-const HOME_TITLE = 'Edite fotos e vídeos'
+const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
-/** Seletor de "Abrir foto, vídeo ou PDF", que aceita várias fotos de uma vez. */
+/** Seletor de "Abrir arquivo", que aceita vários de uma vez. */
 const multipleInput = (page: Page) => page.locator('input[type="file"][multiple]').first()
 const sheetInput = (page: Page) => page.getByRole('dialog').locator('input[type="file"]')
 
@@ -37,7 +37,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog.getByText('JPG', { exact: true })).toBeVisible()
     await expect(dialog.getByText(/^\d+ × \d+$/)).toBeVisible() // medidas lidas da miniatura
     const tools = dialog.getByRole('link')
-    await expect(tools).toHaveText([/^Converter imagem/, /^Comprimir imagem/, /^Redimensionar imagem/, /^Recortar imagem/, /^Girar e espelhar/])
+    for (const name of ['Converter imagem', 'Comprimir imagem', 'Recortar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Converter', 'Editar', 'Comprimir', 'Melhorar', 'Ferramentas adicionais'])
 
     await tools.filter({ hasText: 'Converter imagem' }).click()
     await expect(page).toHaveURL(/\/imagens\/converter$/)
@@ -74,7 +75,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('MP4', { exact: true })).toBeVisible()
     const tools = dialog.getByRole('link')
-    await expect(tools).toHaveCount(7)
+    expect(await tools.count()).toBeGreaterThan(15)
     await expect(tools.first()).toHaveText(/^Editar vídeo\s*Recomendado/)
 
     await tools.first().click()
@@ -99,7 +100,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await sheet(page).getByRole('button', { name: 'Fechar' }).click()
     await expect(page.getByRole('dialog')).toHaveCount(0)
 
-    await page.getByRole('main').getByRole('link', { name: /Converter imagem/ }).first().click()
+    await page.getByRole('main').getByRole('link', { name: /^Converter imagem/ }).first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Converter imagem' })).toBeVisible()
     await expect(page.getByText('foto.jpg', { exact: true })).toHaveCount(0)
   })
@@ -107,7 +108,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('arquivo que não é imagem nem vídeo: explica e continua no início', async ({ page }) => {
     await page.goto('/')
     await fileInput(page).setInputFiles(fixture('texto.png'))
-    await expect(page.getByRole('alert')).toContainText('"texto.png" não é uma imagem, um vídeo nem um PDF que o Media Tools abre')
+    await expect(page.getByRole('alert')).toContainText('"texto.png" não é de um formato que o Media Tools abre')
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -115,7 +116,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('foto e vídeo juntos: pede um tipo só', async ({ page }) => {
     await page.goto('/')
     await multipleInput(page).setInputFiles([fixture('foto.jpg'), videoFixture('segundos.mp4')])
-    await expect(page.getByRole('alert')).toContainText('Escolha só imagens ou só um vídeo')
+    await expect(page.getByRole('alert')).toContainText('Escolha arquivos de um tipo só')
   })
 
   test('com o painel aberto: sem violações de acessibilidade nem rolagem lateral; dá para escolher outro', async ({ page }) => {
@@ -153,34 +154,48 @@ test.describe('Início: abrir foto ou vídeo', () => {
 })
 
 test.describe('Início: ferramentas', () => {
-  test('todas as ferramentas em três listas, Vídeo, Imagem e Documento, sem atalhos rápidos', async ({ page }, testInfo) => {
+  test('as cinco categorias e as mais usadas, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
-    const video = page.getByRole('region', { name: 'Vídeo', exact: true })
-    const image = page.getByRole('region', { name: 'Imagem', exact: true })
-    await expect(video.getByRole('link')).toHaveCount(7)
-    await expect(image.getByRole('link')).toHaveCount(6)
-    await expect(page.getByRole('region', { name: 'Documento', exact: true }).getByRole('link')).toHaveText([/^PDF para Word/])
-    await expect(video.getByRole('link').first()).toHaveText(/^Editar vídeo/)
-    await expect(page.getByText('Atalhos rápidos')).toHaveCount(0)
+    const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
+    await expect(categories).toHaveText([/^Imagens/, /^Vídeos/, /^PDF e documentos/, /^Áudio/, /^Utilitários/])
+    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(9)
+    await expect(page.getByRole('region', { name: 'Usadas recentemente' })).toHaveCount(0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
-
-    const videoBox = await video.boundingBox()
-    const imageBox = await image.boundingBox()
-    if (!videoBox || !imageBox) throw new Error('listas ausentes')
-    if (testInfo.project.name === 'desktop') {
-      // Lado a lado no computador.
-      expect(Math.round(imageBox.y)).toBe(Math.round(videoBox.y))
-    } else {
-      expect(imageBox.y).toBeGreaterThan(videoBox.y + videoBox.height - 1)
-    }
   })
 
-  test('cada item leva à ferramenta', async ({ page }) => {
+  test('cada item leva à ferramenta, que passa a aparecer nas recentes', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('region', { name: 'Imagem', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
+    await page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
     await expect(page).toHaveURL(/\/imagens\/comprimir$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
+    await page.goto('/')
+    await expect(page.getByRole('region', { name: 'Usadas recentemente' }).getByRole('link')).toHaveText([/^Comprimir imagem/])
+    // Só o identificador e quantas vezes: nada sobre arquivos.
+    expect(await page.evaluate(() => JSON.parse(localStorage.getItem('media-tools:ferramentas') ?? ''))).toEqual([{ id: 'image-compress', uses: 1 }])
+  })
+
+  test('a pesquisa entende pedidos comuns e abre a ferramenta pelo teclado', async ({ page }) => {
+    await page.goto('/')
+    const search = page.getByRole('combobox')
+    const first = page.getByRole('option').first()
+    for (const [query, tool] of [
+      ['transformar PDF em Word', 'PDF para Word'],
+      ['diminuir foto', 'Comprimir imagem'],
+      ['juntar dois vídeos', 'Unir vídeos'],
+      ['reconhecer texto de imagem', 'OCR: PDF pesquisável'],
+      ['comprimir vídeo para WhatsApp', 'Comprimir vídeo'],
+    ] as const) {
+      await search.fill(query)
+      await expect(first, query).toContainText(tool)
+    }
+    await expectNoAxeViolations(page)
+    await search.fill('zzzzqq')
+    await expect(page.getByRole('option')).toHaveCount(0)
+    await search.fill('unir pdf')
+    await expect(first).toContainText('Unir PDF')
+    await search.press('Enter')
+    await expect(page).toHaveURL(/\/documentos\/unir$/)
   })
 })
 

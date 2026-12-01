@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises'
 import { strFromU8, unzipSync } from 'fflate'
 import { expect, test, type Page } from '@playwright/test'
 import { PdfPage, buildPdf, courierWidth, flatImage, type PdfOptions } from '../../src/test/pdf-builder.ts'
@@ -151,7 +152,7 @@ test('sair no meio da conversão pede confirmação', async ({ page, browserName
   const dialog = page.getByRole('alertdialog', { name: 'Parar a conversão?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Sair e cancelar' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Edite fotos e vídeos' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Todas as ferramentas para seus arquivos' })).toBeVisible()
 })
 
 test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page }) => {
@@ -160,17 +161,20 @@ test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page 
   const sheet = page.getByRole('dialog', { name: 'O que fazer com este arquivo?' })
   await expect(sheet.getByText('contrato.pdf')).toBeVisible()
   await expect(sheet.getByText('PDF', { exact: true })).toBeVisible()
-  await expect(sheet.getByRole('link')).toHaveText([/^PDF para Word/])
-  await sheet.getByRole('link').click()
+  await sheet.getByRole('link', { name: /^PDF para Word/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'PDF para Word' })).toBeVisible()
   await expect(button(page, 'Converter')).toBeEnabled({ timeout: TIMEOUT })
 })
 
-test('PDF junto com foto, ou dois PDFs: pede um de cada vez', async ({ page }) => {
+test('PDF junto com foto: pede um tipo só; dois PDFs: oferece unir, e não o PDF para Word', async ({ page }) => {
   await page.goto('/')
   const many = page.locator('input[type="file"][multiple]').first()
+  await many.setInputFiles([pdf([contract()]), { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await readFile(fixture('foto.jpg')) }])
+  await expect(page.getByRole('alert')).toContainText('Escolha arquivos de um tipo só')
   await many.setInputFiles([pdf([contract()]), pdf([contract()], 'b.pdf')])
-  await expect(page.getByRole('alert')).toContainText('Escolha só um PDF')
+  const sheet = page.getByRole('dialog', { name: 'O que fazer com estes arquivos?' })
+  await expect(sheet.getByRole('link', { name: /^Unir PDF/ })).toBeVisible()
+  await expect(sheet.getByRole('link', { name: /^PDF para Word/ })).toHaveCount(0)
 })
 
 test('foto escolhida na ferramenta de PDF: diz o que é', async ({ page }) => {

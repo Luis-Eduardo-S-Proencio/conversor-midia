@@ -4,16 +4,16 @@
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { assemble } from '../core/document/assemble'
-import { docxParts } from '../core/document/docx'
-import { findFigures, replaceWithFigure } from '../core/document/figures'
 import { PDF_LIMITS } from '../core/document/inspect'
 import type { DocumentErrorCode } from '../core/document/messages'
 import type { Doc, DocBlock } from '../core/document/model'
 import type { PageContent } from '../core/document/page-content'
 import type { PageTags } from '../core/document/structure'
 import type { DocumentJob, DocumentJobOutput, DocumentPreview, DocumentWorkerResponse, InspectPdfOutput, PdfToWordOutput } from './document-protocol'
+import { packDocx } from './docx-pack'
+import { readContent } from './pdf-content'
 import { MediaStore } from './pdf-images'
-import { asImageData, drawPage, openPdf, readImage, readPdfPage } from './pdf-source'
+import { drawPage, openPdf } from './pdf-source'
 
 class JobError extends Error {
   readonly code: DocumentErrorCode
@@ -24,15 +24,10 @@ class JobError extends Error {
   }
 }
 
-const DOCX_TYPE = 'application/vnd.openxmlformats-officedocument.wordprocessingml.document'
-
 /** Páginas conferidas ao abrir, à procura de texto. */
 const TEXT_CHECK_PAGES = 12
 /** Maior lado da imagem da primeira página, em pixels. */
 const FIRST_PAGE_SIDE = 1200
-/** Nitidez das figuras desenhadas (216 pontos por polegada), até o limite de pixels. */
-const FIGURE_SCALE = 3
-const FIGURE_MAX_PIXELS = 12_000_000
 /** Blocos do documento mostrados na prévia. */
 const PREVIEW_BLOCKS = 60
 
@@ -93,39 +88,6 @@ async function drawFirstPage(doc: PDFDocumentProxy): Promise<Blob | null> {
   }
 }
 
-interface PageReading {
-  content: PageContent
-  tags: PageTags | undefined
-  missingImages: number
-}
-
-async function readContent(doc: PDFDocumentProxy, number: number, media: MediaStore): Promise<PageReading> {
-  const page = await doc.getPage(number)
-  try {
-    const { read, tags, rotation } = await readPdfPage(doc, page)
-    let { content } = read
-    for (const [index, area] of findFigures(content).entries()) {
-      const scale = Math.min(FIGURE_SCALE, Math.sqrt(FIGURE_MAX_PIXELS / Math.max(1, (area.x1 - area.x0) * (area.y1 - area.y0))))
-      const canvas = await drawPage(page, rotation, area, scale)
-      if (!canvas) break
-      const key = `figura-${number}-${index}`
-      media.addBlob(key, await canvas.convertToBlob({ type: 'image/png' }))
-      canvas.width = canvas.height = 0
-      content = replaceWithFigure(content, area, key)
-    }
-    let missingImages = 0
-    for (const image of content.images) {
-      if (image.media !== undefined) continue
-      const pixels = image.source.kind === 'object' ? await readImage(page, image.source.id) : asImageData(image.source.data)
-      if (pixels) image.media = await media.add(pixels, image)
-      else missingImages += 1
-    }
-    return { content, tags, missingImages }
-  } finally {
-    page.cleanup()
-  }
-}
-
 const LANGUAGE = /^[a-z]{2,3}(?:-[A-Za-z0-9]{2,8}){0,3}$/
 
 /** Idioma que o PDF declara, para o corretor do Word. */
@@ -133,35 +95,6 @@ async function languageOf(doc: PDFDocumentProxy): Promise<string | undefined> {
   const { info } = await doc.getMetadata()
   const language = (info as { Language?: unknown }).Language
   return typeof language === 'string' && LANGUAGE.test(language) ? language : undefined
-}
-
-/** .docx montado em fluxo: o texto comprimido, as figuras como estão (já vêm comprimidas). */
-async function packDocx(doc: Doc, media: MediaStore, language: string | undefined): Promise<Blob> {
-  const { Zip, ZipDeflate, ZipPassThrough, strToU8 } = await import('fflate')
-  const parts: Blob[] = []
-  let failure: unknown
-  const archive = new Zip((error, chunk) => {
-    if (error) failure = error
-    // O fflate entrega Uint8Array de ArrayBuffer comum; o tipo genérico só não sabe disso.
-    else parts.push(new Blob([chunk as Uint8Array<ArrayBuffer>]))
-  })
-  const blobs = doc.images.map((key) => media.get(key))
-  const images = blobs.map((blob, index) => ({ path: `media/image${index + 1}.${blob?.type === 'image/jpeg' ? 'jpg' : 'png'}` }))
-  for (const part of docxParts(doc, { images, ...(language !== undefined && { language }) })) {
-    const file = new ZipDeflate(part.path, { level: 6 })
-    archive.add(file)
-    file.push(strToU8(part.xml), true)
-  }
-  for (const [index, blob] of blobs.entries()) {
-    const path = images[index]?.path
-    if (!blob || path === undefined) continue
-    const file = new ZipPassThrough(`word/${path}`)
-    archive.add(file)
-    file.push(new Uint8Array(await blob.arrayBuffer()), true)
-  }
-  archive.end()
-  if (failure) throw failure
-  return new Blob(parts, { type: DOCX_TYPE })
 }
 
 /** Índices das figuras usadas nos blocos. */

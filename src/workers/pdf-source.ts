@@ -18,10 +18,14 @@ const MAX_IMAGE_PIXELS = 64_000_000
 /** Decodificadores de imagem em WebAssembly (JPEG 2000 e JBIG2), baixados só quando o PDF os usa. */
 const WASM_FILES: Readonly<Record<string, string>> = { 'openjpeg.wasm': openJpegUrl, 'jbig2.wasm': jbig2Url }
 
+/** Fontes padrão do PDF (Helvetica, Times, Courier...), baixadas só quando o arquivo as usa sem trazê-las dentro. */
+const FONT_URLS = import.meta.glob<string>('../../node_modules/pdfjs-dist/standard_fonts/*.{pfb,ttf}', { query: '?url', import: 'default', eager: true })
+const FONT_FILES: Readonly<Record<string, string>> = Object.fromEntries(Object.entries(FONT_URLS).map(([path, url]) => [path.slice(path.lastIndexOf('/') + 1), url]))
+
 class SiteFiles {
   async fetch({ filename }: { filename: string }): Promise<Uint8Array> {
-    const url = WASM_FILES[filename]
-    // Tabelas de idiomas asiáticos e fontes padrão não vêm com o site: o pdf.js segue sem elas.
+    const url = WASM_FILES[filename] ?? FONT_FILES[filename]
+    // Tabelas de idiomas asiáticos não vêm com o site: o pdf.js segue sem elas.
     if (!url) throw new Error(`Arquivo não incluído: ${filename}`)
     const response = await fetch(url)
     if (!response.ok) throw new Error(`Não foi possível ler ${filename}`)
@@ -80,7 +84,7 @@ export interface PdfImageData {
   data: Uint8Array | Uint8ClampedArray
 }
 
-export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
+export async function openPdf(file: Blob, password?: string): Promise<PDFDocumentProxy> {
   const options = {
     data: new Uint8Array(await file.arrayBuffer()),
     verbosity: 0,
@@ -95,6 +99,8 @@ export async function openPdf(file: Blob): Promise<PDFDocumentProxy> {
     maxImageSize: MAX_IMAGE_PIXELS,
     useWorkerFetch: false,
     wasmUrl: '/',
+    standardFontDataUrl: '/',
+    ...(password !== undefined && { password }),
     BinaryDataFactory: SiteFiles,
     CanvasFactory: WorkerCanvasFactory,
     FilterFactory: NoFilters,

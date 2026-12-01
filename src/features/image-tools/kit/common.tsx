@@ -1,0 +1,166 @@
+import { useState } from 'react'
+import { Alert } from '../../../components/ui/Alert'
+import { SegmentedControl } from '../../../components/ui/SegmentedControl'
+import { IMAGE_KINDS } from '../../../core/file-kind'
+import { safeBaseName } from '../../../core/file-name'
+import { formatDimensions } from '../../../core/format'
+
+import { runImageTool } from '../../../workers/image-tools-client'
+import type { ImageEdit, ImageFormatChoice } from '../../../workers/image-tools.worker'
+import type { FieldSpec, Inspected, InputSpec, KitFile, RunContext, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import { useImagePreview } from './useImagePreview'
+
+export interface ImageInfo {
+  width: number
+  height: number
+}
+
+const MAX_BYTES = 50 * 1024 * 1024
+
+export const imageInput = (max: number, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: IMAGE_KINDS, max, maxBytes: MAX_BYTES, noun: { one: 'imagem', many: 'imagens', female: true }, ...extra })
+
+export async function inspectImage(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<ImageInfo>> {
+  const { width, height, thumbnail } = await runImageTool('inspect', { file }, { signal })
+  return { info: { width, height }, meta: [{ label: 'Medidas', value: formatDimensions(width, height) }], thumbnail }
+}
+
+export const imageBase = (file: File) => safeBaseName(file.name, 'imagem')
+
+export interface FormatOptions {
+  format: ImageFormatChoice
+  quality: number
+}
+
+export const FORMAT_DEFAULTS: FormatOptions = { format: 'same', quality: 92 }
+
+export function formatFields<O extends FormatOptions>(): FieldSpec<O>[] {
+  return [
+    {
+      type: 'select',
+      key: 'format' as Extract<keyof O, string>,
+      label: 'Salvar em',
+      options: [
+        { value: 'same', label: 'Formato original' },
+        { value: 'jpeg', label: 'JPG' },
+        { value: 'png', label: 'PNG' },
+        { value: 'webp', label: 'WEBP' },
+        { value: 'avif', label: 'AVIF' },
+      ],
+      hint: (options) => (options.format === 'avif' ? 'AVIF é o mais leve, mas demora mais para gravar.' : undefined),
+    },
+    { type: 'slider', key: 'quality' as Extract<keyof O, string>, label: 'Qualidade', min: 30, max: 100, format: (value) => `${value}%`, when: (options) => options.format !== 'png' },
+  ]
+}
+
+/** Aplica a mesma edição em cada imagem, uma de cada vez. */
+export async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult & { outputs: Array<{ width: number; height: number; removed?: number }> }> {
+  const { files, options, signal, onProgress } = context
+  const results: RunResult['files'] = []
+  const outputs: Array<{ width: number; height: number; removed?: number }> = []
+  for (const [index, item] of files.entries()) {
+    const output = await runImageTool('edit', { file: item.file, edit: toEdit(options, item), format: options.format, quality: options.quality / 100 }, { signal })
+    results.push({ name: `${imageBase(item.file)}-${suffix}.${output.extension}`, blob: output.blob })
+    outputs.push(output)
+    onProgress((index + 1) / files.length)
+  }
+  const [only] = outputs
+  return {
+    files: results,
+    outputs,
+    zipName: `imagens-${suffix}.zip`,
+    beforeBytes: files.reduce((sum, item) => sum + item.file.size, 0),
+    ...(outputs.length === 1 && only && { details: [{ label: 'Medidas', value: formatDimensions(only.width, only.height) }] }),
+  }
+}
+
+/** Prévia grande da imagem editada; com várias, dá para escolher qual ver. Toque para ver a original. */
+export function EditPreview({ files, edit, note }: { files: ReadonlyArray<KitFile<ImageInfo>>; edit: ImageEdit | null; note?: (removed: number | null) => string | null }) {
+  const [chosen, setChosen] = useState(0)
+  const [view, setView] = useState<'edited' | 'original'>('edited')
+  const item = files[Math.min(chosen, files.length - 1)]
+  const { url, error, removed } = useImagePreview(item?.file, view === 'edited' ? edit : null)
+  const message = note?.(removed)
+  return (
+    <div className="grid gap-3">
+      <div className="flex flex-wrap items-end justify-between gap-3">
+        <SegmentedControl
+          label="Mostrar"
+          hideLabel
+          compact
+          options={[
+            { value: 'edited', label: 'Prévia' },
+            { value: 'original', label: 'Original' },
+          ]}
+          value={view}
+          onChange={setView}
+        />
+        {files.length > 1 && (
+          <label className="flex items-center gap-2 text-sm text-fg-muted">
+            Imagem
+            <select value={Math.min(chosen, files.length - 1)} onChange={(event) => setChosen(Number(event.currentTarget.value))} className="h-11 max-w-56 truncate rounded-md border border-stroke bg-bg px-2 text-base text-fg">
+              {files.map((file, index) => (
+                <option key={file.id} value={index}>
+                  {file.file.name}
+                </option>
+              ))}
+            </select>
+          </label>
+        )}
+      </div>
+      <div className="grid min-h-64 place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
+        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={view === 'edited' ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[55dvh] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
+      </div>
+      {message && (
+        <Alert variant="warning" title="Confira a prévia" live={false}>
+          {message}
+        </Alert>
+      )}
+    </div>
+  )
+}
+
+interface EditToolSpec<O extends FormatOptions> {
+  id: string
+  lead: string
+  defaults: O
+  fields: readonly FieldSpec<O>[]
+  toEdit: (options: O, file?: KitFile<ImageInfo>) => ImageEdit
+  suffix: string
+  action: string
+  busyLabel: string
+  doneLabel: string
+  max?: number
+  caveat?: string
+  validate?: ToolDefinition<O, ImageInfo>['validate']
+  note?: (removed: number | null) => string | null
+  notes?: (outputs: Array<{ width: number; height: number; removed?: number }>) => string[]
+  /** O tamanho do arquivo não é o assunto desta ferramenta. */
+  hideSizes?: boolean
+  withoutFormat?: boolean
+}
+
+/** Ferramenta de edição em lote: opções, prévia ao vivo e o mesmo ajuste em todas as imagens. */
+export function editTool<O extends FormatOptions>(spec: EditToolSpec<O>): ToolDefinition<O, ImageInfo> {
+  function Workspace({ files, options }: WorkspaceProps<O, ImageInfo>) {
+    return <EditPreview files={files} edit={spec.toEdit(options, files[0])} note={spec.note} />
+  }
+  return {
+    id: spec.id,
+    lead: spec.lead,
+    input: imageInput(spec.max ?? 20),
+    inspect: inspectImage,
+    Workspace,
+    defaults: spec.defaults,
+    fields: spec.withoutFormat ? spec.fields : [...spec.fields, ...formatFields<O>()],
+    caveat: spec.caveat,
+    validate: spec.validate,
+    action: spec.action,
+    busyLabel: spec.busyLabel,
+    doneLabel: spec.doneLabel,
+    async run(context) {
+      const { outputs, beforeBytes, ...result } = await editAll(context, spec.toEdit, spec.suffix)
+      return { ...result, ...(!spec.hideSizes && { beforeBytes }), notes: spec.notes?.(outputs) ?? [] }
+    },
+  }
+}
+

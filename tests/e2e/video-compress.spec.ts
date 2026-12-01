@@ -51,6 +51,24 @@ async function loadCompressible(page: Page, name: string) {
 const finalResolution = (page: Page) => page.getByRole('definition').filter({ hasText: '×' })
 
 test.describe('Comprimir vídeo', () => {
+  test('outro tamanho: o arquivo fica abaixo dos MB pedidos; valor inválido é explicado', async ({ page }) => {
+    await openWithDecoding(page)
+    await loadCompressible(page, 'detalhado.mp4')
+    await button(page, 'Outro tamanho').click()
+    const field = page.getByRole('textbox', { name: 'Tamanho máximo (MB)' })
+    await expect(button(page, 'Comprimir')).toBeDisabled()
+    await field.fill('abc')
+    await expect(page.getByText('Escreva um tamanho entre 0,1 e 1024 MB.')).toBeVisible()
+    await expect(button(page, 'Comprimir')).toBeDisabled()
+    await field.fill('0,2')
+    await expectNoAxeViolations(page)
+    await button(page, 'Comprimir').click()
+    await expect(page.getByRole('heading', { name: 'Vídeo comprimido' })).toBeVisible({ timeout: PROCESS_TIMEOUT })
+    const result = await download(page, button(page, 'Baixar vídeo'))
+    expect(result.bytes.length).toBeLessThanOrEqual(0.2 * 1024 * 1024)
+    expect(result.bytes.length).toBeGreaterThan(20_000)
+  })
+
   test('Forte: menos resolução, arquivo bem menor, cores no lugar, som mantido e sem enviar nada', async ({ page, baseURL }) => {
     const requests = trackOutgoingRequests(page, baseURL)
     await openWithDecoding(page)

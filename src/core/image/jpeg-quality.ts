@@ -46,7 +46,7 @@ export function qualityFromDqt(segment: Uint8Array): number | undefined {
 }
 
 /** Formatos gravados com perdas, em que a qualidade muda o tamanho (o PDF leva um JPG dentro). */
-const LOSSY_TARGETS: ReadonlySet<OutputFormat> = new Set(['jpeg', 'webp', 'pdf'])
+const LOSSY_TARGETS: ReadonlySet<OutputFormat> = new Set(['jpeg', 'webp', 'avif', 'pdf'])
 
 /**
  * Qualidade para gravar uma foto JPG em formato com perdas: a pedida (ou a padrão da ferramenta), mas nunca

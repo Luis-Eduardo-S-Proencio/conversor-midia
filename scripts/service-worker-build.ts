@@ -21,13 +21,19 @@ export interface PrecacheManifest {
   urls: string[]
 }
 
+/**
+ * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF) e as
+ * fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 20 MB a mais).
+ */
+const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
+
 /** Fora do cache: o próprio service worker, mapas de código e arquivos internos de ferramentas (ex.: `.vite/`). */
 function isPrecached(path: string): boolean {
-  return path !== SW_FILE && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
+  return path !== SW_FILE && !ON_DEMAND.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
 }
 
 /**
- * O que o service worker guarda: todos os arquivos do build, com o index.html no endereço "/", que é
+ * O que o service worker guarda: os arquivos do build (menos os de uso raro e pesados, `ON_DEMAND`), com o index.html no endereço "/", que é
  * como o servidor o entrega (em qualquer rota do app). A versão é um hash dos endereços e dos conteúdos.
  */
 export function precacheManifest(files: readonly PrecacheFile[], workerCode: string): PrecacheManifest {

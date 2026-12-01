@@ -6,7 +6,7 @@
  * troca `__SW_MANIFEST__` pela lista de arquivos do build e grava `sw.js` na raiz do site.
  *
  * Ciclo de vida:
- * - install: guarda todos os arquivos do build num cache com o nome da versão. Os de `/assets/` têm o
+ * - install: guarda os arquivos do build (menos os motores pesados, baixados no primeiro uso) num cache com o nome da versão. Os de `/assets/` têm o
  *   hash no nome e nunca mudam: se já estiverem num cache anterior, são copiados de lá, sem baixar.
  * - activate: assume já (sem esperar fechar as abas). Mantém o cache da versão anterior, porque uma aba
  *   aberta com o código antigo ainda pode pedir pedaços dele (ferramentas carregadas sob demanda), que
@@ -69,7 +69,7 @@ self.addEventListener('fetch', (event) => {
   if (request.method !== 'GET') return
   const url = new URL(request.url)
   if (url.origin !== self.location.origin) return
-  event.respondWith(request.mode === 'navigate' ? page(request, url) : file(request))
+  event.respondWith(request.mode === 'navigate' ? page(request, url) : file(request, event))
 })
 
 /** Arquivo do site aberto direto (ex.: a licença em texto) ou, para as rotas do app, o index.html. */
@@ -79,8 +79,17 @@ async function page(request: Request, url: URL): Promise<Response> {
   return cached ?? fetch(request)
 }
 
-/** Primeiro a versão atual; depois a anterior (abas com o código antigo); por último, a rede. */
-async function file(request: Request): Promise<Response> {
-  const current = await (await caches.open(CACHE)).match(request, MATCH)
-  return current ?? (await caches.match(request, MATCH)) ?? fetch(request)
+/**
+ * Primeiro a versão atual; depois a anterior (abas com o código antigo); por último, a rede. Os de `/assets/` que
+ * ficam fora da instalação (motores pesados) são guardados no primeiro uso: daí em diante, funcionam sem internet.
+ */
+async function file(request: Request, event: FetchEvent): Promise<Response> {
+  const cache = await caches.open(CACHE)
+  const current = await cache.match(request, MATCH)
+  if (current) return current
+  const response = (await caches.match(request, MATCH)) ?? (await fetch(request))
+  const asset = new URL(request.url).pathname.startsWith('/assets/')
+  // Pedido de um pedaço (Range) responde 206: não é o arquivo inteiro.
+  if (asset && response.status === 200 && !response.redirected) event.waitUntil(cache.put(request, response.clone()))
+  return response
 }

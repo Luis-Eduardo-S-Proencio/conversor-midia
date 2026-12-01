@@ -43,10 +43,10 @@ describe('ConvertOptions', () => {
     expect(onChange).toHaveBeenCalledWith({ background: 'black' })
   })
 
-  it('oferece os sete formatos de saída (GIF fica com os vídeos)', async () => {
+  it('oferece os oito formatos de saída (GIF fica com os vídeos)', async () => {
     const screen = await render(<ConvertOptions settings={jpeg} onChange={() => {}} webpSupported hasTransparency={false} />)
     const names = screen.getByRole('radio').elements().map((radio) => radio.textContent)
-    expect(names).toEqual(['JPG', 'PNG', 'WEBP', 'BMP', 'TIFF', 'ICO', 'PDF'])
+    expect(names).toEqual(['JPG', 'PNG', 'WEBP', 'AVIF', 'BMP', 'TIFF', 'ICO', 'PDF'])
   })
 
   it('PDF tem qualidade (a imagem vai em JPG) e pede fundo quando há transparência', async () => {

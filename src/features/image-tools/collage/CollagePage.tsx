@@ -188,7 +188,7 @@ export function CollagePage() {
               {phase === 'editing' && photos.length === 1 && !collage.preparing && (
                 <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-border bg-surface-1 p-3">
                   <p className="text-sm text-fg-muted">Falta pelo menos mais uma foto.</p>
-                  <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} size="sm" className="pointer-coarse:h-11">
+                  <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} size="sm">
                     Adicionar fotos
                   </FilePickerButton>
                 </div>

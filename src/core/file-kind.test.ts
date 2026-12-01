@@ -1,0 +1,43 @@
+import { describe, expect, it } from 'vitest'
+import { acceptOf, detectFileKind, kindFromBytes, kindList } from './file-kind'
+
+const bytes = (...values: Array<number | string>) => new Uint8Array(values.flatMap((value) => (typeof value === 'number' ? [value] : Array.from(value, (char) => char.charCodeAt(0)))))
+
+describe('o que um arquivo é, pelo conteúdo', () => {
+  it.each([
+    ['pdf', bytes('%PDF-1.7\n')],
+    ['legacy-office', bytes(0xd0, 0xcf, 0x11, 0xe0, 0xa1)],
+    ['wav', bytes('RIFF', 0, 0, 0, 0, 'WAVEfmt ')],
+    ['avi', bytes('RIFF', 0, 0, 0, 0, 'AVI LIST')],
+    ['ogg', bytes('OggS', 0)],
+    ['flac', bytes('fLaC', 0)],
+    ['m4a', bytes(0, 0, 0, 32, 'ftypM4A ')],
+    ['mp3', bytes('ID3', 4, 0)],
+    ['mp3', bytes(0xff, 0xfb, 0x90, 0)],
+    ['aac', bytes(0xff, 0xf1, 0x50, 0x80)],
+    ['vtt', bytes('WEBVTT\n')],
+    ['srt', bytes('1\r\n00:00:01,000 --> 00:00:02,000\r\nOi')],
+    ['unknown', bytes('texto comum')],
+    ['unknown', bytes()],
+  ] as const)('%s', (kind, data) => {
+    expect(kindFromBytes(data)).toBe(kind)
+  })
+
+  it('Office e ZIP comum, pelos nomes guardados no fim do arquivo', async () => {
+    const zip = (name: string) => new Blob([bytes('PK', 3, 4), new Uint8Array(8192), bytes(name)])
+    expect(await detectFileKind(zip('word/document.xml'))).toBe('docx')
+    expect(await detectFileKind(zip('xl/workbook.xml'))).toBe('xlsx')
+    expect(await detectFileKind(zip('ppt/presentation.xml'))).toBe('pptx')
+    expect(await detectFileKind(zip('foto.jpg'))).toBe('zip')
+  })
+
+  it('a extensão não engana: um executável com nome de PDF continua desconhecido', async () => {
+    expect(await detectFileKind(new File([bytes('MZ', 0x90, 0)], 'boleto.pdf', { type: 'application/pdf' }))).toBe('unknown')
+  })
+
+  it('textos para a pessoa e para o seletor', () => {
+    expect(kindList(['jpeg', 'png', 'webp'])).toBe('JPG, PNG ou WEBP')
+    expect(kindList(['pdf'])).toBe('PDF')
+    expect(acceptOf(['pdf', 'legacy-office', 'zip'])).toBe('application/pdf,.pdf,.zip,application/zip')
+  })
+})

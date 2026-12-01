@@ -84,7 +84,16 @@ export interface CollageJob {
   pieces: CollageJobPiece[]
 }
 
-export type ImageJob = ConvertJob | PreviewJob | ProbeJob | ZipJob | CollageJob
+/**
+ * Imagem num formato que as ferramentas não leem direto (HEIC, AVIF, GIF, BMP): vira JPG (fotos) ou PNG (sem
+ * perdas, com transparência), e dali em diante é uma imagem comum.
+ */
+export interface ImportJob {
+  kind: 'import'
+  file: Blob
+}
+
+export type ImageJob = ConvertJob | PreviewJob | ProbeJob | ZipJob | CollageJob | ImportJob
 
 /* Resultados, um por tipo de tarefa. */
 
@@ -121,7 +130,12 @@ export interface CollageOutput {
   height: number
 }
 
-export type JobOutput = ConvertOutput | PreviewOutput | ProbeOutput | ZipOutput | CollageOutput
+export interface ImportOutput {
+  kind: 'import'
+  blob: Blob
+}
+
+export type JobOutput = ConvertOutput | PreviewOutput | ProbeOutput | ZipOutput | CollageOutput | ImportOutput
 
 export type OutputFor<J extends ImageJob> = Extract<JobOutput, { kind: J['kind'] }>
 

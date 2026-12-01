@@ -30,8 +30,8 @@ export function pdfRejectionMessage(reason: PdfRejectionReason): string {
 
 const ERROR_MESSAGES: Record<DocumentErrorCode, string> = {
   'read-failed': 'Não foi possível ler o PDF. O arquivo pode estar corrompido ou incompleto.',
-  password: 'Este PDF pede senha para abrir. Salve uma cópia sem senha e escolha a cópia.',
-  'no-text': 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Por enquanto só dá para converter PDF com texto.',
+  password: 'Este PDF pede senha para abrir. Tire a senha em Desbloquear PDF e escolha a cópia.',
+  'no-text': 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Use a ferramenta Escaneado para Word.',
   'too-many-pages': `Este PDF tem mais de ${PDF_LIMITS.maxPages} páginas, o limite por arquivo. Divida o PDF e converta uma parte de cada vez.`,
   memory: 'Este aparelho não tem memória suficiente para este PDF. Tente em um computador ou com um PDF menor.',
   'worker-failed': 'A conversão foi interrompida inesperadamente. Tente de novo.',

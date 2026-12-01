@@ -105,8 +105,6 @@ export function IconButton({
         iconOnly: true,
         className: cx(
           'group/tip aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent',
-          // Com toque, nunca abaixo de 44 px.
-          size === 'sm' && 'pointer-coarse:size-11',
           className,
         ),
       })}

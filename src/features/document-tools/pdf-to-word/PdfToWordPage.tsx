@@ -12,6 +12,7 @@ import { FilePreview } from '../../../components/tool/FilePreview'
 import { LeaveGuard } from '../../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { useRemainingTime, useWakeLock } from '../../../components/tool/processing'
+import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
@@ -132,7 +133,7 @@ export function PdfToWordPage() {
   return (
     <>
       <title>{`${TITLE} · Media Tools`}</title>
-      <TopAppBar title={TITLE} backTo="/" />
+      <TopAppBar title={TITLE} backTo="/documentos" actions={<ToolMenuButton media="document" />} />
       {/* Documento e painel lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">Transforme um PDF num documento do Word (.docx) que dá para editar.</p>

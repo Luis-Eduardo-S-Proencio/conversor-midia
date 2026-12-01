@@ -15,6 +15,13 @@ describe('precacheManifest', () => {
     expect(precacheManifest(build, 'código').urls).toEqual(['/', '/assets/index-abc123.js', '/icons/icon-192.png'])
   })
 
+  it('os motores pesados e as fontes deles ficam para a primeira vez que alguém os usa', () => {
+    const heavy = ['avif_enc-a1.wasm', 'tesseract-core-a1.wasm', 'libheif-a1.wasm', 'por.traineddata-a1.gz', 'qpdf-a1.wasm', 'office.worker-a1.js', 'pdf.worker-a1.js', 'ocr.worker-a1.js', 'media-tools.worker-a1.js', 'FoxitSerif-a1.pfb', 'arimo-latin-400-normal-a1.woff']
+    const light = ['image.worker-a1.js', 'video.worker-a1.js', 'document.worker-a1.js', 'util.worker-a1.js', 'pdf-tools-a1.js']
+    const { urls } = precacheManifest([...heavy, ...light].map((name) => ({ path: `assets/${name}`, content: name })), '')
+    expect(urls).toEqual(light.map((name) => `/assets/${name}`).toSorted())
+  })
+
   it('a versão não depende da ordem em que os arquivos foram listados', () => {
     expect(precacheManifest([...build].reverse(), 'código').version).toBe(precacheManifest(build, 'código').version)
   })

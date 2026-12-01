@@ -46,7 +46,7 @@ test.describe('Converter imagem', () => {
     expectColor(await pixelAt(page, result.bytes, 48, 48), [0, 0, 0]) // era transparente
   })
 
-  test('lote misto: inválidos recusados com motivo; válidos convertidos e entregues num ZIP conferido', async ({ page }) => {
+  test('lote misto: inválidos recusados com motivo; válidos (GIF também) convertidos e entregues num ZIP conferido', async ({ page }) => {
     await openTool(page)
     await fileInput(page).setInputFiles([
       fixture('foto.jpg'),
@@ -58,21 +58,20 @@ test.describe('Converter imagem', () => {
     ])
 
     await expect(page.getByText('O arquivo está vazio.')).toBeVisible()
-    await expect(page.getByText('Formato não suportado. Use JPG, PNG ou WEBP.')).toBeVisible()
-    await expect(page.getByText('GIF não é aceito. Use JPG, PNG ou WEBP.')).toBeVisible()
+    await expect(page.getByText('Formato não suportado. Use JPG, PNG, WEBP, HEIC, AVIF, GIF ou BMP.')).toBeVisible()
     // Quem usa leitor de tela também fica sabendo das recusas.
     await expect(page.getByRole('status')).toHaveText(
-      '3 arquivos prontos para converter. 3 arquivos recusados; os motivos estão na lista.',
+      '4 arquivos prontos para converter. 2 arquivos recusados; os motivos estão na lista.',
     )
 
     await page.getByRole('radio', { name: 'PNG' }).click()
-    await button(page, 'Converter 3 imagens').click()
-    await expect(page.getByRole('heading', { name: '3 imagens convertidas' })).toBeFocused()
+    await button(page, 'Converter 4 imagens').click()
+    await expect(page.getByRole('heading', { name: '4 imagens convertidas' })).toBeFocused()
 
     const zip = await download(page, button(page, 'Baixar todas (.zip)'))
     expect(zip.name).toBe('imagens-convertidas.zip')
     const files = unzipSync(zip.bytes)
-    expect(Object.keys(files).sort()).toEqual(['foto.png', 'quadrantes.png', 'transparente.png'])
+    expect(Object.keys(files).sort()).toEqual(['animacao.png', 'foto.png', 'quadrantes.png', 'transparente.png'])
     expectImage(files['foto.png']!, 'png', 64, 48)
     expectImage(files['quadrantes.png']!, 'png', 64, 64)
     expectImage(files['transparente.png']!, 'png', 48, 48)

@@ -1,0 +1,307 @@
+import { ArrowDown, ArrowUp, CircleCheck, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { categoryInfo, toolById } from '../../app/tool-catalog'
+import { ActionBar } from '../../components/layout/ActionBar'
+import { TopAppBar } from '../../components/layout/TopAppBar'
+import { DownloadActions } from '../../components/tool/DownloadActions'
+import { Dropzone } from '../../components/tool/Dropzone'
+import { FileListItem, type FileItemState } from '../../components/tool/FileListItem'
+import { FilePickerButton } from '../../components/tool/FilePickerButton'
+import { LeaveGuard } from '../../components/tool/LeaveGuard'
+import { PageDropOverlay } from '../../components/tool/PageDropOverlay'
+import { ResultSummary } from '../../components/tool/ResultSummary'
+import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
+import { useRemainingTime, useWakeLock } from '../../components/tool/processing'
+import { usePageFileDrop } from '../../components/tool/usePageFileDrop'
+import { usePasteFiles } from '../../components/tool/usePasteFiles'
+import { Alert } from '../../components/ui/Alert'
+import { Button, IconButton } from '../../components/ui/Button'
+import { Icon } from '../../components/ui/Icon'
+import { MetaChips } from '../../components/ui/MetaChips'
+import { ProgressBar } from '../../components/ui/ProgressBar'
+import { FILE_KINDS, acceptOf, kindList } from '../../core/file-kind'
+import { formatBytes } from '../../core/format'
+import { runUtil } from '../../workers/util-client'
+import { OptionFields } from './OptionFields'
+import { ResultView } from './ResultView'
+import type { InputSpec, KitFile, ToolDefinition } from './types'
+import { useKitTool } from './useKitTool'
+
+const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
+
+const acceptFor = (input: InputSpec) => (input.anyFile ? '' : acceptOf(input.kinds))
+
+function inputHint({ kinds, max = 1, maxBytes, noun, hint, anyFile }: InputSpec): string {
+  const size = `até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`
+  return [`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${size}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : []), ...(hint ? [hint] : [])].join('. ')
+}
+
+function metaOf(item: KitFile<unknown>) {
+  return [
+    ...(item.kind === 'unknown' ? [] : [{ label: 'Formato', value: FILE_KINDS[item.kind].label }]),
+    ...(item.meta ?? []),
+    { label: 'Tamanho', value: formatBytes(item.file.size) },
+  ]
+}
+
+/** Ler e processar arquivos acontece em Workers, com o canvas deles (Safari a partir do 16.4). */
+const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+
+/**
+ * Tela padrão das ferramentas do kit: escolher (botão, arrastar, colar), conferir, ajustar as opções, processar
+ * com progresso e cancelamento, ver o resultado, baixar e recomeçar. Cuida do foco, dos anúncios para leitor
+ * de tela e da barra de ação no celular.
+ */
+export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinition<O, I> }) {
+  const entry = toolById(tool.id)
+  const category = categoryInfo(entry.media)
+  const kit = useKitTool(tool)
+  const { files, phase, result } = kit
+  const { input } = tool
+  const filesId = useId()
+  const optionsId = useId()
+  const resultHeading = useRef<HTMLHeadingElement>(null)
+  const pickerButton = useRef<HTMLButtonElement>(null)
+  const focusPicker = useRef(false)
+  const [zipping, setZipping] = useState(false)
+
+  const busy = phase === 'processing'
+  const done = phase === 'done' && result !== null
+  const empty = input !== undefined && files.length === 0
+  const max = input?.max ?? 1
+  const min = input?.min ?? 1
+  const dragging = usePageFileDrop(kit.addFiles, SUPPORTED && input !== undefined && !busy)
+  usePasteFiles(kit.addFiles, SUPPORTED && input !== undefined && !busy)
+  useWakeLock(busy)
+  const remaining = useRemainingTime(busy && kit.progress > 0 ? kit.progress : undefined, busy)
+
+  // Ao terminar, leva o foco ao resultado, onde estão os botões de baixar.
+  useEffect(() => {
+    if (kit.completedRuns > 0) resultHeading.current?.focus()
+  }, [kit.completedRuns])
+
+  // O botão focado some ao limpar: o foco vai para o de escolher, não para o topo.
+  useEffect(() => {
+    if (!empty || !focusPicker.current) return
+    focusPicker.current = false
+    pickerButton.current?.focus()
+  }, [empty])
+
+  function handleReset() {
+    focusPicker.current = true
+    kit.reset()
+  }
+
+  const fields = typeof tool.fields === 'function' ? tool.fields({ options: kit.options, files: kit.ready }) : (tool.fields ?? [])
+  const { Workspace } = tool
+  const noun = input?.noun ?? { one: 'arquivo', many: 'arquivos' }
+  const chooseLabel = max > 1 ? `Selecionar ${noun.many}` : `Selecionar ${noun.one}`
+  const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
+  const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
+
+  const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
+
+  async function bundle() {
+    setZipping(true)
+    try {
+      const blob = await runUtil('zip', { entries: (result?.files ?? []).map((file) => ({ path: file.name, data: file.blob })) })
+      return { blob, name: result?.zipName ?? 'arquivos.zip' }
+    } finally {
+      setZipping(false)
+    }
+  }
+
+  const actions = (size: 'md' | 'lg') => {
+    if (busy) {
+      return (
+        <div className="grid gap-3">
+          <ProgressBar label={tool.busyLabel} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
+          <Button size={size} block onClick={kit.cancel}>
+            Cancelar
+          </Button>
+        </div>
+      )
+    }
+    if (done) {
+      const many = result.files.length > 1
+      return (
+        <div className="grid gap-2">
+          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ?? 'Baixar')} size={size} stacked />}
+          <Button variant="ghost" size={size} block disabled={zipping} onClick={handleReset}>
+            {tool.againLabel ?? (input ? `Processar ${noun.female ? 'outra' : 'outro'} ${noun.one}` : 'Começar de novo')}
+          </Button>
+        </div>
+      )
+    }
+    return (
+      <div className="grid gap-2">
+        <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void kit.start()}>
+          {tool.action}
+        </Button>
+        {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
+      </div>
+    )
+  }
+
+  const beforeBytes = result?.beforeBytes
+  const afterBytes = result?.files.reduce((sum, file) => sum + file.blob.size, 0) ?? 0
+
+  return (
+    <>
+      <title>{`${entry.title} · Media Tools`}</title>
+      <TopAppBar title={entry.title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
+      {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
+      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
+        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{tool.lead}</p>
+
+        {input && !SUPPORTED ? (
+          <div className="lg:col-span-2">
+            <Alert variant="error" title="Navegador sem suporte" live={false}>
+              Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
+            </Alert>
+          </div>
+        ) : empty && input ? (
+          <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
+            <Dropzone
+              buttonRef={pickerButton}
+              accept={acceptFor(input)}
+              onFiles={kit.addFiles}
+              multiple={max > 1}
+              buttonLabel={chooseLabel}
+              dragLabel={max > 1 ? `Arraste ${noun.many} para cá` : `Arraste ${noun.female ? 'uma' : 'um'} ${noun.one} para cá`}
+              hint={inputHint(input)}
+              className="lg:min-h-80"
+            />
+            {tool.caveat && <p className="max-w-text text-secondary text-fg-subtle">{tool.caveat}</p>}
+          </div>
+        ) : (
+          <>
+            <div className="min-w-0 rounded-xl bg-stage p-3 sm:p-4">
+              <section aria-labelledby={filesId} className="grid min-w-0 gap-4">
+                <div className="flex flex-wrap items-center justify-between gap-3">
+                  <h2 id={filesId} className="text-lg font-bold tracking-tight first-letter:uppercase">
+                    {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : 'Prévia'}
+                  </h2>
+                  {input && (
+                    <div className="flex flex-wrap gap-2">
+                      {(max === 1 || files.length < max) && (
+                        <FilePickerButton accept={acceptFor(input)} icon={max > 1 ? Plus : RefreshCw} multiple={max > 1} onFiles={kit.addFiles} disabled={busy}>
+                          {max > 1 ? 'Adicionar' : `Trocar ${noun.one}`}
+                        </FilePickerButton>
+                      )}
+                      <Button variant="ghost" onClick={handleReset} disabled={busy}>
+                        Limpar
+                      </Button>
+                    </div>
+                  )}
+                </div>
+
+                {kit.notice && (
+                  <Alert variant="warning" title="Nem todos foram abertos" live={false}>
+                    {kit.notice}
+                  </Alert>
+                )}
+
+                {done && <ResultView result={result} />}
+                {showWorkspace && Workspace && (
+                  // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
+                  <div className={done ? 'hidden' : undefined}>
+                    <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+                  </div>
+                )}
+
+                {files.length > 0 && !(tool.hideFileList && kit.ready.length === files.length) && (
+                  <ul aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
+                    {files.map((item, index) => (
+                      <FileListItem
+                        key={item.id}
+                        name={item.file.name}
+                        metaItems={metaOf(item)}
+                        thumbnailUrl={item.thumbnailUrl}
+                        showThumbnail={item.thumbnailUrl !== undefined}
+                        state={ITEM_STATES[item.status]}
+                        statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
+                        message={item.message}
+                        actions={
+                          (max > 1 || item.status === 'rejected') && (
+                            <>
+                              {input?.ordered && files.length > 1 && (
+                                <>
+                                  <IconButton icon={ArrowUp} label={`Subir ${item.file.name}`} tooltipAlign="end" disabled={busy || index === 0} onClick={() => kit.moveFile(item.id, -1)} />
+                                  <IconButton icon={ArrowDown} label={`Descer ${item.file.name}`} tooltipAlign="end" disabled={busy || index === files.length - 1} onClick={() => kit.moveFile(item.id, 1)} />
+                                </>
+                              )}
+                              <IconButton icon={Trash2} label={`Remover ${item.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => kit.removeFile(item.id)} />
+                            </>
+                          )
+                        }
+                      />
+                    ))}
+                  </ul>
+                )}
+              </section>
+            </div>
+
+            <section
+              aria-labelledby={done ? undefined : optionsId}
+              aria-label={done ? 'Baixar o resultado' : undefined}
+              className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto"
+            >
+              {done ? (
+                <div className="grid gap-4">
+                  <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight">
+                    <Icon icon={CircleCheck} className="text-success" />
+                    {tool.doneLabel}
+                  </h2>
+                  {result.files.length === 1 && (
+                    <p className="truncate text-xs text-fg-muted" title={result.files[0]?.name}>
+                      {result.files[0]?.name}
+                    </p>
+                  )}
+                  {beforeBytes !== undefined && beforeBytes > 0 && <ResultSummary beforeBytes={beforeBytes} afterBytes={afterBytes} />}
+                  {result.details && <MetaChips items={result.details} />}
+                  {result.notes && result.notes.length > 0 && (
+                    <Alert variant="warning" title="Confira o resultado" live={false}>
+                      <ul className="grid gap-1.5">
+                        {result.notes.map((note) => (
+                          <li key={note}>{note}</li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
+                </div>
+              ) : (
+                <>
+                  <h2 id={optionsId} className="text-lg font-bold tracking-tight">
+                    {fields.length > 0 ? 'Opções' : 'Pronto para começar'}
+                  </h2>
+                  {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
+                  {tool.caveat && <p className="text-xs text-fg-subtle">{tool.caveat}</p>}
+                  {phase === 'failed' && (
+                    <Alert variant="error" title="Não deu certo">
+                      {kit.error}
+                    </Alert>
+                  )}
+                </>
+              )}
+              <div className="hidden gap-2 md:grid">{actions('md')}</div>
+              {done && (
+                <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>
+                  Alterar opções
+                </Button>
+              )}
+            </section>
+          </>
+        )}
+
+        {!empty && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+      </div>
+
+      <p role="status" className="sr-only">
+        {kit.announcement}
+      </p>
+      <PageDropOverlay active={dragging} label="Solte para abrir" />
+      <LeaveGuard active={busy} title="Parar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele é cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+    </>
+  )
+}

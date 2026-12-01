@@ -31,13 +31,13 @@ const VARIANTS: Record<ButtonVariant, string> = {
 }
 
 const SIZES: Record<ButtonSize, string> = {
-  sm: 'h-9 px-3 text-sm',
+  sm: 'h-9 px-3 text-sm pointer-coarse:h-11',
   md: 'h-11 px-4 text-sm',
   lg: 'h-13 px-5 text-base',
 }
 
 const ICON_ONLY_SIZES: Record<ButtonSize, string> = {
-  sm: 'size-9',
+  sm: 'size-9 pointer-coarse:size-11',
   md: 'size-11',
   lg: 'size-13',
 }

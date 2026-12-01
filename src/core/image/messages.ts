@@ -15,13 +15,14 @@ export const PROCESSING_ERROR_CODES = [
   'canvas-unavailable',
   'encode-unsupported',
   'encode-failed',
+  'avif-failed',
   'worker-failed',
   'unexpected',
 ] as const
 
 export type ProcessingErrorCode = (typeof PROCESSING_ERROR_CODES)[number]
 
-const ACCEPTED_FORMATS = 'Use JPG, PNG ou WEBP.'
+const ACCEPTED_FORMATS = 'Use JPG, PNG, WEBP, HEIC, AVIF, GIF ou BMP.'
 const megapixelFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 export function rejectionMessage(reason: RejectionReason): string {
@@ -31,10 +32,6 @@ export function rejectionMessage(reason: RejectionReason): string {
     case 'too-large':
       return `O arquivo tem mais de ${formatBytes(reason.maxBytes)}, o limite por arquivo.`
     case 'unsupported-format':
-      // No iPhone, a galeria entrega HEIC já convertido em JPG quando o seletor pede JPG.
-      if (reason.formatName === 'HEIC') {
-        return 'Fotos HEIC não são aceitas. No iPhone, escolha a foto pela galeria: ela chega como JPG.'
-      }
       return reason.formatName
         ? `${reason.formatName} não é aceito. ${ACCEPTED_FORMATS}`
         : `Formato não suportado. ${ACCEPTED_FORMATS}`
@@ -58,6 +55,7 @@ const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
     'Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.',
   'encode-unsupported': 'Este navegador não consegue gerar esse formato. Escolha outro formato.',
   'encode-failed': 'Não foi possível converter este arquivo. Tente de novo.',
+  'avif-failed': 'Não foi possível gerar o AVIF: a imagem pode ser grande demais (o limite é de 24 megapixels) ou o gerador não carregou. Escolha WEBP.',
   'worker-failed': 'A conversão foi interrompida inesperadamente. Tente de novo.',
   unexpected: 'Algo deu errado ao converter este arquivo. Tente de novo.',
 }

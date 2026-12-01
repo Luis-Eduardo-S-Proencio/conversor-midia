@@ -10,8 +10,8 @@ describe('IMAGE_FORMATS', () => {
 })
 
 describe('OUTPUT_FORMATS', () => {
-  it('gera os formatos de imagem lidos pelo navegador e outros escritos pelo próprio app; GIF fica com os vídeos', () => {
-    expect(OUTPUT_FORMATS).toEqual(['jpeg', 'png', 'webp', 'bmp', 'tiff', 'ico', 'pdf'])
+  it('gera os formatos de imagem lidos pelo navegador, AVIF e outros escritos pelo próprio app; GIF fica com os vídeos', () => {
+    expect(OUTPUT_FORMATS).toEqual(['jpeg', 'png', 'webp', 'avif', 'bmp', 'tiff', 'ico', 'pdf'])
     expect(Object.keys(OUTPUT_FORMAT_INFO)).toEqual(OUTPUT_FORMATS)
   })
 

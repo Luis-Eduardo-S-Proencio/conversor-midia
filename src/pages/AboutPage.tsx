@@ -9,8 +9,9 @@ import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import { useToast } from '../components/ui/toast-context'
 import { PDF_LIMITS } from '../core/document/inspect'
+import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, type FileKind } from '../core/file-kind'
 import { formatBytes } from '../core/format'
-import { IMAGE_FORMATS, OUTPUT_FORMATS, OUTPUT_FORMAT_INFO } from '../core/image/formats'
+import { OUTPUT_FORMATS, OUTPUT_FORMAT_INFO } from '../core/image/formats'
 import { IMAGE_LIMITS } from '../core/image/inspect'
 import { AUDIO_FORMATS } from '../core/video/audio'
 import { VIDEO_FORMATS } from '../core/video/formats'
@@ -23,13 +24,14 @@ function joinList(items: readonly string[]): string {
   return `${items.slice(0, -1).join(', ')} e ${items.at(-1)}`
 }
 
+const kindNames = (kinds: readonly FileKind[]) => joinList(kinds.map((kind) => FILE_KINDS[kind].label))
 const labels = (formats: Record<string, { label: string }>) => Object.values(formats).map((format) => format.label)
 
 const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; text: string }> = [
   {
     icon: MonitorSmartphone,
     title: 'Feito no seu aparelho',
-    text: 'As fotos, os vídeos e os PDFs são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado para servidor.',
+    text: 'Fotos, vídeos, sons e documentos são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado para servidor.',
   },
   {
     icon: ArchiveX,
@@ -41,20 +43,24 @@ const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; text: string }> 
 
 // Formatos e limites vêm do núcleo: a página acompanha o que as ferramentas realmente aceitam.
 const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
-  { subject: 'Fotos abertas', value: joinList(labels(IMAGE_FORMATS)) },
+  { subject: 'Fotos abertas', value: kindNames(IMAGE_KINDS) },
   { subject: 'Fotos salvas', value: joinList(OUTPUT_FORMATS.map((format) => OUTPUT_FORMAT_INFO[format].label)) },
   { subject: 'Vídeos abertos', value: joinList(labels(VIDEO_FORMATS)) },
   { subject: 'Vídeos salvos', value: joinList([...labels(VIDEO_FORMATS), 'GIF']) },
   { subject: 'Som do vídeo', value: joinList(labels(AUDIO_FORMATS)) },
-  { subject: 'Documentos', value: 'PDF para Word (.docx)' },
+  { subject: 'Áudio aberto', value: kindNames(AUDIO_KINDS) },
+  { subject: 'Áudio salvo', value: 'MP3, WAV, M4A e OGG' },
+  { subject: 'Documentos abertos', value: 'PDF, Word (DOCX), Excel (XLSX) e PowerPoint (PPTX)' },
+  { subject: 'Documentos salvos', value: 'PDF, Word, Excel, PowerPoint, CSV, TXT e imagens' },
 ]
 
 const LIMITS: ReadonlyArray<{ subject: string; value: string }> = [
-  { subject: 'Vídeo', value: `até ${formatBytes(VIDEO_LIMITS.maxFileBytes)}, um por vez` },
+  { subject: 'Vídeo', value: `até ${formatBytes(VIDEO_LIMITS.maxFileBytes)}` },
   { subject: 'Foto', value: `até ${formatBytes(IMAGE_LIMITS.maxFileBytes)} e ${IMAGE_LIMITS.maxPixels / 1_000_000} megapixels` },
   { subject: 'Várias fotos', value: `até ${IMAGE_LIMITS.maxFiles} de uma vez` },
   { subject: 'GIF', value: `até ${MAX_GIF_SECONDS} segundos de vídeo` },
-  { subject: 'PDF', value: `até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas, um por vez` },
+  { subject: 'PDF', value: `até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas` },
+  { subject: 'Áudio', value: 'até 300 MB' },
 ]
 
 const FAQ: readonly AccordionItem[] = [
@@ -63,8 +69,9 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Meus arquivos vão para algum servidor?',
     content: (
       <p>
-        Não. O Media Tools abre e processa as fotos, os vídeos e os PDFs no próprio navegador, no seu aparelho. Nenhum
-        arquivo é enviado, e nada fica guardado depois que você fecha a página.
+        Não. O Media Tools abre e processa fotos, vídeos, sons e documentos no próprio navegador, no seu aparelho. Nenhum
+        arquivo é enviado, e nada fica guardado depois que você fecha a página. Isso vale também para o reconhecimento de
+        texto escaneado (OCR) e para as senhas dos PDFs.
       </p>
     ),
   },
@@ -76,6 +83,27 @@ const FAQ: readonly AccordionItem[] = [
         Comprimir, converter ou recortar refaz o vídeo quadro a quadro, com o processador do seu aparelho. Vídeos longos ou em
         alta resolução levam mais tempo, principalmente no celular. Cortar um trecho e trocar entre MP4 e MOV costumam ser
         rápidos, porque copiam o vídeo sem refazer.
+      </p>
+    ),
+  },
+  {
+    id: 'igual',
+    title: 'A conversão de PDF para Word, Excel ou PowerPoint fica idêntica?',
+    content: (
+      <p>
+        Nem sempre. O PDF guarda letras em posições, não parágrafos nem tabelas: eles são deduzidos para o documento ficar editável.
+        Textos e tabelas comuns saem bem; páginas com layout complexo podem precisar de ajuste, e cada ferramenta avisa o que ficou de
+        fora. Confira o resultado antes de usar.
+      </p>
+    ),
+  },
+  {
+    id: 'fundo',
+    title: 'Remover fundo e Ampliar usam inteligência artificial?',
+    content: (
+      <p>
+        Não. Remover fundo funciona com fundos de cor parecida, como parede lisa ou fundo branco, e Ampliar aumenta e realça os detalhes
+        que já existem, sem criar novos.
       </p>
     ),
   },
@@ -157,7 +185,7 @@ export function AboutPage() {
               </div>
             </div>
             <p className="max-w-text text-body text-fg-muted">
-              Converta, comprima e edite fotos e vídeos no seu aparelho, sem enviar nada e sem criar conta.
+              Ferramentas para imagens, vídeos, PDF, documentos e áudio, no seu aparelho, sem enviar nada e sem criar conta.
             </p>
             <ShareButton />
           </header>

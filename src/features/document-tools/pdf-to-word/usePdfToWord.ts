@@ -4,7 +4,7 @@ import { conversionNotes, documentErrorMessage, pdfRejectionMessage } from '../.
 import { docxOutputName } from '../../../core/document/output-name'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
 import type { DocumentPreview } from '../../../workers/document-protocol'
-import { useHandedOffFiles } from '../../shared/file-handoff'
+import { useHandedOffFiles, useOpenFilesSource } from '../../shared/file-handoff'
 
 export type PdfPhase = 'empty' | 'opening' | 'rejected' | 'ready' | 'processing' | 'done' | 'failed'
 
@@ -164,6 +164,7 @@ export function usePdfToWord() {
 
   // PDF aberto em outra tela (ex.: no Início) chega já escolhido.
   useHandedOffFiles('document', selectFiles, reset)
+  useOpenFilesSource('document', () => (file.current ? [file.current] : []))
 
   const getResultFile = useCallback(() => result.current, [])
 

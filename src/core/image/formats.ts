@@ -19,10 +19,12 @@ export const IMAGE_FORMATS: Record<ImageFormat, ImageFormatInfo> = {
  * Formatos que a ferramenta gera: os de imagem que o navegador lê e codifica, mais os que o
  * próprio app escreve a partir dos pixels (`core/image/encode`).
  */
-export type OutputFormat = ImageFormat | 'bmp' | 'tiff' | 'ico' | 'pdf'
+export type OutputFormat = ImageFormat | 'avif' | 'bmp' | 'tiff' | 'ico' | 'pdf'
 
 export const OUTPUT_FORMAT_INFO: Record<OutputFormat, ImageFormatInfo> = {
   ...IMAGE_FORMATS,
+  // Gerado por um codificador em WebAssembly, baixado só quando escolhido.
+  avif: { label: 'AVIF', mimeType: 'image/avif', extension: 'avif', lossy: true, supportsAlpha: true },
   bmp: { label: 'BMP', mimeType: 'image/bmp', extension: 'bmp', lossy: false, supportsAlpha: false },
   tiff: { label: 'TIFF', mimeType: 'image/tiff', extension: 'tiff', lossy: false, supportsAlpha: true },
   ico: { label: 'ICO', mimeType: 'image/x-icon', extension: 'ico', lossy: false, supportsAlpha: true },
@@ -30,7 +32,7 @@ export const OUTPUT_FORMAT_INFO: Record<OutputFormat, ImageFormatInfo> = {
   pdf: { label: 'PDF', mimeType: 'application/pdf', extension: 'pdf', lossy: true, supportsAlpha: false },
 }
 
-export const OUTPUT_FORMATS: readonly OutputFormat[] = ['jpeg', 'png', 'webp', 'bmp', 'tiff', 'ico', 'pdf']
+export const OUTPUT_FORMATS: readonly OutputFormat[] = ['jpeg', 'png', 'webp', 'avif', 'bmp', 'tiff', 'ico', 'pdf']
 
 /** Formato de saída pedido no endereço (ex.: "?formato=pdf", vindo do atalho "Imagem para PDF"; "jpg" vale JPEG). */
 export function parseOutputFormat(text: string | null): OutputFormat | undefined {

@@ -19,6 +19,8 @@ import type {
   ConvertJob,
   ConvertOutput,
   ImageJob,
+  ImportJob,
+  ImportOutput,
   JobOutput,
   PreviewJob,
   PreviewOutput,
@@ -27,6 +29,8 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
+import { decodeImage } from './decode-image'
+import { encodeAvif } from './encode-avif'
 import { encodePngStream } from './png-stream'
 
 class JobError extends Error {
@@ -241,6 +245,15 @@ async function encodePdf(canvas: OffscreenCanvas, quality: number): Promise<Blob
   return new Blob([head, jpeg, tail], { type: OUTPUT_FORMAT_INFO.pdf.mimeType })
 }
 
+async function encodeAvifImage({ canvas, context }: Surface, quality: number): Promise<Blob> {
+  try {
+    return await encodeAvif(context.getImageData(0, 0, canvas.width, canvas.height), quality)
+  } catch (error) {
+    if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
+    throw new JobError('avif-failed')
+  }
+}
+
 async function encodeAs(job: ConvertJob, surface: Surface): Promise<Blob> {
   const { target } = job
   const format = OUTPUT_FORMAT_INFO[target]
@@ -248,6 +261,7 @@ async function encodeAs(job: ConvertJob, surface: Surface): Promise<Blob> {
   if (target === 'png') return encodePng(surface)
   if (target === 'ico') return encodeIco(surface.canvas)
   if (target === 'pdf') return encodePdf(surface.canvas, job.quality)
+  if (target === 'avif') return encodeAvifImage(surface, job.quality)
   return encode(surface.canvas, format.mimeType, format.lossy ? job.quality : undefined)
 }
 
@@ -283,7 +297,7 @@ async function convert(job: ConvertJob): Promise<ConvertOutput> {
   try {
     const { width, height } = outputDimensions(job, bitmap)
     // Os formatos que o app escreve leem os pixels de volta (PNG duas vezes): o navegador guarda o canvas na CPU.
-    surface = createSurface(width, height, isPixelFormat(job.target) || job.target === 'png')
+    surface = createSurface(width, height, isPixelFormat(job.target) || job.target === 'png' || job.target === 'avif')
     if (!format.supportsAlpha) {
       // Formato sem transparência: o fundo escolhido aparece onde a imagem era transparente.
       surface.context.fillStyle = job.background
@@ -446,6 +460,47 @@ async function collage(job: CollageJob): Promise<CollageOutput> {
   }
 }
 
+/** Qualidade da foto convertida ao abrir: alta, porque ela ainda passa pela ferramenta. */
+const IMPORT_QUALITY = 0.95
+
+/** Alguma parte transparente? Lê em faixas, sem copiar a imagem inteira. */
+function isTransparent({ canvas, context }: Surface): boolean {
+  const rows = 256
+  for (let y = 0; y < canvas.height; y += rows) {
+    const { data } = context.getImageData(0, y, canvas.width, Math.min(rows, canvas.height - y))
+    for (let index = 3; index < data.length; index += 4) if (data[index] !== 255) return true
+  }
+  return false
+}
+
+async function importImage(job: ImportJob): Promise<ImportOutput> {
+  let bitmap: ImageBitmap
+  try {
+    bitmap = await decodeImage(job.file)
+  } catch (error) {
+    if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
+    throw new JobError('decode-failed')
+  }
+  let surface: Surface | undefined
+  try {
+    surface = createSurface(bitmap.width, bitmap.height, true)
+    surface.context.drawImage(bitmap, 0, 0)
+    bitmap.close()
+    // GIF e BMP são desenhos e telas (sem perdas); HEIC e AVIF, fotos.
+    const photo = !(await isFlatFormat(job.file)) && !isTransparent(surface)
+    return { kind: 'import', blob: photo ? await encode(surface.canvas, 'image/jpeg', IMPORT_QUALITY) : await encodePng(surface) }
+  } finally {
+    bitmap.close()
+    if (surface) release(surface.canvas)
+  }
+}
+
+/** GIF ("GI") ou BMP ("BM"), pelos primeiros bytes. */
+async function isFlatFormat(file: Blob): Promise<boolean> {
+  const [a, b] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
+  return (a === 0x47 && b === 0x49) || (a === 0x42 && b === 0x4d)
+}
+
 async function run(job: ImageJob): Promise<JobOutput> {
   switch (job.kind) {
     case 'convert':
@@ -458,6 +513,8 @@ async function run(job: ImageJob): Promise<JobOutput> {
       return zip(job)
     case 'collage':
       return collage(job)
+    case 'import':
+      return importImage(job)
   }
 }
 

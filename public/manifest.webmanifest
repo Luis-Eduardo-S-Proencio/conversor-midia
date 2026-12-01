@@ -2,7 +2,7 @@
   "id": "/",
   "name": "Media Tools",
   "short_name": "Media Tools",
-  "description": "Ferramentas gratuitas para converter, comprimir e editar imagens e vídeos no navegador.",
+  "description": "Ferramentas gratuitas para imagens, vídeos, PDF, documentos e áudio, no navegador.",
   "lang": "pt-BR",
   "dir": "ltr",
   "start_url": "/",

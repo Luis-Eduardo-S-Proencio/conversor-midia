@@ -1,0 +1,46 @@
+import { describe, expect, it } from 'vitest'
+import { searchTools } from './tool-search'
+
+const first = (query: string) => searchTools(query)[0]?.id
+const top = (query: string, count = 3) => searchTools(query).slice(0, count).map((tool) => tool.id)
+
+describe('pesquisa de ferramentas', () => {
+  it.each([
+    ['transformar PDF em Word', 'document-pdf-to-word'],
+    ['diminuir tamanho da foto', 'image-compress'],
+    ['tirar fundo', 'image-background'],
+    ['juntar dois vídeos', 'video-join'],
+    ['juntar pdf', 'pdf-merge'],
+    ['PDF para Excel', 'pdf-to-excel'],
+    ['colocar senha no pdf', 'pdf-protect'],
+    ['tirar senha do pdf', 'pdf-unlock'],
+    ['heic para jpg', 'image-convert'],
+    ['mp4 para mp3', 'video-audio'],
+    ['wav para mp3', 'audio-convert'],
+    ['qr code', 'util-qr'],
+    ['assinar contrato', 'pdf-sign'],
+    ['descompactar zip', 'util-unzip'],
+    ['câmera lenta', 'video-speed'],
+    ['esconder rosto', 'image-hide'],
+    ['foto em pdf', 'images-to-pdf'],
+    ['vídeo ao contrário', 'video-reverse'],
+    ['comprmir pdf', 'pdf-compress'],
+  ])('"%s" acha %s primeiro', (query, id) => {
+    expect(first(query), top(query).join(', ')).toBe(id)
+  })
+
+  it('acentos, maiúsculas e plural não importam', () => {
+    expect(first('VIDEOS UNIR')).toBe('video-join')
+    expect(top('página número')).toContain('pdf-numbers')
+  })
+
+  it('digitando, já encontra pelo começo da palavra', () => {
+    expect(top('redimen', 2)).toContain('image-resize')
+  })
+
+  it('vazio ou sem sentido não traz nada', () => {
+    expect(searchTools('')).toEqual([])
+    expect(searchTools('de para o')).toEqual([])
+    expect(searchTools('xyzxyzxyz')).toEqual([])
+  })
+})

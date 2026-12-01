@@ -22,7 +22,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          As imagens, os vídeos e os PDFs que você abre são lidos e processados pelo próprio navegador, no seu aparelho.
+          As imagens, os vídeos, os sons e os documentos que você abre são lidos e processados pelo próprio navegador, no seu aparelho.
           Eles <Strong>não são enviados</Strong> a nenhum servidor, não passam por nós e não são vistos por
           ninguém.
         </p>
@@ -31,8 +31,14 @@ const SECTIONS: readonly LegalSection[] = [
           página, troca de arquivo ou sai da ferramenta. Não são guardados no aparelho nem na internet.
         </p>
         <p>
-          Os resultados saem sem os metadados do original, como data, modelo do aparelho e localização (GPS), o que
-          evita que essas informações sigam junto quando você compartilha o arquivo.
+          Fotos e vídeos refeitos pelas ferramentas saem sem os metadados do original, como data, modelo do aparelho e
+          localização (GPS), o que evita que essas informações sigam junto quando você compartilha o arquivo. Nos PDFs, os
+          dados do documento (autor, título, datas) continuam nele, a não ser que você use Metadados do PDF para tirá-los.
+        </p>
+        <p>
+          A ferramenta Gravar áudio usa o microfone só quando você pede para gravar e o navegador tem a sua permissão. A
+          gravação fica na memória da página, como os outros arquivos, e não é enviada. As senhas que você digita para
+          proteger ou desbloquear um PDF também são usadas só no seu aparelho e não são guardadas.
         </p>
       </>
     ),
@@ -47,8 +53,8 @@ const SECTIONS: readonly LegalSection[] = [
           <li>o conteúdo, o nome ou as informações dos seus arquivos;</li>
           <li>dados de cadastro, como nome, e-mail, telefone ou documento;</li>
           <li>dados de pagamento, porque o serviço é gratuito;</li>
-          <li>sua localização, contatos, câmera ou microfone;</li>
-          <li>histórico do que você faz nas ferramentas.</li>
+          <li>sua localização, seus contatos, imagens da câmera ou sons do microfone;</li>
+          <li>histórico do que você faz com os seus arquivos.</li>
         </LegalList>
       </>
     ),
@@ -85,10 +91,12 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Cookies e armazenamento',
     content: (
       <p>
-        O Media Tools <Strong>não usa cookies</Strong> nem guarda informações suas no armazenamento do navegador.
-        Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes e
-        ícones), nunca as suas fotos, vídeos e documentos; ela some se você apagar os dados do site nas configurações do
-        navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
+        O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador fica só a lista das ferramentas que
+        você abriu e quantas vezes, para mostrar no Início as usadas recentemente; ela não sai do seu aparelho e não diz
+        nada sobre os arquivos.
+        Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes,
+        ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Tudo isso some se
+        você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
         rastrear a sua visita. Se você instalar o app, o sistema também guarda o atalho, como faz com qualquer app.
       </p>
     ),

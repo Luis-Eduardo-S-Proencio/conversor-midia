@@ -1,184 +1,139 @@
-import { ArrowLeftRight, Crop, FileText, ImagePlay, LayoutDashboard, Minimize2, Monitor, Music, RotateCw, Scaling, Scissors, type LucideIcon } from 'lucide-react'
+import type { FileKind } from '../core/file-kind'
 import type { MediaKind } from '../core/media-kind'
+import { AUDIO_TOOLS } from './catalog/audio-tools'
+import { DOCUMENT_TOOLS } from './catalog/document-tools'
+import { IMAGE_TOOLS } from './catalog/image-tools'
+import type { Category, CategoryInfo, ToolEntry, ToolGroup } from './catalog/types'
+import { UTILITY_TOOLS } from './catalog/utility-tools'
+import { VIDEO_TOOLS } from './catalog/video-tools'
 
-/** Uma ferramenta do catálogo: destino, ícone e o tipo de arquivo que ela abre. */
-export interface ToolEntry {
-  id: string
-  title: string
-  /** Uma linha: o que a ferramenta faz. */
-  description: string
-  icon: LucideIcon
-  to: string
-  media: MediaKind
-  /** Trabalha com um arquivo por vez (Recortar imagem): fica fora das opções quando há várias imagens abertas. */
-  single?: boolean
-  /** Só faz sentido a partir de tantos arquivos (Criar colagem: 2): com menos, fica fora das opções do arquivo aberto. */
-  minFiles?: number
-}
+export { AUDIO_TOOLS, DOCUMENT_TOOLS, IMAGE_TOOLS, UTILITY_TOOLS, VIDEO_TOOLS }
+export type { Category, CategoryInfo, ToolEntry, ToolGroup }
 
-export const IMAGE_TOOLS: readonly ToolEntry[] = [
+export const CATEGORIES: readonly CategoryInfo[] = [
   {
-    id: 'image-convert',
-    title: 'Converter imagem',
-    description: 'JPG, PNG, WEBP, PDF e mais',
-    icon: ArrowLeftRight,
-    media: 'image',
-    to: '/imagens/converter',
+    id: 'image',
+    to: '/imagens',
+    title: 'Imagens',
+    short: 'Imagens',
+    description: 'Converta, edite, comprima e melhore fotos.',
+    groups: [
+      { id: 'convert', title: 'Converter' },
+      { id: 'edit', title: 'Editar' },
+      { id: 'compress', title: 'Comprimir' },
+      { id: 'improve', title: 'Melhorar' },
+      { id: 'extra', title: 'Ferramentas adicionais' },
+    ],
   },
   {
-    id: 'image-compress',
-    title: 'Comprimir imagem',
-    description: 'Arquivo menor, mesma aparência',
-    icon: Minimize2,
-    media: 'image',
-    to: '/imagens/comprimir',
+    id: 'video',
+    to: '/videos',
+    title: 'Vídeos',
+    short: 'Vídeos',
+    description: 'Edite, converta e deixe vídeos mais leves.',
+    groups: [
+      { id: 'edit', title: 'Editar' },
+      { id: 'convert', title: 'Converter' },
+      { id: 'compress', title: 'Comprimir' },
+      { id: 'sound', title: 'Áudio e legendas' },
+    ],
   },
   {
-    id: 'image-resize',
-    title: 'Redimensionar imagem',
-    description: 'Em porcentagem ou em pixels',
-    icon: Scaling,
-    media: 'image',
-    to: '/imagens/redimensionar',
+    id: 'document',
+    to: '/documentos',
+    title: 'PDF e documentos',
+    short: 'PDF',
+    description: 'Converta, organize, edite e proteja documentos.',
+    groups: [
+      { id: 'convert', title: 'Converter' },
+      { id: 'organize', title: 'Organizar' },
+      { id: 'edit', title: 'Editar' },
+      { id: 'optimize', title: 'Otimizar' },
+      { id: 'protect', title: 'Proteger' },
+      { id: 'ocr', title: 'OCR e extração' },
+    ],
   },
   {
-    id: 'image-crop',
-    single: true,
-    title: 'Recortar imagem',
-    description: 'Corte as bordas da foto',
-    icon: Crop,
-    media: 'image',
-    to: '/imagens/recortar',
+    id: 'audio',
+    to: '/audio',
+    title: 'Áudio',
+    short: 'Áudio',
+    description: 'Converta, corte, junte e limpe sons.',
+    groups: [
+      { id: 'convert', title: 'Converter' },
+      { id: 'edit', title: 'Editar' },
+      { id: 'compress', title: 'Comprimir' },
+      { id: 'record', title: 'Gravar' },
+    ],
   },
   {
-    id: 'image-rotate-flip',
-    title: 'Girar e espelhar',
-    description: 'Acerte a orientação da foto',
-    icon: RotateCw,
-    media: 'image',
-    to: '/imagens/girar',
-  },
-  {
-    id: 'image-collage',
-    title: 'Criar colagem',
-    description: 'Junte várias fotos numa só',
-    icon: LayoutDashboard,
-    minFiles: 2,
-    media: 'image',
-    to: '/imagens/colagem',
+    id: 'utility',
+    to: '/utilitarios',
+    title: 'Utilitários',
+    short: 'Utilitários',
+    description: 'Ferramentas rápidas para o dia a dia.',
+    groups: [
+      { id: 'generate', title: 'Gerar' },
+      { id: 'view', title: 'Consultar e comparar' },
+      { id: 'files', title: 'Arquivos ZIP' },
+    ],
   },
 ]
 
-export const VIDEO_TOOLS: readonly ToolEntry[] = [
-  {
-    id: 'video-edit',
-    title: 'Editar vídeo',
-    description: 'Tire as partes que não quer',
-    icon: Scissors,
-    media: 'video',
-    to: '/videos/editar',
-  },
-  {
-    id: 'video-crop',
-    title: 'Recortar vídeo',
-    description: 'Corte as bordas do quadro',
-    icon: Crop,
-    media: 'video',
-    to: '/videos/recortar',
-  },
-  {
-    id: 'video-compress',
-    title: 'Comprimir vídeo',
-    description: 'Deixe menor para enviar',
-    icon: Minimize2,
-    media: 'video',
-    to: '/videos/comprimir',
-  },
-  {
-    id: 'video-audio',
-    title: 'Extrair áudio',
-    description: 'Salve só o som, em MP3 ou M4A',
-    icon: Music,
-    media: 'video',
-    to: '/videos/extrair-audio',
-  },
-  {
-    id: 'video-resize',
-    title: 'Mudar resolução',
-    description: 'De 1080p até 360p',
-    icon: Monitor,
-    media: 'video',
-    to: '/videos/resolucao',
-  },
-  {
-    id: 'video-convert',
-    title: 'Converter vídeo',
-    description: 'Entre MP4, MOV e WEBM',
-    icon: ArrowLeftRight,
-    media: 'video',
-    to: '/videos/converter',
-  },
-  {
-    id: 'video-gif',
-    title: 'Criar GIF',
-    description: 'Um trecho de até 15 segundos',
-    icon: ImagePlay,
-    media: 'video',
-    to: '/videos/gif',
-  },
-]
+const TOOLS_BY_CATEGORY: Record<Category, readonly ToolEntry[]> = { image: IMAGE_TOOLS, video: VIDEO_TOOLS, document: DOCUMENT_TOOLS, audio: AUDIO_TOOLS, utility: UTILITY_TOOLS }
 
-export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
-  {
-    id: 'document-pdf-to-word',
-    title: 'PDF para Word',
-    description: 'Um documento que dá para editar',
-    icon: FileText,
-    media: 'document',
-    to: '/documentos/pdf-para-word',
-  },
-]
+export const ALL_TOOLS: readonly ToolEntry[] = CATEGORIES.flatMap((category) => TOOLS_BY_CATEGORY[category.id])
 
-const ALL_TOOLS: readonly ToolEntry[] = [...IMAGE_TOOLS, ...VIDEO_TOOLS, ...DOCUMENT_TOOLS]
+const BY_ID = new Map(ALL_TOOLS.map((tool) => [tool.id, tool]))
+const BY_PATH = new Map(ALL_TOOLS.map((tool) => [tool.to, tool]))
 
-const TOOLS_BY_MEDIA: Record<MediaKind, readonly ToolEntry[]> = { image: IMAGE_TOOLS, video: VIDEO_TOOLS, document: DOCUMENT_TOOLS }
-
-/** Lista de ferramentas de cada tipo de arquivo: o "pai" das páginas de ferramenta (para onde o voltar leva). */
-export const MEDIA_PARENTS: Record<MediaKind, { to: string; label: string }> = {
-  image: { to: '/imagens', label: 'Imagens' },
-  video: { to: '/videos', label: 'Vídeos' },
-  // Documentos não têm página própria: a lista deles fica no Início.
-  document: { to: '/', label: 'Início' },
+export function categoryInfo(id: Category): CategoryInfo {
+  const info = CATEGORIES.find((category) => category.id === id)
+  if (!info) throw new Error(`Categoria inexistente: ${id}`)
+  return info
 }
 
 /** A ferramenta deste endereço (ex.: "/videos/comprimir"), se houver. */
 export function toolByPath(pathname: string): ToolEntry | undefined {
-  return ALL_TOOLS.find((tool) => tool.to === pathname)
+  return BY_PATH.get(pathname)
 }
 
-/** Ferramentas que abrem este tipo de arquivo. */
-export function toolsFor(media: MediaKind): readonly ToolEntry[] {
-  return TOOLS_BY_MEDIA[media]
+export function toolById(id: string): ToolEntry {
+  const tool = BY_ID.get(id)
+  if (!tool) throw new Error(`Ferramenta inexistente no catálogo: ${id}`)
+  return tool
 }
 
-function pick(...ids: string[]): ToolEntry[] {
-  return ids.map((id) => {
-    const tool = ALL_TOOLS.find((entry) => entry.id === id)
-    if (!tool) throw new Error(`Ferramenta inexistente no catálogo: ${id}`)
-    return tool
-  })
+/** Ferramentas da categoria (só as próprias dela). */
+export function toolsFor(media: Category): readonly ToolEntry[] {
+  return TOOLS_BY_CATEGORY[media]
+}
+
+/** Ferramentas de um grupo da página da categoria, com as que aparecem em mais de uma. */
+export function toolsInGroup(category: Category, group: string): readonly ToolEntry[] {
+  return ALL_TOOLS.filter((tool) => (tool.media === category && tool.group === group) || tool.alsoIn?.some((place) => place.category === category && place.group === group))
 }
 
 /** Ferramenta indicada primeiro ao abrir um arquivo deste tipo ("O que fazer com este arquivo?"). */
 export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { video: 'video-edit' }
 
-/**
- * Ferramentas oferecidas para um arquivo aberto, na ordem do painel "O que fazer com este arquivo?":
- * no vídeo, o editor primeiro; com várias imagens, só as que trabalham com várias (e a colagem só a partir de 2).
- */
-export function toolsForOpened(kind: MediaKind, count: number): readonly ToolEntry[] {
-  if (kind === 'video') return pick('video-edit', 'video-compress', 'video-convert', 'video-audio', 'video-resize', 'video-crop', 'video-gif')
-  if (kind === 'document') return DOCUMENT_TOOLS
-  return IMAGE_TOOLS.filter((tool) => (count === 1 || !tool.single) && count >= (tool.minFiles ?? 1))
+/** As mais pedidas, em destaque no Início. */
+export const FEATURED_TOOLS: readonly ToolEntry[] = ['document-pdf-to-word', 'pdf-merge', 'pdf-compress', 'image-compress', 'image-convert', 'video-compress', 'images-to-pdf', 'video-edit', 'audio-convert'].map(toolById)
+
+/** Tipo de arquivo que a ferramenta abre. Os utilitários recebem qualquer um, como documento. */
+export function openedKind({ media, receives }: ToolEntry): MediaKind {
+  return receives ?? (media === 'utility' ? 'document' : media)
 }
 
+/** Vídeos e sons são abertos um de cada vez, menos nas ferramentas de juntar. */
+const isSingle = (tool: ToolEntry) => tool.single === true || ((tool.media === 'video' || tool.media === 'audio') && tool.minFiles === undefined)
+
+/**
+ * Ferramentas oferecidas para um arquivo aberto ("O que fazer com este arquivo?"): com vários, só as que
+ * trabalham com vários; com um, fica de fora o que precisa de mais (ex.: unir).
+ */
+export function toolsForOpened(kind: MediaKind, count: number, fileKind?: FileKind): readonly ToolEntry[] {
+  const office = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx'
+  const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind)]
+  return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !office) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
+}

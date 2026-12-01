@@ -8,7 +8,7 @@ import { TransitionLink, TransitionNavLink } from './TransitionLink'
 import { useScrolled } from './useScrolled'
 
 /**
- * Cabeçalho das telas raiz (Início, Imagens, Vídeos): o menu (☰) no canto esquerdo, a marca e, a partir
+ * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca e, a partir
  * de 768 px, a navegação principal (no celular ela fica nas abas de baixo). Ganha fundo translúcido e
  * borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
@@ -35,9 +35,11 @@ export function AppHeader() {
                   to={item.to}
                   end={item.end}
                   direction="tab"
-                  className="flex h-10 items-center rounded-full px-4 text-sm font-medium text-fg-muted transition-colors duration-(--dur-1) hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg pointer-coarse:h-11 forced-colors:aria-[current=page]:underline"
+                  aria-label={item.label}
+                  className="flex h-10 items-center rounded-full px-2.5 text-sm whitespace-nowrap lg:px-4 font-medium text-fg-muted transition-colors duration-(--dur-1) hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg pointer-coarse:h-11 forced-colors:aria-[current=page]:underline"
                 >
-                  {item.label}
+                  <span className="lg:hidden">{item.short}</span>
+                  <span className="max-lg:hidden">{item.label}</span>
                 </TransitionNavLink>
               </li>
             ))}

@@ -5,6 +5,7 @@ const REUSABLE: Record<MediaKind, RegExp> = {
   image: /\.(jpe?g|png|webp)$/i,
   video: /\.(mp4|mov|webm)$/i,
   document: /\.pdf$/i,
+  audio: /\.(mp3|wav|m4a|ogg|flac)$/i,
 }
 
 /** O resultado pode ir para outra ferramenta (ex.: converter e depois comprimir)? */

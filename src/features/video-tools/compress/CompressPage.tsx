@@ -12,7 +12,7 @@ import { useCompressTool } from './useCompressTool'
 
 export function CompressPage() {
   const compress = useCompressTool()
-  const { tool, plan, level, destination } = compress
+  const { tool, plan, level, destination, megabytes } = compress
   const { state } = tool
   const { info } = state
   const busy = state.phase === 'processing'
@@ -31,7 +31,7 @@ export function CompressPage() {
       labels={COMPRESS_LABELS}
       actionIcon={Minimize2}
       tool={tool}
-      canStart={Boolean(plan?.fits) && !blocker}
+      canStart={compress.ready && !blocker}
       onStart={compress.apply}
       shortcuts={
         <ToolShortcuts
@@ -56,6 +56,8 @@ export function CompressPage() {
               onLevelChange={compress.changeLevel}
               destination={destination}
               onDestinationChange={compress.changeDestination}
+              megabytes={megabytes}
+              onMegabytesChange={compress.changeMegabytes}
               plan={plan}
               originalBytes={state.file.size}
               hasAudio={info.hasAudio}

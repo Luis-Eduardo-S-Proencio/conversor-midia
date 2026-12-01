@@ -102,6 +102,9 @@
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.38;
   --text-caption--font-weight: 500;
+  /* Nome nas abas do celular: cabem seis em 320 px */
+  --text-nav: 0.6875rem;
+  --text-nav--line-height: 0.875rem;
   /* Escala de apoio (telas antigas e casos pontuais) */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;
@@ -143,7 +146,7 @@
 
   --breakpoint-wide: 90rem;
 
-  --container-page: 68rem;
+  --container-page: 76rem;
   --container-text: 68ch;
   /* Editores: mais largos que as páginas de texto, para a foto e o vídeo terem espaço */
   --container-editor: 100rem;

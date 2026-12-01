@@ -1,80 +1,102 @@
 import { describe, expect, it } from 'vitest'
-import { DOCUMENT_TOOLS, IMAGE_TOOLS, RECOMMENDED_TOOL, VIDEO_TOOLS, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
+import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, toolByPath, toolsFor, toolsForOpened, toolsInGroup } from './tool-catalog'
+import { PUBLIC_ROUTES } from '../../tests/e2e/routes'
+import { TOOL_IDS } from './tool-routes'
+
+const ids = (tools: readonly { id: string }[]) => tools.map((tool) => tool.id)
 
 describe('catálogo de ferramentas', () => {
-  it('GIF fica na aba Vídeos, com rota própria', () => {
-    const gif = VIDEO_TOOLS.find((tool) => tool.id === 'video-gif')
-    expect(gif?.title).toBe('Criar GIF')
-    expect(gif?.to).toBe('/videos/gif')
+  it('toda ferramenta do catálogo tem como carregar, e vice-versa', () => {
+    expect(TOOL_IDS.toSorted()).toEqual(ids(ALL_TOOLS).toSorted())
   })
 
-  it('Redimensionar imagem está disponível, com rota própria', () => {
-    const resize = IMAGE_TOOLS.find((tool) => tool.id === 'image-resize')
-    expect(resize?.to).toBe('/imagens/redimensionar')
-    expect(resize?.description).toBe('Em porcentagem ou em pixels')
+  it('toda ferramenta e toda categoria passam pelos testes de acessibilidade e de layout (E2E)', () => {
+    const tested = new Map<string, string>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
+    for (const page of [...ALL_TOOLS, ...CATEGORIES]) expect(tested.get(page.to), page.to).toBe(page.title)
   })
 
-  it('Girar e espelhar está disponível, com rota própria', () => {
-    expect(IMAGE_TOOLS.find((tool) => tool.id === 'image-rotate-flip')?.to).toBe('/imagens/girar')
+  it('identificadores e endereços não se repetem', () => {
+    expect(new Set(ids(ALL_TOOLS)).size).toBe(ALL_TOOLS.length)
+    expect(new Set(ALL_TOOLS.map((tool) => tool.to)).size).toBe(ALL_TOOLS.length)
   })
 
-  it('Recortar imagem está disponível, com rota própria', () => {
-    expect(IMAGE_TOOLS.find((tool) => tool.id === 'image-crop')?.to).toBe('/imagens/recortar')
+  it('cada ferramenta mora na página da categoria dela, num grupo que existe', () => {
+    for (const category of CATEGORIES) {
+      const groups = category.groups.map((group) => group.id)
+      for (const tool of toolsFor(category.id)) {
+        expect(tool.to.startsWith(`${category.to}/`), tool.id).toBe(true)
+        expect(groups, tool.id).toContain(tool.group)
+      }
+    }
+    for (const tool of ALL_TOOLS) for (const place of tool.alsoIn ?? []) expect(CATEGORIES.find((item) => item.id === place.category)?.groups.map((group) => group.id), tool.id).toContain(place.group)
   })
 
-  it('todas as ferramentas de imagem da primeira versão estão disponíveis', () => {
-    expect(IMAGE_TOOLS.filter((tool) => !tool.to)).toEqual([])
-  })
-
-  it('"O que fazer com este arquivo?": no vídeo, o editor primeiro; com várias imagens, só as de lote', () => {
-    expect(toolsForOpened('video', 1).map((tool) => tool.id)).toEqual([
-      'video-edit',
-      'video-compress',
-      'video-convert',
-      'video-audio',
-      'video-resize',
-      'video-crop',
-      'video-gif',
-    ])
-    expect(RECOMMENDED_TOOL.video).toBe('video-edit')
-    expect(toolsForOpened('image', 1)).toHaveLength(5)
-    expect(toolsForOpened('image', 3).map((tool) => tool.id)).not.toContain('image-crop')
-    // A colagem só aparece com pelo menos 2 fotos abertas.
-    expect(toolsForOpened('image', 1).map((tool) => tool.id)).not.toContain('image-collage')
-    expect(toolsForOpened('image', 2).map((tool) => tool.id)).toContain('image-collage')
-  })
-
-  it('a ferramenta de cada endereço, para o título e a troca de ferramenta', () => {
-    expect(toolByPath('/videos/comprimir')?.title).toBe('Comprimir vídeo')
-    expect(toolByPath('/videos')).toBeUndefined()
+  it('nenhum grupo fica vazio', () => {
+    for (const category of CATEGORIES) for (const group of category.groups) expect(toolsInGroup(category.id, group.id).length, `${category.id}/${group.id}`).toBeGreaterThan(0)
   })
 
   it('a descrição cabe numa linha da lista no celular de 360 px', () => {
-    for (const tool of [...IMAGE_TOOLS, ...VIDEO_TOOLS, ...DOCUMENT_TOOLS]) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
+    for (const tool of ALL_TOOLS) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
   })
 
-  it('cada ferramenta diz o tipo de arquivo que abre, e o tipo leva às ferramentas certas', () => {
-    expect(IMAGE_TOOLS.every((tool) => tool.media === 'image' && tool.to.startsWith('/imagens/'))).toBe(true)
-    expect(VIDEO_TOOLS.every((tool) => tool.media === 'video' && tool.to.startsWith('/videos/'))).toBe(true)
-    expect(toolsFor('image')).toBe(IMAGE_TOOLS)
-    expect(toolsFor('video')).toBe(VIDEO_TOOLS)
-    expect(DOCUMENT_TOOLS.every((tool) => tool.media === 'document' && tool.to.startsWith('/documentos/'))).toBe(true)
-    expect(toolsFor('document')).toBe(DOCUMENT_TOOLS)
+  it('os endereços que já existiam continuam os mesmos', () => {
+    const known = {
+      '/imagens/converter': 'Converter imagem',
+      '/imagens/comprimir': 'Comprimir imagem',
+      '/imagens/redimensionar': 'Redimensionar imagem',
+      '/imagens/girar': 'Girar e espelhar',
+      '/imagens/recortar': 'Recortar imagem',
+      '/imagens/colagem': 'Criar colagem',
+      '/videos/editar': 'Editar vídeo',
+      '/videos/recortar': 'Recortar vídeo',
+      '/videos/comprimir': 'Comprimir vídeo',
+      '/videos/extrair-audio': 'Extrair áudio',
+      '/videos/resolucao': 'Mudar resolução',
+      '/videos/converter': 'Converter vídeo',
+      '/videos/gif': 'Criar GIF',
+      '/documentos/pdf-para-word': 'PDF para Word',
+    }
+    for (const [path, title] of Object.entries(known)) expect(toolByPath(path)?.title).toBe(title)
+    expect(toolByPath('/videos')).toBeUndefined()
   })
 
-  it('PDF para Word: rota própria e única opção de um PDF aberto', () => {
-    expect(toolByPath('/documentos/pdf-para-word')?.title).toBe('PDF para Word')
-    expect(toolsForOpened('document', 1).map((tool) => tool.id)).toEqual(['document-pdf-to-word'])
+  it('Extrair áudio aparece nos vídeos e no áudio; o favicon, nas imagens e nos utilitários', () => {
+    expect(ids(toolsInGroup('audio', 'convert'))).toContain('video-audio')
+    expect(ids(toolsInGroup('video', 'sound'))).toContain('video-audio')
+    expect(ids(toolsInGroup('utility', 'generate'))).toContain('image-favicon')
   })
 
-  it('todas as ferramentas de vídeo planejadas estão disponíveis', () => {
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-edit')?.to).toBe('/videos/editar')
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-crop')?.to).toBe('/videos/recortar')
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-compress')?.to).toBe('/videos/comprimir')
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-audio')?.to).toBe('/videos/extrair-audio')
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-resize')?.to).toBe('/videos/resolucao')
-    expect(VIDEO_TOOLS.find((tool) => tool.id === 'video-convert')?.to).toBe('/videos/converter')
-    expect(VIDEO_TOOLS.slice(0, 6).map((tool) => tool.id)).toEqual(['video-edit', 'video-crop', 'video-compress', 'video-audio', 'video-resize', 'video-convert'])
-    expect(VIDEO_TOOLS.filter((tool) => !tool.to)).toEqual([])
+  it('as mais procuradas existem', () => {
+    expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
+  })
+})
+
+describe('"O que fazer com este arquivo?"', () => {
+  it('um vídeo: o editor é o indicado, e unir fica de fora', () => {
+    expect(RECOMMENDED_TOOL.video).toBe('video-edit')
+    expect(ids(toolsForOpened('video', 1))).toContain('video-edit')
+    expect(ids(toolsForOpened('video', 1))).not.toContain('video-join')
+  })
+
+  it('vários vídeos ou sons: só o que trabalha com vários', () => {
+    expect(ids(toolsForOpened('video', 2))).toEqual(['video-join'])
+    expect(ids(toolsForOpened('audio', 2))).toContain('audio-join')
+    expect(ids(toolsForOpened('audio', 2))).not.toContain('audio-trim')
+  })
+
+  it('imagens: recortar só com uma; colagem e comparar, a partir de duas', () => {
+    expect(ids(toolsForOpened('image', 1))).toContain('image-crop')
+    expect(ids(toolsForOpened('image', 1))).not.toContain('image-collage')
+    expect(ids(toolsForOpened('image', 3))).not.toContain('image-crop')
+    expect(ids(toolsForOpened('image', 2))).toEqual(expect.arrayContaining(['image-collage', 'image-compare', 'images-to-pdf']))
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('images-to-pdf')
+  })
+
+  it('PDF: as ferramentas de PDF; documento do Office: só a conversão dele', () => {
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['document-pdf-to-word', 'pdf-compress', 'pdf-sign']))
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('word-to-pdf')
+    expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['word-to-pdf'])
+    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['excel-to-pdf'])
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-merge')
   })
 })

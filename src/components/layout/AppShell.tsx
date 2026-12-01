@@ -1,5 +1,7 @@
 import { useEffect, useRef } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router'
+import { rememberTool } from '../../app/recent-tools'
+import { toolByPath } from '../../app/tool-catalog'
 import { cx } from '../ui/cx'
 import { ToastProvider } from '../ui/Toast'
 import { AppHeader } from './AppHeader'
@@ -19,7 +21,7 @@ function SkipLink() {
 
 /**
  * Estrutura comum a todas as telas, conforme o layout da rota (`handle.layout`):
- * - telas raiz (Início, Imagens, Vídeos): cabeçalho com o menu (☰) e a marca; no celular, abas embaixo;
+ * - telas raiz (Início e categorias): cabeçalho com o menu (☰) e a marca; no celular, abas embaixo;
  *   a partir de 768 px, a navegação fica no próprio cabeçalho;
  * - telas internas (ferramentas, Sobre): só a barra superior da própria tela (TopAppBar), com voltar;
  * - editor: tela cheia, sem nenhuma barra do site.
@@ -45,6 +47,12 @@ export function AppShell() {
       mainRef.current?.focus({ preventScroll: true })
     }
   }, [pathname, hash])
+
+  // Ferramentas abertas viram atalhos do Início (só o nome delas, neste aparelho).
+  useEffect(() => {
+    const tool = toolByPath(pathname)
+    if (tool) rememberTool(tool.id)
+  }, [pathname])
 
   const root = layout === 'root'
   return (

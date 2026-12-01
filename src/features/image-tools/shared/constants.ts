@@ -1,9 +1,13 @@
+import { IMAGE_KINDS, acceptOf, kindList } from '../../../core/file-kind'
+
 /** Maior lado da prévia (arquivo único) e da miniatura (lista), em pixels. */
 export const PREVIEW_SIZE = 1024
 export const THUMBNAIL_SIZE = 96
 
-/** JPEG primeiro: o iPhone converte fotos HEIC da galeria para o primeiro tipo desta lista. */
-export const ACCEPTED_TYPES = 'image/jpeg,image/png,image/webp'
+export const ACCEPTED_TYPES = acceptOf(IMAGE_KINDS)
+
+/** Formatos aceitos, para a dica da área de abrir. */
+export const ACCEPTED_LABEL = kindList(IMAGE_KINDS)
 
 /** Textos que mudam de uma ferramenta para outra ("Converter" / "Comprimir"). */
 export interface BatchLabels {

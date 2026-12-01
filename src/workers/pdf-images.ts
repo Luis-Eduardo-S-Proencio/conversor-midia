@@ -108,16 +108,23 @@ function fingerprint(bytes: ArrayLike<number>): string {
 /** Figuras do documento, sem repetir: a mesma imagem na mesma posição vira um arquivo só. */
 export class MediaStore {
   private readonly blobs = new Map<string, Blob>()
+  private readonly sizes = new Map<string, { width: number; height: number }>()
 
   /** Guarda a figura e devolve o identificador dela. */
   async add(image: PdfImageData, placed: Pick<PlacedImage, 'quarterTurns' | 'mirrored' | 'maskColor'>): Promise<string> {
     const key = `${fingerprint(image.data)}-${image.width}x${image.height}-${placed.quarterTurns}${placed.mirrored ? 'm' : ''}${placed.maskColor ?? ''}`
+    this.sizes.set(key, { width: image.width, height: image.height })
     if (!this.blobs.has(key)) this.blobs.set(key, await encodePixels(orientPixels(toRgba(image, placed.maskColor), placed)))
     return key
   }
 
   addBlob(key: string, blob: Blob): void {
     this.blobs.set(key, blob)
+  }
+
+  /** Medidas da figura em pixels. */
+  size(key: string): { width: number; height: number } | undefined {
+    return this.sizes.get(key)
   }
 
   get(key: string): Blob | undefined {

@@ -26,8 +26,8 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('as principais na ordem do plano; as outras, pelo editor em que vão entrar', () => {
-    expect(titles(pageSections('image'))).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
-    expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-background', 'image-collage'])
+    expect(titles(pageSections('image'))).toEqual(['Principais', 'Mais ferramentas'])
+    expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
     expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
@@ -41,7 +41,7 @@ describe('seções das páginas de categoria', () => {
         if (!['principais', 'mais'].includes(item.id)) expect(item.tools.length, item.id).toBeGreaterThan(1)
       }
     }
-    expect(inSection('image', 'Mais ferramentas')[0]).toBe('image-web')
+    expect(inSection('document', 'Mais ferramentas')).toContain('pdf-unlock')
   })
 
   it('as que aparecem em mais de uma página ficam no pé da outra', () => {
@@ -63,6 +63,6 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('valem também para as opções de um arquivo aberto', () => {
-    expect(titles(groupTools(toolsForOpened('image', 1), 'image'))).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
+    expect(titles(groupTools(toolsForOpened('image', 1), 'image'))).toEqual(['Principais', 'Mais ferramentas'])
   })
 })

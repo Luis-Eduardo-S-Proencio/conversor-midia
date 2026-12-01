@@ -37,7 +37,7 @@ test.describe('Sobre', () => {
   test('formatos e limites vêm do que as ferramentas aceitam', async ({ page }) => {
     await page.goto('/sobre')
     const formats = page.getByRole('region', { name: 'Formatos' })
-    await expect(formats.getByRole('definition').first()).toHaveText('JPG, PNG, WEBP, HEIC, AVIF, GIF e BMP')
+    await expect(formats.getByRole('definition').first()).toHaveText('JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP e TIFF')
     await expect(page.getByRole('region', { name: 'Limites' }).getByText('até 1 GB', { exact: true })).toBeVisible()
   })
 })

@@ -1,6 +1,6 @@
 # Plano de reestruturação: menos ferramentas, editores completos
 
-Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0 e 1 concluídas em 01/12/2026 (branch `feat/editores`); da fase 2, o **Editar imagem** está pronto (01/12/2026). Faltam dela, para os próximos passos: **Melhorar, Comprimir e Converter imagem**. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
+Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0, 1 e 2 concluídas em 01/12/2026 (branch `feat/editores`). A próxima é a **fase 3, Editar áudio**. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
 
 Base antes de começar: 1.219 testes do Vitest, typecheck e lint passando. Os testes E2E não foram rodados nesta etapa.
 
@@ -159,7 +159,7 @@ Sem dependência nova nas fases 0 a 6.
 |---|---|
 | AVI | Não. O Mediabunny não lê nem grava AVI, e os codecs comuns dele (DivX, Xvid) os navegadores não decodificam. Só com FFmpeg (cerca de 31 MB, GPL), já descartado no projeto. |
 | Gerar HEIC | Só entrada, como hoje. Não há codificador viável no navegador. |
-| TIFF na entrada | Hoje só saída. Dá para ler os TIFF comuns (sem compressão, LZW, Deflate) com leitor próprio; está na fase 2. |
+| TIFF na entrada | Feito na fase 2, com leitor próprio: os comuns (sem compressão, LZW, Deflate e PackBits; tons de cinza, paleta e RGB). Só a primeira página. CMYK, JPEG dentro do TIFF, fax e RAW não. |
 | Vídeo ao contrário na prévia | O arquivo já sai com imagem e som invertidos. Nenhum navegador toca um vídeo de trás para a frente, então a prévia usará uma cópia leve do pedaço, já invertida com o som, feita no aparelho (espera curta ao ligar, com progresso). Limite de 3 minutos por pedaço, como hoje. No Firefox, sem AAC, o som invertido de MP4 e MOV pode não ser gerado: a cópia da prévia sai em WEBM. |
 | Melhorar e reduzir ruído | Por cálculo, sem IA. A tela diz isso. |
 | Reescrever o texto original do PDF | Continua impossível: o que se põe entra por cima. O aviso fica. |
@@ -193,14 +193,25 @@ Cada fase termina com testes, typecheck e lint passando, e o app funcionando. Um
 - **Páginas:** as principais em cima e as demais compactas, pelo editor em que vão entrar. No celular: Imagens, 2.514 → 1.533 px; Vídeos, 2.430 → 1.507; PDF, 3.244 → 2.015; Áudio, 1.541 → 1.085; Utilitários, 1.386 → 1.350; Início, 1.957 → 1.454. Cada bloco some quando as ferramentas dele entram no editor.
 - **Mudou junto:** a Política de privacidade passou a citar as opções guardadas até fechar a aba.
 
-### O que a fase 2 já deixou pronto (Editar imagem)
+### O que a fase 2 deixou pronto (Editar imagem)
 
 - **Editar imagem** (`/imagens/editar`): as nove ferramentas saíram do catálogo e viraram funções dele; os endereços antigos levam ao grupo certo (`?proporcao=1:1` também). Catálogo: 89 → 81 ferramentas.
 - **Novo no editor:** exposição, 12 filtros, desfoque da foto inteira, formas, linha, seta, desenho livre, comparar com o original, desfazer e refazer, "Todas as fotos" ou "Só esta" (ajustes, giro, tamanho, efeitos, bordas e marca d'água; recorte, elementos e privacidade são de cada foto).
 - **Motor:** `workers/photo` aplica a receita (`core/image/photo-edit.ts`) numa ordem fixa, decodificando e gravando uma vez; a prévia usa o mesmo caminho. Elementos e áreas escondidas ficam presos à foto: recortar ou girar não tira a tarja do lugar, e o que foi escondido não reaparece no fundo borrado.
 - **Corrigido junto:** canto redondo salvo em JPG saía preto (agora branco); contorno escuro no desfoque de imagem transparente; setas do teclado no recorte de foto pequena, que não saíam do lugar.
 - **Para reaproveitar:** `useKitFiles` (abrir e validar arquivos, comum ao kit e aos próximos editores), `FilterGrid` (a mesma grade de filtros do Editar vídeo), `drawScaled` (reduzir sem moiré, comum aos dois Workers de imagem); o casco ganhou `onPanelChange`, `panelRequest` e `actions`.
-- **Ficou para depois:** TIFF na entrada (vai com o Converter, porque o leitor serve a todas); "Usar em outra ferramenta" no resultado do editor; tirar as sobras que só as ferramentas antigas usavam (`singleImage`, `renderPreview`, `orientation` e `overlayCompare` do `ImageToolPage`; `crop`, `orientation` e `resize` da tarefa `convert` do Worker de imagens), ao refazer Comprimir e Converter ou na fase 6.
+- **Ficou para depois:** "Usar em outra ferramenta" no resultado do editor.
+
+### O que a fase 2 deixou pronto (Melhorar, Comprimir e Converter imagem)
+
+- **Melhorar imagem** (`/imagens/melhorar`): nitidez, redução de ruído (nova, por cálculo) e ampliação, juntas numa gravação só. Ampliar e Melhorar nitidez saíram do catálogo e viraram funções dela (`?modo=ampliar`, `?modo=nitidez`), com "Reduzir ruído da foto" (`?modo=ruido`).
+- **Comprimir imagem**: modos "Equilibrado" (Leve, Média, Forte e, nova, a qualidade livre) e "Para sites" (era Otimizar para sites, `?modo=sites`: maior lado, formato e qualidade, sem metadados). No mesmo formato e tamanho, nunca sai mais pesada: a original é mantida (limpa dos metadados, para sites).
+- **Converter imagem**: TIFF na entrada; para HEIC e outros, o formato sugerido é JPG (sugeria WEBP, porque a foto já tinha virado JPG ao abrir).
+- **Antes e depois em tamanho real, antes de processar** (`DetailCompare`, tarefa `detail` do Worker de imagens), comum a Comprimir e Melhorar. No Comprimir, o tamanho mostrado é o do arquivo que sai.
+- **Leitor de TIFF próprio** (`core/image/decode/tiff.ts`), que serve a todas as ferramentas que abrem imagem. Conferido com 32 arquivos do codificador do Windows, idênticos pixel a pixel; CMYK, JPEG dentro do TIFF, fax e RAW são recusados com explicação.
+- **Mudou junto:** HEIC, AVIF, GIF e BMP não viram mais um JPG ou PNG intermediário ao abrir: o arquivo original é decodificado na hora de gravar (sem perda a mais; e o "mantida a original" do Comprimir voltou a ser o original). GIF animado e TIFF de várias páginas avisam que só o primeiro quadro ou a primeira página vale. Metadados da foto lê o EXIF do TIFF.
+- **Catálogo:** 81 → 79 ferramentas. **Sobras tiradas:** `singleImage`, `orientation` e `overlayCompare` do `ImageToolPage`; `crop` e `orientation` da tarefa `convert`; a tarefa `import`; nitidez e ampliação do Worker de ferramentas de imagem; o giro em CSS de `FilePreview` e `FileListItem`.
+- **Para reaproveitar:** `?modo=` lido pela ferramenta (as próximas fases usam o mesmo em PDF, vídeo e ZIP); `inBands` (filtros que olham os vizinhos, em faixas, sem planos da imagem inteira na memória).
 
 ### Testes que provam que nada se perdeu
 

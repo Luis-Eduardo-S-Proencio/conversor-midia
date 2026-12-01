@@ -1,4 +1,4 @@
-/** Metadados de fotos: ler o EXIF (JPG, PNG, WEBP, HEIC) e tirar tudo sem mexer nos pixels (JPG, PNG, WEBP). */
+/** Metadados de fotos: ler o EXIF (JPG, PNG, WEBP, HEIC, TIFF) e tirar tudo sem mexer nos pixels (JPG, PNG, WEBP). */
 import { readAscii, readU16BE, readU32BE, readU32LE } from './bytes'
 
 export interface MetadataEntry {
@@ -125,6 +125,17 @@ function readTiff(tiff: Uint8Array): { entries: MetadataEntry[]; position: GpsPo
   return { entries, position }
 }
 
+const TIFF_BLOCKS: Record<number, string> = { 700: 'XMP (dados de edição)', 33723: 'IPTC (dados de imprensa)', 34377: 'Dados do Photoshop' }
+
+/** Outros blocos de dados no primeiro diretório do TIFF (podem ser grandes: só interessa que existem). */
+function tiffBlocks(tiff: Uint8Array): string[] {
+  const view = new DataView(tiff.buffer, tiff.byteOffset, tiff.byteLength)
+  const little = readAscii(tiff, 0, 2) === 'II'
+  const start = view.getUint32(4, little)
+  const count = Math.min(500, view.getUint16(start, little))
+  return Array.from({ length: count }, (_, index) => TIFF_BLOCKS[view.getUint16(start + 2 + index * 12, little)]).filter((name) => name !== undefined)
+}
+
 interface Segment {
   start: number
   end: number
@@ -209,7 +220,7 @@ function heicExif(bytes: Uint8Array): Uint8Array | null {
   return null
 }
 
-export type MetadataFormat = 'jpeg' | 'png' | 'webp' | 'heic' | 'other'
+export type MetadataFormat = 'jpeg' | 'png' | 'webp' | 'heic' | 'tiff' | 'other'
 
 export function readMetadata(bytes: Uint8Array, format: MetadataFormat): PhotoMetadata {
   const result: PhotoMetadata = { entries: [], position: null, blocks: [] }
@@ -252,6 +263,14 @@ export function readMetadata(bytes: Uint8Array, format: MetadataFormat): PhotoMe
   } else if (format === 'heic') {
     const data = heicExif(bytes)
     if (data) tiff(data)
+  } else if (format === 'tiff') {
+    // O EXIF usa a estrutura do TIFF: no próprio TIFF, é o arquivo inteiro.
+    tiff(bytes)
+    try {
+      result.blocks.push(...tiffBlocks(bytes))
+    } catch {
+      result.blocks.push('EXIF danificado')
+    }
   }
   return result
 }

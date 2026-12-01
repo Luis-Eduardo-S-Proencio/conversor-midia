@@ -1,7 +1,8 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { detectFileKind, type FileKind } from '../../../core/file-kind'
-import { IMAGE_LIMITS, inspectImageFile, type Inspection } from '../../../core/image/inspect'
-import { batchLimitMessage, processingErrorMessage, rejectionMessage } from '../../../core/image/messages'
+import type { SourceFormat } from '../../../core/image/formats'
+import { IMAGE_LIMITS, checkBytes, checkPixels, inspectImageFile, type Inspection } from '../../../core/image/inspect'
+import { batchLimitMessage, processingErrorMessage, rejectionMessage, type RejectionReason } from '../../../core/image/messages'
 import { uniqueFileNames } from '../../../core/image/output-name'
 import { ImageJobError, createImageWorkerClient, isAbortError, type ImageWorkerClient } from '../../../workers/image-client'
 import { useHandedOffFiles } from '../../shared/file-handoff'
@@ -14,20 +15,18 @@ const nextId = () => `arquivo-${(lastId += 1)}`
 
 const errorCode = (error: unknown) => (error instanceof ImageJobError ? error.code : 'unexpected')
 
-/** Formatos que viram JPG ou PNG ao abrir; daí em diante, são imagens comuns. */
-const IMPORTED = new Set<FileKind>(['heic', 'avif', 'gif', 'bmp'])
+/** Formatos sem leitor de cabeçalho: as medidas e a transparência vêm da imagem decodificada. */
+const isHeaderless = (kind: FileKind) => kind === 'heic' || kind === 'avif' || kind === 'gif' || kind === 'bmp' || kind === 'tiff'
 
-async function importIfNeeded(worker: ImageWorkerClient | null, file: File, signal: AbortSignal): Promise<File> {
-  if (!worker || file.size === 0 || file.size > IMAGE_LIMITS.maxFileBytes) return file // a inspeção recusa com o motivo
-  let kind: FileKind
+/** O formato, quando é um dos sem leitor de cabeçalho; o resto (inclusive o arquivo ilegível) a inspeção explica. */
+async function headerlessFormat(file: File): Promise<SourceFormat | undefined> {
+  if (checkBytes(file.size)) return undefined
   try {
-    kind = await detectFileKind(file)
+    const kind = await detectFileKind(file)
+    return isHeaderless(kind) ? (kind as SourceFormat) : undefined
   } catch {
-    return file // arquivo ilegível: a inspeção explica
+    return undefined
   }
-  if (!IMPORTED.has(kind)) return file
-  const { blob } = await worker.run({ kind: 'import', file }, signal)
-  return new File([blob], file.name, { type: blob.type, lastModified: file.lastModified })
 }
 
 type PrepareResult = 'ready' | 'rejected' | 'cancelled'
@@ -56,15 +55,10 @@ function finishedAnnouncement(succeeded: number, total: number, labels: BatchLab
  * Base de toda ferramenta de imagens em lote: valida, gera prévias, processa um arquivo por vez
  * e entrega os resultados. Arquivos, resultados e URLs temporárias ficam em referências (fora do
  * estado do React) e são liberados ao remover, recomeçar ou sair da tela.
- * `labels` deve ser uma constante do módulo da ferramenta. Com `singleImage`, a ferramenta trabalha
- * com uma imagem por vez (ex.: recortar): a imagem nova substitui a atual. `maxFiles` limita quantas imagens
- * a ferramenta aceita (ex.: a colagem, até 9).
+ * `labels` deve ser uma constante do módulo da ferramenta. `maxFiles` limita quantas imagens a ferramenta
+ * aceita (ex.: a colagem, até 9).
  */
-export function useImageBatch(
-  labels: BatchLabels,
-  { singleImage = false, maxFiles = IMAGE_LIMITS.maxFiles }: { singleImage?: boolean; maxFiles?: number } = {},
-) {
-  const limit = singleImage ? 1 : maxFiles
+export function useImageBatch(labels: BatchLabels, { maxFiles = IMAGE_LIMITS.maxFiles }: { maxFiles?: number } = {}) {
   const [state, dispatch] = useReducer(batchReducer, INITIAL_BATCH_STATE)
   const [webpSupported, setWebpSupported] = useState<boolean>()
   const [announcement, setAnnouncement] = useState('')
@@ -132,30 +126,38 @@ export function useImageBatch(
     const controller = new AbortController()
     preparing.current.set(id, controller)
     try {
-      const imported = await importIfNeeded(client.current, file, controller.signal)
-      if (controller.signal.aborted) return 'cancelled'
-      if (imported !== file) {
-        file = imported
-        files.current.set(id, file)
-      }
-      let inspection: Inspection
-      try {
-        inspection = await inspectImageFile(file)
-      } catch {
-        inspection = { ok: false, reason: { code: 'corrupt' } } // arquivo ilegível (ex.: removido do disco)
-      }
-      if (controller.signal.aborted) return 'cancelled'
-      if (!inspection.ok) {
+      const reject = (reason: RejectionReason): PrepareResult => {
         files.current.delete(id)
-        dispatch({ type: 'rejected', id, message: rejectionMessage(inspection.reason) })
+        dispatch({ type: 'rejected', id, message: rejectionMessage(reason) })
         return 'rejected'
       }
-      dispatch({ type: 'inspected', id, image: inspection.image })
+      const headerless = await headerlessFormat(file)
+      if (controller.signal.aborted) return 'cancelled'
+      if (!headerless) {
+        let inspection: Inspection
+        try {
+          inspection = await inspectImageFile(file)
+        } catch {
+          inspection = { ok: false, reason: { code: 'corrupt' } } // arquivo ilegível (ex.: removido do disco)
+        }
+        if (controller.signal.aborted) return 'cancelled'
+        if (!inspection.ok) return reject(inspection.reason)
+        dispatch({ type: 'inspected', id, image: inspection.image })
+      }
 
       const worker = client.current
       if (!worker) return 'cancelled'
       // A prévia também prova que o arquivo decodifica: se falhar, ele é recusado já aqui.
-      const output = await worker.run({ kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE }, controller.signal)
+      const output = await worker.run(
+        { kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE, inspect: headerless !== undefined },
+        controller.signal,
+      )
+      if (headerless) {
+        const { width, height, hasAlpha = false, animated = false, pages } = output
+        const tooMany = checkPixels(width, height)
+        if (tooMany) return reject(tooMany)
+        dispatch({ type: 'inspected', id, image: { format: headerless, width, height, hasAlpha, animated, ...(pages !== undefined && { pages }) } })
+      }
       const thumbnailUrl = URL.createObjectURL(output.thumbnail)
       const previewUrl = URL.createObjectURL(output.preview)
       objectUrls.current.set(id, [thumbnailUrl, previewUrl])
@@ -174,24 +176,17 @@ export function useImageBatch(
   const addFiles = useCallback(
     (incoming: File[]) => {
       if (incoming.length === 0 || activeRun.current) return
-      let room = Math.max(0, limit - items.current.length)
-      if (singleImage) {
-        // Uma imagem por vez: a nova substitui a atual, que é liberada.
-        releaseAll()
-        dispatch({ type: 'reset' })
-        room = 1
-      }
-      const accepted = incoming.slice(0, room).map((file) => ({ id: nextId(), file }))
+      const accepted = incoming.slice(0, Math.max(0, maxFiles - items.current.length)).map((file) => ({ id: nextId(), file }))
       const skipped = incoming.length - accepted.length
       for (const { id, file } of accepted) files.current.set(id, file)
-      dispatch({ type: 'added', files: accepted.map(({ id, file }) => ({ id, name: file.name, size: file.size })), overflow: skipped, limit })
+      dispatch({ type: 'added', files: accepted.map(({ id, file }) => ({ id, name: file.name, size: file.size })), overflow: skipped, limit: maxFiles })
       setAnnouncement(accepted.length === 1 ? 'Preparando 1 arquivo…' : `Preparando ${accepted.length} arquivos…`)
       void Promise.all(accepted.map(({ id, file }) => prepare(id, file))).then((outcomes) => {
-        const text = preparedAnnouncement(outcomes, skipped, labels, limit)
+        const text = preparedAnnouncement(outcomes, skipped, labels, maxFiles)
         if (text) setAnnouncement(text)
       })
     },
-    [prepare, labels, limit, singleImage, releaseAll],
+    [prepare, labels, maxFiles],
   )
 
   /** Resultados sempre refletem as opções atuais: mudou alguma, os prontos voltam para a fila. */
@@ -275,7 +270,7 @@ export function useImageBatch(
 
   const getResultFile = useCallback((id: string) => results.current.get(id), [])
 
-  /** O arquivo original de um item (ex.: para a colagem montar o arquivo na ordem escolhida). */
+  /** O arquivo original de um item (ex.: para a colagem montar o arquivo na ordem escolhida, ou para o detalhe). */
   const getFile = useCallback((id: string) => files.current.get(id), [])
 
   /** Os arquivos originais abertos, na ordem da lista (os recusados já saíram): para levar a outra ferramenta. */

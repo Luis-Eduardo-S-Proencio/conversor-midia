@@ -12,7 +12,9 @@ export type RejectionReason =
 /** Falhas durante a decodificação ou a codificação, devolvidas pelo Worker. */
 export const PROCESSING_ERROR_CODES = [
   'decode-failed',
+  'tiff-unsupported',
   'canvas-unavailable',
+  'too-large-output',
   'encode-unsupported',
   'encode-failed',
   'avif-failed',
@@ -22,7 +24,9 @@ export const PROCESSING_ERROR_CODES = [
 
 export type ProcessingErrorCode = (typeof PROCESSING_ERROR_CODES)[number]
 
-const ACCEPTED_FORMATS = 'Use JPG, PNG, WEBP, HEIC, AVIF, GIF ou BMP.'
+export const TIFF_UNSUPPORTED = 'Este TIFF usa cores ou compressão que o site não lê. Salve uma cópia em PNG, JPG ou TIFF comum (RGB, sem compressão, LZW ou ZIP).'
+
+const ACCEPTED_FORMATS = 'Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.'
 const megapixelFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 
 export function rejectionMessage(reason: RejectionReason): string {
@@ -45,12 +49,13 @@ export function rejectionMessage(reason: RejectionReason): string {
 /** Aviso para arquivos que excederam o limite do lote. */
 export function batchLimitMessage(skipped: number, maxFiles: number): string {
   const subject = skipped === 1 ? '1 arquivo ficou' : `${skipped} arquivos ficaram`
-  const reason = maxFiles === 1 ? 'esta ferramenta trabalha com uma imagem por vez' : `o limite é de ${maxFiles} arquivos por vez`
-  return `${subject} de fora: ${reason}.`
+  return `${subject} de fora: o limite é de ${maxFiles} arquivos por vez.`
 }
 
 const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
   'decode-failed': 'Não foi possível ler a imagem. O arquivo pode estar corrompido.',
+  'tiff-unsupported': TIFF_UNSUPPORTED,
+  'too-large-output': 'A imagem passaria de 100 megapixels. Escolha um aumento menor.',
   'canvas-unavailable':
     'Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.',
   'encode-unsupported': 'Este navegador não consegue gerar esse formato. Escolha outro formato.',

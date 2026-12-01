@@ -1,4 +1,4 @@
-import type { ImageFormat } from './formats'
+import type { SourceFormat } from './formats'
 import { readImageHeader } from './header'
 import type { RejectionReason } from './messages'
 import { detectImageType } from './signature'
@@ -20,16 +20,29 @@ export const IMAGE_LIMITS: ImageLimits = {
 }
 
 export interface InspectedImage {
-  format: ImageFormat
+  format: SourceFormat
   width: number
   height: number
   hasAlpha: boolean
   animated: boolean
   /** Qualidade estimada do JPG (1 a 100); ausente nos outros formatos ou sem tabela de quantização. */
   jpegQuality?: number
+  /** Páginas do TIFF, quando há mais de uma: só a primeira é usada. */
+  pages?: number
 }
 
 export type Inspection = { ok: true; image: InspectedImage } | { ok: false; reason: RejectionReason }
+
+/** O arquivo cabe nos limites, antes de qualquer leitura? */
+export function checkBytes(size: number, limits: ImageLimits = IMAGE_LIMITS): RejectionReason | undefined {
+  if (size === 0) return { code: 'empty' }
+  return size > limits.maxFileBytes ? { code: 'too-large', maxBytes: limits.maxFileBytes } : undefined
+}
+
+export function checkPixels(width: number, height: number, limits: ImageLimits = IMAGE_LIMITS): RejectionReason | undefined {
+  const pixels = width * height
+  return pixels > limits.maxPixels ? { code: 'too-many-pixels', megapixels: pixels / 1_000_000, maxMegapixels: limits.maxPixels / 1_000_000 } : undefined
+}
 
 const INITIAL_READ_BYTES = 64 * 1024
 
@@ -44,8 +57,8 @@ async function readStart(file: Blob, length: number): Promise<Uint8Array> {
  * Lê só o início do arquivo, ampliando a leitura quando o cabeçalho for mais longo.
  */
 export async function inspectImageFile(file: Blob, limits: ImageLimits = IMAGE_LIMITS): Promise<Inspection> {
-  if (file.size === 0) return reject({ code: 'empty' })
-  if (file.size > limits.maxFileBytes) return reject({ code: 'too-large', maxBytes: limits.maxFileBytes })
+  const tooBig = checkBytes(file.size, limits)
+  if (tooBig) return reject(tooBig)
 
   let length = Math.min(file.size, INITIAL_READ_BYTES, limits.maxHeaderBytes)
   let bytes = await readStart(file, length)
@@ -60,10 +73,8 @@ export async function inspectImageFile(file: Blob, limits: ImageLimits = IMAGE_L
 
     if (result.status === 'ok') {
       const { width, height, hasAlpha, animated, jpegQuality } = result.header
-      const pixels = width * height
-      if (pixels > limits.maxPixels) {
-        return reject({ code: 'too-many-pixels', megapixels: pixels / 1_000_000, maxMegapixels: limits.maxPixels / 1_000_000 })
-      }
+      const tooMany = checkPixels(width, height, limits)
+      if (tooMany) return reject(tooMany)
       return { ok: true, image: { format: detected.format, width, height, hasAlpha, animated, ...(jpegQuality !== undefined && { jpegQuality }) } }
     }
 

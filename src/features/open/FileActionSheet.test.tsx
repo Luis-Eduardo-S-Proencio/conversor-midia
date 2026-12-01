@@ -57,7 +57,7 @@ describe('"O que fazer com este arquivo?"', () => {
     // Precisam de duas ou mais.
     expect(names.some((name) => name.startsWith('Criar colagem') || name.startsWith('Comparar imagens'))).toBe(false)
     const groups = sheet.getByRole('heading', { level: 3 }).elements().map((heading) => heading.textContent)
-    expect(groups).toEqual(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
+    expect(groups).toEqual(['Principais', 'Mais ferramentas'])
   })
 
   it('várias fotos: só as ferramentas que trabalham com várias', async () => {

@@ -1,51 +1,51 @@
 import type { CollageShadow, PixelRect } from '../core/image/collage'
-import type { CropRect } from '../core/image/crop'
+import type { DetailView } from '../core/image/detail'
 import type { OutputFormat } from '../core/image/formats'
+import type { ImproveSettings, PixelArea } from '../core/image/improve'
 import type { ProcessingErrorCode } from '../core/image/messages'
-import type { Orientation } from '../core/image/orientation'
 import type { Dimensions } from '../core/image/resize'
 
 /* Tarefas que o Worker de imagens executa. */
 
-interface ConvertBase {
-  kind: 'convert'
-  file: Blob
+/** Como a imagem é gravada. */
+export interface EncodeRecipe {
   target: OutputFormat
   /** De 0 a 1; usada só por formatos com perdas (no PDF, pelo JPG de dentro). */
   quality: number
   /** Cor que substitui a transparência quando o formato não a suporta (JPG, BMP, PDF). */
   background: string
+  /**
+   * Medidas do resultado, calculadas pela ferramenta sobre as medidas da prévia (imagem já orientada).
+   * Sem elas, a imagem mantém o tamanho.
+   */
+  resize?: Dimensions
 }
 
-/** Medidas, orientação ou recorte, nunca mais de um: cada ferramenta faz uma só coisa com a imagem. */
-export type ConvertJob = ConvertBase &
-  (
-    | {
-        /**
-         * Medidas do resultado, calculadas pela ferramenta sobre as medidas da prévia (imagem já orientada).
-         * Sem elas, a imagem mantém o tamanho.
-         */
-        resize?: Dimensions
-        orientation?: never
-        crop?: never
-      }
-    | {
-        /** Giro e espelhamento sobre a imagem como ela aparece (orientação EXIF já aplicada). */
-        orientation: Orientation
-        resize?: never
-        crop?: never
-      }
-    | {
-        /** Área a manter, em pixels da imagem como ela aparece (orientação EXIF já aplicada). */
-        crop: CropRect
-        resize?: never
-        orientation?: never
-      }
-  )
+export interface ConvertJob extends EncodeRecipe {
+  kind: 'convert'
+  file: Blob
+  /** Ruído, ampliação e nitidez, antes de gravar. */
+  improve?: ImproveSettings
+}
+
+/**
+ * Um pedaço do resultado em tamanho real, antes e depois, para a pessoa ver antes de processar. Com `improve`, só o
+ * pedaço é melhorado; com `encode`, a imagem inteira é gravada (o tamanho do arquivo é o de verdade) e relida.
+ */
+export interface DetailJob {
+  kind: 'detail'
+  /** Identifica a foto: pedidos seguidos da mesma não a decodificam de novo. */
+  photo: string
+  file: Blob
+  view: DetailView
+  recipe: { improve: ImproveSettings; encode?: never } | { encode: EncodeRecipe; improve?: never }
+}
 
 export interface PreviewJob {
   kind: 'preview'
   file: Blob
+  /** Formato sem o cabeçalho lido antes: informa também a transparência e as páginas. */
+  inspect?: boolean
   /** Maior lado, em pixels. */
   previewSize: number
   thumbnailSize: number
@@ -84,16 +84,7 @@ export interface CollageJob {
   pieces: CollageJobPiece[]
 }
 
-/**
- * Imagem num formato que as ferramentas não leem direto (HEIC, AVIF, GIF, BMP): vira JPG (fotos) ou PNG (sem
- * perdas, com transparência), e dali em diante é uma imagem comum.
- */
-export interface ImportJob {
-  kind: 'import'
-  file: Blob
-}
-
-export type ImageJob = ConvertJob | PreviewJob | ProbeJob | ZipJob | CollageJob | ImportJob
+export type ImageJob = ConvertJob | PreviewJob | ProbeJob | ZipJob | CollageJob | DetailJob
 
 /* Resultados, um por tipo de tarefa. */
 
@@ -111,6 +102,12 @@ export interface PreviewOutput {
   /** Dimensões da imagem original, já orientada. */
   width: number
   height: number
+  /** Só com `inspect`. */
+  hasAlpha?: boolean
+  /** Só com `inspect`, no TIFF de mais de uma página. */
+  pages?: number
+  /** Só com `inspect`, no GIF. */
+  animated?: boolean
 }
 
 export interface ProbeOutput {
@@ -130,12 +127,20 @@ export interface CollageOutput {
   height: number
 }
 
-export interface ImportOutput {
-  kind: 'import'
-  blob: Blob
+export interface DetailOutput {
+  kind: 'detail'
+  before: ImageBitmap
+  after: ImageBitmap
+  /** Medidas do resultado inteiro. */
+  width: number
+  height: number
+  /** A parte mostrada, nele. */
+  area: PixelArea
+  /** Tamanho do arquivo, com `encode`. */
+  size?: number
 }
 
-export type JobOutput = ConvertOutput | PreviewOutput | ProbeOutput | ZipOutput | CollageOutput | ImportOutput
+export type JobOutput = ConvertOutput | PreviewOutput | ProbeOutput | ZipOutput | CollageOutput | DetailOutput
 
 export type OutputFor<J extends ImageJob> = Extract<JobOutput, { kind: J['kind'] }>
 

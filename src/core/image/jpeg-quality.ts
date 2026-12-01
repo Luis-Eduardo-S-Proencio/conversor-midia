@@ -5,7 +5,7 @@
  * Câmeras usam tabelas próprias; para elas, o valor é uma boa aproximação.
  */
 
-import type { ImageFormat, OutputFormat } from './formats'
+import type { OutputFormat, SourceFormat } from './formats'
 
 /** Tabela padrão do brilho (ITU-T T.81, anexo K), a da qualidade 50. A soma não depende da ordem. */
 const STANDARD_LUMINANCE_SUM = [
@@ -51,9 +51,10 @@ const LOSSY_TARGETS: ReadonlySet<OutputFormat> = new Set(['jpeg', 'webp', 'avif'
 /**
  * Qualidade para gravar uma foto JPG em formato com perdas: a pedida (ou a padrão da ferramenta), mas nunca
  * acima da qualidade da original. Uma foto do WhatsApp (cerca de 75) regravada a 92 ficaria mais pesada sem
- * ganhar nada: o detalhe perdido não volta.
+ * ganhar nada: o detalhe perdido não volta. `least`: piso para imagens que mudam antes de gravar (reduzidas ou
+ * melhoradas), em que a qualidade muito baixa da original estragaria o que se fez.
  */
-export function reencodeQuality(quality: number, source: { format: ImageFormat; jpegQuality?: number }, target: OutputFormat): number {
+export function reencodeQuality(quality: number, source: { format: SourceFormat; jpegQuality?: number }, target: OutputFormat, least = 0): number {
   if (source.format !== 'jpeg' || source.jpegQuality === undefined || !LOSSY_TARGETS.has(target)) return quality
-  return Math.min(quality, source.jpegQuality / 100)
+  return Math.min(quality, Math.max(least, source.jpegQuality / 100))
 }

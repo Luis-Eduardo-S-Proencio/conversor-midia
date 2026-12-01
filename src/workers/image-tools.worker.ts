@@ -5,7 +5,7 @@
 import { encodePngStream } from './png-stream'
 import { icoHeader } from '../core/image/encode/ico'
 import { isCropWithin } from '../core/image/crop'
-import { difference, palette, removeBackground, sharpen, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
+import { difference, palette, removeBackground, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
 import { inspectImageFile } from '../core/image/inspect'
 import { webpFallbackNote } from '../core/image/messages'
 import { framePlan, scalePlan, type PhotoEdit } from '../core/image/photo-edit'
@@ -21,8 +21,6 @@ import { free, surfaceFrom, withPixels, type Surface } from './photo/surface'
 export type ImageFormatChoice = 'same' | 'jpeg' | 'png' | 'webp' | 'avif'
 
 export type ImageEdit =
-  | { kind: 'sharpen'; amount: number; radius: number }
-  | { kind: 'upscale'; factor: number; sharpen: number }
   | ({ kind: 'background'; fill: string | null } & BackgroundSettings)
   | { kind: 'limit'; side: number }
 
@@ -36,32 +34,9 @@ interface EditInput {
 
 const MAX_PIXELS = 100_000_000
 
-/** Amplia em etapas de até 2×, com realce entre elas: contornos mais firmes que num passo só. */
-function upscale(surface: Surface, factor: number, strength: number): Surface {
-  let current = surface
-  let left = factor
-  while (left > 1.001) {
-    const step = Math.min(2, left)
-    const next = surfaceFrom(current.canvas, current.canvas.width * step, current.canvas.height * step)
-    if (current !== surface) free(current)
-    if (strength > 0) withPixels(next, (image) => sharpen(image, strength, step >= 1.5 ? 1.5 : 1))
-    current = next
-    left /= step
-  }
-  return current
-}
-
 /** A edição sobre a superfície; devolve a nova (ou a mesma). `share`: quanto a prévia é menor que a original. */
 async function apply(surface: Surface, edit: ImageEdit, share: number): Promise<{ surface: Surface; removed?: number }> {
   switch (edit.kind) {
-    case 'sharpen':
-      withPixels(surface, (image) => sharpen(image, edit.amount, Math.max(1, edit.radius * share)))
-      return { surface }
-    case 'upscale': {
-      const pixels = surface.canvas.width * surface.canvas.height * edit.factor ** 2
-      if (pixels > MAX_PIXELS) throw new UserError('A imagem ampliada passaria de 100 megapixels. Use um aumento menor.')
-      return { surface: share < 1 ? surface : upscale(surface, edit.factor, edit.sharpen) }
-    }
     case 'background': {
       let removed = 0
       withPixels(surface, (image) => {
@@ -121,7 +96,7 @@ async function outputFormat(choice: ImageFormatChoice, kind: FileKind, transpare
   if (choice !== 'same') return choice
   if (kind === 'webp' && (await canEncodeWebp())) return 'webp'
   if (transparent) return 'png'
-  return kind === 'png' || kind === 'bmp' || kind === 'gif' ? 'png' : 'jpeg'
+  return kind === 'png' || kind === 'bmp' || kind === 'gif' || kind === 'tiff' ? 'png' : 'jpeg'
 }
 
 /** Foto JPG não é regravada com qualidade maior que a dela: só ficaria mais pesada. */
@@ -246,7 +221,7 @@ async function squarePng(bitmap: ImageBitmap, size: number, background: string |
   return canvas.convertToBlob({ type: 'image/png' })
 }
 
-const metadataFormat = (kind: FileKind): MetadataFormat => (kind === 'jpeg' || kind === 'png' || kind === 'webp' || kind === 'heic' ? kind : 'other')
+const metadataFormat = (kind: FileKind): MetadataFormat => (kind === 'jpeg' || kind === 'png' || kind === 'webp' || kind === 'heic' || kind === 'tiff' ? kind : 'other')
 
 const tasks = {
   edit: editImage,
@@ -329,7 +304,7 @@ const tasks = {
     const format = metadataFormat(kind)
     const bytes = new Uint8Array(await file.arrayBuffer())
     const clean = stripMetadata(bytes, format, orientationOf(readMetadata(bytes, format)))
-    if (clean && format !== 'heic' && format !== 'other') return { blob: new Blob([clean], { type: `image/${format}` }), extension: EXTENSIONS[format] ?? format, reencoded: false }
+    if (clean) return { blob: new Blob([clean], { type: `image/${format}` }), extension: EXTENSIONS[format] ?? format, reencoded: false }
     const { blob, extension } = await editImage({ file, edit: { kind: 'limit', side: Number.MAX_SAFE_INTEGER }, format: 'same', quality: 0.95 })
     return { blob, extension, reencoded: true }
   },

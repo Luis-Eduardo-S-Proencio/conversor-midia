@@ -1,8 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
-import { detectImageType } from '../../src/core/image/signature'
 import { expectColor, fixture, hasOffscreenCanvas, pixelAt } from './image-tool.ts'
-import { action, chooseFiles, errorsOf, openTool, process, unzip, type Payload } from './kit-tool.ts'
+import { chooseFiles, errorsOf, openTool, process, unzip, type Payload } from './kit-tool.ts'
 
 // As ferramentas de imagem do kit: cada resultado é decodificado e os pixels são conferidos.
 
@@ -36,27 +35,6 @@ const sizeOf = (page: Page, bytes: Uint8Array) =>
     return [bitmap.width, bitmap.height]
   }, Array.from(bytes))
 
-const formatOf = (bytes: Uint8Array) => {
-  const detected = detectImageType(bytes)
-  return detected.kind === 'supported' ? detected.format : detected.kind === 'unsupported' ? detected.name : 'unknown'
-}
-
-test('nitidez: o contorno fica mais forte', async ({ page }) => {
-  await openTool(page, '/imagens/nitidez', 'Melhorar nitidez')
-  await chooseFiles(page, [await makeImage(page)])
-  const { bytes } = await process(page, 'Melhorar nitidez')
-  expect(await sizeOf(page, bytes)).toEqual([200, 120])
-})
-
-test('ampliar 3×: medidas e cores certas', async ({ page }) => {
-  await openTool(page, '/imagens/ampliar', 'Ampliar imagem')
-  await chooseFiles(page, [await makeImage(page)])
-  await page.getByRole('radio', { name: '3×' }).click()
-  const { bytes } = await process(page, 'Ampliar')
-  expect(await sizeOf(page, bytes)).toEqual([600, 360])
-  expectColor(await pixelAt(page, bytes, 300, 180), [208, 32, 32])
-})
-
 test('remover fundo: o branco em volta some, o objeto fica', async ({ page }) => {
   await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
   await chooseFiles(page, [await makeImage(page, 'image/jpeg')])
@@ -66,20 +44,6 @@ test('remover fundo: o branco em volta some, o objeto fica', async ({ page }) =>
   const center = await pixelAt(page, bytes, 100, 60)
   expect(center[3]).toBe(255)
   expectColor(center, [208, 32, 32])
-})
-
-test('otimizar para sites: menor, em WEBP e em AVIF', async ({ page }) => {
-  await openTool(page, '/imagens/otimizar-web', 'Otimizar para sites')
-  await chooseFiles(page, [await makeImage(page, 'image/png', 2400, 1600)])
-  const webp = await process(page, 'Otimizar')
-  expect(formatOf(webp.bytes)).toBe('webp')
-  expect(await sizeOf(page, webp.bytes)).toEqual([1600, 1067])
-  await action(page, 'Alterar opções').click()
-  await page.getByLabel('Salvar em').selectOption('avif')
-  const avif = await process(page, 'Otimizar')
-  expect(avif.name).toBe('alvo-web.avif')
-  expect(formatOf(avif.bytes)).toBe('AVIF')
-  expect(await sizeOf(page, avif.bytes)).toEqual([1600, 1067])
 })
 
 test('cores: a paleta traz as da imagem', async ({ page }) => {
@@ -166,7 +130,7 @@ test('HEIC: abre nas ferramentas de sempre e converte para JPG e PNG', async ({ 
 })
 
 test('arquivo que não é imagem é recusado', async ({ page }) => {
-  await openTool(page, '/imagens/nitidez', 'Melhorar nitidez')
+  await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
   await chooseFiles(page, [fixture('texto.png')])
   await expect(page.getByText('O conteúdo deste arquivo não é de um formato aceito').first()).toBeVisible()
 })

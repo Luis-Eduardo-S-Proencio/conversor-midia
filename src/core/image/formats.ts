@@ -1,5 +1,8 @@
 export type ImageFormat = 'jpeg' | 'png' | 'webp'
 
+/** Formatos que as ferramentas abrem. Os que não estão em `ImageFormat` não têm o cabeçalho lido antes de decodificar. */
+export type SourceFormat = ImageFormat | 'heic' | 'avif' | 'gif' | 'bmp' | 'tiff'
+
 export interface ImageFormatInfo {
   label: string
   mimeType: string
@@ -40,13 +43,16 @@ export function parseOutputFormat(text: string | null): OutputFormat | undefined
   return OUTPUT_FORMATS.find((format) => format === name)
 }
 
+/** Fotos em formato que nem todo programa abre: opacas, saem em JPG. */
+const isPhotoFormat = (format: SourceFormat) => format === 'jpeg' || format === 'heic' || format === 'avif'
+
 /**
- * Formato para comprimir: o canvas só tem compressão com perdas em JPG e WEBP. PNG (e WEBP, onde o
- * navegador não gera WEBP) vira WEBP ou, se opaco, JPG. Com transparência e sem WEBP não há como
- * reduzir sem perdê-la: `null`.
+ * Formato para comprimir: o canvas só tem compressão com perdas em JPG e WEBP. Fotos saem em JPG; PNG, WEBP e os
+ * outros sem perdas viram WEBP ou, onde o navegador não o gera e a imagem é opaca, JPG. Com transparência e sem
+ * WEBP não há como reduzir sem perdê-la: `null`.
  */
-export function compressionFormat(input: ImageFormat, hasAlpha: boolean, canEncodeWebp: boolean): ImageFormat | null {
-  if (input === 'jpeg') return 'jpeg'
+export function compressionFormat(input: SourceFormat, hasAlpha: boolean, canEncodeWebp: boolean): ImageFormat | null {
+  if (isPhotoFormat(input) && !hasAlpha) return 'jpeg'
   if (canEncodeWebp) return 'webp'
   return hasAlpha ? null : 'jpeg'
 }
@@ -55,8 +61,22 @@ export function compressionFormat(input: ImageFormat, hasAlpha: boolean, canEnco
  * Formato de saída sugerido: JPG, o mais compatível. Se todas as imagens já forem JPG,
  * WEBP (menor), ou PNG quando o navegador não consegue gerar WEBP.
  */
-export function defaultTargetFormat(inputs: readonly ImageFormat[], canEncodeWebp: boolean): ImageFormat {
+export function defaultTargetFormat(inputs: readonly SourceFormat[], canEncodeWebp: boolean): ImageFormat {
   const allJpeg = inputs.length > 0 && inputs.every((format) => format === 'jpeg')
   if (!allJpeg) return 'jpeg'
   return canEncodeWebp ? 'webp' : 'png'
 }
+
+/**
+ * "Formato original": o do arquivo, quando o site o grava; senão PNG (sem perdas ou com transparência) ou JPG (fotos).
+ * WEBP, onde o navegador não o gera, também.
+ */
+export function sameFormat(input: SourceFormat, hasAlpha: boolean, canEncodeWebp: boolean): ImageFormat {
+  if (input === 'jpeg' || input === 'png') return input
+  if (input === 'webp' && canEncodeWebp) return 'webp'
+  if (hasAlpha) return 'png'
+  return isPhotoFormat(input) || input === 'webp' ? 'jpeg' : 'png'
+}
+
+/** Extensão do arquivo no formato em que ele já está. */
+export const sourceExtension = (format: SourceFormat): string => (format === 'jpeg' ? 'jpg' : format === 'tiff' ? 'tif' : format)

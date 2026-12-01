@@ -34,6 +34,7 @@ describe('catálogo de ferramentas', () => {
       '/imagens/converter': 'Converter imagem',
       '/imagens/comprimir': 'Comprimir imagem',
       '/imagens/editar': 'Editar imagem',
+      '/imagens/melhorar': 'Melhorar imagem',
       '/imagens/colagem': 'Criar colagem',
       '/videos/editar': 'Editar vídeo',
       '/videos/recortar': 'Recortar vídeo',

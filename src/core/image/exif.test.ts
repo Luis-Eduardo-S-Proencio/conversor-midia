@@ -46,6 +46,17 @@ describe('metadados da foto', () => {
     expect(read.blocks).toEqual(['Comentário'])
   })
 
+  it('TIFF: o EXIF é o próprio arquivo, com o lugar e os outros blocos', () => {
+    const read = readMetadata(new Uint8Array(exif()), 'tiff')
+    expect(read.entries).toContainEqual({ label: 'Modelo da câmera', value: 'Celular X' })
+    expect(read.position?.latitude).toBeCloseTo(-23.55)
+    const withXmp = new Uint8Array([...ascii('II'), 42, 0, 8, 0, 0, 0, 1, 0, 0xbc, 0x02, 1, 0, 4, 0, 0, 0, 1, 2, 3, 4, 0, 0, 0, 0])
+    expect(readMetadata(withXmp, 'tiff').blocks).toEqual(['XMP (dados de edição)'])
+    expect(readMetadata(new Uint8Array(ascii('II')), 'tiff').blocks).toContain('EXIF danificado')
+    // Tirar os dados de um TIFF só regravando a imagem.
+    expect(stripMetadata(new Uint8Array(exif()), 'tiff', 1)).toBeNull()
+  })
+
   it('JPG limpo: fica a imagem e, para não aparecer deitada, só a orientação', () => {
     const icc = segment(0xe2, ascii('ICC_PROFILE\0perfil'))
     const clean = stripMetadata(jpeg(EXIF, icc, segment(0xfe, ascii('segredo')), segment(0xed, ascii('Photoshop'))), 'jpeg', 6)

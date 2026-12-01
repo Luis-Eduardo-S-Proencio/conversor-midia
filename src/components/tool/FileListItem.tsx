@@ -1,6 +1,5 @@
 import { Check, CircleAlert, Image as ImageIcon, ImageOff, Info, LoaderCircle, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
-import { orientationCss, type Orientation } from '../../core/image/orientation'
 import { Badge } from '../ui/Badge'
 import { MetaChips, type MetaItem } from '../ui/MetaChips'
 import { cx } from '../ui/cx'
@@ -34,8 +33,6 @@ interface FileListItemProps {
   actions?: ReactNode
   /** Desligue quando uma prévia grande do mesmo arquivo já aparece acima. */
   showThumbnail?: boolean
-  /** Giro e espelhamento escolhidos, mostrados na miniatura. */
-  orientation?: Orientation
   /** Com várias imagens: a miniatura vira o botão "Mostrar", que leva a imagem para a prévia grande. */
   onShow?: () => void
   /** Esta é a imagem da prévia grande. */
@@ -50,12 +47,8 @@ function StatusBadge({ state, label }: { state: FileItemState; label: string }) 
   )
 }
 
-function Thumbnail({ url, state, orientation }: { url?: string; state: FileItemState; orientation?: Orientation }) {
-  if (url) {
-    // A miniatura ocupa um quadrado: girada em volta do centro, continua inteira dentro dele.
-    const transform = orientation ? orientationCss(orientation) : ''
-    return <img src={url} alt="" decoding="async" className="size-full object-contain" style={transform ? { transform } : undefined} />
-  }
+function Thumbnail({ url, state }: { url?: string; state: FileItemState }) {
+  if (url) return <img src={url} alt="" decoding="async" className="size-full object-contain" />
   if (state === 'pending') return <Icon icon={LoaderCircle} className="animate-spin" />
   return <Icon icon={state === 'error' ? ImageOff : ImageIcon} />
 }
@@ -76,7 +69,6 @@ export function FileListItem({
   progressLabel = `Processando ${name}`,
   actions,
   showThumbnail = true,
-  orientation,
   onShow,
   shown = false,
 }: FileListItemProps) {
@@ -96,11 +88,11 @@ export function FileListItem({
             onClick={onShow}
             className="grid size-12 place-items-center overflow-hidden rounded-sm bg-checker text-fg-subtle ring-offset-2 ring-offset-surface-1 transition-shadow aria-pressed:ring-2 aria-pressed:ring-accent"
           >
-            <Thumbnail url={thumbnailUrl} state={state} orientation={orientation} />
+            <Thumbnail url={thumbnailUrl} state={state} />
           </button>
         ) : (
           <span className="grid size-12 place-items-center overflow-hidden rounded-sm bg-checker text-fg-subtle">
-            <Thumbnail url={thumbnailUrl} state={state} orientation={orientation} />
+            <Thumbnail url={thumbnailUrl} state={state} />
           </span>
         ))}
       <div className="grid min-w-0 gap-1">

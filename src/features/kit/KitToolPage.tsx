@@ -191,7 +191,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 </div>
 
                 {kit.notice && (
-                  <Alert variant="warning" title="Nem todos foram abertos" live={false}>
+                  <Alert variant="warning" title="Nem tudo foi aberto" live={false}>
                     {kit.notice}
                   </Alert>
                 )}

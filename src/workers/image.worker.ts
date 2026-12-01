@@ -1,8 +1,10 @@
 /**
- * Worker de imagens: decodifica, converte, gera prévias e monta ZIP fora da thread principal.
+ * Worker de imagens: decodifica, converte, comprime, melhora, gera prévias e monta ZIP fora da thread principal.
  * Cada pedido recebe exatamente uma resposta, de sucesso ou com um código de erro estável.
  */
-import { isCropWithin, type CropRect } from '../core/image/crop'
+import { detectFileKind } from '../core/file-kind'
+import { UnsupportedTiffError } from '../core/image/decode/tiff'
+import { detailArea } from '../core/image/detail'
 import { encodeBmp } from '../core/image/encode/bmp'
 import { icoHeader, icoSizes } from '../core/image/encode/ico'
 import { pdfParts } from '../core/image/encode/pdf'
@@ -10,17 +12,19 @@ import type { PixelSource } from '../core/image/encode/pixels'
 import type { PngOptions } from '../core/image/encode/png'
 import { encodeTiff } from '../core/image/encode/tiff'
 import { OUTPUT_FORMAT_INFO, type OutputFormat } from '../core/image/formats'
+import { isAnimatedGif } from '../core/image/header'
+import { fitsImproved } from '../core/image/improve'
 import type { ProcessingErrorCode } from '../core/image/messages'
-import { orientationMatrix, orientedDimensions, type Orientation } from '../core/image/orientation'
 import type {
   CollageJob,
   CollageJobPiece,
   CollageOutput,
   ConvertJob,
   ConvertOutput,
+  DetailJob,
+  DetailOutput,
+  EncodeRecipe,
   ImageJob,
-  ImportJob,
-  ImportOutput,
   JobOutput,
   PreviewJob,
   PreviewOutput,
@@ -29,9 +33,11 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
-import { decodeImage } from './decode-image'
+import { CanvasError, decodeImage, hasTransparency, tiffPages } from './decode-image'
 import { drawScaled, type Area } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
+import { cutOut, improve, improveDetail } from './improve'
+import { surfaceFrom } from './photo/surface'
 import { encodePngStream } from './png-stream'
 
 class JobError extends Error {
@@ -62,16 +68,10 @@ function canEncodeWebp(): Promise<boolean> {
 
 async function decode(file: Blob): Promise<ImageBitmap> {
   try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+    return await decodeImage(file)
   } catch (error) {
-    // Navegadores que não conhecem o valor "from-image" recusam a opção com TypeError;
-    // nesse caso tenta sem ela (o padrão também respeita a orientação EXIF).
-    if (!(error instanceof TypeError)) throw new JobError('decode-failed')
-  }
-  try {
-    return await createImageBitmap(file)
-  } catch {
-    throw new JobError('decode-failed')
+    if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
+    throw new JobError(error instanceof UnsupportedTiffError ? 'tiff-unsupported' : 'decode-failed')
   }
 }
 
@@ -188,7 +188,7 @@ async function encodeAvifImage({ canvas, context }: Surface, quality: number): P
   }
 }
 
-async function encodeAs(job: ConvertJob, surface: Surface): Promise<Blob> {
+async function encodeAs(job: EncodeRecipe, surface: Surface): Promise<Blob> {
   const { target } = job
   const format = OUTPUT_FORMAT_INFO[target]
   if (isPixelFormat(target)) return blobFromParts(PIXEL_ENCODERS[target](pixelSource(surface)), format.mimeType)
@@ -199,55 +199,101 @@ async function encodeAs(job: ConvertJob, surface: Surface): Promise<Blob> {
   return encode(surface.canvas, format.mimeType, format.lossy ? job.quality : undefined)
 }
 
-/** Gira e espelha sem reamostrar: a matriz leva cada pixel exatamente para outro. */
-function drawOriented(context: OffscreenCanvasRenderingContext2D, bitmap: ImageBitmap, orientation: Orientation) {
-  context.setTransform(...orientationMatrix(orientation, bitmap))
-  context.drawImage(bitmap, 0, 0)
-  context.setTransform(1, 0, 0, 1, 0, 0)
-}
-
-/** Copia só a área pedida, pixel a pixel (sem reamostrar). */
-function drawCropped(context: OffscreenCanvasRenderingContext2D, bitmap: ImageBitmap, crop: CropRect) {
-  context.drawImage(bitmap, crop.x, crop.y, crop.width, crop.height, 0, 0, crop.width, crop.height)
-}
-
-/** Medidas do resultado: as pedidas, as da imagem girada, as da área recortada ou as da original. */
-function outputDimensions(job: ConvertJob, bitmap: ImageBitmap) {
-  if (job.resize) return job.resize
-  if (job.orientation) return orientedDimensions(bitmap, job.orientation)
-  if (job.crop) {
-    // A ferramenta valida a área sobre as medidas da prévia, que vêm desta mesma decodificação.
-    // Fora da imagem, só por erro de programação: falha em vez de gerar um arquivo errado.
-    if (!isCropWithin(job.crop, bitmap)) throw new JobError('unexpected')
-    return { width: job.crop.width, height: job.crop.height }
+/**
+ * A imagem pronta para gravar: no tamanho pedido ou melhorada, sobre o fundo escolhido quando o formato não tem
+ * transparência.
+ */
+function drawFor(bitmap: ImageBitmap, recipe: EncodeRecipe, settings?: ConvertJob['improve']): Surface {
+  const opaque = !OUTPUT_FORMAT_INFO[recipe.target].supportsAlpha
+  if (settings) {
+    if (!fitsImproved(bitmap, settings.factor)) throw new JobError('too-large-output')
+    const surface = improve(surfaceFrom(bitmap), settings)
+    if (opaque) {
+      surface.context.globalCompositeOperation = 'destination-over'
+      surface.context.fillStyle = recipe.background
+      surface.context.fillRect(0, 0, surface.canvas.width, surface.canvas.height)
+      surface.context.globalCompositeOperation = 'source-over'
+    }
+    return surface
   }
-  return { width: bitmap.width, height: bitmap.height }
+  const { width, height } = recipe.resize ?? bitmap
+  // Os formatos que o app escreve leem os pixels de volta (PNG duas vezes): o navegador guarda o canvas na CPU.
+  const surface = createSurface(width, height, isPixelFormat(recipe.target) || recipe.target === 'png' || recipe.target === 'avif')
+  if (opaque) {
+    surface.context.fillStyle = recipe.background
+    surface.context.fillRect(0, 0, width, height)
+  }
+  if (recipe.resize) drawResized(bitmap, surface.context, { x: 0, y: 0, width, height })
+  else surface.context.drawImage(bitmap, 0, 0)
+  return surface
 }
 
 async function convert(job: ConvertJob): Promise<ConvertOutput> {
-  const format = OUTPUT_FORMAT_INFO[job.target]
   const bitmap = await decode(job.file)
   let surface: Surface | undefined
   try {
-    const { width, height } = outputDimensions(job, bitmap)
-    // Os formatos que o app escreve leem os pixels de volta (PNG duas vezes): o navegador guarda o canvas na CPU.
-    surface = createSurface(width, height, isPixelFormat(job.target) || job.target === 'png' || job.target === 'avif')
-    if (!format.supportsAlpha) {
-      // Formato sem transparência: o fundo escolhido aparece onde a imagem era transparente.
-      surface.context.fillStyle = job.background
-      surface.context.fillRect(0, 0, width, height)
-    }
-    if (job.resize) drawResized(bitmap, surface.context, { x: 0, y: 0, width, height })
-    else if (job.orientation) drawOriented(surface.context, bitmap, job.orientation)
-    else if (job.crop) drawCropped(surface.context, bitmap, job.crop)
-    else surface.context.drawImage(bitmap, 0, 0)
+    surface = drawFor(bitmap, job, job.improve)
     bitmap.close() // o canvas já tem os pixels; libera a imagem decodificada antes de codificar
-    const blob = await encodeAs(job, surface)
-    return { kind: 'convert', blob, width, height }
+    const { width, height } = surface.canvas
+    return { kind: 'convert', blob: await encodeAs(job, surface), width, height }
   } finally {
     bitmap.close()
     if (surface) release(surface.canvas)
   }
+}
+
+interface HeldPhoto {
+  id: string
+  source: ImageBitmap
+  /** A última gravação: mexer só na parte mostrada não grava de novo. */
+  trial?: { recipe: string; result: ImageBitmap; size: number }
+}
+
+/** A foto do detalhe em tamanho real fica aberta entre um pedido e outro. */
+let held: HeldPhoto | undefined
+
+async function hold(id: string, file: Blob): Promise<HeldPhoto> {
+  if (held?.id === id) return held
+  held?.source.close()
+  held?.trial?.result.close()
+  held = undefined
+  const photo: HeldPhoto = { id, source: await decode(file) }
+  held = photo
+  return photo
+}
+
+/** Grava a imagem inteira com a receita e relê o arquivo: o detalhe mostrado é o dele, e o tamanho também. */
+async function trialOf(photo: HeldPhoto, recipe: EncodeRecipe): Promise<{ result: ImageBitmap; size: number }> {
+  const key = JSON.stringify(recipe)
+  if (photo.trial?.recipe === key) return photo.trial
+  photo.trial?.result.close()
+  photo.trial = undefined
+  const surface = drawFor(photo.source, recipe)
+  let blob: Blob
+  try {
+    blob = await encodeAs(recipe, surface)
+  } finally {
+    release(surface.canvas)
+  }
+  const trial = { recipe: key, result: await decode(blob), size: blob.size }
+  photo.trial = trial
+  return trial
+}
+
+async function detail({ photo: id, file, view, recipe }: DetailJob): Promise<DetailOutput> {
+  const photo = await hold(id, file)
+  const { source } = photo
+  if (recipe.improve) {
+    if (!fitsImproved(source, recipe.improve.factor)) throw new JobError('too-large-output')
+    return { kind: 'detail', ...improveDetail(source, recipe.improve, view) }
+  }
+  const { result, size } = await trialOf(photo, recipe.encode)
+  const { width, height } = result
+  const area = detailArea(result, view)
+  const [across, down] = [source.width / width, source.height / height]
+  // Reduzida, a parte de antes aparece do mesmo tamanho da de depois.
+  const before = cutOut(source, { x: area.x * across, y: area.y * down, width: area.width * across, height: area.height * down }, area.width, area.height)
+  return { kind: 'detail', before, after: cutOut(result, area, area.width, area.height), width, height, area, size }
 }
 
 /** Cópia que cabe em `maxSide` (o maior lado), sem ampliar. Quem recebe libera o canvas. */
@@ -274,6 +320,14 @@ async function encodeShrunk(source: ImageBitmap | OffscreenCanvas, maxSide: numb
   }
 }
 
+/** O que o cabeçalho não disse: transparência (na imagem já reduzida), páginas e animação. */
+async function inspected(file: Blob, { canvas, context }: Surface): Promise<Pick<PreviewOutput, 'hasAlpha' | 'pages' | 'animated'>> {
+  const kind = await detectFileKind(file)
+  const pages = kind === 'tiff' ? await tiffPages(file) : 1
+  const animated = kind === 'gif' && isAnimatedGif(new Uint8Array(await file.arrayBuffer()))
+  return { hasAlpha: hasTransparency(context, canvas.width, canvas.height), animated, ...(pages > 1 && { pages }) }
+}
+
 /**
  * Prévia e miniatura reduzidas: a imagem original inteira nunca vai para a tela. A miniatura sai da
  * prévia, e não da original: reduzir a imagem inteira de novo custaria quase o dobro do tempo.
@@ -288,7 +342,7 @@ async function preview(job: PreviewJob): Promise<PreviewOutput> {
     bitmap.close() // a prévia já tem o que é preciso; libera a imagem decodificada
     const previewBlob = await encode(large.canvas, mimeType, 0.85)
     const thumbnail = await encodeShrunk(large.canvas, job.thumbnailSize, mimeType)
-    return { kind: 'preview', preview: previewBlob, thumbnail, width, height }
+    return { kind: 'preview', preview: previewBlob, thumbnail, width, height, ...(job.inspect && (await inspected(job.file, large))) }
   } finally {
     bitmap.close()
     if (large) release(large.canvas)
@@ -394,47 +448,6 @@ async function collage(job: CollageJob): Promise<CollageOutput> {
   }
 }
 
-/** Qualidade da foto convertida ao abrir: alta, porque ela ainda passa pela ferramenta. */
-const IMPORT_QUALITY = 0.95
-
-/** Alguma parte transparente? Lê em faixas, sem copiar a imagem inteira. */
-function isTransparent({ canvas, context }: Surface): boolean {
-  const rows = 256
-  for (let y = 0; y < canvas.height; y += rows) {
-    const { data } = context.getImageData(0, y, canvas.width, Math.min(rows, canvas.height - y))
-    for (let index = 3; index < data.length; index += 4) if (data[index] !== 255) return true
-  }
-  return false
-}
-
-async function importImage(job: ImportJob): Promise<ImportOutput> {
-  let bitmap: ImageBitmap
-  try {
-    bitmap = await decodeImage(job.file)
-  } catch (error) {
-    if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
-    throw new JobError('decode-failed')
-  }
-  let surface: Surface | undefined
-  try {
-    surface = createSurface(bitmap.width, bitmap.height, true)
-    surface.context.drawImage(bitmap, 0, 0)
-    bitmap.close()
-    // GIF e BMP são desenhos e telas (sem perdas); HEIC e AVIF, fotos.
-    const photo = !(await isFlatFormat(job.file)) && !isTransparent(surface)
-    return { kind: 'import', blob: photo ? await encode(surface.canvas, 'image/jpeg', IMPORT_QUALITY) : await encodePng(surface) }
-  } finally {
-    bitmap.close()
-    if (surface) release(surface.canvas)
-  }
-}
-
-/** GIF ("GI") ou BMP ("BM"), pelos primeiros bytes. */
-async function isFlatFormat(file: Blob): Promise<boolean> {
-  const [a, b] = new Uint8Array(await file.slice(0, 2).arrayBuffer())
-  return (a === 0x47 && b === 0x49) || (a === 0x42 && b === 0x4d)
-}
-
 async function run(job: ImageJob): Promise<JobOutput> {
   switch (job.kind) {
     case 'convert':
@@ -447,26 +460,26 @@ async function run(job: ImageJob): Promise<JobOutput> {
       return zip(job)
     case 'collage':
       return collage(job)
-    case 'import':
-      return importImage(job)
+    case 'detail':
+      return detail(job)
   }
 }
 
-function respond(response: WorkerResponse) {
-  self.postMessage(response)
+function respond(response: WorkerResponse, transfer: Transferable[] = []) {
+  self.postMessage(response, { transfer })
 }
 
 self.addEventListener('message', (event: MessageEvent<WorkerRequest>) => {
   const request = event.data
   run(request).then(
-    (output) => respond({ id: request.id, ok: true, output }),
+    (output) => respond({ id: request.id, ok: true, output }, output.kind === 'detail' ? [output.before, output.after] : []),
     (error: unknown) => {
       if (error instanceof JobError) {
         respond({ id: request.id, ok: false, code: error.code })
         return
       }
       if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
-      respond({ id: request.id, ok: false, code: 'unexpected' })
+      respond({ id: request.id, ok: false, code: error instanceof CanvasError ? 'canvas-unavailable' : 'unexpected' })
     },
   )
 })

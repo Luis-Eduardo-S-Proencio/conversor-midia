@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeftRight, Columns2, Crop, Eraser, EyeOff, Frame, Globe, Info, LayoutDashboard, Maximize2, Minimize2, Palette, PencilRuler, RotateCw, Scaling, Share2, SlidersHorizontal, Sparkles, Stamp, Type } from 'lucide-react'
+import { AppWindow, ArrowLeftRight, Columns2, Crop, Eraser, EyeOff, Focus, Frame, Globe, Info, LayoutDashboard, Maximize2, Minimize2, Palette, PencilRuler, RotateCw, Scaling, Share2, SlidersHorizontal, Stamp, Type } from 'lucide-react'
 import type { ToolEntry } from './types'
 
 export const IMAGE_TOOLS: readonly ToolEntry[] = [
@@ -22,12 +22,32 @@ export const IMAGE_TOOLS: readonly ToolEntry[] = [
       { id: 'image-hide', title: 'Ocultar partes', description: 'Pixelar, desfocar ou tapar', query: 'painel=privacidade', icon: EyeOff, keywords: 'pixelar censurar esconder rosto face placa borrar desfocar tampar informacao privacidade' },
     ],
   },
-  { id: 'image-convert', title: 'Converter imagem', description: 'JPG, PNG, WEBP, PDF e mais', icon: ArrowLeftRight, media: 'image', to: '/imagens/converter', keywords: 'jpg para png png para jpg webp para jpg jpg para webp heic para jpg heic para png avif bmp tiff ico gif transformar mudar formato foto iphone' },
-  { id: 'image-compress', title: 'Comprimir imagem', description: 'Arquivo menor, mesma aparência', icon: Minimize2, media: 'image', to: '/imagens/comprimir', keywords: 'diminuir reduzir tamanho peso da foto imagem mais leve kb mb' },
+  { id: 'image-convert', title: 'Converter imagem', description: 'JPG, PNG, WEBP, PDF e mais', icon: ArrowLeftRight, media: 'image', to: '/imagens/converter', keywords: 'jpg para png png para jpg webp para jpg jpg para webp heic para jpg heic para png avif bmp tiff tif para jpg ico gif transformar mudar formato foto iphone' },
+  {
+    id: 'image-compress',
+    title: 'Comprimir imagem',
+    description: 'Arquivo menor, mesma aparência',
+    icon: Minimize2,
+    media: 'image',
+    to: '/imagens/comprimir',
+    keywords: 'diminuir reduzir tamanho peso da foto imagem mais leve kb mb',
+    features: [{ id: 'image-web', title: 'Otimizar para sites', description: 'Menor, em WEBP ou AVIF', query: 'modo=sites', icon: Globe, keywords: 'imagem para site web seo avif webp leve blog loja' }],
+  },
+  {
+    id: 'image-improve',
+    title: 'Melhorar imagem',
+    description: 'Nitidez, ruído e ampliação',
+    icon: Focus,
+    media: 'image',
+    to: '/imagens/melhorar',
+    keywords: 'melhorar qualidade da foto restaurar recuperar',
+    features: [
+      { id: 'image-sharpen', title: 'Melhorar nitidez', description: 'Contornos mais definidos', query: 'modo=nitidez', keywords: 'nitidez foco desfocada embacada melhorar definicao realcar' },
+      { id: 'image-denoise', title: 'Reduzir ruído da foto', description: 'Menos grão e manchas de cor', query: 'modo=ruido', keywords: 'ruido granulado granulada chuvisco foto escura noite limpar' },
+      { id: 'image-upscale', title: 'Ampliar imagem', description: 'Mais pixels, até 4 vezes', query: 'modo=ampliar', icon: Maximize2, keywords: 'upscale aumentar resolucao melhorar qualidade foto maior' },
+    ],
+  },
   { id: 'image-collage', title: 'Criar colagem', description: 'Junte várias fotos numa só', icon: LayoutDashboard, media: 'image', to: '/imagens/colagem', keywords: 'juntar fotos montagem mosaico grade', minFiles: 2 },
-  { id: 'image-web', title: 'Otimizar para sites', description: 'Menor, em WEBP ou AVIF', icon: Globe, media: 'image', to: '/imagens/otimizar-web', keywords: 'imagem para site web seo avif webp leve blog loja' },
-  { id: 'image-upscale', title: 'Ampliar imagem', description: 'Mais pixels, até 4 vezes', icon: Maximize2, media: 'image', to: '/imagens/ampliar', keywords: 'upscale aumentar resolucao melhorar qualidade foto maior' },
-  { id: 'image-sharpen', title: 'Melhorar nitidez', description: 'Contornos mais definidos', icon: Sparkles, media: 'image', to: '/imagens/nitidez', keywords: 'nitidez foco desfocada embacada melhorar definicao realcar' },
   { id: 'image-background', title: 'Remover fundo', description: 'Fundo liso vira transparente', icon: Eraser, media: 'image', to: '/imagens/remover-fundo', keywords: 'tirar fundo apagar fundo transparente recortar objeto fundo branco png', single: true },
   { id: 'image-colors', title: 'Extrair cores', description: 'Paleta em HEX e RGB', icon: Palette, media: 'image', to: '/imagens/cores', keywords: 'paleta de cores hex rgb conta gotas identificar cor codigo', single: true },
   { id: 'image-favicon', title: 'Criar favicon', description: 'Ícones para site e app', icon: AppWindow, media: 'image', to: '/imagens/favicon', keywords: 'icone site ico favicon pwa apple touch', single: true },

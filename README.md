@@ -2,7 +2,7 @@
 
 Plataforma gratuita de ferramentas para imagens, vídeos, PDF, documentos e áudio, direto no navegador: nada é enviado a servidores.
 
-- Mais de 80 ferramentas em cinco categorias (`src/app/catalog/`).
+- Cerca de 80 ferramentas em cinco categorias (`src/app/catalog/`).
 - React, TypeScript, Vite e Tailwind; o processamento roda em Web Workers.
 - `npm install`, `npm run dev`, `npm test`, `npm run test:e2e`, `npm run build`.
 

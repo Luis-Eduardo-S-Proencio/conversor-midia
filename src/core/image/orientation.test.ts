@@ -5,7 +5,6 @@ import {
   applyStep,
   describeOrientation,
   isUpright,
-  orientationCss,
   orientationMatrix,
   orientedDimensions,
   type Orientation,
@@ -96,13 +95,6 @@ describe('orientação', () => {
       for (const value of matrix) expect(Number.isInteger(value)).toBe(true)
       for (const value of matrix.slice(0, 4)) expect([-1, 0, 1]).toContain(value)
     }
-  })
-
-  it('a prévia gira com CSS na mesma ordem do arquivo: primeiro espelha, depois gira', () => {
-    expect(orientationCss(UPRIGHT)).toBe('')
-    expect(orientationCss({ quarterTurns: 1, mirrored: false })).toBe('rotate(90deg)')
-    expect(orientationCss({ quarterTurns: 0, mirrored: true })).toBe('scaleX(-1)')
-    expect(orientationCss({ quarterTurns: 3, mirrored: true })).toBe('rotate(270deg) scaleX(-1)')
   })
 
   it('descreve cada orientação em português', () => {

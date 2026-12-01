@@ -102,6 +102,9 @@ describe('endereços antigos', () => {
       '/imagens/marca-dagua': '/imagens/editar?painel=texto',
       '/imagens/bordas': '/imagens/editar?painel=bordas',
       '/imagens/ocultar': '/imagens/editar?painel=privacidade',
+      '/imagens/otimizar-web': '/imagens/comprimir?modo=sites',
+      '/imagens/ampliar': '/imagens/melhorar?modo=ampliar',
+      '/imagens/nitidez': '/imagens/melhorar?modo=nitidez',
       '/videos/cortar': '/videos/editar?painel=edicao',
     })
   })

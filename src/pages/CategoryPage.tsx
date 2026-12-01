@@ -21,7 +21,7 @@ interface OpenText {
 }
 
 const OPEN: Partial<Record<Category, OpenText>> = {
-  image: { button: 'Abrir imagens', accept: IMAGE_ACCEPT, formats: 'JPG, PNG, WEBP, HEIC, AVIF, GIF e BMP, até 50 MB cada.' },
+  image: { button: 'Abrir imagens', accept: IMAGE_ACCEPT, formats: 'JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP e TIFF, até 50 MB cada.' },
   video: { button: 'Abrir vídeo', accept: VIDEO_ACCEPT, formats: 'MP4, MOV e WEBM, até 1 GB.' },
   document: { button: 'Abrir PDF', accept: PDF_ACCEPT, formats: 'PDF até 100 MB e 500 páginas. Word, Excel e PowerPoint em DOCX, XLSX e PPTX.' },
   audio: { button: 'Abrir áudio', accept: AUDIO_ACCEPT, formats: 'MP3, WAV, M4A, AAC, OGG e FLAC, até 300 MB.' },

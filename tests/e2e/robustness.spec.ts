@@ -16,7 +16,7 @@ test.skip(({ browserName }) => browserName !== 'chromium')
 test.skip(({ viewport }) => viewport?.width !== 1280, 'não depende da largura')
 
 /** Ferramentas com tela própria, já cobertas pelos testes delas. */
-const OWN_PAGE = /^\/(imagens\/(converter|comprimir|redimensionar|girar|recortar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word)$/
+const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word)$/
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
 const TOOLS = PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path))
@@ -91,7 +91,7 @@ test.describe('arquivos grandes', () => {
     expect(errorsOf(page)).toEqual([])
   })
 
-  test('imagem de 48 megapixels: nitidez e remover fundo terminam', async ({ page }) => {
+  test('imagem de 48 megapixels: remover fundo termina', async ({ page }) => {
     await page.goto('/')
     const data = await page.evaluate(async () => {
       const canvas = new OffscreenCanvas(8000, 6000)
@@ -105,15 +105,10 @@ test.describe('arquivos grandes', () => {
       return Array.from(new Uint8Array(await blob.arrayBuffer()))
     })
     const payload = { name: 'grande.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data) }
-    for (const [path, heading] of [
-      ['/imagens/nitidez', 'Melhorar nitidez'],
-      ['/imagens/remover-fundo', 'Remover fundo'],
-    ] as const) {
-      await openTool(page, path, heading)
-      await page.locator('input[type="file"]').first().setInputFiles(payload)
-      await settle(page)
-      await expect(page.getByRole('region', { name: 'Baixar o resultado' })).toBeVisible()
-      expect(errorsOf(page)).toEqual([])
-    }
+    await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
+    await page.locator('input[type="file"]').first().setInputFiles(payload)
+    await settle(page)
+    await expect(page.getByRole('region', { name: 'Baixar o resultado' })).toBeVisible()
+    expect(errorsOf(page)).toEqual([])
   })
 })

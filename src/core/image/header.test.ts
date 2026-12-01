@@ -10,7 +10,8 @@ import {
   webpLossless,
   webpLossy,
 } from '../../test/image-bytes'
-import { readImageHeader } from './header'
+import { encodeAnimatedGifForTest } from '../../test/gif-builder'
+import { isAnimatedGif, readImageHeader } from './header'
 
 const ok = (width: number, height: number, hasAlpha = false, animated = false) => ({
   status: 'ok',
@@ -153,5 +154,20 @@ describe('readImageHeader: WEBP', () => {
     const bytes = webpLossy(10, 10)
     expect(readImageHeader(bytes.subarray(0, 16), 'webp', bytes.length)).toEqual({ status: 'need-more', bytes: 30 })
     expect(readImageHeader(bytes.subarray(0, 16), 'webp', 16)).toEqual({ status: 'invalid' })
+  })
+})
+
+describe('isAnimatedGif', () => {
+  it('mais de um quadro é animação; um só, não', () => {
+    expect(isAnimatedGif(encodeAnimatedGifForTest(1))).toBe(false)
+    expect(isAnimatedGif(encodeAnimatedGifForTest(2))).toBe(true)
+    expect(isAnimatedGif(encodeAnimatedGifForTest(5))).toBe(true)
+  })
+
+  it('outro formato, cortado ou estranho: parado, sem travar', () => {
+    const gif = encodeAnimatedGifForTest(2)
+    for (let length = 0; length < gif.length; length += 1) isAnimatedGif(gif.subarray(0, length))
+    expect(isAnimatedGif(gif.subarray(0, 20))).toBe(false)
+    expect(isAnimatedGif(pngBytes({ width: 4, height: 3 }))).toBe(false)
   })
 })

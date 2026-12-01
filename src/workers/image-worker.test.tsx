@@ -4,8 +4,13 @@ import { DEFAULT_FRAMING, FREE_FRAME_COLOR, planCollage, type CollagePhoto, type
 import { detectImageType } from '../core/image/signature'
 import { readIco, readPdf, readTiff } from '../test/format-readers'
 import { withExifOrientation } from '../test/image-bytes'
+import { encodeAnimatedGifForTest } from '../test/gif-builder'
+import { buildTiff } from '../test/tiff-builder'
+import type { ImproveSettings } from '../core/image/improve'
 import { createImageWorkerClient } from './image-client'
-import type { CollageJob } from './image-protocol'
+import type { CollageJob, DetailJob } from './image-protocol'
+import heicUrl from '../../tests/fixtures/images/quadrantes.heic?url'
+import tiffUrl from '../../tests/fixtures/images/quadrantes.tif?url'
 
 // Worker real, no Chromium: confere bytes, dimensões e pixels do resultado, não só "gerou algo".
 const client = createImageWorkerClient()
@@ -240,110 +245,207 @@ describe('Redimensionar (Chromium real)', () => {
   })
 })
 
-describe('Girar e espelhar (Chromium real)', () => {
-  const RED = [255, 0, 0] as const
-  const GREEN = [0, 255, 0] as const
-  const BLUE = [0, 0, 255] as const
-  type Expected = readonly [number, number, number] | 'transparente'
+describe('Formatos que o navegador não lê (Chromium real)', () => {
+  const fetched = async (url: string) => (await fetch(url)).blob()
+  const convertTo = (file: Blob, target: 'png' | 'jpeg' = 'png') => client.run({ kind: 'convert', file, target, quality: 0.9, background: '#ffffff' })
 
-  /** Confere a cor no centro de cada quadrante do resultado (64 × 32 de origem, com o inferior direito transparente). */
-  async function expectQuadrants(orientation: { quarterTurns: 0 | 1 | 2 | 3; mirrored: boolean }, expected: Record<'tl' | 'tr' | 'bl' | 'br', Expected>) {
-    const png = await makeImage(64, 32, quadrants)
-    const result = await client.run({ kind: 'convert', file: png, target: 'png', quality: 0.92, background: '#ffffff', orientation })
-    const output = await inspect(result.blob)
-    const [w, h] = [output.width, output.height]
-    expect([result.width, result.height]).toEqual([w, h])
-    const centers = { tl: [w / 4, h / 4], tr: [(w * 3) / 4, h / 4], bl: [w / 4, (h * 3) / 4], br: [(w * 3) / 4, (h * 3) / 4] } as const
-    for (const corner of ['tl', 'tr', 'bl', 'br'] as const) {
-      const [x, y] = centers[corner]
-      const color = output.pixel(x, y)
-      const want = expected[corner]
-      if (want === 'transparente') expect(color[3], corner).toBe(0)
-      else expect(color, corner).toEqual([...want, 255])
-    }
-    return [w, h]
-  }
-
-  it('girar à direita: medidas trocadas, cada pixel no lugar exato', async () => {
-    const size = await expectQuadrants({ quarterTurns: 1, mirrored: false }, { tl: BLUE, tr: RED, bl: 'transparente', br: GREEN })
-    expect(size).toEqual([32, 64])
+  it('TIFF gravado por outro programa: cores, transparência e as duas páginas', async () => {
+    const file = await fetched(tiffUrl)
+    const preview = await client.run({ kind: 'preview', file, previewSize: 100, thumbnailSize: 48, inspect: true })
+    expect(preview).toMatchObject({ width: 64, height: 64, hasAlpha: true, pages: 2 })
+    const output = await inspect((await convertTo(file)).blob)
+    expect([output.width, output.height]).toEqual([64, 64])
+    expect(output.pixel(16, 16)).toEqual([255, 0, 0, 255])
+    expect(output.pixel(48, 16)).toEqual([0, 255, 0, 255])
+    expect(output.pixel(16, 48)).toEqual([0, 0, 255, 255])
+    expect(output.pixel(48, 48)[3]).toBe(0)
   })
 
-  it('girar à esquerda', async () => {
-    const size = await expectQuadrants({ quarterTurns: 3, mirrored: false }, { tl: GREEN, tr: 'transparente', bl: RED, br: BLUE })
-    expect(size).toEqual([32, 64])
+  it('TIFF com Deflate: descomprimido no Worker, sem perder nenhum pixel', async () => {
+    const sample = (x: number, y: number, channel: number) => (x * 7 + y * 31 + channel * 83) % 256
+    const output = await inspect((await convertTo(new Blob([buildTiff({ width: 90, height: 70, sample, compression: 8, predictor: 2, rowsPerStrip: 16 })]))).blob)
+    for (const [x, y] of [[0, 0], [89, 69], [33, 17]] as const) expect(output.pixel(x, y)).toEqual([sample(x, y, 0), sample(x, y, 1), sample(x, y, 2), 255])
   })
 
-  it('espelhar na horizontal e na vertical mantêm as medidas', async () => {
-    expect(await expectQuadrants({ quarterTurns: 0, mirrored: true }, { tl: GREEN, tr: RED, bl: 'transparente', br: BLUE })).toEqual([64, 32])
-    expect(await expectQuadrants({ quarterTurns: 2, mirrored: true }, { tl: BLUE, tr: 'transparente', bl: RED, br: GREEN })).toEqual([64, 32])
+  it('TIFF que o leitor não lê tem explicação própria; estragado, a de sempre', async () => {
+    const cmyk = new Blob([buildTiff({ width: 8, height: 8, channels: 4, photometric: 5, sample: () => 9 })])
+    await expect(convertTo(cmyk)).rejects.toMatchObject({ code: 'tiff-unsupported' })
+    const whole = buildTiff({ width: 80, height: 80, sample: () => 9 })
+    await expect(convertTo(new Blob([whole.slice(0, 900)]))).rejects.toMatchObject({ code: 'decode-failed' })
   })
 
-  it('foto com orientação EXIF: o giro vale para a imagem como ela aparece', async () => {
-    const halves: Draw = (context, width, height) => {
-      context.fillStyle = '#ff0000'
-      context.fillRect(0, 0, width / 2, height)
-      context.fillStyle = '#0000ff'
-      context.fillRect(width / 2, 0, width / 2, height)
-    }
-    // Gravada deitada com EXIF 6: aparece em pé, vermelho em cima. Girada à direita, o vermelho vai para a direita.
-    const jpeg = await makeImage(64, 32, halves, 'image/jpeg', 0.95)
-    const upright = new Blob([withExifOrientation(new Uint8Array(await jpeg.arrayBuffer()), 6)], { type: 'image/jpeg' })
-    const result = await client.run({
-      kind: 'convert',
-      file: upright,
-      target: 'png',
-      quality: 0.92,
-      background: '#ffffff',
-      orientation: { quarterTurns: 1, mirrored: false },
-    })
-    const output = await inspect(result.blob)
-    expect([output.width, output.height]).toEqual([64, 32])
-    expectColor(output.pixel(48, 16), [255, 0, 0])
-    expectColor(output.pixel(16, 16), [0, 0, 255])
+  it('HEIC: decodificado direto, sem virar outro arquivo no caminho', async () => {
+    const file = await fetched(heicUrl)
+    expect(await client.run({ kind: 'preview', file, previewSize: 100, thumbnailSize: 48, inspect: true })).toMatchObject({ width: 64, height: 64, hasAlpha: false })
+    const output = await inspect((await convertTo(file)).blob)
+    expect([output.width, output.height]).toEqual([64, 64])
+  })
+
+  it('GIF animado é reconhecido: só o primeiro quadro vale, e a tela avisa', async () => {
+    const still = new Blob([encodeAnimatedGifForTest(1)])
+    const moving = new Blob([encodeAnimatedGifForTest(3)])
+    const preview = (file: Blob) => client.run({ kind: 'preview', file, previewSize: 100, thumbnailSize: 48, inspect: true })
+    expect((await preview(still)).animated).toBe(false)
+    expect((await preview(moving)).animated).toBe(true)
+  })
+
+  it('sem pedir, a prévia não gasta tempo conferindo transparência', async () => {
+    const preview = await client.run({ kind: 'preview', file: await makeImage(64, 64, quadrants), previewSize: 100, thumbnailSize: 48 })
+    expect(preview.hasAlpha).toBeUndefined()
   })
 })
 
-describe('Recortar (Chromium real)', () => {
-  const cropPng = async (file: Blob, crop: { x: number; y: number; width: number; height: number }) =>
-    client.run({ kind: 'convert', file, target: 'png', quality: 0.92, background: '#ffffff', crop })
+describe('Melhorar (Chromium real)', () => {
+  const NONE: ImproveSettings = { denoise: 0, factor: 1, crisp: 0, sharpen: 0, radius: 2 }
+  const improveTo = (file: Blob, improve: ImproveSettings, target: 'png' | 'jpeg' = 'png') => client.run({ kind: 'convert', file, target, quality: 0.92, background: '#ffffff', improve })
 
-  it('recorta exatamente a área pedida, pixel a pixel', async () => {
-    const result = await cropPng(await makeImage(64, 64, quadrants), { x: 32, y: 0, width: 32, height: 32 })
-    expect([result.width, result.height]).toEqual([32, 32])
-    const output = await inspect(result.blob)
-    expect([output.width, output.height]).toEqual([32, 32])
-    for (const [x, y] of [[0, 0], [31, 0], [0, 31], [31, 31]] as const) expect(output.pixel(x, y)).toEqual([0, 255, 0, 255])
-  })
-
-  it('área que atravessa os quadrantes mantém cada cor e a transparência no lugar', async () => {
-    const output = await inspect((await cropPng(await makeImage(64, 64, quadrants), { x: 16, y: 16, width: 32, height: 32 })).blob)
-    expect(output.pixel(8, 8)).toEqual([255, 0, 0, 255])
-    expect(output.pixel(24, 8)).toEqual([0, 255, 0, 255])
-    expect(output.pixel(8, 24)).toEqual([0, 0, 255, 255])
-    expect(output.pixel(24, 24)[3]).toBe(0)
-  })
-
-  it('foto com orientação EXIF: a área vale para a imagem como ela aparece', async () => {
-    const halves: Draw = (context, width, height) => {
-      context.fillStyle = '#ff0000'
-      context.fillRect(0, 0, width / 2, height)
-      context.fillStyle = '#0000ff'
-      context.fillRect(width / 2, 0, width / 2, height)
+  /** Cinza com grão, e um quadrado escuro no meio. */
+  const grainy: Draw = (context, width, height) => {
+    const image = context.createImageData(width, height)
+    let state = 99
+    for (let pixel = 0; pixel < width * height; pixel += 1) {
+      const [x, y] = [pixel % width, Math.floor(pixel / width)]
+      state = (state * 16807) % 2147483647
+      const dark = x > width * 0.35 && x < width * 0.65 && y > height * 0.35 && y < height * 0.65
+      const value = (dark ? 60 : 170) + ((state / 2147483647) * 2 - 1) * 18
+      image.data.set([value, value, value, 255], pixel * 4)
     }
-    // Aparece em pé (32 × 64), com o vermelho em cima e o azul embaixo.
-    const jpeg = await makeImage(64, 32, halves, 'image/jpeg', 0.95)
-    const upright = new Blob([withExifOrientation(new Uint8Array(await jpeg.arrayBuffer()), 6)], { type: 'image/jpeg' })
+    context.putImageData(image, 0, 0)
+  }
 
-    const top = await inspect((await cropPng(upright, { x: 0, y: 0, width: 32, height: 28 })).blob)
-    expect([top.width, top.height]).toEqual([32, 28])
-    expectColor(top.pixel(16, 14), [255, 0, 0])
-    const bottom = await inspect((await cropPng(upright, { x: 0, y: 36, width: 32, height: 28 })).blob)
-    expectColor(bottom.pixel(16, 14), [0, 0, 255])
+  async function grainOf(blob: Blob) {
+    const output = await inspect(blob)
+    const values = Array.from({ length: 400 }, (_, index) => output.pixel(8 + (index % 20), 8 + Math.floor(index / 20))[0] ?? 0)
+    const mean = values.reduce((sum, value) => sum + value, 0) / values.length
+    return Math.sqrt(values.reduce((sum, value) => sum + (value - mean) ** 2, 0) / values.length)
+  }
+
+  it('reduzir ruído: menos grão, com o quadrado no lugar', async () => {
+    const file = await makeImage(160, 160, grainy)
+    const result = await improveTo(file, { ...NONE, denoise: 0.7 })
+    expect(await grainOf(result.blob)).toBeLessThan((await grainOf(file)) * 0.35)
+    const output = await inspect(result.blob)
+    expect(output.pixel(80, 80)[0]).toBeLessThan(80)
+    expect(output.pixel(48, 80)[0]).toBeGreaterThan(150)
   })
 
-  it('área fora da imagem é recusada, sem gerar arquivo', async () => {
-    await expect(cropPng(await makeImage(64, 64, quadrants), { x: 60, y: 0, width: 10, height: 10 })).rejects.toMatchObject({ code: 'unexpected' })
+  it('ampliar 3 vezes: medidas, cores e transparência certas', async () => {
+    const result = await improveTo(await makeImage(64, 64, quadrants), { ...NONE, factor: 3, crisp: 0.4 })
+    expect([result.width, result.height]).toEqual([192, 192])
+    const output = await inspect(result.blob)
+    expectColor(output.pixel(48, 48), [255, 0, 0])
+    expectColor(output.pixel(144, 48), [0, 255, 0])
+    expect(output.pixel(150, 150)[3]).toBe(0)
+  })
+
+  it('JPG: o fundo entra onde era transparente, mesmo depois de melhorar', async () => {
+    const output = await inspect((await improveTo(await makeImage(64, 64, quadrants), { ...NONE, sharpen: 1 }, 'jpeg')).blob)
+    expectColor(output.pixel(48, 48), [255, 255, 255])
+    expectColor(output.pixel(16, 16), [255, 0, 0])
+  })
+
+  it('foto alta, processada em faixas: igual, sem emenda entre elas', async () => {
+    // Três faixas de 512 linhas: a imagem de cima repete a de baixo, e o resultado tem de repetir também.
+    const tall = await makeImage(40, 1400, (context) => {
+      const tile = context.createImageData(40, 700)
+      let state = 5
+      for (let at = 0; at < tile.data.length; at += 1) {
+        state = (state * 16807) % 2147483647
+        tile.data[at] = at % 4 === 3 ? 255 : 90 + (state % 80)
+      }
+      context.putImageData(tile, 0, 0)
+      context.putImageData(tile, 0, 700)
+    })
+    const output = await inspect((await improveTo(tall, { ...NONE, denoise: 0.5, sharpen: 1.5, radius: 6 })).blob)
+    for (let y = 60; y < 640; y += 1) {
+      for (const x of [3, 20, 36]) {
+        const [top, bottom] = [output.pixel(x, y), output.pixel(x, y + 700)]
+        for (let channel = 0; channel < 3; channel += 1) {
+          const gap = Math.abs((top[channel] ?? 0) - (bottom[channel] ?? 0))
+          if (gap > 1) throw new Error(`linha ${y}: ${top.join()} e ${bottom.join()}`)
+        }
+      }
+    }
+  })
+
+  it('acima de 100 megapixels é recusado, com o motivo', async () => {
+    const large = await makeImage(6000, 5000, (context) => context.fillRect(0, 0, 10, 10), 'image/jpeg', 0.5)
+    await expect(improveTo(large, { ...NONE, factor: 2 })).rejects.toMatchObject({ code: 'too-large-output' })
+  })
+
+  describe('detalhe em tamanho real', () => {
+    const detail = (job: Omit<DetailJob, 'kind'>) => client.run({ kind: 'detail', ...job })
+    const pixels = (bitmap: ImageBitmap) => {
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('canvas indisponível')
+      context.drawImage(bitmap, 0, 0)
+      return context.getImageData(0, 0, bitmap.width, bitmap.height).data
+    }
+
+    for (const [name, settings] of [
+      ['nitidez e ruído', { ...NONE, denoise: 0.5, sharpen: 1.2, radius: 5 }],
+      ['ampliação de 1,5', { ...NONE, factor: 1.5, crisp: 0.4, sharpen: 0.5 }],
+      ['ampliação de 3', { ...NONE, factor: 3, crisp: 0.4 }],
+    ] as const) {
+      it(`${name}: o pedaço é igual ao mesmo lugar do arquivo`, async () => {
+        // Medidas pares: 1,5 vez uma medida ímpar arredonda, e a imagem inteira fica meio pixel deslocada do pedaço.
+        const file = await makeImage(160, 140, grainy)
+        const whole = await createImageBitmap((await improveTo(file, settings)).blob)
+        const piece = await detail({ photo: name, file, view: { x: 0.45, y: 0.4, width: 70, height: 50 }, recipe: { improve: settings } })
+        expect([piece.width, piece.height]).toEqual([whole.width, whole.height])
+        expect([piece.after.width, piece.before.height]).toEqual([70, 50])
+        const same = await createImageBitmap(whole, piece.area.x, piece.area.y, 70, 50)
+        const [a, b] = [pixels(piece.after), pixels(same)]
+        let worst = 0
+        for (let at = 0; at < a.length; at += 1) worst = Math.max(worst, Math.abs((a[at] ?? 0) - (b[at] ?? 0)))
+        expect(worst).toBeLessThanOrEqual(2)
+      })
+    }
+
+    it('antes é a foto como está, na mesma parte', async () => {
+      const file = await makeImage(160, 160, grainy)
+      const piece = await detail({ photo: 'antes', file, view: { x: 0, y: 1, width: 40, height: 30 }, recipe: { improve: { ...NONE, sharpen: 1 } } })
+      expect(piece.area).toEqual({ x: 0, y: 130, width: 40, height: 30 })
+      const original = await inspect(file)
+      const before = pixels(piece.before)
+      expect(Array.from(before.subarray(0, 4))).toEqual(original.pixel(0, 130))
+      expect(Array.from(before.subarray((29 * 40 + 39) * 4))).toEqual(original.pixel(39, 159))
+    })
+
+    it('comprimir: o tamanho é o do arquivo que sai, e o detalhe vem dele', async () => {
+      const file = await makeImage(200, 160, grainy)
+      const encode = { target: 'jpeg', quality: 0.3, background: '#ffffff' } as const
+      const piece = await detail({ photo: 'comprimir', file, view: { x: 0.5, y: 0.5, width: 80, height: 60 }, recipe: { encode } })
+      const real = await client.run({ kind: 'convert', file, ...encode })
+      expect(piece.size).toBe(real.blob.size)
+      const result = await inspect(real.blob)
+      const after = pixels(piece.after)
+      expect(Array.from(after.subarray(0, 4))).toEqual(result.pixel(piece.area.x, piece.area.y))
+      // Outra qualidade na mesma foto: outro tamanho.
+      const better = await detail({ photo: 'comprimir', file, view: { x: 0.5, y: 0.5, width: 80, height: 60 }, recipe: { encode: { ...encode, quality: 0.9 } } })
+      expect(better.size).toBeGreaterThan(piece.size ?? 0)
+    })
+
+    it('reduzida: as duas partes mostram o mesmo lugar, do mesmo tamanho', async () => {
+      const file = await makeImage(400, 400, quadrants)
+      const piece = await detail({ photo: 'reduzida', file, view: { x: 0, y: 0, width: 60, height: 60 }, recipe: { encode: { target: 'png', quality: 1, background: '#ffffff', resize: { width: 100, height: 100 } } } })
+      expect([piece.width, piece.height, piece.before.width, piece.after.width]).toEqual([100, 100, 60, 60])
+      for (const bitmap of [piece.before, piece.after]) {
+        const data = pixels(bitmap)
+        expect(Array.from(data.subarray((20 * 60 + 20) * 4, (20 * 60 + 20) * 4 + 3))).toEqual([255, 0, 0])
+        expect(Array.from(data.subarray((20 * 60 + 56) * 4, (20 * 60 + 56) * 4 + 3))).toEqual([0, 255, 0])
+      }
+    })
+
+    it('trocar de foto mostra a nova', async () => {
+      const view = { x: 0.5, y: 0.5, width: 10, height: 10 }
+      const recipe = { improve: { ...NONE, sharpen: 0.5 } }
+      const red = await makeImage(40, 40, (context) => { context.fillStyle = '#ff0000'; context.fillRect(0, 0, 40, 40) })
+      const blue = await makeImage(40, 40, (context) => { context.fillStyle = '#0000ff'; context.fillRect(0, 0, 40, 40) })
+      expect(Array.from(pixels((await detail({ photo: 'r', file: red, view, recipe })).after).subarray(0, 3))).toEqual([255, 0, 0])
+      expect(Array.from(pixels((await detail({ photo: 'b', file: blue, view, recipe })).after).subarray(0, 3))).toEqual([0, 0, 255])
+    })
   })
 })
 

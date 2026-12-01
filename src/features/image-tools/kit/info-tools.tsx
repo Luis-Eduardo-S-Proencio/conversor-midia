@@ -278,7 +278,7 @@ export const metadata: ToolDefinition<object, MetadataInfo> = {
   },
   Workspace: MetadataWorkspace,
   defaults: {},
-  caveat: 'Em JPG, PNG e WEBP os pixels não são tocados. HEIC, AVIF, GIF e BMP são regravados em JPG ou PNG.',
+  caveat: 'Em JPG, PNG e WEBP os pixels não são tocados. HEIC, AVIF, GIF, BMP e TIFF são regravados em JPG ou PNG.',
   action: 'Remover metadados',
   busyLabel: 'Removendo',
   doneLabel: 'Metadados removidos',

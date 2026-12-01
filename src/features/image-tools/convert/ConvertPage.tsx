@@ -21,7 +21,7 @@ export function ConvertPage() {
   return (
     <ImageToolPage
       title="Converter imagem"
-      description="Transforme fotos em JPG, PNG, WEBP, BMP, TIFF, ICO ou PDF, uma ou várias de uma vez."
+      description="Transforme fotos em JPG, PNG, WEBP, AVIF, BMP, TIFF, ICO ou PDF, uma ou várias de uma vez."
       labels={CONVERT_LABELS}
       actionIcon={ArrowLeftRight}
       batch={tool.batch}

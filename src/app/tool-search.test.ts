@@ -36,6 +36,12 @@ describe('pesquisa de ferramentas', () => {
     ['tirar parte do vídeo', 'video-cut'],
     ['editar vídeo', 'video-edit'],
     ['recortar vídeo', 'video-crop'],
+    ['melhorar foto', 'image-improve'],
+    ['nitidez', 'image-sharpen'],
+    ['foto granulada', 'image-denoise'],
+    ['aumentar resolução da foto', 'image-upscale'],
+    ['imagem para site', 'image-web'],
+    ['tiff para jpg', 'image-convert'],
   ])('"%s" acha %s primeiro', (query, id) => {
     expect(first(query), top(query).join(', ')).toBe(id)
   })
@@ -44,6 +50,7 @@ describe('pesquisa de ferramentas', () => {
     const [hit] = searchTools('cortar vídeo')
     expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
     expect(searchTools('redimensionar imagem')[0]).toMatchObject({ to: '/imagens/editar?painel=recorte', place: 'Editar imagem' })
+    expect(searchTools('otimizar para sites')[0]).toMatchObject({ to: '/imagens/comprimir?modo=sites', place: 'Comprimir imagem' })
     expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/unir', place: 'PDF e documentos' })
   })
 

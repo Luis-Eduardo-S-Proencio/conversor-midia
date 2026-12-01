@@ -1,6 +1,8 @@
 import { expect, test, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
-import { button, download, expectImage, expectNoAxeViolations, fileInput, hasOffscreenCanvas, openImageTool, pixelAt } from './image-tool.ts'
+import { formatBytes } from '../../src/core/format'
+import { detectImageType } from '../../src/core/image/signature'
+import { button, download, expectColor, expectImage, expectNoAxeViolations, fileInput, fixture, hasOffscreenCanvas, openImageTool, pixelAt } from './image-tool.ts'
 
 const openTool = (page: Page) => openImageTool(page, '/imagens/comprimir', 'Comprimir imagem')
 
@@ -144,6 +146,87 @@ test.describe('Comprimir imagem', () => {
     expect(strong.bytes.length).toBeLessThan(light.bytes.length)
   })
 
+  test('qualidade livre: o tamanho mostrado antes é o do arquivo que sai, e o detalhe compara em tamanho real', async ({ page }) => {
+    await openTool(page)
+    const [photo] = await generateImages(page, [PHOTO])
+    await fileInput(page).setInputFiles(photo!)
+    await page.getByRole('radio', { name: 'Livre' }).click()
+    const slider = page.getByRole('slider', { name: 'Qualidade' })
+    await expect(slider).toHaveValue('70')
+    await slider.fill('25')
+
+    const compare = page.getByRole('group', { name: 'Antes e depois em tamanho real' })
+    await expect(compare).toHaveAttribute('aria-busy', 'false')
+    for (const name of ['Antes: detalhe de foto.jpg', 'Depois: detalhe de foto.jpg']) {
+      await expect.poll(() => page.getByRole('img', { name }).evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeGreaterThan(100)
+    }
+    const shown = page.locator('p').filter({ hasText: /^Esta foto/ })
+    await expect(shown).toContainText('−')
+    const promised = await shown.innerText()
+
+    await button(page, 'Comprimir').click()
+    await expect(page.getByRole('heading', { name: 'Imagem comprimida' })).toBeFocused()
+    const result = await download(page, button(page, 'Baixar imagem'))
+    expectImage(result.bytes, 'jpeg', WIDTH, HEIGHT)
+    expect(promised.replace(/\s+/g, ' ')).toContain(formatBytes(result.bytes.length).replace(/\s+/g, ' '))
+    expect(result.bytes.length).toBeLessThan(photo!.buffer.length)
+  })
+
+  test('já otimizada: a tela diz antes que a original será mantida', async ({ page }) => {
+    await openTool(page)
+    const [low] = await generateImages(page, [LOW_QUALITY])
+    await fileInput(page).setInputFiles(low!)
+    await page.getByRole('radio', { name: 'Leve' }).click()
+    await expect(page.getByText(/já está leve: a original será mantida/)).toBeVisible()
+  })
+
+  test('para sites: o endereço antigo abre no modo certo, e sai menor em WEBP e em AVIF', async ({ page }) => {
+    await page.goto('/imagens/otimizar-web')
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
+    test.skip(!(await hasOffscreenCanvas(page)) || !(await canEncodeWebp(page)), 'motor sem codificador WEBP: o destino é conferido nos testes unitários')
+    const bytes = await page.evaluate(async () => {
+      const canvas = new OffscreenCanvas(2400, 1600)
+      const context = canvas.getContext('2d')
+      if (!context) throw new Error('sem canvas')
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, 2400, 1600)
+      context.fillStyle = '#d02020'
+      context.fillRect(720, 480, 960, 640)
+      return Array.from(new Uint8Array(await (await canvas.convertToBlob({ type: 'image/png' })).arrayBuffer()))
+    })
+    await fileInput(page).setInputFiles({ name: 'loja.png', mimeType: 'image/png', buffer: Buffer.from(bytes) })
+    await expect(page.getByRole('radio', { name: 'Para sites' })).toBeChecked()
+    await expect(page.getByText('Sai com 1600 × 1067.')).toBeVisible()
+    await button(page, 'Comprimir').click()
+    const webp = await download(page, button(page, 'Baixar imagem'))
+    expect(webp.name).toBe('loja-web.webp')
+    expectImage(webp.bytes, 'webp', 1600, 1067)
+    expectColor(await pixelAt(page, webp.bytes, 800, 533), [208, 32, 32])
+
+    await button(page, 'Alterar opções').click()
+    await page.getByLabel('Salvar em').selectOption('avif')
+    await page.getByLabel('Maior lado').selectOption('1200')
+    await button(page, 'Comprimir').click()
+    await expect(page.getByRole('heading', { name: 'Imagem comprimida' })).toBeFocused({ timeout: 30_000 })
+    const avif = await download(page, button(page, 'Baixar imagem'))
+    expect(avif.name).toBe('loja-web.avif')
+    expect(detectImageType(avif.bytes)).toEqual({ kind: 'unsupported', name: 'AVIF' })
+    expectColor(await pixelAt(page, avif.bytes, 600, 400), [208, 32, 32])
+  })
+
+  test('HEIC que já é menor continua HEIC, e não uma cópia em JPG', async ({ page }) => {
+    await openTool(page)
+    await fileInput(page).setInputFiles(fixture('quadrantes.heic'))
+    await expect(page.getByText(/^HEIC · 64 × 64/)).toBeVisible({ timeout: 60_000 })
+    await page.getByRole('radio', { name: 'Leve' }).click()
+    await button(page, 'Comprimir').click()
+    await expect(page.getByRole('heading', { name: 'Imagem comprimida' })).toBeFocused({ timeout: 30_000 })
+    const result = await download(page, button(page, 'Baixar imagem'))
+    const kept = await page.getByText(KEPT_ORIGINAL).isVisible()
+    expect(result.name).toBe(kept ? 'quadrantes.heic' : 'quadrantes.jpg')
+    expect(detectImageType(result.bytes)).toEqual(kept ? { kind: 'unsupported', name: 'HEIC' } : { kind: 'supported', format: 'jpeg' })
+  })
+
   test('estados da ferramenta sem violações automáticas de acessibilidade nem rolagem lateral', async ({ page }, testInfo) => {
     test.skip(!['desktop', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium em duas larguras')
     const expectNoHorizontalScroll = async () =>
@@ -152,8 +235,13 @@ test.describe('Comprimir imagem', () => {
     await fileInput(page).setInputFiles(await generateImages(page, [PHOTO, LOW_QUALITY]))
 
     await expect(button(page, 'Comprimir 2 imagens')).toBeEnabled()
-    await expectNoAxeViolations(page) // lista e opções
+    await expect(page.getByRole('group', { name: 'Antes e depois em tamanho real' })).toHaveAttribute('aria-busy', 'false')
+    await expectNoAxeViolations(page) // lista, opções e detalhe
     await expectNoHorizontalScroll()
+    await page.getByRole('radio', { name: 'Para sites' }).click()
+    await expectNoAxeViolations(page)
+    await expectNoHorizontalScroll()
+    await page.getByRole('radio', { name: 'Equilibrado' }).click()
 
     await button(page, 'Comprimir 2 imagens').click()
     await expect(page.getByRole('heading', { name: '2 imagens comprimidas' })).toBeFocused()

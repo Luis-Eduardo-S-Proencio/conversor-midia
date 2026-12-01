@@ -279,7 +279,7 @@ export const imagesToPdf: ToolDefinition<ImagesOptions, unknown> = {
   id: 'images-to-pdf',
   lead: 'Junte fotos num PDF só, na ordem da lista. O JPG entra como está, sem perder qualidade.',
   input: { kinds: IMAGE_KINDS, max: 60, maxBytes: 50 * 1024 * 1024, noun: { one: 'imagem', many: 'imagens', female: true }, ordered: true },
-  inspect: async (file) => ({ info: null, ...(file.type.startsWith('image/') && !/hei[cf]/.test(file.type) && { thumbnail: file }) }),
+  inspect: async (file) => ({ info: null, ...(file.type.startsWith('image/') && !/hei[cf]|tiff/.test(file.type) && { thumbnail: file }) }),
   defaults: { size: 'a4', orientation: 'auto', margin: 0, separate: false },
   fields: [
     {

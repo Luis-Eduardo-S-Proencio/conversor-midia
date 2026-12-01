@@ -25,6 +25,18 @@ function rejection(file: File, kind: FileKind, input: InputSpec): string | null 
   return `Este arquivo é ${FILE_KINDS[kind].label}, que esta ferramenta não abre. ${expected}`
 }
 
+/** Só a primeira página do TIFF é usada: quem abre um arquivo de várias precisa saber. Estragado, a abertura explica. */
+async function tiffNotice(file: File): Promise<string> {
+  const { countTiffPages } = await import('../../core/image/decode/tiff')
+  try {
+    const pages = countTiffPages(new Uint8Array(await file.arrayBuffer()))
+    return pages > 1 ? `${file.name} tem ${pages} páginas: só a primeira é usada.` : ''
+  } catch (failure) {
+    if (import.meta.env.DEV) console.error(failure)
+    return ''
+  }
+}
+
 interface KitFilesOptions<I> {
   input: InputSpec | undefined
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
@@ -107,6 +119,10 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
           thumbnailUrl = URL.createObjectURL(inspected.thumbnail)
           urls.current.set(id, thumbnailUrl)
         }
+        // Quem só guarda ou descreve o arquivo (ZIP, Informações) usa ele inteiro.
+        const pagesNotice = kind === 'tiff' && !input.anyFile ? await tiffNotice(file) : ''
+        if (controller.signal.aborted) return
+        if (pagesNotice) setNotice((current) => [current, pagesNotice].filter(Boolean).join(' '))
         patch(id, { kind, status: 'ready', meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
         callbacks.current.announce(`${file.name} pronto.`)
       } catch (failure) {

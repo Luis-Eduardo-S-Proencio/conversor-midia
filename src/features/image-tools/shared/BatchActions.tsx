@@ -12,6 +12,8 @@ interface BatchActionsProps {
   labels: BatchLabels
   icon: LucideIcon
   size: 'md' | 'lg'
+  /** O que falta nas opções para começar. */
+  problem?: string
   onStart: () => void
   onCancel: () => void
   onReset: () => void
@@ -24,7 +26,7 @@ interface BatchActionsProps {
 }
 
 /** Ação principal de cada fase: começar, cancelar ou baixar. Usada no painel e na barra do celular. */
-export function BatchActions({ summary, progress, labels, icon, size, onStart, onCancel, onReset, getFiles, bundle, remaining, reusable }: BatchActionsProps) {
+export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, onReset, getFiles, bundle, remaining, reusable }: BatchActionsProps) {
   if (summary.isProcessing) {
     return (
       <div className="grid gap-2">
@@ -65,8 +67,11 @@ export function BatchActions({ summary, progress, labels, icon, size, onStart, o
   const label =
     summary.inspecting > 0 ? 'Preparando…' : summary.ready > 1 ? `${labels.action} ${summary.ready} imagens` : labels.action
   return (
-    <Button variant="primary" size={size} block icon={icon} disabled={!summary.canStart} onClick={onStart}>
-      {label}
-    </Button>
+    <>
+      <Button variant="primary" size={size} block icon={icon} disabled={!summary.canStart || problem !== undefined} onClick={onStart}>
+        {label}
+      </Button>
+      {problem && <p className="text-xs text-fg-subtle">{problem}</p>}
+    </>
   )
 }

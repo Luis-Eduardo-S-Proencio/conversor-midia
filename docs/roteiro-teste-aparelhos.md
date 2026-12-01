@@ -35,7 +35,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 
 **Comprimir** (`/imagens/comprimir`)
 
-10. Foto da câmera no nível Média: o resultado fica menor, com o tamanho e a porcentagem na lista.
+10. Foto da câmera no nível Média: antes de processar, "Esta foto" mostra o tamanho que o arquivo terá; depois, o resultado tem esse tamanho.
 11. Print de tela (PNG): no Android, sai em WEBP menor. No iPhone, sai em JPG.
 12. Comprima de novo um arquivo que já foi comprimido: aparece "Já estava otimizada: mantida a original".
 
@@ -153,6 +153,15 @@ Separe no aparelho: um PDF feito no Word ou no Google Docs (contrato, trabalho),
 75. Escolha o PDF escaneado: a ferramenta explica que ele não tem texto, e nada trava.
 76. Com um PDF de muitas páginas, toque em Converter e depois em Voltar: o app pergunta se quer parar. Toque em "Sair e cancelar": volta ao Início. **No iPhone, anote se a página recarregar sozinha ou fechar** (o navegador de teste parecido com o Safari cai ao voltar com a animação de troca de tela).
 
+### Melhorar, Comprimir e Converter imagem (fase 2 da reestruturação, 01/12/2026)
+
+77. **Melhorar imagem** (`/imagens/melhorar`; era Ampliar e Melhorar nitidez, e os endereços antigos levam para cá): abra uma foto tirada no escuro, zere a Nitidez e ponha Reduzir ruído em 50%. Em "Antes e depois em tamanho real", o grão do "Depois" some e os contornos ficam. Toque num rosto na foto de cima: o detalhe passa para lá; arraste a marca com o dedo: ela acompanha, e a página não rola junto. Anote o tempo até o detalhe aparecer.
+78. Ligue também a Nitidez e o tamanho 2×, toque em Melhorar e baixe: sai uma foto só, com tudo junto e o dobro das medidas. Anote o tempo. Com uma foto de 24 MP ou mais, escolha 4×: a tela explica que passaria de 100 megapixels.
+79. **Comprimir imagem**: escolha Livre e arraste a Qualidade até o fim, para os dois lados: o tamanho de "Esta foto" e o "Depois" mudam pouco depois de soltar, e a tela não trava. Anote se o celular esquenta ou a página recarrega sozinha com uma foto de 48 ou 50 MP.
+80. Comprimir › Para sites (o endereço antigo `/imagens/otimizar-web` abre direto nele): a foto da câmera sai com 1600 px no maior lado. No Android, em WEBP; no iPhone, em JPG, com a explicação.
+81. **Converter imagem**: abra uma foto HEIC vinda do iPhone (no Android ou no computador): o formato sugerido é JPG, e a linha técnica diz HEIC. Anote o tempo até a prévia.
+82. Abra um arquivo TIFF (de um escâner ou programa de edição) em Converter e em Editar imagem: ele aparece com as cores certas. Um TIFF de várias páginas avisa que só a primeira é usada.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -160,6 +169,8 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - O Safari não gera WEBP. Por isso, no iPhone, a conversão para WEBP fica indisponível, a compressão de PNG sai em JPG e um WEBP redimensionado, girado ou recortado sai em JPG (ou em PNG, se tiver transparência).
 - Um PNG que declara canal de transparência não é comprimido no Safari, mesmo que todos os pixels sejam opacos. O app lê a declaração do arquivo e não confere pixel a pixel. **Avise se isso acontecer com prints de tela comuns** (item 11): dá para melhorar.
 - O limite é de 50 milhões de pixels. Fotos "50 MP" de alguns Android têm 8160 × 6144 (50,1 milhões) e são recusadas com explicação. **Anote se acontecer** (item 9): o limite pode ser revisto.
+- Entrada em TIFF: são lidos os comuns (tons de cinza, paleta e RGB, de 1 a 16 bits, sem compressão, LZW, ZIP ou PackBits). CMYK, JPEG dentro do TIFF, fax e fotos RAW são recusados com explicação (o Safari lê alguns por conta própria).
+- Melhorar imagem não usa inteligência artificial. No computador, numa foto de 12 MP: nitidez, 2 s; ruído, 5 s. No celular, demora mais.
 - BMP e TIFF saem sem compressão (o jeito mais compatível): uma foto de 12 MP vira um arquivo de uns 35 MB.
 - PNG de foto grande leva alguns segundos a mais que os outros formatos: o app comprime mais que o navegador (no computador, cerca de 4 s para uma foto de 12 MP, com um arquivo 38% menor). Logotipos e prints saem rápido e bem menores.
 - Converter, comprimir, redimensionar, girar, espelhar e recortar removem metadados, como localização e data. A exceção é quando a original é mantida. Os vídeos editados e recortados também saem sem metadados.
@@ -186,6 +197,7 @@ Navegador e versão: (ex.: Safari; Chrome 131)
 Acesso: Vercel (https) ou rede local (http)
 Itens com problema: (número do item + o que aconteceu)
 Foto grande: resolução ___ · ___ s até a prévia · ___ s para converter · ___ s para redimensionar a 50%
+Melhorar imagem: foto de ___ MP · ruído ___ s · ampliar 2× ___ s
 Vídeo: duração ___ · tamanho ___ · formato (HEVC/H.264) ___ · ___ s para salvar a edição com uma parte excluída · ___ s para recortar · comprimir (Média): ___ MB → ___ MB em ___ s
 Extrair áudio (vídeo longo): ___ s em M4A · ___ s em MP3
 Mudar resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB

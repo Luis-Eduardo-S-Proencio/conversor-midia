@@ -37,8 +37,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog.getByText('JPG', { exact: true })).toBeVisible()
     await expect(dialog.getByText(/^\d+ × \d+$/)).toBeVisible() // medidas lidas da miniatura
     const tools = dialog.getByRole('link')
-    for (const name of ['Converter imagem', 'Comprimir imagem', 'Editar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
-    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Melhorar imagem', 'Mais ferramentas'])
+    for (const name of ['Converter imagem', 'Comprimir imagem', 'Editar imagem', 'Melhorar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Mais ferramentas'])
 
     await tools.filter({ hasText: 'Converter imagem' }).click()
     await expect(page).toHaveURL(/\/imagens\/converter$/)

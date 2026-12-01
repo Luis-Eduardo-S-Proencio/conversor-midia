@@ -60,11 +60,6 @@ export function orientationMatrix(orientation: Orientation, source: Dimensions):
   return [a + 0, b + 0, c + 0, d + 0, e + 0, f + 0] // "+ 0" troca −0 por 0
 }
 
-/** O mesmo giro em CSS, para a prévia: as funções valem da direita para a esquerda (espelha, depois gira). */
-export function orientationCss({ quarterTurns, mirrored }: Orientation): string {
-  return [quarterTurns > 0 ? `rotate(${quarterTurns * 90}deg)` : '', mirrored ? 'scaleX(-1)' : ''].filter(Boolean).join(' ')
-}
-
 const TURN_TEXT = ['', 'girada 90° para a direita', 'girada 180°', 'girada 90° para a esquerda'] as const
 
 /**

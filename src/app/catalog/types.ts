@@ -14,8 +14,6 @@ export interface ToolEntry {
   icon: LucideIcon
   to: string
   media: Category
-  /** Grupo dentro da página da categoria. */
-  group: string
   /** Outras formas de pedir a mesma coisa, para a pesquisa. */
   keywords?: string
   /** Trabalha com um arquivo por vez (Recortar imagem): fica fora das opções quando há várias imagens abertas. */
@@ -28,13 +26,24 @@ export interface ToolEntry {
   opens?: readonly FileKind[]
   /** Abre arquivos de outra categoria (Imagens para PDF mora nos documentos e abre imagens). */
   receives?: MediaKind
-  /** Aparece também em outra categoria (ex.: Extrair áudio, nos vídeos e no áudio). */
-  alsoIn?: ReadonlyArray<{ category: Category; group: string }>
+  /** Aparece também no pé de outra página (ex.: Extrair áudio, na de áudio). */
+  alsoIn?: readonly Category[]
+  /** O que ela faz por dentro: cada função tem a própria busca e o próprio link. */
+  features?: readonly ToolFeature[]
 }
 
-export interface ToolGroup {
+/** Uma função dentro de uma ferramenta: abre a ferramenta já no lugar certo. */
+export interface ToolFeature {
+  /** Quando era uma ferramenta, o identificador dela: o endereço antigo leva para cá. */
   id: string
   title: string
+  /** Uma linha: o que a função faz. */
+  description: string
+  /** O que vai no endereço da ferramenta ("painel=texto"). */
+  query: string
+  keywords?: string
+  /** Sem ícone próprio, o da ferramenta. */
+  icon?: LucideIcon
 }
 
 export interface CategoryInfo {
@@ -45,5 +54,6 @@ export interface CategoryInfo {
   /** Nome curto, para as abas do celular. */
   short: string
   description: string
-  groups: readonly ToolGroup[]
+  /** O que dá para fazer, em poucas palavras, para o Início. */
+  summary: string
 }

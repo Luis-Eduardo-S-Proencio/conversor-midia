@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, toolByPath, toolsFor, toolsForOpened, toolsInGroup } from './tool-catalog'
+import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
 import { PUBLIC_ROUTES } from '../../tests/e2e/routes'
 import { TOOL_IDS } from './tool-routes'
 
@@ -15,28 +15,18 @@ describe('catálogo de ferramentas', () => {
     for (const page of [...ALL_TOOLS, ...CATEGORIES]) expect(tested.get(page.to), page.to).toBe(page.title)
   })
 
-  it('identificadores e endereços não se repetem', () => {
-    expect(new Set(ids(ALL_TOOLS)).size).toBe(ALL_TOOLS.length)
+  it('identificadores e endereços não se repetem, nem os das funções', () => {
+    const features = ALL_TOOLS.flatMap((tool) => tool.features ?? [])
+    expect(new Set([...ids(ALL_TOOLS), ...ids(features)]).size).toBe(ALL_TOOLS.length + features.length)
     expect(new Set(ALL_TOOLS.map((tool) => tool.to)).size).toBe(ALL_TOOLS.length)
   })
 
-  it('cada ferramenta mora na página da categoria dela, num grupo que existe', () => {
-    for (const category of CATEGORIES) {
-      const groups = category.groups.map((group) => group.id)
-      for (const tool of toolsFor(category.id)) {
-        expect(tool.to.startsWith(`${category.to}/`), tool.id).toBe(true)
-        expect(groups, tool.id).toContain(tool.group)
-      }
-    }
-    for (const tool of ALL_TOOLS) for (const place of tool.alsoIn ?? []) expect(CATEGORIES.find((item) => item.id === place.category)?.groups.map((group) => group.id), tool.id).toContain(place.group)
-  })
-
-  it('nenhum grupo fica vazio', () => {
-    for (const category of CATEGORIES) for (const group of category.groups) expect(toolsInGroup(category.id, group.id).length, `${category.id}/${group.id}`).toBeGreaterThan(0)
+  it('cada ferramenta mora na página da categoria dela', () => {
+    for (const category of CATEGORIES) for (const tool of toolsFor(category.id)) expect(tool.to.startsWith(`${category.to}/`), tool.id).toBe(true)
   })
 
   it('a descrição cabe numa linha da lista no celular de 360 px', () => {
-    for (const tool of ALL_TOOLS) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
+    for (const item of ALL_TOOLS.flatMap((tool) => [tool, ...(tool.features ?? [])])) expect(item.description.length, item.title).toBeLessThanOrEqual(32)
   })
 
   it('os endereços que já existiam continuam os mesmos', () => {
@@ -58,12 +48,6 @@ describe('catálogo de ferramentas', () => {
     }
     for (const [path, title] of Object.entries(known)) expect(toolByPath(path)?.title).toBe(title)
     expect(toolByPath('/videos')).toBeUndefined()
-  })
-
-  it('Extrair áudio aparece nos vídeos e no áudio; o favicon, nas imagens e nos utilitários', () => {
-    expect(ids(toolsInGroup('audio', 'convert'))).toContain('video-audio')
-    expect(ids(toolsInGroup('video', 'sound'))).toContain('video-audio')
-    expect(ids(toolsInGroup('utility', 'generate'))).toContain('image-favicon')
   })
 
   it('as mais procuradas existem', () => {

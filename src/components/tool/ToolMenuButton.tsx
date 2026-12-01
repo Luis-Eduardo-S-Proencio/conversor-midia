@@ -1,7 +1,8 @@
 import { LayoutGrid } from 'lucide-react'
 import { useState } from 'react'
 import { useLocation } from 'react-router'
-import { categoryInfo, openedKind, toolsInGroup, type Category } from '../../app/tool-catalog'
+import { openedKind, type Category } from '../../app/tool-catalog'
+import { pageSections } from '../../app/tool-sections'
 import { handOffOpenFiles } from '../../features/shared/file-handoff'
 import { BottomSheet } from '../ui/BottomSheet'
 import { IconButton } from '../ui/Button'
@@ -30,10 +31,10 @@ export function ToolMenuButton({ media }: { media: Category }) {
       <BottomSheet open={open} onClose={() => setOpen(false)} title={title} closeLabel="Fechar">
         <nav aria-label={title}>
           <div className="grid gap-5">
-            {categoryInfo(media).groups.map((group) => (
-              <section key={group.id} aria-label={group.title} className="grid gap-2">
-                <h3 className="text-caption text-fg-subtle">{group.title}</h3>
-                <ToolList tools={toolsInGroup(media, group.id)} currentPath={pathname} replace raised onNavigate={(tool) => handOffOpenFiles(openedKind(tool))} />
+            {pageSections(media).map((section) => (
+              <section key={section.id} aria-label={section.title} className="grid gap-2">
+                <h3 className="text-caption text-fg-subtle">{section.title}</h3>
+                <ToolList tools={section.tools} currentPath={pathname} replace raised onNavigate={(tool) => handOffOpenFiles(openedKind(tool))} />
               </section>
             ))}
           </div>

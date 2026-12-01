@@ -2,16 +2,10 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { openedKind, toolById } from '../../app/tool-catalog'
 import { FILE_KINDS, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
-import { uniqueFileNames } from '../../core/image/output-name'
-import { UserError, isAbort, userMessage } from '../../core/user-error'
+import { UserError, isAbort } from '../../core/user-error'
 import { useHandedOffFiles, useOpenFilesSource } from '../shared/file-handoff'
-import type { InputSpec, KitFile, OutputFile, RunResult, ToolDefinition } from './types'
-
-export type KitPhase = 'idle' | 'processing' | 'done' | 'failed'
-
-export interface KitResult extends Omit<RunResult, 'files'> {
-  files: ReadonlyArray<OutputFile & { url: string }>
-}
+import type { InputSpec, KitFile, ToolDefinition } from './types'
+import { useRun } from './useRun'
 
 let lastId = 0
 
@@ -32,32 +26,18 @@ function rejection(file: File, kind: FileKind, input: InputSpec): string | null 
 export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const [files, setFiles] = useState<ReadonlyArray<KitFile<I>>>([])
   const [options, setOptions] = useState<O>(tool.defaults)
-  const [phase, setPhase] = useState<KitPhase>('idle')
-  const [progress, setProgress] = useState(0)
-  const [result, setResult] = useState<KitResult | null>(null)
-  const [error, setError] = useState('')
   const [notice, setNotice] = useState('')
   const [announcement, setAnnouncement] = useState('')
-  const [completedRuns, setCompletedRuns] = useState(0)
+  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: tool.busyLabel, doneLabel: tool.doneLabel, announce: setAnnouncement })
 
   const filesRef = useRef(files)
   const optionsRef = useRef(options)
   const urls = useRef(new Map<string, string>())
-  const resultUrls = useRef<string[]>([])
   const opening = useRef(new Map<string, AbortController>())
-  const running = useRef<AbortController | null>(null)
 
   const commitFiles = useCallback((next: ReadonlyArray<KitFile<I>>) => {
     filesRef.current = next
     setFiles(next)
-  }, [])
-
-  const dropResult = useCallback(() => {
-    for (const url of resultUrls.current) URL.revokeObjectURL(url)
-    resultUrls.current = []
-    setResult(null)
-    setPhase('idle')
-    setError('')
   }, [])
 
   const releaseFile = useCallback((id: string) => {
@@ -72,14 +52,10 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     const openingFiles = opening.current
     const thumbnails = urls.current
     return () => {
-      running.current?.abort()
-      running.current = null
       for (const controller of openingFiles.values()) controller.abort()
       openingFiles.clear()
       for (const url of thumbnails.values()) URL.revokeObjectURL(url)
       thumbnails.clear()
-      for (const url of resultUrls.current) URL.revokeObjectURL(url)
-      resultUrls.current = []
     }
   }, [])
 
@@ -133,7 +109,7 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const addFiles = useCallback(
     (incoming: File[]) => {
       const { input } = tool
-      if (!input || incoming.length === 0 || running.current) return
+      if (!input || incoming.length === 0 || isRunning()) return
       const max = input.max ?? 1
       dropResult()
       let current = filesRef.current
@@ -148,17 +124,17 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
       setAnnouncement('Abrindo…')
       for (const item of accepted) void open(item.id, item.file)
     },
-    [tool, commitFiles, dropResult, open, releaseFile],
+    [tool, commitFiles, dropResult, isRunning, open, releaseFile],
   )
 
   const removeFile = useCallback(
     (id: string) => {
-      if (running.current) return
+      if (isRunning()) return
       releaseFile(id)
       dropResult()
       commitFiles(filesRef.current.filter((item) => item.id !== id))
     },
-    [commitFiles, dropResult, releaseFile],
+    [commitFiles, dropResult, isRunning, releaseFile],
   )
 
   const moveFile = useCallback(
@@ -166,29 +142,27 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
       const from = filesRef.current.findIndex((item) => item.id === id)
       const to = from + step
       const item = filesRef.current[from]
-      if (running.current || !item || to < 0 || to >= filesRef.current.length) return
+      if (isRunning() || !item || to < 0 || to >= filesRef.current.length) return
       const next = filesRef.current.toSpliced(from, 1).toSpliced(to, 0, item)
       dropResult()
       commitFiles(next)
       setAnnouncement(`${item.file.name}: posição ${to + 1} de ${next.length}.`)
     },
-    [commitFiles, dropResult],
+    [commitFiles, dropResult, isRunning],
   )
 
   const updateOptions = useCallback(
     (changes: Partial<O>) => {
       optionsRef.current = { ...optionsRef.current, ...changes }
       setOptions(optionsRef.current)
-      // O resultado sempre reflete as opções atuais.
-      if (!running.current && resultUrls.current.length > 0) dropResult()
-      else setError('')
+      // O resultado sempre reflete as opções atuais; o erro era das de antes.
+      if (!isRunning()) dropResult()
     },
-    [dropResult],
+    [dropResult, isRunning],
   )
 
   const reset = useCallback(() => {
-    running.current?.abort()
-    running.current = null
+    stop()
     for (const item of filesRef.current) releaseFile(item.id)
     dropResult()
     commitFiles([])
@@ -196,7 +170,7 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     setOptions(tool.defaults)
     setNotice('')
     setAnnouncement('')
-  }, [commitFiles, dropResult, releaseFile, tool])
+  }, [commitFiles, dropResult, releaseFile, stop, tool])
 
   const ready = files.filter((item) => item.status === 'ready')
   const opened = files.some((item) => item.status === 'opening')
@@ -204,52 +178,10 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const problem = ready.length < min ? null : (tool.validate?.(options, ready) ?? null)
   const canStart = !opened && ready.length >= min && problem === null && phase !== 'processing'
 
-  const start = useCallback(async () => {
-    if (running.current) return
-    const controller = new AbortController()
-    running.current = controller
-    dropResult()
-    setPhase('processing')
-    setProgress(0)
-    setAnnouncement(`${tool.busyLabel}…`)
-    try {
-      const output = await tool.run({
-        files: filesRef.current.filter((item) => item.status === 'ready'),
-        options: optionsRef.current,
-        signal: controller.signal,
-        onProgress: (value) => {
-          if (running.current === controller) setProgress(value)
-        },
-      })
-      if (controller.signal.aborted) return
-      const names = uniqueFileNames(output.files.map((file) => file.name), [])
-      const done = output.files.map((file, index) => {
-        const url = URL.createObjectURL(file.blob)
-        resultUrls.current.push(url)
-        return { ...file, name: names[index] ?? file.name, url }
-      })
-      setResult({ ...output, files: done })
-      setPhase('done')
-      setAnnouncement(`${tool.doneLabel}. Pronto para baixar.`)
-      setCompletedRuns((count) => count + 1)
-    } catch (failure) {
-      if (isAbort(failure) || controller.signal.aborted) return
-      if (import.meta.env.DEV) console.error(failure)
-      const message = userMessage(failure)
-      setError(message)
-      setPhase('failed')
-      setAnnouncement(message)
-    } finally {
-      if (running.current === controller) running.current = null
-    }
-  }, [tool, dropResult])
-
-  const cancel = useCallback(() => {
-    running.current?.abort()
-    running.current = null
-    setPhase('idle')
-    setAnnouncement('Cancelado.')
-  }, [])
+  const start = useCallback(
+    () => startRun((task) => tool.run({ ...task, files: filesRef.current.filter((item) => item.status === 'ready'), options: optionsRef.current })),
+    [startRun, tool],
+  )
 
   const kind = openedKind(toolById(tool.id))
   const acceptsHandOff = useCallback(

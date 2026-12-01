@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { RECOMMENDED_TOOL, categoryInfo, toolById, toolsForOpened, toolsInGroup, type ToolEntry } from '../../app/tool-catalog'
+import { RECOMMENDED_TOOL, toolsForOpened } from '../../app/tool-catalog'
+import { groupTools } from '../../app/tool-sections'
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { ToolList } from '../../components/tool/ToolList'
 import { Badge } from '../../components/ui/Badge'
@@ -20,15 +21,6 @@ interface FileActionSheetProps {
 /** Até aqui a lista é curta e dispensa os títulos dos grupos. */
 const UNGROUPED = 6
 
-/** A recomendada primeiro; as outras, pelos grupos da categoria. */
-function groupTools(kind: OpenedMedia['kind'], tools: readonly ToolEntry[], recommended: string | undefined): Array<{ title: string; tools: readonly ToolEntry[] }> {
-  if (tools.length <= UNGROUPED) return [{ title: '', tools }]
-  const first = recommended === undefined ? undefined : toolById(recommended)
-  const rest = tools.filter((tool) => tool !== first)
-  const groups = categoryInfo(kind).groups.map((group) => ({ title: group.title, tools: rest.filter((tool) => toolsInGroup(kind, group.id).includes(tool)) }))
-  return [...(first && tools.includes(first) ? [{ title: '', tools: [first] }] : []), ...groups.filter((group) => group.tools.length > 0)]
-}
-
 /**
  * "O que fazer com este arquivo?": sobe de baixo depois de escolher o arquivo, com a miniatura, os
  * dados dele e as ferramentas que o abrem. A escolhida recebe o arquivo já aberto (só na memória da aba).
@@ -42,7 +34,7 @@ export function FileActionSheet({ opened, onClose, onChooseAnother }: FileAction
   const count = shown.files.length
   const tools = toolsForOpened(shown.kind, count, shown.fileKind)
   const recommended = RECOMMENDED_TOOL[shown.kind]
-  const sections = groupTools(shown.kind, tools, recommended)
+  const sections = tools.length <= UNGROUPED ? [{ id: 'todas', title: '', tools }] : groupTools(tools, shown.kind)
   const title = count > 1 ? (shown.kind === 'image' ? 'O que fazer com estas imagens?' : 'O que fazer com estes arquivos?') : 'O que fazer com este arquivo?'
 
   return (
@@ -63,7 +55,7 @@ export function FileActionSheet({ opened, onClose, onChooseAnother }: FileAction
         <OpenedSummary opened={shown} />
         {/* A ferramenta toma o lugar do passo do painel no histórico: voltar dela leva ao início, não ao painel. */}
         {sections.map((section) => (
-          <section key={section.title} aria-label={section.title || title} className="grid gap-2">
+          <section key={section.id} aria-label={section.title || title} className="grid gap-2">
             {section.title && <h3 className="text-caption text-fg-subtle">{section.title}</h3>}
             <ToolList
               tools={section.tools}

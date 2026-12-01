@@ -1,7 +1,7 @@
 import { ChevronRight, Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { useUsedTools } from '../app/recent-tools'
-import { CATEGORIES, FEATURED_TOOLS, toolsInGroup, type CategoryInfo } from '../app/tool-catalog'
+import { CATEGORIES, FEATURED_TOOLS } from '../app/tool-catalog'
 import { Container } from '../components/layout/Container'
 import { CATEGORY_ICONS } from '../components/layout/nav-items'
 import { TransitionLink } from '../components/layout/TransitionLink'
@@ -9,6 +9,7 @@ import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { ToolGrid } from '../components/tool/ToolGrid'
 import { ToolSearch } from '../components/tool/ToolSearch'
+import { ToolTiles } from '../components/tool/ToolTiles'
 import { usePageFileDrop } from '../components/tool/usePageFileDrop'
 import { pasteShortcut, usePasteFiles } from '../components/tool/usePasteFiles'
 import { Alert } from '../components/ui/Alert'
@@ -18,7 +19,8 @@ import { FileActionSheet } from '../features/open/FileActionSheet'
 import { useOpenMedia } from '../features/open/useOpenMedia'
 import { DropPanel } from './home/DropPanel'
 
-const toolCount = (category: CategoryInfo) => category.groups.reduce((sum, group) => sum + toolsInGroup(category.id, group.id).length, 0)
+/** Quantas aparecem em "Mais usadas": duas linhas no computador. */
+const POPULAR = 6
 
 function Section({ title, children }: { title: string; children: (titleId: string) => ReactNode }) {
   const id = useId()
@@ -32,7 +34,7 @@ function Section({ title, children }: { title: string; children: (titleId: strin
   )
 }
 
-/** Categorias: o ícone, o nome, uma linha do que há nela e quantas ferramentas tem. */
+/** Categorias: o ícone, o nome e uma linha do que há nela. */
 function CategoryList({ labelledBy }: { labelledBy: string }) {
   return (
     <ul aria-labelledby={labelledBy} className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-5">
@@ -41,15 +43,14 @@ function CategoryList({ labelledBy }: { labelledBy: string }) {
           <TransitionLink
             to={category.to}
             direction="tab"
-            className="pressable group flex h-full items-center gap-4 rounded-lg border border-border bg-surface-1 p-4 hover:pointer-fine:border-border-strong hover:pointer-fine:bg-surface-2 active:bg-surface-3 lg:flex-col lg:items-start lg:gap-5 lg:p-5"
+            className="pressable group flex h-full items-center gap-3.5 rounded-lg border border-border bg-surface-1 px-4 py-3 hover:pointer-fine:border-border-strong hover:pointer-fine:bg-surface-2 active:bg-surface-3 lg:flex-col lg:items-start lg:gap-4 lg:p-5"
           >
-            <span aria-hidden="true" className="grid size-11 shrink-0 place-items-center rounded-md bg-surface-3 text-fg transition-colors duration-(--dur-1) group-hover:pointer-fine:bg-surface-hover">
+            <span aria-hidden="true" className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-3 text-fg transition-colors duration-(--dur-1) group-hover:pointer-fine:bg-surface-hover">
               <Icon icon={CATEGORY_ICONS[category.id]} />
             </span>
-            <span className="grid min-w-0 flex-1 gap-1">
+            <span className="grid min-w-0 flex-1 content-start gap-0.5">
               <span className="text-label font-semibold text-fg">{category.title}</span>
-              <span className="text-secondary text-fg-muted">{category.description}</span>
-              <span className="text-caption font-normal text-fg-subtle tabular-nums">{`${toolCount(category)} ferramentas`}</span>
+              <span className="text-secondary text-fg-muted">{category.summary}</span>
             </span>
             <Icon icon={ChevronRight} size="sm" className="text-fg-subtle lg:hidden" />
           </TransitionLink>
@@ -61,7 +62,7 @@ function CategoryList({ labelledBy }: { labelledBy: string }) {
 
 /**
  * Início: painel de acesso rápido. Pesquisa, abrir um arquivo (que leva a "O que fazer com este arquivo?"), as
- * categorias, as mais usadas e as recentes neste aparelho. Soltar e colar valem em qualquer ponto da página.
+ * recentes neste aparelho, as categorias e as mais usadas. Soltar e colar valem em qualquer ponto da página.
  */
 export function HomePage() {
   const { opened, error, open, close } = useOpenMedia()
@@ -69,7 +70,7 @@ export function HomePage() {
   usePasteFiles(open, true)
   const { recent, frequent } = useUsedTools()
   // As da própria pessoa, completadas com as mais procuradas.
-  const popular = [...frequent, ...FEATURED_TOOLS.filter((tool) => !frequent.includes(tool))].slice(0, 9)
+  const popular = [...frequent, ...FEATURED_TOOLS.filter((tool) => !frequent.includes(tool))].slice(0, POPULAR)
 
   return (
     <>
@@ -99,9 +100,9 @@ export function HomePage() {
           <DropPanel onFiles={open} dragging={dragging} className="max-lg:hidden" />
         </section>
 
+        {recent.length > 0 && <Section title="Usadas recentemente">{(id) => <ToolTiles tools={recent} labelledBy={id} />}</Section>}
         <Section title="Categorias">{(id) => <CategoryList labelledBy={id} />}</Section>
         <Section title="Mais usadas">{(id) => <ToolGrid tools={popular} labelledBy={id} />}</Section>
-        {recent.length > 0 && <Section title="Usadas recentemente">{(id) => <ToolGrid tools={recent} labelledBy={id} compact />}</Section>}
       </Container>
 
       <FileActionSheet opened={opened} onClose={close} onChooseAnother={open} />

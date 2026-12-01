@@ -14,7 +14,8 @@ import { LINE_HEIGHT, textHeight, textLines, type FontFamily, type PdfElement } 
 import type { PdfInfo } from '../common'
 import { BrokenPage } from '../../kit/PdfPreview'
 import { usePdfPages } from '../../kit/usePdfPages'
-import { newElementId, resizeElement, useElementHistory, type Handle } from './editor-state'
+import { useEditHistory } from '../../editor/useEditHistory'
+import { newElementId, resizeElement, type Handle } from './editor-state'
 import { SignatureDialog, type Signature } from './SignatureDialog'
 
 export type EditorTool = 'select' | 'text' | 'image' | 'rect' | 'ellipse' | 'line' | 'arrow' | 'highlight' | 'cover' | 'ink' | 'note' | 'signature'
@@ -62,7 +63,7 @@ interface PdfEditorProps {
   file: File
   info: PdfInfo
   elements: readonly PdfElement[]
-  onChange: (elements: PdfElement[]) => void
+  onChange: (elements: readonly PdfElement[]) => void
   busy: boolean
   tools: readonly EditorTool[]
 }
@@ -160,7 +161,7 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
   const imageInput = useRef<HTMLInputElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const hintId = useId()
-  const history = useElementHistory(elements, onChange)
+  const history = useEditHistory(elements, onChange)
   const blobUrls = useBlobUrls(elements)
   const box = info.pages[page] ?? { width: 595, height: 842, rotation: 0 }
   const selected = elements.find((element) => element.id === selectedId)
@@ -180,14 +181,14 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
   }, [box.width])
 
   const add = (element: PdfElement) => {
-    history.change([...elements, element])
-    history.endStep()
+    history.change((current) => [...current, element])
+    history.endGroup()
     setSelectedId(element.id)
     setTool('select')
   }
-  const update = (id: string, changes: Partial<PdfElement>, step: string | null = null) =>
+  const update = (id: string, changes: Partial<PdfElement>, step?: string) =>
     history.change(
-      elements.map((element) => {
+      (current) => current.map((element) => {
         if (element.id !== id) return element
         const next = { ...element, ...changes } as PdfElement
         return next.kind === 'text' ? fitText(next) : next
@@ -195,7 +196,7 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
       step,
     )
   const remove = (id: string) => {
-    history.change(elements.filter((element) => element.id !== id))
+    history.change((current) => current.filter((element) => element.id !== id))
     setSelectedId(null)
   }
 
@@ -273,8 +274,8 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
       const ys = ink.map(([, py]) => py)
       const area = { x: Math.min(...xs), y: Math.min(...ys), width: Math.max(1, Math.max(...xs) - Math.min(...xs)), height: Math.max(1, Math.max(...ys) - Math.min(...ys)) }
       if (ink.length > 1) {
-        history.change([...elements, { id: newElementId(), page, ...area, kind: 'ink', stroke: '#d62466', line: 2, points: [ink.map(([px, py]) => [(px - area.x) / area.width, (py - area.y) / area.height] as const)] }])
-        history.endStep()
+        history.change((current) => [...current, { id: newElementId(), page, ...area, kind: 'ink', stroke: '#d62466', line: 2, points: [ink.map(([px, py]) => [(px - area.x) / area.width, (py - area.y) / area.height] as const)] }])
+        history.endGroup()
       }
       setInk([])
     } else if (current.kind === 'draw') {
@@ -284,7 +285,7 @@ export function PdfEditor({ file, info, elements, onChange, busy, tools }: PdfEd
       if (clicked) place(current.tool, x, y, current.tool === 'highlight' ? 120 : 100, current.tool === 'highlight' ? 16 : current.tool === 'line' || current.tool === 'arrow' ? 1 : 60, [x, y], [x + 100, y + 60])
       else place(current.tool, size.x, size.y, Math.max(1, size.width), Math.max(1, size.height), [current.startX, current.startY], [x, y])
     }
-    history.endStep()
+    history.endGroup()
   }
 
   function startMove(event: PointerEvent, element: PdfElement, handle?: Handle) {

@@ -2,22 +2,18 @@ import { describe, expect, it } from 'vitest'
 import {
   canRemoveSelection,
   canSplitAt,
-  commit,
   editedDuration,
   editedTimeAt,
   initialEdit,
   moveSelectionEdge,
   pieceOffsets,
-  redo,
   removeSelection,
   savePlan,
   selectPiece,
   selectionLimits,
   sourceTimeAt,
   splitAt,
-  startHistory,
   thumbnailCell,
-  undo,
   visibleTiles,
   type Edit,
   type Selection,
@@ -169,30 +165,6 @@ describe('salvar', () => {
         { start: 8, end: 10 },
       ],
     })
-  })
-})
-
-describe('desfazer e refazer', () => {
-  it('volta e avança pelas mudanças; mudança nova apaga o que podia ser refeito', () => {
-    let history = startHistory(1)
-    history = commit(history, 2)
-    history = commit(history, 3)
-    history = undo(history)
-    expect(history.present).toBe(2)
-    history = redo(history)
-    expect(history.present).toBe(3)
-    history = undo(undo(history))
-    expect(history.present).toBe(1)
-    expect(undo(history)).toBe(history) // nada a desfazer
-    history = commit(history, 4)
-    expect(history.future).toEqual([])
-    expect(redo(history)).toBe(history)
-  })
-
-  it('guarda no máximo 100 passos', () => {
-    let history = startHistory(0)
-    for (let step = 1; step <= 150; step += 1) history = commit(history, step)
-    expect(history.past).toHaveLength(100)
   })
 })
 

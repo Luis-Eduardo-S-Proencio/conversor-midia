@@ -262,6 +262,11 @@
     transition: opacity var(--dur-2) var(--ease-out);
   }
 
+  /* Folha do editor: a prévia continua com as cores de verdade. */
+  .sheet-dialog[data-clear]::backdrop {
+    background: transparent;
+  }
+
   .sheet-dialog[data-closing]::backdrop,
   .modal-dialog[data-closing]::backdrop,
   .drawer-dialog[data-closing]::backdrop {

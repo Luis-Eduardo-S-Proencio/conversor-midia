@@ -25,8 +25,18 @@ describe('pesquisa de ferramentas', () => {
     ['foto em pdf', 'images-to-pdf'],
     ['vídeo ao contrário', 'video-reverse'],
     ['comprmir pdf', 'pdf-compress'],
+    ['cortar vídeo', 'video-cut'],
+    ['tirar parte do vídeo', 'video-cut'],
+    ['editar vídeo', 'video-edit'],
+    ['recortar vídeo', 'video-crop'],
   ])('"%s" acha %s primeiro', (query, id) => {
     expect(first(query), top(query).join(', ')).toBe(id)
+  })
+
+  it('a função abre a ferramenta no lugar certo e diz em qual fica', () => {
+    const [hit] = searchTools('cortar vídeo')
+    expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
+    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/unir', place: 'PDF e documentos' })
   })
 
   it('acentos, maiúsculas e plural não importam', () => {

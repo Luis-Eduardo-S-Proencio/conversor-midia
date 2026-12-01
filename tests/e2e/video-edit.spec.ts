@@ -85,7 +85,7 @@ async function save(page: Page) {
 test.describe('Editar vídeo', () => {
   test('o endereço antigo do Cortar trecho abre o editor', async ({ page }) => {
     await openTool(page, '/videos/cortar')
-    await expect(page).toHaveURL(/\/videos\/editar$/)
+    await expect(page).toHaveURL(/\/videos\/editar\?painel=edicao$/)
   })
 
   test('dividir, excluir o meio e ver na hora; o arquivo salvo não tem a parte excluída, e nada é enviado', async ({ page, baseURL }) => {

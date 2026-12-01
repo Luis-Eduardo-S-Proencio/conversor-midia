@@ -25,7 +25,7 @@ const tasks = {
   fillForm,
   imagesToPdf,
   addTextLayer,
-  async edit({ file, elements }: { file: Blob; elements: PdfElement[] }, context: TaskContext): Promise<{ blob: Blob; replaced: number }> {
+  async edit({ file, elements }: { file: Blob; elements: readonly PdfElement[] }, context: TaskContext): Promise<{ blob: Blob; replaced: number }> {
     const doc = await loadPdf(file)
     const replaced = await drawElements(doc, elements, context.progress)
     return { blob: await savePdf(doc), replaced }

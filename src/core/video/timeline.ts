@@ -155,38 +155,6 @@ export function savePlan(edit: Edit, duration: number): SavePlan {
   return { kind: 'join', ranges }
 }
 
-/* Desfazer e refazer */
-
-export interface History<T> {
-  past: T[]
-  present: T
-  future: T[]
-}
-
-/** Passos guardados para desfazer. */
-const MAX_HISTORY = 100
-
-export const startHistory = <T>(present: T): History<T> => ({ past: [], present, future: [] })
-
-/** Mudança nova: o estado atual vai para o passado, e o que podia ser refeito se perde. */
-export const commit = <T>({ past, present }: History<T>, next: T): History<T> => ({
-  past: [...past, present].slice(-MAX_HISTORY),
-  present: next,
-  future: [],
-})
-
-export function undo<T>(history: History<T>): History<T> {
-  const previous = history.past.at(-1)
-  if (previous === undefined) return history
-  return { past: history.past.slice(0, -1), present: previous, future: [history.present, ...history.future] }
-}
-
-export function redo<T>(history: History<T>): History<T> {
-  const [next, ...future] = history.future
-  if (next === undefined) return history
-  return { past: [...history.past, history.present], present: next, future }
-}
-
 /* Miniaturas da barra */
 
 /** Qual das `count` miniaturas (espalhadas por igual pelo vídeo) mostra o tempo pedido. */

@@ -38,7 +38,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog.getByText(/^\d+ × \d+$/)).toBeVisible() // medidas lidas da miniatura
     const tools = dialog.getByRole('link')
     for (const name of ['Converter imagem', 'Comprimir imagem', 'Recortar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
-    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Converter', 'Editar', 'Comprimir', 'Melhorar', 'Ferramentas adicionais'])
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Editar imagem', 'Melhorar imagem', 'Mais ferramentas'])
 
     await tools.filter({ hasText: 'Converter imagem' }).click()
     await expect(page).toHaveURL(/\/imagens\/converter$/)
@@ -158,7 +158,7 @@ test.describe('Início: ferramentas', () => {
     await page.goto('/')
     const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
     await expect(categories).toHaveText([/^Imagens/, /^Vídeos/, /^PDF e documentos/, /^Áudio/, /^Utilitários/])
-    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(9)
+    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(6)
     await expect(page.getByRole('region', { name: 'Usadas recentemente' })).toHaveCount(0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
@@ -190,12 +190,23 @@ test.describe('Início: ferramentas', () => {
       await expect(first, query).toContainText(tool)
     }
     await expectNoAxeViolations(page)
+    // Uma função dentro de uma ferramenta: aparece com o nome dela e onde fica.
+    await search.fill('cortar vídeo')
+    await expect(first).toContainText('Cortar vídeo')
     await search.fill('zzzzqq')
     await expect(page.getByRole('option')).toHaveCount(0)
     await search.fill('unir pdf')
     await expect(first).toContainText('Unir PDF')
     await search.press('Enter')
     await expect(page).toHaveURL(/\/documentos\/unir$/)
+  })
+
+  test('escolher uma função na pesquisa abre a ferramenta no lugar certo', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('combobox').fill('cortar vídeo')
+    await page.getByRole('option', { name: /^Cortar vídeo/ }).click()
+    await expect(page).toHaveURL(/\/videos\/editar\?painel=edicao$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
   })
 })
 

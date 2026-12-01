@@ -1,7 +1,9 @@
 import type { ComponentType } from 'react'
 import type { RouteObject } from 'react-router'
+import { LegacyRedirect } from '../components/layout/LegacyRedirect'
 import type { RouteHandle } from '../components/layout/route-handle'
 import type { AnyTool } from '../features/kit/types'
+import { legacyRedirects } from './tool-addresses'
 import { ALL_TOOLS } from './tool-catalog'
 
 const TOOL = { layout: 'tool' } satisfies RouteHandle
@@ -125,7 +127,11 @@ const LOADERS: Record<string, LoadPage> = {
 /** Só entra no site a ferramenta que tem como carregar: o teste confere que são todas as do catálogo. */
 export const TOOL_IDS = Object.keys(LOADERS)
 
-export const toolRoutes: RouteObject[] = ALL_TOOLS.flatMap((tool) => {
-  const load = LOADERS[tool.id]
-  return load ? [{ path: tool.to.slice(1), handle: TOOL, lazy: load }] : []
-})
+export const toolRoutes: RouteObject[] = [
+  ...ALL_TOOLS.flatMap((tool) => {
+    const load = LOADERS[tool.id]
+    return load ? [{ path: tool.to.slice(1), handle: TOOL, lazy: load }] : []
+  }),
+  // Ferramentas que entraram em outra: links salvos, favoritos e recentes continuam funcionando.
+  ...legacyRedirects().map(({ from, to }) => ({ path: from.slice(1), handle: TOOL, element: <LegacyRedirect to={to} /> })),
+]

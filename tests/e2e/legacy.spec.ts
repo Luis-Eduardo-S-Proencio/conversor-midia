@@ -1,0 +1,31 @@
+import { expect, test } from '@playwright/test'
+import { LEGACY_TOOLS } from '../../src/app/catalog/legacy.ts'
+import { PUBLIC_ROUTES } from './routes.ts'
+
+// Todo endereço que o site já teve continua levando à função: o da própria ferramenta (conferido em layout.spec.ts)
+// ou, quando ela entrou em outra, o dessa outra, no lugar certo.
+
+const pages = new Map<string, string>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
+const retired = LEGACY_TOOLS.filter(({ path }) => !pages.has(path))
+
+test('as 89 ferramentas de antes têm endereço: o próprio ou o da que ficou com a função', () => {
+  expect(LEGACY_TOOLS).toHaveLength(90) // com o Cortar trecho, mais antigo
+  for (const { id, path, home } of LEGACY_TOOLS) if (!pages.has(path)) expect(home, id).not.toBe(id)
+})
+
+for (const { path, query = '' } of retired) {
+  test(`${path} leva à função equivalente`, async ({ page }) => {
+    await page.goto(`${path}?origem=favorito`)
+    await expect(page).not.toHaveURL(new RegExp(`${path}\\b`))
+    const url = new URL(page.url())
+    const heading = pages.get(url.pathname)
+    expect(heading, url.pathname).toBeDefined()
+    await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
+    for (const [key, value] of new URLSearchParams(query)) expect(url.searchParams.get(key)).toBe(value)
+    expect(url.searchParams.get('origem')).toBe('favorito')
+
+    // Aberto direto: o voltar leva à categoria, e não para fora do site.
+    await page.getByRole('button', { name: 'Voltar' }).click()
+    await expect(page).toHaveURL(new RegExp(`/${url.pathname.split('/')[1]}$`))
+  })
+}

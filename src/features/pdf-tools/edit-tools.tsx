@@ -16,7 +16,7 @@ import { PdfEditor, type EditorTool } from './editor/PdfEditor'
 
 interface EditOptions {
   fileId: string
-  elements: PdfElement[]
+  elements: readonly PdfElement[]
 }
 
 const EDIT_TOOLS: readonly EditorTool[] = ['select', 'text', 'image', 'highlight', 'ink', 'rect', 'ellipse', 'line', 'arrow', 'note', 'cover', 'signature']
@@ -28,7 +28,7 @@ const editorFor = (tools: readonly EditorTool[]) =>
     return item?.info ? <PdfEditor key={item.id} file={item.file} info={item.info} elements={options.elements} onChange={(elements) => onChange({ elements })} busy={busy} tools={tools} /> : null
   }
 
-async function applyElements(file: File, elements: PdfElement[], suffix: string, context: { signal: AbortSignal; onProgress: (value: number) => void }): Promise<RunResult> {
+async function applyElements(file: File, elements: readonly PdfElement[], suffix: string, context: { signal: AbortSignal; onProgress: (value: number) => void }): Promise<RunResult> {
   const { blob, replaced } = await runPdf('edit', { file, elements }, context)
   return {
     files: [{ name: `${baseName(file)}-${suffix}.pdf`, blob }],

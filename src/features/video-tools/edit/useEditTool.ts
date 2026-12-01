@@ -1,22 +1,18 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
+import { canRedo, canUndo, commit, endGroup, redo, startHistory, undo, type History } from '../../../core/history'
 import { videoOutputName } from '../../../core/video/output-name'
 import { formatTime } from '../../../core/video/time'
 import {
-  commit,
   editedDuration,
   initialEdit,
   moveSelectionEdge,
-  redo,
   removeSelection,
   sourceTimeAt,
   savePlan,
   selectPiece,
   splitAt,
-  startHistory,
-  undo,
   type Edge,
   type Edit,
-  type History,
   type SavePlan,
   type Selection,
 } from '../../../core/video/timeline'
@@ -52,17 +48,10 @@ interface Session {
   selection?: Selection
   /** O texto aberto para editar. */
   textId?: number
-  /**
-   * O texto aberto já mudou desde que foi aberto: as próximas mudanças (cada letra, cada arraste) ficam no
-   * mesmo passo de desfazer, em vez de um passo por letra.
-   */
-  textDirty?: boolean
-  /**
-   * O último passo dos efeitos e o controle que o fez: mexer seguido no mesmo controle deslizante (cada passo
-   * do arraste, cada seta) fica nesse passo, em vez de um passo de desfazer por valor.
-   */
-  effectsStep?: { key: string; state: EditorState }
 }
+
+/** Mudanças seguidas no mesmo texto (cada letra, cada arraste) ficam num passo só. */
+const textGroup = (id: number) => `texto-${id}`
 
 const startEditor = (duration: number): History<EditorState> => startHistory({ cut: initialEdit(duration), texts: [], nextTextId: 1, effects: NO_EFFECTS })
 
@@ -122,7 +111,7 @@ export function useEditTool() {
 
   /** Um passo novo de desfazer com os cortes mudados (os textos continuam). */
   const commitCut = useCallback(
-    (cut: Edit) => update((current) => ({ ...current, history: commit(current.history, { ...current.history.present, cut }), selection: undefined, textDirty: false })),
+    (cut: Edit) => update((current) => ({ ...current, history: commit(current.history, { ...current.history.present, cut }), selection: undefined })),
     [update],
   )
 
@@ -152,7 +141,7 @@ export function useEditTool() {
     (id: number | undefined) => {
       if (!session) return
       const selection = id === undefined || session.selection?.id === id ? undefined : selectPiece(session.history.present.cut, id)
-      setStored({ ...session, selection, textId: undefined, textDirty: false })
+      setStored({ ...session, history: endGroup(session.history), selection, textId: undefined })
     },
     [session],
   )
@@ -181,11 +170,10 @@ export function useEditTool() {
       const text = newText(present.nextTextId, start, duration)
       update((current) => ({
         ...current,
-        history: commit(current.history, { ...present, texts: [...present.texts, text], nextTextId: present.nextTextId + 1 }),
+        // Escrever no texto novo faz parte do mesmo passo: desfazer tira o texto inteiro.
+        history: commit(current.history, { ...present, texts: [...present.texts, text], nextTextId: present.nextTextId + 1 }, textGroup(text.id)),
         selection: undefined,
         textId: text.id,
-        // Escrever no texto novo faz parte do mesmo passo: desfazer tira o texto inteiro.
-        textDirty: true,
       }))
       setAnnouncement(`Texto novo, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Escreva no campo Texto.`)
     },
@@ -195,7 +183,7 @@ export function useEditTool() {
   const selectText = useCallback(
     (id: number | undefined) => {
       if (!session || session.textId === id) return
-      setStored({ ...session, textId: id, selection: undefined, textDirty: false })
+      setStored({ ...session, history: endGroup(session.history), textId: id, selection: undefined })
     },
     [session],
   )
@@ -209,8 +197,7 @@ export function useEditTool() {
       if (!session) return
       const present = session.history.present
       const next = { ...present, texts: present.texts.map((text) => (text.id === id ? change(text) : text)) }
-      const history = session.textDirty && session.textId === id ? { ...session.history, present: next } : commit(session.history, next)
-      setStored({ ...session, history, textId: id, textDirty: true, selection: undefined })
+      setStored({ ...session, history: commit(session.history, next, textGroup(id)), textId: id, selection: undefined })
       invalidateResult()
     },
     [session, invalidateResult],
@@ -229,7 +216,6 @@ export function useEditTool() {
         ...current,
         history: commit(current.history, { ...present, texts: present.texts.filter((text) => text.id !== id) }),
         textId: undefined,
-        textDirty: false,
       }))
       setAnnouncement('Texto excluído.')
     },
@@ -246,9 +232,8 @@ export function useEditTool() {
       const copy = { ...original, id: present.nextTextId, y: Math.min(0.95, original.y + 0.1) }
       update((current) => ({
         ...current,
-        history: commit(current.history, { ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }),
+        history: commit(current.history, { ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }, textGroup(copy.id)),
         textId: copy.id,
-        textDirty: true,
       }))
       setAnnouncement('Texto duplicado.')
     },
@@ -266,21 +251,19 @@ export function useEditTool() {
       if (!session) return
       const present = session.history.present
       const next = { ...present, effects: change(present.effects) }
-      const continuing = key !== undefined && session.effectsStep?.key === key && session.effectsStep.state === present
-      const history = continuing ? { ...session.history, present: next } : commit(session.history, next)
-      setStored({ ...session, history, effectsStep: key === undefined ? undefined : { key, state: next }, selection: undefined, textDirty: false })
+      setStored({ ...session, history: commit(session.history, next, key === undefined ? undefined : `efeito-${key}`), selection: undefined })
       invalidateResult()
     },
     [session, invalidateResult],
   )
 
   const undoEdit = useCallback(() => {
-    update((current) => ({ ...current, history: undo(current.history), selection: undefined, textDirty: false }))
+    update((current) => ({ ...current, history: undo(current.history), selection: undefined }))
     setAnnouncement('Desfeito.')
   }, [update, setAnnouncement])
 
   const redoEdit = useCallback(() => {
-    update((current) => ({ ...current, history: redo(current.history), selection: undefined, textDirty: false }))
+    update((current) => ({ ...current, history: redo(current.history), selection: undefined }))
     setAnnouncement('Refeito.')
   }, [update, setAnnouncement])
 
@@ -361,8 +344,8 @@ export function useEditTool() {
     removeText,
     duplicateText,
     selection: session?.selection,
-    canUndo: (session?.history.past.length ?? 0) > 0,
-    canRedo: (session?.history.future.length ?? 0) > 0,
+    canUndo: session !== undefined && canUndo(session.history),
+    canRedo: session !== undefined && canRedo(session.history),
     thumbnails: thumbnails?.fileId === fileId ? thumbnails.value : undefined,
     plan,
     saveBlocker,

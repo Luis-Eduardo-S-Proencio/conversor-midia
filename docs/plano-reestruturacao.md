@@ -1,6 +1,6 @@
 # Plano de reestruturação: menos ferramentas, editores completos
 
-Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fase 0 concluída em 01/12/2026 (branch `feat/editores`); a próxima é a fase 1. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
+Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0 e 1 concluídas em 01/12/2026 (branch `feat/editores`); a próxima é a fase 2. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
 
 Base antes de começar: 1.219 testes do Vitest, typecheck e lint passando. Os testes E2E não foram rodados nesta etapa.
 
@@ -184,6 +184,14 @@ Cada fase termina com testes, typecheck e lint passando, e o app funcionando. Um
 | 6 | Utilitários reunidos, limpeza do código antigo, acessibilidade, celular, documentação, E2E completo nos três navegadores | médio |
 | 7 | Transcrever áudio, se aprovado (só opção gratuita) | médio |
 | 8 | Layout e design finais: revisão visual de todas as telas e dos editores juntos (hierarquia, espaçamentos, tipografia, ícones, cartões, estados, animações discretas, vazio, carregando e erro), em 360, 768 e 1280 px, com capturas de antes e depois | grande |
+
+### O que a fase 1 deixou pronto
+
+- **Casco** (`features/editor`), com um editor de exemplo em `/_design/editor`. Nenhuma ferramenta o usa ainda: a primeira é o Editar imagem (fase 2).
+- **Histórico comum** (`core/history.ts`): já é o do Editar vídeo e o do editor de PDF, no lugar dos dois de antes.
+- **Catálogo:** as 32 ferramentas (`homes.ts`), o destino das 89 (`legacy.ts`) e `features`. A única função ativa é Cortar vídeo, do antigo `/videos/cortar`, que já redirecionava; as 89 continuam no ar, cada uma no próprio endereço.
+- **Páginas:** as principais em cima e as demais compactas, pelo editor em que vão entrar. No celular: Imagens, 2.514 → 1.533 px; Vídeos, 2.430 → 1.507; PDF, 3.244 → 2.015; Áudio, 1.541 → 1.085; Utilitários, 1.386 → 1.350; Início, 1.957 → 1.454. Cada bloco some quando as ferramentas dele entram no editor.
+- **Mudou junto:** a Política de privacidade passou a citar as opções guardadas até fechar a aba.
 
 ### Testes que provam que nada se perdeu
 

@@ -16,6 +16,10 @@ interface BottomSheetProps {
   closeLabel?: string
   /** Rodapé fixo (ex.: botão principal). */
   footer?: ReactNode
+  /** Sem escurecer o fundo e até a metade da tela: o que está atrás (a prévia do editor) continua à vista. */
+  clear?: boolean
+  /** Não fecha por engano (✕, Esc, toque no fundo, arrastar): há algo em andamento. */
+  locked?: boolean
   children?: ReactNode
   className?: string
 }
@@ -39,6 +43,8 @@ export function BottomSheet({
   applyLabel = 'Aplicar',
   closeLabel = 'Cancelar',
   footer,
+  clear = false,
+  locked = false,
   children,
   className,
 }: BottomSheetProps) {
@@ -56,7 +62,7 @@ export function BottomSheet({
 
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     // Só o botão principal do mouse, dedo ou caneta; e não quando o toque começa num botão.
-    if (event.button !== 0 || (event.target as HTMLElement).closest('button')) return
+    if (locked || event.button !== 0 || (event.target as HTMLElement).closest('button')) return
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { startY: event.clientY, startTime: event.timeStamp, offset: 0 }
     panel.current?.setAttribute('data-dragging', '')
@@ -96,17 +102,21 @@ export function BottomSheet({
       onCancel={handleCancel}
       onClick={handleBackdropClick}
       className="sheet-dialog"
+      data-clear={clear || undefined}
+      // Sem isto, o Chrome fecha o diálogo no segundo Esc mesmo com o pedido recusado.
+      {...(locked && { closedby: 'none' })}
     >
       <div
         ref={panel}
         className={cx(
-          'sheet-panel flex max-h-[85dvh] w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 text-fg shadow-sheet',
+          'sheet-panel flex w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 text-fg shadow-sheet',
+          clear ? 'max-h-[48dvh]' : 'max-h-[85dvh]',
           'pb-[env(safe-area-inset-bottom)] md:mb-4 md:rounded-xl md:border-b md:pb-0',
           className,
         )}
       >
         <div
-          className="shrink-0 cursor-grab touch-none px-4 pt-2 pb-3 select-none active:cursor-grabbing"
+          className={cx('shrink-0 px-4 pt-2 pb-3 select-none', !locked && 'cursor-grab touch-none active:cursor-grabbing')}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={endDrag}
@@ -114,7 +124,7 @@ export function BottomSheet({
         >
           <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-fg-subtle/60" />
           <div className="mt-2 flex min-h-11 items-center gap-2">
-            <IconButton icon={X} label={closeLabel} onClick={onClose} className="-ml-2" />
+            {locked ? <span aria-hidden="true" className="size-11 shrink-0" /> : <IconButton icon={X} label={closeLabel} onClick={onClose} className="-ml-2" />}
             <div className="min-w-0 flex-1 text-center">
               <h2 id={titleId} className="truncate font-sans text-base font-semibold">
                 {title}

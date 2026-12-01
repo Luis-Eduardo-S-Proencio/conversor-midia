@@ -1,0 +1,146 @@
+import { ArrowLeft, Download, Eye, Redo2, Undo2 } from 'lucide-react'
+import { useId, useState, type ReactNode } from 'react'
+import { useSearchParams } from 'react-router'
+import { EXPORT_PANEL } from '../../app/catalog/homes'
+import { useBack } from '../../components/layout/useBack'
+import { LeaveGuard } from '../../components/tool/LeaveGuard'
+import { BottomSheet } from '../../components/ui/BottomSheet'
+import { Button, IconButton } from '../../components/ui/Button'
+import { cx } from '../../components/ui/cx'
+import { useMediaQuery } from '../../components/ui/useMediaQuery'
+import { EditorTabs, type EditorTab } from './EditorTabs'
+import { ExportSheet } from './ExportSheet'
+import { panelId, tabId } from './panel-ids'
+import type { EditHistory } from './useEditHistory'
+import { useEditorShortcuts, type EditorShortcuts } from './useEditorShortcuts'
+import type { Exporter } from './useExport'
+
+export interface ShellPanel extends EditorTab {
+  content: ReactNode
+}
+
+interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'> {
+  /** "Editar imagem": o h1 da tela. */
+  title: string
+  fileName: string
+  /** Para onde o voltar leva quem abriu a tela por um link direto. */
+  backTo: string
+  /** Os grupos, na ordem das abas. `?painel=` no endereço abre um deles (ou a exportação). */
+  panels: readonly ShellPanel[]
+  history: Pick<EditHistory<unknown>, 'undo' | 'redo' | 'canUndo' | 'canRedo'>
+  /** O que está sendo editado, como vai ficar. */
+  preview: ReactNode
+  /** Linha do tempo ou miniaturas. */
+  footer?: ReactNode
+  /** Ver o original no lugar da edição. */
+  original?: { active: boolean; onChange: (active: boolean) => void }
+  exporter: Exporter
+  exportOptions: ReactNode
+  exportBlocker?: string
+}
+
+/** Painel ao lado da prévia a partir daqui; abaixo, ele sobe como folha. */
+const WIDE = '(min-width: 64rem)'
+
+const LEAVE_BUSY = { title: 'Parar a exportação?', description: 'A exportação ainda não terminou. Se sair agora, ela é cancelada.', confirmLabel: 'Sair e cancelar', cancelLabel: 'Continuar aqui' }
+const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você mudou ainda não foi exportado e se perde ao sair.', confirmLabel: 'Descartar', cancelLabel: 'Continuar editando' }
+
+/**
+ * Casco dos editores: voltar, desfazer, refazer, original e exportar no alto; os grupos ao lado (no celular,
+ * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
+ * grupo faz, a prévia e a exportação são de cada editor.
+ */
+export function EditorShell({ title, fileName, backTo, panels, history, preview, footer, original, exporter, exportOptions, exportBlocker, onDelete, onNudge }: EditorShellProps) {
+  const wide = useMediaQuery(WIDE)
+  const back = useBack(backTo)
+  const baseId = useId()
+  const [params] = useSearchParams()
+  const wanted = params.get('painel')
+  const requested = panels.some((panel) => panel.id === wanted) ? wanted : null
+  const [openPanel, setOpenPanel] = useState(requested)
+  const [exporting, setExporting] = useState(wanted === EXPORT_PANEL)
+  const [spoken, setSpoken] = useState('')
+
+  // O endereço mudou com o editor aberto (uma função escolhida na lista): abre o que ele pede.
+  const [seen, setSeen] = useState(wanted)
+  if (wanted !== seen) {
+    setSeen(wanted)
+    if (requested) setOpenPanel(requested)
+    if (wanted === EXPORT_PANEL) setExporting(true)
+  }
+
+  const busy = exporter.phase === 'processing'
+  const dirty = history.canUndo && exporter.phase !== 'done'
+  // No computador há sempre um grupo aberto; no celular, só quando a pessoa abre.
+  const active = panels.find((panel) => panel.id === openPanel) ?? (wide ? panels[0] : undefined)
+  const sheetOpen = !wide && active !== undefined
+
+  const undo = () => {
+    if (!history.canUndo) return
+    history.undo()
+    setSpoken('Desfeito.')
+  }
+  const redo = () => {
+    if (!history.canRedo) return
+    history.redo()
+    setSpoken('Refeito.')
+  }
+  useEditorShortcuts({ undo, redo, onDelete, onNudge }, { enabled: !exporting, openDialogs: sheetOpen ? 1 : 0 })
+
+  const tabs = <EditorTabs tabs={panels} active={active?.id ?? null} onSelect={setOpenPanel} baseId={baseId} wide={wide} />
+
+  return (
+    <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+      <title>{`${title} · Media Tools`}</title>
+      <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border px-2 lg:px-3">
+        <IconButton icon={ArrowLeft} label="Voltar" tooltipAlign="start" onClick={back} />
+        <div className="grid min-w-0 flex-1 max-sm:sr-only">
+          <h1 className="truncate text-label font-semibold text-fg">{title}</h1>
+          <p className="truncate text-caption font-normal text-fg-subtle">{fileName}</p>
+        </div>
+        <div className="flex items-center gap-1 max-sm:flex-1">
+          <IconButton icon={Undo2} label="Desfazer" shortcut="Ctrl+Z" disabled={!history.canUndo || busy} onClick={undo} />
+          <IconButton icon={Redo2} label="Refazer" shortcut="Ctrl+Y" disabled={!history.canRedo || busy} onClick={redo} />
+          {original && <IconButton icon={Eye} label="Original" aria-pressed={original.active} onClick={() => original.onChange(!original.active)} />}
+        </div>
+        <Button variant="primary" icon={Download} aria-haspopup="dialog" onClick={() => setExporting(true)} className="ml-1">
+          Exportar
+        </Button>
+      </header>
+
+      <div className={cx('grid min-h-0 flex-1', wide ? 'grid-cols-[auto_minmax(0,1fr)_var(--panel-w)]' : 'grid-rows-[minmax(0,1fr)]')}>
+        {wide && tabs}
+        <section aria-label="Prévia" className="min-h-0 min-w-0 overflow-hidden bg-stage p-3 lg:p-6">
+          {/* Com a folha aberta no celular, a prévia fica na metade de cima, que continua à vista. */}
+          <div className={cx('size-full', sheetOpen && 'max-h-[calc(52dvh-var(--header-h)-1.5rem)]')}>{preview}</div>
+        </section>
+        {wide && active && (
+          <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, active.id)} className="min-h-0 overflow-y-auto border-l border-border bg-surface-1 p-5">
+            <h2 className="mb-5 text-section text-fg">{active.title}</h2>
+            <div key={active.id}>{active.content}</div>
+          </div>
+        )}
+      </div>
+      {footer && <div className="shrink-0 border-t border-border bg-surface-1">{footer}</div>}
+      {!wide && tabs}
+
+      {!wide && <PanelSheet panel={active} onClose={() => setOpenPanel(null)} />}
+      <ExportSheet open={exporting} onClose={() => setExporting(false)} exporter={exporter} options={exportOptions} blocker={exportBlocker} />
+      <p role="status" className="sr-only">
+        {exporter.phase === 'idle' ? spoken : exporter.announcement}
+      </p>
+      <LeaveGuard active={busy || dirty} {...(busy ? LEAVE_BUSY : LEAVE_DIRTY)} />
+    </div>
+  )
+}
+
+/** O grupo aberto, no celular. Mantém o conteúdo enquanto a folha desce. */
+function PanelSheet({ panel, onClose }: { panel: ShellPanel | undefined; onClose: () => void }) {
+  const [shown, setShown] = useState(panel)
+  if (panel && panel !== shown) setShown(panel)
+  return (
+    <BottomSheet open={panel !== undefined} onClose={onClose} title={shown?.title ?? ''} closeLabel="Fechar" clear>
+      <div key={shown?.id}>{shown?.content}</div>
+    </BottomSheet>
+  )
+}

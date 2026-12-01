@@ -1,5 +1,6 @@
 import { useSyncExternalStore } from 'react'
-import { ALL_TOOLS, type ToolEntry } from './tool-catalog'
+import { currentTool } from './tool-addresses'
+import type { ToolEntry } from './tool-catalog'
 
 /**
  * Ferramentas usadas neste aparelho: só o identificador e quantas vezes cada uma foi aberta, para os atalhos
@@ -49,7 +50,10 @@ export function rememberTool(id: string): void {
   for (const listener of listeners) listener()
 }
 
-const find = (item: Usage): ToolEntry[] => ALL_TOOLS.filter((tool) => tool.id === item.id)
+/** As ferramentas de hoje, sem repetir: as que entraram num editor viram o editor. */
+function toolsOf(list: readonly Usage[]): ToolEntry[] {
+  return [...new Set(list.flatMap((item) => currentTool(item.id) ?? []))]
+}
 
 function subscribe(listener: () => void): () => void {
   listeners.add(listener)
@@ -64,11 +68,7 @@ export interface UsedTools {
 export function useUsedTools(): UsedTools {
   const list = useSyncExternalStore(subscribe, current)
   return {
-    recent: list.slice(0, MAX_RECENT).flatMap(find),
-    frequent: list
-      .filter((item) => item.uses >= MIN_USES)
-      .toSorted((a, b) => b.uses - a.uses)
-      .slice(0, MAX_FREQUENT)
-      .flatMap(find),
+    recent: toolsOf(list).slice(0, MAX_RECENT),
+    frequent: toolsOf(list.filter((item) => item.uses >= MIN_USES).toSorted((a, b) => b.uses - a.uses)).slice(0, MAX_FREQUENT),
   }
 }

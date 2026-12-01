@@ -2,8 +2,7 @@ import { Search, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { setNavDirection } from '../../app/nav-direction'
-import { categoryInfo, type ToolEntry } from '../../app/tool-catalog'
-import { searchTools } from '../../app/tool-search'
+import { searchTools, type SearchHit } from '../../app/tool-search'
 import { IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
@@ -47,9 +46,9 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
     return () => window.removeEventListener('keydown', focusSearch)
   }, [shortcut])
 
-  function open(tool: ToolEntry) {
+  function open(hit: SearchHit) {
     setNavDirection('forward')
-    void navigate(tool.to, { viewTransition: true })
+    void navigate(hit.to, { viewTransition: true })
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -58,8 +57,8 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
       event.preventDefault()
       setActive((current + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
     } else if (event.key === 'Enter') {
-      const tool = results[current]
-      if (tool) open(tool)
+      const hit = results[current]
+      if (hit) open(hit)
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault()
       setQuery('')
@@ -108,25 +107,25 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
         )}
       </div>
       <div id={listId} role="listbox" aria-label="Ferramentas encontradas" className={cx(!searching && 'hidden', 'overflow-hidden rounded-lg border border-border bg-surface-1')}>
-        {results.map((tool, index) => (
+        {results.map((hit, index) => (
           // O foco fica no campo (padrão combobox): o teclado escolhe pelas setas.
           // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
           <div
-            key={tool.id}
-            id={`${listId}-${tool.id}`}
+            key={hit.id}
+            id={`${listId}-${hit.id}`}
             role="option"
             aria-selected={index === current}
             tabIndex={-1}
             onPointerEnter={() => setActive(index)}
-            onClick={() => open(tool)}
+            onClick={() => open(hit)}
             className={cx('flex min-h-14 cursor-pointer items-center gap-3.5 px-4 py-2', index === current && 'bg-surface-2')}
           >
-            <ToolIcon icon={tool.icon} raised={index === current} />
+            <ToolIcon icon={hit.icon} raised={index === current} />
             <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="text-label text-fg">{tool.title}</span>
-              <span className="truncate text-secondary text-fg-muted">{tool.description}</span>
+              <span className="text-label text-fg">{hit.title}</span>
+              <span className="truncate text-secondary text-fg-muted">{hit.description}</span>
             </span>
-            <span className="shrink-0 text-caption text-fg-subtle max-sm:hidden">{categoryInfo(tool.media).title}</span>
+            <span className="shrink-0 text-caption text-fg-subtle max-sm:hidden">{hit.place}</span>
           </div>
         ))}
         {searching && results.length === 0 && <p className="px-4 py-4 text-secondary text-fg-muted">Nenhuma ferramenta encontrada. Tente outras palavras, como “juntar PDF” ou “cortar vídeo”.</p>}

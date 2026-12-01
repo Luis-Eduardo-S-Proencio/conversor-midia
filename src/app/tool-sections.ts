@@ -1,0 +1,46 @@
+import { HOMES, type ToolHome } from './catalog/homes'
+import { LEGACY_TOOLS } from './catalog/legacy'
+import { ALL_TOOLS, type Category, type ToolEntry } from './tool-catalog'
+
+export interface ToolSection {
+  id: string
+  title: string
+  tools: readonly ToolEntry[]
+}
+
+const HOME_ORDER = new Map(HOMES.map((home, index) => [home.id, index]))
+const HOME_OF = new Map(LEGACY_TOOLS.map((tool) => [tool.id, tool.home]))
+
+/** Em qual das ferramentas da nova estrutura esta fica (ela mesma, quando já é uma delas). */
+export function homeOf({ id }: Pick<ToolEntry, 'id'>): ToolHome {
+  const home = HOMES[HOME_ORDER.get(HOME_OF.get(id) ?? id) ?? -1]
+  if (!home) throw new Error(`Ferramenta sem lugar na nova estrutura: ${id}`)
+  return home
+}
+
+const inHomeOrder = (a: ToolEntry, b: ToolEntry) => (HOME_ORDER.get(homeOf(a).id) ?? 0) - (HOME_ORDER.get(homeOf(b).id) ?? 0)
+
+/**
+ * Ferramentas agrupadas pela nova estrutura: primeiro as principais; depois as que ainda são separadas, juntas
+ * pelo editor em que vão entrar; por último as sozinhas e as de outra categoria. Quando todas tiverem entrado nos
+ * editores, sobram as principais e, no pé, as de outra categoria.
+ */
+export function groupTools(tools: readonly ToolEntry[], category: Category): ToolSection[] {
+  const own = tools.filter((tool) => homeOf(tool).category === category)
+  const main = own.filter((tool) => homeOf(tool).id === tool.id).toSorted(inHomeOrder)
+  const rest = own.filter((tool) => homeOf(tool).id !== tool.id)
+  const families = HOMES.map((home) => ({ id: home.id, title: home.title, tools: rest.filter((tool) => homeOf(tool) === home) }))
+  const sections: ToolSection[] = [
+    { id: 'principais', title: 'Principais', tools: main },
+    // Um título para uma ferramenta só não ajuda a achar nada: as sozinhas ficam no fim.
+    ...families.filter((family) => family.tools.length > 1),
+    { id: 'mais', title: 'Mais ferramentas', tools: [...families.flatMap((family) => (family.tools.length === 1 ? family.tools : [])), ...tools.filter((tool) => !own.includes(tool))] },
+  ]
+  return sections.filter((section) => section.tools.length > 0)
+}
+
+/** Tudo o que aparece na página da categoria. */
+export const toolsOnPage = (category: Category): readonly ToolEntry[] =>
+  ALL_TOOLS.filter((tool) => tool.media === category || homeOf(tool).category === category || tool.alsoIn?.includes(category))
+
+export const pageSections = (category: Category): ToolSection[] => groupTools(toolsOnPage(category), category)

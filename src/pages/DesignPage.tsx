@@ -5,16 +5,19 @@ import { Logo, LogoMark } from '../components/brand/Logo'
 import { ActionBar } from '../components/layout/ActionBar'
 import { Container } from '../components/layout/Container'
 import { TopAppBar } from '../components/layout/TopAppBar'
+import { TransitionLink } from '../components/layout/TransitionLink'
 import { DownloadActions } from '../components/tool/DownloadActions'
 import { Dropzone } from '../components/tool/Dropzone'
 import { FileInfo } from '../components/tool/FileInfo'
 import { FilePreview } from '../components/tool/FilePreview'
 import { ResultSummary } from '../components/tool/ResultSummary'
 import { ToolList } from '../components/tool/ToolList'
+import { ToolTiles } from '../components/tool/ToolTiles'
 import { Alert } from '../components/ui/Alert'
 import { Badge } from '../components/ui/Badge'
 import { BottomSheet } from '../components/ui/BottomSheet'
 import { Button, IconButton } from '../components/ui/Button'
+import { buttonClasses } from '../components/ui/button-classes'
 import { Card } from '../components/ui/Card'
 import { Chip } from '../components/ui/Chip'
 import { ConfirmDialog } from '../components/ui/ConfirmDialog'
@@ -444,6 +447,16 @@ export function DesignPage() {
               <span className="text-secondary text-fg-muted">Superfície plana com borda hairline, sem sombra nem degradê.</span>
             </Card>
           </div>
+        </Section>
+
+        <Section title="Ferramentas compactas" description="Só o ícone e o nome, para as listas secundárias das páginas de categoria e as recentes do Início.">
+          <ToolTiles tools={VIDEO_TOOLS.slice(0, 6)} />
+        </Section>
+
+        <Section title="Casco dos editores" description="Barra com desfazer, refazer, original e exportar; grupos; prévia; linha do tempo. Ocupa a tela toda, então fica em uma página própria.">
+          <TransitionLink to="/_design/editor" className={buttonClasses({ className: 'justify-self-start' })}>
+            Abrir o editor de exemplo
+          </TransitionLink>
         </Section>
 
         <Section title="Controles de opção">

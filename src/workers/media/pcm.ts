@@ -17,6 +17,7 @@ import {
   Output,
   QTFF,
   Quality,
+  StreamTarget,
   WAVE,
   WEBM,
   WavOutputFormat,
@@ -24,6 +25,7 @@ import {
   type AudioCodec,
   type InputAudioTrack,
   type OutputFormat,
+  type StreamTargetChunk,
 } from 'mediabunny'
 import { Resampler, matchChannels, type Planes } from '../../core/audio/dsp'
 import { UserError } from '../../core/user-error'
@@ -205,6 +207,57 @@ export class PcmWriter {
   }
 }
 
+/** Tamanho de cada pedaço do arquivo gravado aos poucos. */
+const PART_BYTES = 4 * 1024 * 1024
+
+/**
+ * Destino que guarda o arquivo em pedaços de Blob, que o navegador pode tirar da memória (o WAV de uma hora tem
+ * quase 700 MB). O cabeçalho, corrigido no fim, é remendado por cima.
+ */
+function partsTarget() {
+  const parts: Blob[] = []
+  const patches: Array<{ position: number; data: Uint8Array<ArrayBuffer> }> = []
+  let saved = 0
+  let current = new Uint8Array(PART_BYTES)
+  let filled = 0
+  const flush = () => {
+    if (filled === 0) return
+    parts.push(new Blob([current.slice(0, filled)]))
+    saved += filled
+    filled = 0
+  }
+  const append = (data: Uint8Array) => {
+    for (let at = 0; at < data.byteLength; ) {
+      const count = Math.min(data.byteLength - at, PART_BYTES - filled)
+      current.set(data.subarray(at, at + count), filled)
+      filled += count
+      at += count
+      if (filled === PART_BYTES) flush()
+    }
+  }
+  const writable = new WritableStream<StreamTargetChunk>({
+    write({ data, position }) {
+      const end = saved + filled
+      if (position > end) append(new Uint8Array(position - end))
+      const overlap = Math.max(0, Math.min(data.byteLength, saved + filled - position))
+      if (overlap > 0) {
+        const inCurrent = position - saved
+        if (inCurrent >= 0) current.set(data.subarray(0, overlap), inCurrent)
+        else patches.push({ position, data: data.slice(0, overlap) })
+      }
+      append(data.subarray(overlap))
+    },
+  })
+  return {
+    target: new StreamTarget(writable),
+    blob(type: string): Blob {
+      flush()
+      current = new Uint8Array(0)
+      return patches.reduce((blob, { position, data }) => new Blob([blob.slice(0, position), data, blob.slice(position + data.byteLength)], { type }), new Blob(parts, { type }))
+    },
+  }
+}
+
 export interface EncodeOptions {
   target: AudioTarget
   bitrate: number
@@ -216,7 +269,9 @@ export interface EncodeOptions {
 export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate, rate, channels }: EncodeOptions): Promise<{ blob: Blob; duration: number }> {
   await ensureEncoder(target)
   const info = AUDIO_TARGETS[target]
-  const output = new Output({ format: info.format(), target: new BufferTarget() })
+  // Os comprimidos cabem na memória e o M4A fica com o índice no começo, para tocar antes de baixar tudo.
+  const parts = info.lossy ? null : partsTarget()
+  const output = new Output({ format: info.format(), target: parts?.target ?? new BufferTarget() })
   const source = new AudioSampleSource({ codec: info.codec, ...(info.lossy && { quality: new Quality({ bitrate: bitrateFor(target, bitrate) }) }) })
   output.addAudioTrack(source)
   await output.start()
@@ -225,7 +280,8 @@ export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate
   if (writer.seconds === 0) throw new UserError('O resultado ficaria vazio. Mude as opções.')
   source.close()
   await output.finalize()
-  const { buffer } = output.target
+  if (parts) return { blob: parts.blob(info.mimeType), duration: writer.seconds }
+  const { buffer } = output.target as BufferTarget
   if (!buffer) throw new Error('Sem resultado')
   return { blob: new Blob([buffer], { type: info.mimeType }), duration: writer.seconds }
 }

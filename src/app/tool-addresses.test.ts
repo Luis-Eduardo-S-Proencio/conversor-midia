@@ -106,6 +106,13 @@ describe('endereços antigos', () => {
       '/imagens/ampliar': '/imagens/melhorar?modo=ampliar',
       '/imagens/nitidez': '/imagens/melhorar?modo=nitidez',
       '/videos/cortar': '/videos/editar?painel=edicao',
+      '/audio/cortar': '/audio/editar?painel=cortes',
+      '/audio/juntar': '/audio/editar?painel=cortes',
+      '/audio/dividir': '/audio/editar?painel=cortes',
+      '/audio/volume': '/audio/editar?painel=volume',
+      '/audio/velocidade': '/audio/editar?painel=velocidade',
+      '/audio/remover-silencio': '/audio/editar?painel=limpeza',
+      '/audio/reduzir-ruido': '/audio/editar?painel=limpeza',
     })
   })
 

@@ -56,7 +56,7 @@ export const TARGET_CHOICES = [
   { value: 'ogg', label: 'OGG' },
 ]
 
-const TARGET_NOTES: Record<AudioTarget, string> = {
+export const TARGET_NOTES: Record<AudioTarget, string> = {
   mp3: 'Toca em qualquer aparelho.',
   m4a: 'Bom som com arquivo menor. Não disponível no Firefox.',
   wav: 'Sem perdas: o arquivo fica bem maior.',

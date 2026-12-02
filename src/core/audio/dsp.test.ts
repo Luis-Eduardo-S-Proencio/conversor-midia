@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Denoiser, LevelMeter, NoiseProfile, Resampler, SilenceDetector, fft, keptRanges, normalizeGain, toDb } from './dsp'
+import { Denoiser, NoiseProfile, Resampler, fft, toDb } from './dsp'
 
 const RATE = 48_000
 const tone = (seconds: number, frequency = 440, level = 0.5) => Float32Array.from({ length: Math.round(seconds * RATE) }, (_, index) => level * Math.sin((2 * Math.PI * frequency * index) / RATE))
@@ -29,35 +29,6 @@ describe('fft', () => {
   })
 })
 
-describe('silêncios', () => {
-  it('acha as pausas longas e ignora as curtas', () => {
-    const detector = new SilenceDetector(RATE, -45, 0.5)
-    for (const part of [tone(1), new Float32Array(RATE), tone(1), new Float32Array(RATE / 5), tone(1)]) for (const block of blocks(part)) detector.push([block])
-    const ranges = detector.finish()
-    expect(ranges).toHaveLength(1)
-    expect(ranges[0]?.start).toBeCloseTo(1, 1)
-    expect(ranges[0]?.end).toBeCloseTo(2, 1)
-  })
-
-  it('o que fica tem uma pequena pausa em volta de cada corte', () => {
-    const kept = keptRanges([{ start: 0, end: 1 }, { start: 2, end: 4 }, { start: 5, end: 6 }], 6, 0.2)
-    expect(kept.map(({ start, end }) => [start.toFixed(2), end.toFixed(2)])).toEqual([
-      ['0.90', '2.10'],
-      ['3.90', '5.10'],
-    ])
-    expect(keptRanges([], 3, 0.2)).toEqual([{ start: 0, end: 3 }])
-  })
-})
-
-describe('nível', () => {
-  it('nivelar aumenta o som baixo até o alvo, sem contar as pausas', () => {
-    const meter = new LevelMeter()
-    meter.add([tone(1, 440, 0.05)])
-    meter.add([new Float32Array(RATE * 5)])
-    expect(toDb(meter.rms * normalizeGain(meter, -16))).toBeCloseTo(-16, 1)
-  })
-})
-
 describe('taxa de amostragem', () => {
   it.each([44_100, 22_050, 16_000])('de 48 kHz para %i Hz: duração e tom certos', (rate) => {
     const resampler = new Resampler(1, RATE, rate)
@@ -69,6 +40,18 @@ describe('taxa de amostragem', () => {
     let crossings = 0
     for (let index = 1; index < out.length; index += 1) if ((out[index - 1] ?? 0) < 0 && (out[index] ?? 0) >= 0) crossings += 1
     expect(Math.abs(crossings - 440)).toBeLessThan(4)
+  })
+
+  it('o som não depende de como foi dividido em blocos', () => {
+    const run = (size: number) => {
+      const resampler = new Resampler(1, RATE, 16_000)
+      const parts = [...blocks(tone(0.5), size)].map((block) => resampler.push([block])[0] as Float32Array)
+      return Float32Array.from([...parts, resampler.push([new Float32Array(0)], true)[0] as Float32Array].flatMap((part) => Array.from(part)))
+    }
+    const whole = run(RATE)
+    const split = run(1001)
+    expect(split.length).toBe(whole.length)
+    expect(Math.max(...split.map((value, index) => Math.abs(value - (whole[index] ?? 0))))).toBeLessThan(1e-5)
   })
 })
 

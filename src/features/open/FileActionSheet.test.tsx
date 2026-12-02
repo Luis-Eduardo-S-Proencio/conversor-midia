@@ -10,6 +10,7 @@ import type { OpenedMedia } from './useOpenMedia'
 const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'praia.jpg', { type: 'image/jpeg' })
 const logo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' })
 const clip = new File([new Uint8Array([0, 0, 0, 8])], 'ferias.mp4', { type: 'video/mp4' })
+const song = new File([new Uint8Array([0x49, 0x44, 0x33])], 'musica.mp3', { type: 'audio/mpeg' })
 
 function Harness({ initial }: { initial: OpenedMedia }) {
   const [opened, setOpened] = useState<OpenedMedia | null>(initial)
@@ -27,6 +28,7 @@ function renderSheet(initial: OpenedMedia) {
       { path: '/', element: <Harness initial={initial} /> },
       { path: '/imagens/:tool', element: <h1>Ferramenta de imagem</h1> },
       { path: '/videos/:tool', element: <h1>Ferramenta de vídeo</h1> },
+      { path: '/audio/:tool', element: <h1>Ferramenta de áudio</h1> },
     ],
     { initialEntries: ['/'] },
   )
@@ -41,7 +43,7 @@ function renderSheet(initial: OpenedMedia) {
 }
 
 afterEach(() => {
-  for (const kind of ['image', 'video'] as const) clearHandOff(peekHandOff(kind) ?? [])
+  for (const kind of ['image', 'video', 'audio'] as const) clearHandOff(peekHandOff(kind) ?? [])
 })
 
 describe('"O que fazer com este arquivo?"', () => {
@@ -77,6 +79,14 @@ describe('"O que fazer com este arquivo?"', () => {
     const links = screen.getByRole('dialog').getByRole('link')
     expect(links.elements().some((link) => (link.textContent ?? '').startsWith('Unir vídeos'))).toBe(false)
     expect(links.elements()[0]?.textContent).toMatch(/^Editar vídeo\s*Recomendado/)
+  })
+
+  it('sons: o Editar áudio vem primeiro, com Converter e Comprimir; gravar fica de fora', async () => {
+    const { screenPromise } = renderSheet({ kind: 'audio', files: [song, song], formatLabel: 'MP3' })
+    const screen = await screenPromise
+    const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
+    expect(names[0]).toMatch(/^Editar áudio\s*Recomendado/)
+    expect(names.map((name) => /^\p{L}+ áudio/u.exec(name)?.[0])).toEqual(['Editar áudio', 'Converter áudio', 'Comprimir áudio'])
   })
 
   it('a ferramenta escolhida recebe os arquivos e toma o lugar do painel no histórico', async () => {

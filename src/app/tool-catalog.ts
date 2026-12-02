@@ -83,7 +83,7 @@ export function toolsFor(media: Category): readonly ToolEntry[] {
 }
 
 /** Ferramenta indicada primeiro ao abrir um arquivo deste tipo ("O que fazer com este arquivo?"). */
-export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'image-edit', video: 'video-edit' }
+export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'image-edit', video: 'video-edit', audio: 'audio-edit' }
 
 /** As mais pedidas, em destaque no Início. */
 export const FEATURED_TOOLS: readonly ToolEntry[] = ['video-edit', 'image-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-merge', 'pdf-compress', 'images-to-pdf', 'audio-convert'].map(toolById)
@@ -93,8 +93,8 @@ export function openedKind({ media, receives }: ToolEntry): MediaKind {
   return receives ?? (media === 'utility' ? 'document' : media)
 }
 
-/** Vídeos e sons são abertos um de cada vez, menos nas ferramentas de juntar. */
-const isSingle = (tool: ToolEntry) => tool.single === true || ((tool.media === 'video' || tool.media === 'audio') && tool.minFiles === undefined)
+/** Vídeos são abertos um de cada vez, menos na ferramenta de unir. As de som aceitam vários (o editor os junta). */
+const isSingle = (tool: ToolEntry) => tool.single === true || (tool.media === 'video' && tool.minFiles === undefined)
 
 /**
  * Ferramentas oferecidas para um arquivo aberto ("O que fazer com este arquivo?"): com vários, só as que

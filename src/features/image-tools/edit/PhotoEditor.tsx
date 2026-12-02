@@ -22,6 +22,7 @@ import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/Ed
 import { useSessionOptions } from '../../editor/session-options'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
+import { useStamp } from '../../editor/useStamp'
 import type { InputSpec } from '../../kit/types'
 import { acceptFor } from '../../kit/useKitFiles'
 import type { RunTask } from '../../kit/useRun'
@@ -50,13 +51,6 @@ const DRAW_COLOR = '#ff453a'
 
 /** Quanto uma tecla de seta anda, em parte da imagem (com Shift, dez vezes isso). */
 const NUDGE = 0.005
-
-/** Muda só quando alguma das partes muda: diz se o resultado pronto ainda vale. */
-function useStamp(...parts: unknown[]): unknown {
-  const [stamp, setStamp] = useState(parts)
-  if (parts.some((part, index) => part !== stamp[index])) setStamp(parts)
-  return stamp
-}
 
 /** No celular, com a folha fechada: o que arrastar faz agora, e o botão para terminar. */
 const MODE_HINTS: Partial<Record<StageMode, string>> = { crop: 'Arraste os cantos para recortar.', hide: 'Arraste sobre o que quer esconder.', draw: 'Arraste para desenhar.' }

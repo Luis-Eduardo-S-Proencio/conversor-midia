@@ -16,6 +16,7 @@ Limite: por ser http, "Salvar na galeria" não aparece e o app não pode ser ins
 - Uma foto na resolução máxima da câmera, se houver: 48 MP no iPhone Pro, 50 MP em muitos Android.
 - Um vídeo curto da câmera (10 a 20 s), gravado com o celular em pé, com som.
 - Um vídeo de 1 a 3 minutos, para medir o tempo de recodificar.
+- Uma gravação de voz de 1 a 5 minutos (gravador do celular ou áudio do WhatsApp salvo), com pausas e algum barulho de fundo, uma música e um som longo (uns 30 minutos: uma aula ou um podcast baixado).
 
 ## 3. Checklist
 
@@ -162,6 +163,17 @@ Separe no aparelho: um PDF feito no Word ou no Google Docs (contrato, trabalho),
 81. **Converter imagem**: abra uma foto HEIC vinda do iPhone (no Android ou no computador): o formato sugerido é JPG, e a linha técnica diz HEIC. Anote o tempo até a prévia.
 82. Abra um arquivo TIFF (de um escâner ou programa de edição) em Converter e em Editar imagem: ele aparece com as cores certas. Um TIFF de várias páginas avisa que só a primeira é usada.
 
+### Editar áudio (fase 3 da reestruturação, 02/12/2026)
+
+83. Abra a gravação de voz em **Editar áudio** (`/audio/editar`; os endereços antigos de Cortar, Juntar, Dividir, Volume, Velocidade, Remover silêncio e Reduzir ruído levam para cá): a onda aparece. Toque em Ouvir: o som toca. **No iPhone, teste também com a chave do silencioso ligada** e anote se toca.
+84. Arraste as alças com o dedo para marcar um trecho e toque em "Ouvir o trecho". Toque em "Tirar o trecho": a parte fica vermelha na onda. Marque e tire outra parte. Ouça desde o começo: as duas partes são puladas, sem estalo. Toque em Desfazer e Refazer.
+85. Toque e arraste na régua embaixo da onda: o som passa a tocar dali. Aproxime a onda (lupa com +) e role com o dedo; as alças continuam fáceis de pegar.
+86. Em Limpeza, ligue "Reduzir ruído" e "Tirar as pausas longas": o texto diz quantas pausas saem, e elas aparecem em amarelo. Ouça: o barulho de fundo diminui e as pausas ficam curtas. Toque no olho (Original) para comparar com o som de antes.
+87. Em Volume, escolha Nivelar; em Velocidade, 1,5×. Toque em Exportar, escolha MP3 e exporte: anote o tempo. Baixe e ouça no player do aparelho: é o mesmo som que se ouviu antes de exportar.
+88. Toque em Adicionar e escolha a música: aparecem dois sons na faixa de baixo. Em Cortes › Juntar, ponha uma pausa de 1 s e mude a ordem com as setas; exporte: sai um arquivo só, na ordem escolhida. Escolha "Um para cada" e exporte: sai um ZIP com os dois.
+89. Em Cortes › Dividir, escolha "A cada tantos segundos" com 30 s e exporte: sai um ZIP com as partes. Abra uma delas no aparelho.
+90. Abra o som longo e exporte em WAV; toque em Cancelar no meio: para sem travar. Exporte de novo até o fim e anote o tempo e se a página recarregou sozinha.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -186,6 +198,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Sem internet: o app precisa ter sido aberto uma vez com internet. Versão nova do site só chega com internet: ela é baixada numa abertura e aparece na seguinte. No iPhone, pelo Safari sem instalar, o sistema pode apagar a cópia guardada depois de algumas semanas sem uso; instalado na Tela de Início, não. Pelo endereço http da rede local, não funciona (o navegador só permite em https).
 - PDF para Word: o PDF guarda letras em posições, não parágrafos nem tabelas; o app deduz a estrutura. Textos comuns saem bem; revistas, folhetos e formulários complicados precisam de ajuste no Word. Se o aparelho não tem a fonte do PDF, o Word usa uma parecida, e as quebras de linha mudam um pouco. Ao abrir um arquivo baixado, o Word pode mostrar a faixa "Modo de exibição protegido": é só tocar em "Habilitar edição". PDF escaneado (sem texto) e PDF com senha são recusados, com explicação. A prévia mostra só o começo, sem cabeçalho, rodapé nem colunas lado a lado.
 - Criar GIF: o GIF não tem som e usa no máximo 256 cores (degradês podem aparecer em faixas). Com fundo parado ele fica leve; com a câmera em movimento, pesa vários MB (no computador, cerca de 2 MB para 5 s em 480 px).
+- Editar áudio: reduzir ruído e tirar pausas são feitos por cálculo, sem inteligência artificial: vozes ao fundo, latidos e trânsito não saem. Ao ligar o ruído, o app mede o som de novo ("Medindo o som sem o ruído", alguns segundos num som longo), e Exportar espera. O WAV é bem maior que o MP3 (cerca de 10 MB por minuto). Ao ouvir, o som pode demorar um instante para começar depois de uma mudança.
 
 ## 5. Resultado
 
@@ -204,5 +217,6 @@ Mudar resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB
 Converter vídeo (vídeo longo): ___ s em Compatível (iPhone) · ___ s para WEBM · ___ MB → ___ MB
 Criar GIF (3 s, 480 px, Normal): ___ s · ___ MB
 PDF para Word: ___ páginas · ___ MB · ___ s
+Editar áudio: som de ___ min · ___ s para exportar em MP3 com ruído, pausas e 1,5× · ___ s em WAV (som longo)
 Prints ou gravação de tela dos problemas
 ```

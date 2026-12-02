@@ -61,10 +61,14 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('video', 1))).not.toContain('video-join')
   })
 
-  it('vários vídeos ou sons: só o que trabalha com vários', () => {
+  it('vários vídeos: só unir; vários sons: o editor (que os junta), converter e comprimir', () => {
     expect(ids(toolsForOpened('video', 2))).toEqual(['video-join'])
-    expect(ids(toolsForOpened('audio', 2))).toContain('audio-join')
-    expect(ids(toolsForOpened('audio', 2))).not.toContain('audio-trim')
+    expect(ids(toolsForOpened('audio', 2))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
+  })
+
+  it('um som: o editor é o indicado, e gravar fica de fora', () => {
+    expect(RECOMMENDED_TOOL.audio).toBe('audio-edit')
+    expect(ids(toolsForOpened('audio', 1))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
   })
 
   it('imagens: o editor é o indicado, com uma ou várias; colagem e comparar, a partir de duas', () => {

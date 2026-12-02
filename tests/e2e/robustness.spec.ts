@@ -16,7 +16,7 @@ test.skip(({ browserName }) => browserName !== 'chromium')
 test.skip(({ viewport }) => viewport?.width !== 1280, 'não depende da largura')
 
 /** Ferramentas com tela própria, já cobertas pelos testes delas. */
-const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word)$/
+const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word|audio\/editar)$/
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
 const TOOLS = PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path))

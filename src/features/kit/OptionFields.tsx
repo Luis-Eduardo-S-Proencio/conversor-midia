@@ -34,7 +34,7 @@ interface NumberInputProps {
 }
 
 /** Número com rascunho: enquanto a pessoa digita, o campo aceita qualquer texto; só vale o que cabe nos limites. */
-function NumberInput({ label, value, min = 0, max = Number.MAX_SAFE_INTEGER, step = 1, unit, hint, disabled, onChange }: NumberInputProps) {
+export function NumberInput({ label, value, min = 0, max = Number.MAX_SAFE_INTEGER, step = 1, unit, hint, disabled, onChange }: NumberInputProps) {
   const [draft, setDraft] = useState<string>()
   const parsed = draft === undefined ? value : Number(draft.replace(',', '.'))
   const valid = draft === undefined || (draft.trim() !== '' && Number.isFinite(parsed) && parsed >= min && parsed <= max)

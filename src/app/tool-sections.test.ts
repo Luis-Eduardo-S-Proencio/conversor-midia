@@ -32,7 +32,8 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
     expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
     expect(inSection('document', 'Converter PDF')).toHaveLength(8)
-    expect(inSection('audio', 'Editar áudio')).toHaveLength(7)
+    expect(titles(pageSections('audio'))).toEqual(['Principais', 'Mais ferramentas'])
+    expect(inSection('audio', 'Principais')).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-record'])
   })
 
   it('uma seção com título próprio tem mais de uma ferramenta: as sozinhas ficam juntas', () => {

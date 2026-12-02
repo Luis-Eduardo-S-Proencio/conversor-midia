@@ -29,7 +29,8 @@ import {
   type VideoCodec,
   type VideoSample,
 } from 'mediabunny'
-import { softLimit, type Planes, type SilenceRange } from '../../core/audio/dsp'
+import { softLimit, type Planes } from '../../core/audio/dsp'
+import type { TimeRange } from '../../core/audio/ranges'
 import { UserError } from '../../core/user-error'
 import { VIDEO_FORMATS, type VideoFormat } from '../../core/video/formats'
 import { cappedVideoBitrate } from '../../core/video/sizing'
@@ -283,7 +284,7 @@ export interface VideoMarkInput extends FileInput {
   scale: number
   place: string
   /** Só entre estes segundos; sem isso, o vídeo todo. */
-  range: SilenceRange | null
+  range: TimeRange | null
 }
 
 export const watermark = ({ file, text, image, font, color, opacity, scale, place, range }: VideoMarkInput, context: TaskContext): Promise<Blob> =>
@@ -524,7 +525,7 @@ export const addAudio = ({ file, audio, mode, volume, originalVolume, loop, star
     }
   })
 
-export const silenceParts = ({ file, ranges, mode }: FileInput & { ranges: SilenceRange[]; mode: 'silence' | 'beep' }, context: TaskContext): Promise<Blob> =>
+export const silenceParts = ({ file, ranges, mode }: FileInput & { ranges: TimeRange[]; mode: 'silence' | 'beep' }, context: TaskContext): Promise<Blob> =>
   withVideo(file, async (opened) => {
     const { audio } = opened
     if (!audio) throw new UserError('Este vídeo não tem som.')

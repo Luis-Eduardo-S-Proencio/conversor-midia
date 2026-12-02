@@ -2,11 +2,6 @@
 
 export type Planes = Float32Array[]
 
-export interface SilenceRange {
-  start: number
-  end: number
-}
-
 export const toDb = (value: number) => (value <= 0 ? -120 : 20 * Math.log10(value))
 export const fromDb = (db: number) => 10 ** (db / 20)
 
@@ -21,111 +16,6 @@ export function softLimit(value: number): number {
 
 export function applyGain(planes: Planes, gain: number): void {
   for (const plane of planes) for (let index = 0; index < plane.length; index += 1) plane[index] = gain > 1 ? softLimit((plane[index] ?? 0) * gain) : (plane[index] ?? 0) * gain
-}
-
-/** Nível do som: pico e média (RMS) só das partes audíveis. */
-export class LevelMeter {
-  peak = 0
-  private energy = 0
-  private count = 0
-
-  add(planes: Planes): void {
-    const block = 2048
-    const length = planes[0]?.length ?? 0
-    for (let start = 0; start < length; start += block) {
-      let sum = 0
-      let samples = 0
-      for (const plane of planes) {
-        for (let index = start; index < Math.min(length, start + block); index += 1) {
-          const value = plane[index] ?? 0
-          this.peak = Math.max(this.peak, Math.abs(value))
-          sum += value * value
-          samples += 1
-        }
-      }
-      // Pausas não entram na média: um podcast com silêncios não pode parecer mais baixo.
-      if (samples > 0 && sum / samples > 1e-5) {
-        this.energy += sum
-        this.count += samples
-      }
-    }
-  }
-
-  get rms(): number {
-    return this.count === 0 ? 0 : Math.sqrt(this.energy / this.count)
-  }
-}
-
-/** Ganho para nivelar a média em `target` (dB), sem passar de 12 dB de aumento. */
-export function normalizeGain(meter: LevelMeter, target: number): number {
-  if (meter.rms === 0) return 1
-  return Math.min(fromDb(20), Math.max(fromDb(-20), fromDb(target) / meter.rms))
-}
-
-/** Acha silêncios: trechos em que o som fica abaixo do limite por tempo suficiente. */
-export class SilenceDetector {
-  private readonly rate: number
-  private readonly threshold: number
-  private readonly minimum: number
-  private readonly window: number
-  private position = 0
-  private quietFrom: number | null = null
-  private level = 0
-  private filled = 0
-  readonly ranges: SilenceRange[] = []
-
-  constructor(rate: number, thresholdDb: number, minimumSeconds: number) {
-    this.rate = rate
-    this.threshold = fromDb(thresholdDb)
-    this.minimum = minimumSeconds
-    this.window = Math.max(1, Math.round(rate * 0.02))
-  }
-
-  push(planes: Planes): void {
-    const length = planes[0]?.length ?? 0
-    for (let index = 0; index < length; index += 1) {
-      for (const plane of planes) this.level = Math.max(this.level, Math.abs(plane[index] ?? 0))
-      this.filled += 1
-      if (this.filled === this.window) this.closeWindow()
-    }
-  }
-
-  private closeWindow(): void {
-    const start = this.position
-    this.position += this.filled
-    if (this.level < this.threshold) this.quietFrom ??= start
-    else this.endQuiet(start)
-    this.level = 0
-    this.filled = 0
-  }
-
-  private endQuiet(at: number): void {
-    if (this.quietFrom !== null && (at - this.quietFrom) / this.rate >= this.minimum) this.ranges.push({ start: this.quietFrom / this.rate, end: at / this.rate })
-    this.quietFrom = null
-  }
-
-  finish(): SilenceRange[] {
-    if (this.filled > 0) this.closeWindow()
-    this.endQuiet(this.position)
-    return this.ranges
-  }
-}
-
-/** O que fica depois de tirar os silêncios, deixando uma pequena pausa em cada um. */
-export function keptRanges(silences: readonly SilenceRange[], duration: number, pause: number): SilenceRange[] {
-  const kept: SilenceRange[] = []
-  let from = 0
-  for (const silence of silences) {
-    const first = silence.start <= 0.05
-    const last = silence.end >= duration - 0.05
-    const cutFrom = first ? silence.start : silence.start + pause / 2
-    const cutTo = last ? silence.end : silence.end - pause / 2
-    if (cutTo - cutFrom < 0.02) continue
-    if (cutFrom > from) kept.push({ start: from, end: cutFrom })
-    from = cutTo
-  }
-  if (duration - from > 0.02) kept.push({ start: from, end: duration })
-  return kept
 }
 
 /** Entrada e saída graduais de um trecho (evita o estalo das emendas). */
@@ -146,6 +36,8 @@ export class Resampler {
   private readonly step: number
   private readonly taps: number
   private history: Planes = []
+  /** As últimas amostras de cada canal, para a média do próximo bloco. */
+  private readonly tails: Planes = []
   private position = 0
   private readonly channels: number
 
@@ -155,16 +47,25 @@ export class Resampler {
     this.taps = Math.max(1, Math.round(this.step))
   }
 
-  /** Média móvel do tamanho do passo: tira o que viraria chiado ao reduzir. */
-  private smooth(plane: Float32Array): Float32Array {
+  /**
+   * Média móvel do tamanho do passo: tira o que viraria chiado ao reduzir. Continua a do bloco anterior, para o som
+   * não depender de como foi dividido em blocos.
+   */
+  private smooth(plane: Float32Array, channel: number): Float32Array {
     if (this.taps < 2) return plane
+    const tail = this.tails[channel] ?? new Float32Array(0)
+    const joined = new Float32Array(tail.length + plane.length)
+    joined.set(tail)
+    joined.set(plane, tail.length)
     const out = new Float32Array(plane.length)
-    let sum = 0
+    let sum = tail.reduce((total, value) => total + value, 0)
     for (let index = 0; index < plane.length; index += 1) {
-      sum += plane[index] ?? 0
-      if (index >= this.taps) sum -= plane[index - this.taps] ?? 0
-      out[index] = sum / Math.min(index + 1, this.taps)
+      const at = index + tail.length
+      sum += joined[at] ?? 0
+      if (at >= this.taps) sum -= joined[at - this.taps] ?? 0
+      out[index] = sum / Math.min(at + 1, this.taps)
     }
+    this.tails[channel] = joined.slice(Math.max(0, joined.length - this.taps + 1))
     return out
   }
 
@@ -172,7 +73,7 @@ export class Resampler {
     if (this.step === 1) return input
     const joined = Array.from({ length: this.channels }, (_, channel) => {
       const previous = this.history[channel] ?? new Float32Array(0)
-      const next = this.smooth(input[channel] ?? input[0] ?? new Float32Array(0))
+      const next = this.smooth(input[channel] ?? input[0] ?? new Float32Array(0), channel)
       const out = new Float32Array(previous.length + next.length + (last ? 3 : 0))
       out.set(previous)
       out.set(next, previous.length)
@@ -210,7 +111,8 @@ export function matchChannels(planes: Planes, channels: number): Planes {
     for (const plane of planes) for (let index = 0; index < mono.length; index += 1) mono[index] = (mono[index] ?? 0) + (plane[index] ?? 0) / planes.length
     return [mono]
   }
-  return Array.from({ length: channels }, (_, channel) => planes[channel] ?? first)
+  // Cada canal com as próprias amostras: quem muda o som no lugar (volume, entrada gradual) mudaria duas vezes o mesmo.
+  return Array.from({ length: channels }, (_, channel) => planes[channel] ?? first.slice())
 }
 
 /** Transformada rápida de Fourier no próprio lugar (tamanho potência de 2). */

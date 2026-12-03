@@ -249,7 +249,7 @@ export function InsertPanel(props: ItemsProps & { freshId: string | null }) {
         </p>
       )}
       <PageItems {...props} panel="inserir" label="Itens desta página" />
-      <p className="text-xs text-fg-subtle">O que você põe entra por cima da página. O texto que já existe no PDF não é reescrito: para isso, use PDF para Word.</p>
+      <p className="text-xs text-fg-subtle">O que você põe entra por cima da página. O texto que já existe no PDF não é reescrito: para isso, converta para Word, em Converter PDF.</p>
     </div>
   )
 }

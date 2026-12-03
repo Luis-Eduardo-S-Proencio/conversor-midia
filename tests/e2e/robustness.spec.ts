@@ -16,16 +16,23 @@ test.skip(({ browserName }) => browserName !== 'chromium')
 test.skip(({ viewport }) => viewport?.width !== 1280, 'não depende da largura')
 
 /** Ferramentas com tela própria, já cobertas pelos testes delas. */
-const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/(pdf-para-word|editar|assinar)|audio\/editar)$/
+const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/(editar|assinar)|audio\/editar)$/
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
-const TOOLS = PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path))
+/** O Converter PDF abre PDF, documentos do Office e fotos: cada origem, estragada, também (eram ferramentas separadas). */
+const CONVERTER_SOURCES = [
+  { path: '/documentos/converter?de=word', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=excel', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=powerpoint', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=imagens', heading: 'Converter PDF' },
+]
+const TOOLS = [...PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path)), ...CONVERTER_SOURCES]
 
 function sourceFor(path: string): string {
-  if (path === '/documentos/word-para-pdf') return documentFixture('relatorio.docx')
-  if (path === '/documentos/excel-para-pdf') return documentFixture('vendas.xlsx')
-  if (path === '/documentos/powerpoint-para-pdf') return documentFixture('slides.pptx')
-  if (path.startsWith('/imagens') || path === '/documentos/imagens-para-pdf') return fixture('foto.jpg')
+  if (path === '/documentos/converter?de=word') return documentFixture('relatorio.docx')
+  if (path === '/documentos/converter?de=excel') return documentFixture('vendas.xlsx')
+  if (path === '/documentos/converter?de=powerpoint') return documentFixture('slides.pptx')
+  if (path.startsWith('/imagens') || path === '/documentos/converter?de=imagens') return fixture('foto.jpg')
   if (path.startsWith('/documentos') || path.startsWith('/utilitarios')) return documentFixture('relatorio.pdf')
   return videoFixture('segundos.mp4')
 }

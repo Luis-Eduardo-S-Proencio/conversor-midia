@@ -34,10 +34,13 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
   const [completedRuns, setCompletedRuns] = useState(0)
   const running = useRef<AbortController | null>(null)
   const urls = useRef<string[]>([])
+  const releaseExtra = useRef<(() => void) | undefined>(undefined)
 
   const releaseUrls = useCallback(() => {
     for (const url of urls.current) URL.revokeObjectURL(url)
     urls.current = []
+    releaseExtra.current?.()
+    releaseExtra.current = undefined
   }, [])
 
   /** Descarta o resultado (ou o erro) e volta ao começo. */
@@ -77,7 +80,11 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
             if (running.current === controller) setProgress(value)
           },
         })
-        if (controller.signal.aborted) return
+        if (controller.signal.aborted) {
+          output.release?.()
+          return
+        }
+        releaseExtra.current = output.release
         const names = uniqueFileNames(
           output.files.map((file) => file.name),
           [],

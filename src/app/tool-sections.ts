@@ -1,6 +1,6 @@
 import { HOMES, type ToolHome } from './catalog/homes'
 import { LEGACY_TOOLS } from './catalog/legacy'
-import { ALL_TOOLS, type Category, type ToolEntry } from './tool-catalog'
+import { ALL_TOOLS, featureEntries, type Category, type ToolEntry } from './tool-catalog'
 
 export interface ToolSection {
   id: string
@@ -39,8 +39,10 @@ export function groupTools(tools: readonly ToolEntry[], category: Category): Too
   return sections.filter((section) => section.tools.length > 0)
 }
 
-/** Tudo o que aparece na página da categoria. */
-export const toolsOnPage = (category: Category): readonly ToolEntry[] =>
-  ALL_TOOLS.filter((tool) => tool.media === category || homeOf(tool).category === category || tool.alsoIn?.includes(category))
+/** Tudo o que aparece na página da categoria, com as funções de outra que se mostram nela (PDF para imagem, nas imagens). */
+export const toolsOnPage = (category: Category): readonly ToolEntry[] => [
+  ...ALL_TOOLS.filter((tool) => tool.media === category || homeOf(tool).category === category || tool.alsoIn?.includes(category)),
+  ...featureEntries((feature) => feature.alsoIn?.includes(category) === true),
+]
 
 export const pageSections = (category: Category): ToolSection[] => groupTools(toolsOnPage(category), category)

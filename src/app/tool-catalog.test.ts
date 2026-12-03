@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
+import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, openedKinds, toolById, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
 import { PUBLIC_ROUTES } from '../../tests/e2e/routes'
 import { TOOL_IDS } from './tool-routes'
 
@@ -43,7 +43,7 @@ describe('catálogo de ferramentas', () => {
       '/videos/resolucao': 'Mudar resolução',
       '/videos/converter': 'Converter vídeo',
       '/videos/gif': 'Criar GIF',
-      '/documentos/pdf-para-word': 'PDF para Word',
+      '/documentos/converter': 'Converter PDF',
     }
     for (const [path, title] of Object.entries(known)) expect(toolByPath(path)?.title).toBe(title)
     expect(toolByPath('/videos')).toBeUndefined()
@@ -51,6 +51,21 @@ describe('catálogo de ferramentas', () => {
 
   it('as mais procuradas existem', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('são 52 ferramentas (eram 64 antes do Converter PDF, do Proteger PDF e do OCR e extrair conteúdo)', () => {
+    expect(ALL_TOOLS).toHaveLength(52)
+  })
+
+  it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {
+    const featured = new Map(FEATURED_TOOLS.map((tool) => [tool.id, tool]))
+    expect(featured.get('document-pdf-to-word')).toMatchObject({ title: 'PDF para Word', to: '/documentos/converter?para=word', media: 'document' })
+    expect(featured.get('images-to-pdf')).toMatchObject({ title: 'Imagens para PDF', to: '/documentos/converter?de=imagens', receives: 'image' })
+  })
+
+  it('o Converter PDF recebe documentos e imagens', () => {
+    expect(openedKinds(toolById('pdf-convert')).toSorted()).toEqual(['document', 'image'])
+    expect(openedKinds(toolById('pdf-protect'))).toEqual(['document'])
   })
 })
 
@@ -78,14 +93,15 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('image', 3))).toContain('image-edit')
     expect(ids(toolsForOpened('image', 3))).not.toContain('image-background')
     expect(ids(toolsForOpened('image', 2))).toEqual(expect.arrayContaining(['image-collage', 'image-compare', 'images-to-pdf']))
+    expect(toolsForOpened('image', 2).find((tool) => tool.id === 'images-to-pdf')?.to).toBe('/documentos/converter?de=imagens')
     expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('images-to-pdf')
   })
 
-  it('PDF: as ferramentas de PDF; documento do Office: só a conversão dele', () => {
-    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['document-pdf-to-word', 'pdf-compress', 'pdf-sign']))
-    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('word-to-pdf')
-    expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['word-to-pdf'])
-    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['excel-to-pdf'])
+  it('PDF: as ferramentas de PDF; documento do Office: só o Converter PDF', () => {
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['pdf-convert', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr']))
+    expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 1, 'pptx'))).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
   })
 })

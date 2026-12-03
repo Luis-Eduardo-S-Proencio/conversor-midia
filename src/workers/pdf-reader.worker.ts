@@ -3,6 +3,7 @@
  * (sessão aberta, páginas sob demanda) e às conversões a partir de PDF (um Worker por tarefa).
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import type { Rect } from '../core/document/geometry'
 import { PDF_LIMITS } from '../core/document/inspect'
 import { assembleSheets, assembleTables, toCsv } from '../core/document/sheets'
 import { layoutPage } from '../core/document/layout'
@@ -36,7 +37,12 @@ export interface PdfOverview {
   hasText: boolean
   hasForm: boolean
   thumbnail?: Blob
+  /** Pede senha para abrir: nada mais foi lido (só com `allowLocked`). */
+  locked?: boolean
 }
+
+/** Pede a senha que não veio: quem aceita PDF trancado (Proteger PDF, em Desbloquear) sabe disso pela resposta. */
+class NeedsPassword extends UserError {}
 
 interface FileInput {
   file: Blob
@@ -50,7 +56,8 @@ async function load(file: Blob, password?: string): Promise<PDFDocumentProxy> {
   } catch (error) {
     const name = error instanceof Error ? error.name : ''
     if (name === 'PasswordException') {
-      throw new UserError(password ? 'A senha não abre este PDF.' : 'Este PDF pede senha para abrir. Use a ferramenta Desbloquear PDF, com a senha, e volte com a cópia.')
+      if (password) throw new UserError('A senha não abre este PDF.')
+      throw new NeedsPassword('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear, e volte com a cópia.')
     }
     if (name === 'InvalidPDFException' || name === 'FormatError' || name === 'MissingPDFException') {
       throw new UserError('Não foi possível ler o PDF: o arquivo está danificado ou incompleto. A ferramenta Reparar PDF pode ajudar.')
@@ -59,7 +66,7 @@ async function load(file: Blob, password?: string): Promise<PDFDocumentProxy> {
   }
   if (doc.numPages > PDF_LIMITS.maxPages) {
     await doc.loadingTask.destroy()
-    throw new UserError(`Este PDF tem mais de ${PDF_LIMITS.maxPages} páginas, o limite por arquivo.`)
+    throw new UserError(`Este PDF tem mais de ${PDF_LIMITS.maxPages} páginas, o limite por arquivo. Divida o PDF antes, em Organizar PDF.`)
   }
   return doc
 }
@@ -73,13 +80,15 @@ async function withPdf<T>({ file, password }: FileInput, work: (doc: PDFDocument
   }
 }
 
+const NO_CANVAS = 'Este navegador não consegue desenhar as páginas do PDF. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
+
 async function renderPage(doc: PDFDocumentProxy, number: number, scale: number, type: string, quality?: number): Promise<Blob> {
   const page = await doc.getPage(number)
   try {
     const { width, height } = page.getViewport({ scale: 1 })
     const safe = Math.min(scale, Math.sqrt(MAX_RENDER_PIXELS / (width * height)))
     const canvas = await drawPage(page, page.rotate, { x0: 0, y0: 0, x1: width, y1: height }, safe)
-    if (!canvas) throw new UserError('Este navegador não consegue desenhar as páginas do PDF. Use uma versão recente do Chrome, Edge, Firefox ou Safari.')
+    if (!canvas) throw new UserError(NO_CANVAS)
     const blob = await canvas.convertToBlob({ type, quality })
     canvas.width = canvas.height = 0
     return blob
@@ -161,11 +170,18 @@ async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskCo
   return contents
 }
 
-const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Use primeiro a ferramenta OCR: PDF pesquisável.'
+const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Reconheça o texto antes, em OCR e extrair conteúdo.'
 
 const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
-  inspect: (input: FileInput & { thumbnail?: number }) => withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96)),
+  async inspect(input: FileInput & { thumbnail?: number; allowLocked?: boolean }): Promise<PdfOverview> {
+    try {
+      return await withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96))
+    } catch (error) {
+      if (input.allowLocked && error instanceof NeedsPassword) return { pages: [], hasText: false, hasForm: false, locked: true }
+      throw error
+    }
+  },
 
   async open({ key = '', ...input }: FileInput & SessionKey): Promise<PdfOverview> {
     // Antes de qualquer espera: os pedidos de página que vierem em seguida já encontram este PDF.
@@ -188,6 +204,25 @@ const tasks = {
     const proxy = await doc.getPage(page)
     const { width, height } = proxy.getViewport({ scale: 1 })
     return renderPage(doc, page, side / Math.max(width, height), 'image/png')
+  },
+
+  /**
+   * Um pedaço de uma página de um PDF aberto, `scale` pixels por ponto (o antes e depois do Comprimir PDF).
+   * `area` em pontos, na página como aparece (rotação aplicada).
+   */
+  async detail({ page, area, scale, key = '' }: { page: number; area: Rect; scale: number } & SessionKey): Promise<Blob> {
+    if ((area.x1 - area.x0) * (area.y1 - area.y0) * scale * scale > MAX_RENDER_PIXELS) throw new Error('Pedaço grande demais')
+    const doc = await opened(key)
+    const proxy = await doc.getPage(page)
+    try {
+      const canvas = await drawPage(proxy, proxy.rotate, area, scale)
+      if (!canvas) throw new UserError(NO_CANVAS)
+      const blob = await canvas.convertToBlob({ type: 'image/png' })
+      canvas.width = canvas.height = 0
+      return blob
+    } finally {
+      proxy.cleanup()
+    }
   },
 
   toImages: (input: ImagesInput, context: TaskContext) =>

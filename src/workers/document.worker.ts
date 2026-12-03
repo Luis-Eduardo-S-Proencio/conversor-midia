@@ -68,9 +68,10 @@ async function hasText(doc: PDFDocumentProxy): Promise<boolean> {
 
 async function inspect(file: Blob): Promise<InspectPdfOutput> {
   return withPdf(file, async (doc) => {
-    if (!(await hasText(doc))) throw new JobError('no-text')
+    // Sem texto não vai para o Word, mas vai para o PowerPoint e para imagens: quem decide é a tela.
+    const text = await hasText(doc)
     const firstPage = await drawFirstPage(doc)
-    return { kind: 'inspect', info: { pages: doc.numPages, ...(firstPage && { firstPage }) } }
+    return { kind: 'inspect', info: { pages: doc.numPages, hasText: text, ...(firstPage && { firstPage }) } }
   })
 }
 

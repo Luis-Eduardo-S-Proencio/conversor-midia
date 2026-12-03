@@ -122,14 +122,15 @@ test.describe('Sem internet', () => {
     await cacheApp(page)
     await goOffline(site, page)
 
-    await page.goto('/documentos/pdf-para-word')
-    await expect(page.getByRole('heading', { level: 1, name: 'PDF para Word' })).toBeVisible()
+    await page.goto('/documentos/converter?para=word')
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter PDF' })).toBeVisible()
     const buffer = Buffer.from(buildPdf([new PdfPage(595, 842).text('Sem internet', 72, 100)]))
     await fileInput(page).setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer })
-    await expect(button(page, 'Converter')).toBeEnabled({ timeout: OPEN_TIMEOUT })
-    await button(page, 'Converter').click()
+    const start = page.getByRole('button', { name: 'Converter para Word', exact: true }).filter({ visible: true }).first()
+    await expect(start).toBeEnabled({ timeout: OPEN_TIMEOUT })
+    await start.click()
     await expect(page.getByRole('heading', { name: 'Documento convertido' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
-    expect((await download(page, button(page, 'Baixar Word'))).name).toBe('nota.docx')
+    expect((await download(page, page.getByRole('button', { name: 'Baixar Word', exact: true }).filter({ visible: true }).first())).name).toBe('nota.docx')
   })
 
   test('extrai o som em MP3 (Worker de vídeo e codificador em WebAssembly)', async ({ page, site }, testInfo) => {

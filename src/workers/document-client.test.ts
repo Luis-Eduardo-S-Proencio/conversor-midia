@@ -21,7 +21,7 @@ class FakeWorker extends EventTarget {
 }
 
 const JOB = { kind: 'inspect', file: new Blob(['x']) } as const
-const OUTPUT: InspectPdfOutput = { kind: 'inspect', info: { pages: 3 } }
+const OUTPUT: InspectPdfOutput = { kind: 'inspect', info: { pages: 3, hasText: true } }
 
 function start(options: Parameters<typeof runDocumentJob>[1] = {}) {
   const worker = new FakeWorker()

@@ -22,9 +22,9 @@ export interface ToolEntry {
   minFiles?: number
   /** Não abre um arquivo deste tipo (gerador, ou entrada de outro tipo): fora das opções do arquivo aberto. */
   standalone?: boolean
-  /** O que abre, quando não são os formatos comuns da categoria (Word para PDF: só DOCX). */
+  /** O que abre, quando não são os formatos comuns da categoria (Converter PDF: PDF e os do Office). */
   opens?: readonly FileKind[]
-  /** Abre arquivos de outra categoria (Imagens para PDF mora nos documentos e abre imagens). */
+  /** Abre arquivos de outra categoria: dado às funções que os abrem (Imagens para PDF mora nos documentos e abre imagens). */
   receives?: MediaKind
   /** Aparece também no pé de outra página (ex.: Extrair áudio, na de áudio). */
   alsoIn?: readonly Category[]
@@ -44,6 +44,10 @@ export interface ToolFeature {
   keywords?: string
   /** Sem ícone próprio, o da ferramenta. */
   icon?: LucideIcon
+  /** Aparece também na página de outra categoria, com o próprio nome (PDF para imagem, na de imagens). */
+  alsoIn?: readonly Category[]
+  /** Abre arquivos de outra categoria: é oferecida para eles com o próprio nome (Imagens para PDF, para fotos). */
+  receives?: MediaKind
 }
 
 export interface CategoryInfo {

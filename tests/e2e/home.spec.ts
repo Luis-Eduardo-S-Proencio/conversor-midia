@@ -183,7 +183,7 @@ test.describe('Início: ferramentas', () => {
       ['transformar PDF em Word', 'PDF para Word'],
       ['diminuir foto', 'Comprimir imagem'],
       ['juntar dois vídeos', 'Unir vídeos'],
-      ['reconhecer texto de imagem', 'OCR: PDF pesquisável'],
+      ['reconhecer texto de imagem', 'OCR e extrair conteúdo'],
       ['comprimir vídeo para WhatsApp', 'Comprimir vídeo'],
     ] as const) {
       await search.fill(query)

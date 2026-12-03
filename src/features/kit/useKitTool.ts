@@ -1,6 +1,7 @@
-import { useCallback, useRef, useState } from 'react'
+import { useCallback, useLayoutEffect, useRef, useState } from 'react'
 import { useSearchParams } from 'react-router'
-import { openedKind, toolById } from '../../app/tool-catalog'
+import { openedKinds, toolById } from '../../app/tool-catalog'
+import { mediaKindOf } from '../../core/media-kind'
 import { useHandedOffFiles, useOpenFilesSource } from '../shared/file-handoff'
 import { labelOf, type KitFile, type ToolDefinition } from './types'
 import { useKitFiles } from './useKitFiles'
@@ -13,8 +14,9 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const [initial] = useState<O>(() => ({ ...tool.defaults, ...tool.fromAddress?.(params) }))
   const [options, setOptions] = useState<O>(initial)
   const [announcement, setAnnouncement] = useState('')
-  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: labelOf(tool.busyLabel, options), doneLabel: labelOf(tool.doneLabel, options), announce: setAnnouncement })
   const optionsRef = useRef(initial)
+  // Os arquivos abrem antes do processamento existir: travar e descartar o resultado passam pelo de agora.
+  const runControls = useRef<{ isRunning: () => boolean; drop: () => void }>({ isRunning: () => false, drop: () => {} })
 
   const adjustOptions = (files: ReadonlyArray<KitFile<I>>) => {
     const adjusted = tool.onFiles?.(files, optionsRef.current)
@@ -22,7 +24,20 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     optionsRef.current = { ...optionsRef.current, ...adjusted }
     setOptions(optionsRef.current)
   }
-  const { files, notice, addFiles, removeFile, moveFile, clearFiles, readyFiles } = useKitFiles<I>({ input: tool.input, inspect: tool.inspect, announce: setAnnouncement, isLocked: isRunning, onListChange: dropResult, onReady: adjustOptions })
+  const { files, notice, addFiles, removeFile, moveFile, clearFiles, readyFiles } = useKitFiles<I>({
+    input: tool.input,
+    inspect: tool.inspect,
+    announce: setAnnouncement,
+    isLocked: () => runControls.current.isRunning(),
+    onListChange: () => runControls.current.drop(),
+    onReady: adjustOptions,
+  })
+  const ready = files.filter((item) => item.status === 'ready')
+
+  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: labelOf(tool.busyLabel, options, ready), doneLabel: labelOf(tool.doneLabel, options, ready), announce: setAnnouncement })
+  useLayoutEffect(() => {
+    runControls.current = { isRunning, drop: dropResult }
+  }, [isRunning, dropResult])
 
   const updateOptions = useCallback(
     (changes: Partial<O>) => {
@@ -43,7 +58,6 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     setAnnouncement('')
   }, [clearFiles, dropResult, stop, initial])
 
-  const ready = files.filter((item) => item.status === 'ready')
   const opened = files.some((item) => item.status === 'opening')
   const min = tool.input ? (tool.input.min ?? 1) : 0
   const problem = ready.length < min ? null : (tool.validate?.(options, ready) ?? null)
@@ -51,9 +65,13 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
 
   const start = useCallback(() => startRun((task) => tool.run({ ...task, files: readyFiles(), options: optionsRef.current })), [startRun, readyFiles, tool])
 
-  const kind = openedKind(toolById(tool.id))
-  useHandedOffFiles(kind, addFiles, reset)
-  useOpenFilesSource(kind, () => readyFiles().map((item) => item.file))
+  // Quem abre mais de um tipo (Converter PDF: documentos e imagens) recebe os dois e passa adiante o que tem aberto.
+  const kinds = openedKinds(toolById(tool.id))
+  const [ownKind = 'document'] = kinds
+  const openKinds = new Set(ready.map((item) => mediaKindOf(item.kind)))
+  const [onlyKind] = openKinds
+  useHandedOffFiles(kinds, addFiles, reset)
+  useOpenFilesSource(openKinds.size === 1 && onlyKind && kinds.includes(onlyKind) ? onlyKind : ownKind, () => readyFiles().map((item) => item.file))
 
   return { files, ready, options, phase, progress, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
 }

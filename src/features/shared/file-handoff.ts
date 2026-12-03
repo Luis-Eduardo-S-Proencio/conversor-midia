@@ -67,17 +67,20 @@ export function handOffOpenFiles(targetKind: MediaKind): void {
  * No modo estrito do React a montagem se repete (monta, desmonta, monta): por isso os arquivos só
  * saem da entrega depois que a montagem assentou, e desmontar desfaz o recebimento.
  * Chame depois do efeito que cria o Worker: os efeitos rodam na ordem em que são declarados.
+ * Com vários tipos (Converter PDF: documentos e imagens), recebe o que tiver sido entregue para qualquer um deles.
  */
-export function useHandedOffFiles(kind: MediaKind, receive: (files: File[]) => void, undo: () => void): void {
+export function useHandedOffFiles(kind: MediaKind | readonly MediaKind[], receive: (files: File[]) => void, undo: () => void): void {
   const receiveRef = useRef(receive)
   const undoRef = useRef(undo)
   useLayoutEffect(() => {
     receiveRef.current = receive
     undoRef.current = undo
   })
+  // Em texto: uma lista nova a cada desenho da tela, com os mesmos tipos, não é uma entrega nova.
+  const kinds = [kind].flat().join(' ')
 
   useEffect(() => {
-    const files = peekHandOff(kind)
+    const files = (kinds.split(' ') as MediaKind[]).map(peekHandOff).find((found) => found !== null)
     if (!files) return
     receiveRef.current([...files])
     const settle = window.setTimeout(() => clearHandOff(files))
@@ -85,5 +88,5 @@ export function useHandedOffFiles(kind: MediaKind, receive: (files: File[]) => v
       window.clearTimeout(settle)
       undoRef.current()
     }
-  }, [kind])
+  }, [kinds])
 }

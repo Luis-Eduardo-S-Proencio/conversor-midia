@@ -1,0 +1,168 @@
+import { UserError, isAbort } from '../../core/user-error'
+import { runPdf } from '../../workers/pdf-client'
+import { runPdfReader } from '../../workers/pdf-reader-client'
+import { PdfWorkspace } from '../kit/PdfWorkspace'
+import type { FieldSpec, Inspected, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
+import { PDF_INPUT, baseName, firstFile, pagesLabel, type PdfInfo } from './common'
+
+/* Proteger PDF: pôr senha e limitar o que se pode fazer, ou tirar a senha que se sabe (era o Desbloquear PDF). */
+
+type ProtectMode = 'proteger' | 'desbloquear'
+
+interface ProtectOptions {
+  mode: ProtectMode
+  /* Proteger */
+  password: string
+  confirm: string
+  restrict: boolean
+  owner: string
+  print: 'full' | 'low' | 'none'
+  modify: 'all' | 'annotate' | 'form' | 'none'
+  extract: boolean
+  /* Desbloquear */
+  /** A senha do PDF. */
+  current: string
+  authorized: boolean
+}
+
+interface ProtectInfo extends PdfInfo {
+  /** O leitor de PDF não abriu o arquivo (estragado, páginas demais): só o Desbloquear tenta, como antes. */
+  unreadable?: string
+}
+
+/**
+ * O PDF com senha não se deixa ler: ele abre assim mesmo, marcado como trancado, e vai direto para o Desbloquear.
+ * O Desbloquear não lia o arquivo antes de tirar a senha (quem abre é o qpdf): o que o leitor recusa fica, com o
+ * motivo, para o Proteger recusar e o Desbloquear tentar.
+ */
+async function inspect(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<ProtectInfo>> {
+  try {
+    const { thumbnail, ...info } = await runPdfReader('inspect', { file, allowLocked: true }, { signal })
+    if (info.locked) return { info, meta: [{ label: 'Proteção', value: 'Pede senha' }] }
+    return { info, meta: [{ label: 'Páginas', value: pagesLabel(info.pages.length) }], ...(thumbnail && { thumbnail }) }
+  } catch (error) {
+    if (isAbort(error) || !(error instanceof UserError)) throw error
+    return { info: { pages: [], hasText: false, hasForm: false, unreadable: error.message } }
+  }
+}
+
+const parseMode = (value: string | null): ProtectMode | undefined => (value === 'desbloquear' || value === 'proteger' ? value : undefined)
+
+/** As páginas, quando dá para mostrá-las (o PDF trancado não abre sem a senha). */
+function ProtectWorkspace(props: WorkspaceProps<ProtectOptions, ProtectInfo>) {
+  const [item] = props.files
+  return item?.info?.locked || item?.info?.unreadable ? null : <PdfWorkspace {...props} />
+}
+
+const protecting = (o: ProtectOptions) => o.mode === 'proteger'
+const restricting = (o: ProtectOptions) => o.mode === 'proteger' && o.restrict
+
+const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
+  {
+    type: 'segmented',
+    key: 'mode',
+    label: 'O que fazer',
+    options: [
+      { value: 'proteger', label: 'Proteger' },
+      { value: 'desbloquear', label: 'Desbloquear' },
+    ],
+  },
+  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, maxLength: 120, when: protecting },
+  { type: 'text', key: 'confirm', label: 'Repita a senha', password: true, maxLength: 120, when: (o) => protecting(o) && o.password !== '' },
+  { type: 'toggle', key: 'restrict', label: 'Limitar impressão e edição', when: protecting },
+  {
+    type: 'select',
+    key: 'print',
+    label: 'Imprimir',
+    when: restricting,
+    options: [
+      { value: 'full', label: 'Permitir' },
+      { value: 'low', label: 'Só em baixa qualidade' },
+      { value: 'none', label: 'Não permitir' },
+    ],
+  },
+  {
+    type: 'select',
+    key: 'modify',
+    label: 'Editar',
+    when: restricting,
+    options: [
+      { value: 'none', label: 'Não permitir' },
+      { value: 'form', label: 'Só preencher formulários' },
+      { value: 'annotate', label: 'Comentar e preencher' },
+      { value: 'all', label: 'Permitir' },
+    ],
+  },
+  { type: 'toggle', key: 'extract', label: 'Permitir copiar texto e imagens', when: restricting },
+  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, maxLength: 120, when: restricting, hint: 'Serve para tirar as restrições depois. Sem ela, uma aleatória é usada.' },
+  { type: 'text', key: 'current', label: 'Senha do PDF', password: true, maxLength: 120, when: (o) => o.mode === 'desbloquear', hint: 'Deixe vazio se ele abre sem senha e só tem restrições de impressão ou edição.' },
+  { type: 'toggle', key: 'authorized', label: 'Tenho autorização para remover a proteção deste arquivo', when: (o) => o.mode === 'desbloquear' },
+]
+
+const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string; busy: string; done: string }> = {
+  proteger: {
+    lead: 'Ponha senha (criptografia AES de 256 bits) e escolha o que quem abrir pode fazer.',
+    caveat: 'Guarde a senha: sem ela não há como abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
+    action: 'Proteger PDF',
+    busy: 'Protegendo o PDF',
+    done: 'PDF protegido',
+  },
+  desbloquear: {
+    lead: 'Tire a senha ou as restrições de um PDF que você tem autorização para abrir.',
+    caveat: 'Esta ferramenta não descobre senhas: é preciso saber a do arquivo.',
+    action: 'Desbloquear PDF',
+    busy: 'Desbloqueando o PDF',
+    done: 'PDF desbloqueado',
+  },
+}
+
+function validate(options: ProtectOptions, [item]: ReadonlyArray<{ info?: ProtectInfo }>): string | null {
+  if (options.mode === 'desbloquear') return options.authorized ? null : 'Confirme que você tem autorização.'
+  if (item?.info?.unreadable) return item.info.unreadable
+  if (item?.info?.locked) return 'Este PDF já tem senha. Para proteger de novo, tire a senha antes, em Desbloquear.'
+  if (options.password === '' && !options.restrict) return 'Escolha uma senha ou limite o que pode ser feito.'
+  if (options.password !== '' && options.password.length < 4) return 'Use uma senha com pelo menos 4 caracteres.'
+  if (options.password !== options.confirm && options.password !== '') return 'As duas senhas precisam ser iguais.'
+  return null
+}
+
+async function protectFile(file: File, options: ProtectOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {
+  const free = !options.restrict
+  const blob = await runPdf(
+    'protect',
+    { file, password: options.password, owner: options.restrict ? options.owner : '', print: free ? 'full' : options.print, modify: free ? 'all' : options.modify, extract: free || options.extract },
+    { signal, onProgress },
+  )
+  return { files: [{ name: `${baseName(file)}-protegido.pdf`, blob }], message: options.password === '' ? undefined : 'O PDF foi protegido com a senha que você escolheu. Por isso não há prévia: ele só abre com ela.' }
+}
+
+async function unlockFile(file: File, options: ProtectOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {
+  const { blob, wasProtected } = await runPdf('unlock', { file, password: options.current }, { signal, onProgress })
+  return { files: [{ name: `${baseName(file)}-desbloqueado.pdf`, blob }], notes: wasProtected ? [] : ['Este PDF não tinha proteção nenhuma.'] }
+}
+
+export const tool: ToolDefinition<ProtectOptions, ProtectInfo> = {
+  id: 'pdf-protect',
+  lead: ({ mode }) => TEXTS[mode].lead,
+  input: PDF_INPUT,
+  inspect,
+  Workspace: ProtectWorkspace,
+  defaults: { mode: 'proteger', password: '', confirm: '', restrict: false, owner: '', print: 'full', modify: 'none', extract: false, current: '', authorized: false },
+  fromAddress: (params) => {
+    const mode = parseMode(params.get('modo'))
+    return mode ? { mode } : {}
+  },
+  // Quem abre um PDF que pede senha quer tirá-la.
+  onFiles: ([item], options) => (item?.info?.locked && options.mode !== 'desbloquear' ? { mode: 'desbloquear' } : null),
+  fields: FIELDS,
+  caveat: ({ mode }) => TEXTS[mode].caveat,
+  validate,
+  action: ({ mode }) => TEXTS[mode].action,
+  busyLabel: ({ mode }) => TEXTS[mode].busy,
+  doneLabel: ({ mode }) => TEXTS[mode].done,
+  downloadLabel: 'Baixar PDF',
+  async run({ files, options, signal, onProgress }) {
+    const { file } = firstFile(files)
+    return options.mode === 'desbloquear' ? unlockFile(file, options, signal, onProgress) : protectFile(file, options, signal, onProgress)
+  },
+}

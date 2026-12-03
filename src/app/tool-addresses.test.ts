@@ -122,6 +122,19 @@ describe('endereços antigos', () => {
       '/documentos/extrair-paginas': '/documentos/organizar?modo=extrair',
       '/documentos/excluir-paginas': '/documentos/organizar?modo=excluir',
       '/documentos/girar': '/documentos/organizar?modo=girar',
+      '/documentos/pdf-para-word': '/documentos/converter?para=word',
+      '/documentos/pdf-para-excel': '/documentos/converter?para=excel',
+      '/documentos/pdf-para-powerpoint': '/documentos/converter?para=powerpoint',
+      '/documentos/pdf-para-imagem': '/documentos/converter?para=imagem',
+      '/documentos/word-para-pdf': '/documentos/converter?de=word',
+      '/documentos/excel-para-pdf': '/documentos/converter?de=excel',
+      '/documentos/powerpoint-para-pdf': '/documentos/converter?de=powerpoint',
+      '/documentos/imagens-para-pdf': '/documentos/converter?de=imagens',
+      '/documentos/desbloquear': '/documentos/proteger?modo=desbloquear',
+      '/documentos/escaneado-para-word': '/documentos/ocr?modo=word',
+      '/documentos/extrair-texto': '/documentos/ocr?modo=texto',
+      '/documentos/extrair-imagens': '/documentos/ocr?modo=imagens',
+      '/documentos/extrair-tabelas': '/documentos/ocr?modo=tabelas',
     })
   })
 

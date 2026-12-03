@@ -23,7 +23,7 @@ export async function protect(input: ProtectInput): Promise<Blob> {
   // Senha de dono aleatória quando a pessoa não escolheu uma: a de abrir não dá direito a tirar as restrições.
   const owner = input.owner || Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, '0')).join('')
   const result = await runQpdf(bytes, ['--encrypt', input.password, owner, '256', `--print=${input.print}`, `--modify=${input.modify}`, `--extract=${input.extract ? 'y' : 'n'}`, '--'])
-  if (!result.output) throw new UserError(isPasswordError(result) ? 'Este PDF já tem senha. Use antes a ferramenta Desbloquear PDF.' : DAMAGED)
+  if (!result.output) throw new UserError(isPasswordError(result) ? 'Este PDF já tem senha. Tire a senha antes, em Desbloquear.' : DAMAGED)
   return toBlob(result.output)
 }
 
@@ -99,7 +99,7 @@ export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pa
   const result = await runQpdf(bytes, ['--object-streams=generate'])
   let output = result.output
   if (!output) {
-    if (isPasswordError(result)) throw new UserError('Este PDF pede senha para abrir. Use antes a ferramenta Desbloquear PDF.')
+    if (isPasswordError(result)) throw new UserError('Este PDF pede senha para abrir. Tire a senha antes, em Proteger PDF, em Desbloquear.')
     // Segunda tentativa: outro leitor, que reconstrói a lista de objetos ignorando os quebrados.
     try {
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, throwOnInvalidObject: false, updateMetadata: false })

@@ -5,7 +5,7 @@ import { runQpdf } from './qpdf'
 export const PDF_TYPE = 'application/pdf'
 
 const DAMAGED = 'Não foi possível ler o PDF: o arquivo está danificado ou incompleto. A ferramenta Reparar PDF pode ajudar.'
-const LOCKED = 'Este PDF está protegido (com senha ou com restrições de edição). Se você tem autorização, use a ferramenta Desbloquear PDF e volte com a cópia.'
+const LOCKED = 'Este PDF está protegido (com senha ou com restrições de edição). Se você tem autorização, tire a proteção em Proteger PDF, em Desbloquear, e volte com a cópia.'
 
 export const readBytes = async (file: Blob) => new Uint8Array(await file.arrayBuffer())
 

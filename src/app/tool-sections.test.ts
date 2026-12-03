@@ -30,8 +30,8 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
-    expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
-    expect(inSection('document', 'Converter PDF')).toHaveLength(8)
+    expect(titles(pageSections('document'))).toEqual(['Principais', 'Mais ferramentas'])
+    expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-convert', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
     expect(titles(pageSections('audio'))).toEqual(['Principais', 'Mais ferramentas'])
     expect(inSection('audio', 'Principais')).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-record'])
   })
@@ -42,13 +42,13 @@ describe('seções das páginas de categoria', () => {
         if (!['principais', 'mais'].includes(item.id)) expect(item.tools.length, item.id).toBeGreaterThan(1)
       }
     }
-    expect(inSection('document', 'Mais ferramentas')).toContain('pdf-unlock')
+    expect(inSection('document', 'Mais ferramentas')).toContain('pdf-repair')
   })
 
   it('as que aparecem em mais de uma página ficam no pé da outra', () => {
     expect(inSection('audio', 'Mais ferramentas')).toEqual(['video-audio'])
     expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-metadata', 'image-compare', 'images-to-pdf', 'pdf-to-image']))
-    expect(inSection('document', 'Mais ferramentas').toSorted()).toEqual(['pdf-metadata', 'pdf-repair', 'pdf-unlock'])
+    expect(inSection('document', 'Mais ferramentas').toSorted()).toEqual(['pdf-metadata', 'pdf-repair'])
     expect(inSection('utility', 'Principais')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-compare', 'pdf-repair']))
     expect(inSection('utility', 'Metadados').toSorted()).toEqual(['image-metadata', 'pdf-metadata'])
   })

@@ -10,10 +10,14 @@ let lastId = 0
 export const acceptFor = (input: InputSpec): string => (input.anyFile ? '' : acceptOf(input.kinds))
 
 /** "JPG, PNG ou WEBP, até 50 MB cada. Até 20 imagens de uma vez". */
-export function inputHint({ kinds, max = 1, maxBytes, noun, hint, anyFile }: InputSpec): string {
+export function inputHint({ kinds, max = 1, maxBytes, noun, hint, anyFile, summary }: InputSpec): string {
+  if (summary) return summary
   const size = `até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`
   return [`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${size}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : []), ...(hint ? [hint] : [])].join('. ')
 }
+
+/** Quantos arquivos cabem, conforme o que já está aberto. */
+export const maxFiles = (input: InputSpec, files: ReadonlyArray<Pick<KitFile, 'kind'>>): number => input.maxFor?.(files.map((item) => item.kind)) ?? input.max ?? 1
 
 function rejection(file: File, kind: FileKind, input: InputSpec): string | null {
   if (file.size === 0) return 'O arquivo está vazio.'
@@ -139,13 +143,14 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
   const addFiles = useCallback(
     (incoming: File[]) => {
       if (!input || incoming.length === 0 || callbacks.current.isLocked()) return
-      const max = input.max ?? 1
       callbacks.current.onListChange()
       let current = filesRef.current
-      if (max === 1) {
+      // Um por vez (agora): o que chega toma o lugar, e o limite volta a ser o de quem chega.
+      if (maxFiles(input, current) === 1) {
         for (const item of current) release(item.id)
         current = []
       }
+      const max = maxFiles(input, current)
       const accepted = incoming.slice(0, Math.max(0, max - current.length)).map((file) => ({ id: `item-${++lastId}`, file, kind: 'unknown' as FileKind, status: 'opening' as const }))
       const left = incoming.length - accepted.length
       setNotice(left === 0 ? '' : max === 1 ? 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um por vez.' : `${left === 1 ? '1 arquivo ficou' : `${left} arquivos ficaram`} de fora: o limite é de ${max} por vez.`)

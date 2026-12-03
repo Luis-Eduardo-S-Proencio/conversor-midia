@@ -22,8 +22,8 @@ interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (value: T) => void
   disabled?: boolean
-  /** Muitas opções: quebra em linhas de três ou quatro, ocupando a largura toda. Sem isso, uma linha só. */
-  columns?: 3 | 4
+  /** Muitas opções ou nomes longos: quebra em linhas de duas, três ou quatro, ocupando a largura toda. Sem isso, uma linha só. */
+  columns?: 2 | 3 | 4
   /** Rótulo só para o leitor de tela (quando o título ao lado já diz o que é, como um filtro). */
   hideLabel?: boolean
   /** Opções estreitas (só o texto e pouca margem), para caber ao lado de um título. */
@@ -122,9 +122,11 @@ export function SegmentedControl<T extends string>({
             ? 'w-full grid-cols-4'
             : columns === 3
               ? 'w-full grid-cols-3'
-              : compact
-                ? 'w-auto auto-cols-auto grid-flow-col justify-self-start'
-                : 'w-full auto-cols-fr grid-flow-col sm:w-auto sm:justify-self-start',
+              : columns === 2
+                ? 'w-full grid-cols-2'
+                : compact
+                  ? 'w-auto auto-cols-auto grid-flow-col justify-self-start'
+                  : 'w-full auto-cols-fr grid-flow-col sm:w-auto sm:justify-self-start',
         )}
       >
         {/* Indicador que desliza até a opção marcada (só visual: o estado está no aria-checked). */}

@@ -12,6 +12,7 @@ const logo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { 
 const clip = new File([new Uint8Array([0, 0, 0, 8])], 'ferias.mp4', { type: 'video/mp4' })
 const song = new File([new Uint8Array([0x49, 0x44, 0x33])], 'musica.mp3', { type: 'audio/mpeg' })
 const contract = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'contrato.pdf', { type: 'application/pdf' })
+const report = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], 'relatorio.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
 
 function Harness({ initial }: { initial: OpenedMedia }) {
   const [opened, setOpened] = useState<OpenedMedia | null>(initial)
@@ -30,6 +31,7 @@ function renderSheet(initial: OpenedMedia) {
       { path: '/imagens/:tool', element: <h1>Ferramenta de imagem</h1> },
       { path: '/videos/:tool', element: <h1>Ferramenta de vídeo</h1> },
       { path: '/audio/:tool', element: <h1>Ferramenta de áudio</h1> },
+      { path: '/documentos/:tool', element: <h1>Ferramenta de documento</h1> },
     ],
     { initialEntries: ['/'] },
   )
@@ -44,7 +46,7 @@ function renderSheet(initial: OpenedMedia) {
 }
 
 afterEach(() => {
-  for (const kind of ['image', 'video', 'audio'] as const) clearHandOff(peekHandOff(kind) ?? [])
+  for (const kind of ['image', 'video', 'audio', 'document'] as const) clearHandOff(peekHandOff(kind) ?? [])
 })
 
 describe('"O que fazer com este arquivo?"', () => {
@@ -90,11 +92,29 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(names.map((name) => /^\p{L}+ áudio/u.exec(name)?.[0])).toEqual(['Editar áudio', 'Converter áudio', 'Comprimir áudio'])
   })
 
-  it('um PDF: Editar e Organizar PDF primeiro, e não as ferramentas que entraram neles', async () => {
+  it('um PDF: Editar, Converter e Organizar PDF primeiro, e não as ferramentas que entraram neles', async () => {
     const screen = await renderSheet({ kind: 'document', files: [contract], formatLabel: 'PDF', fileKind: 'pdf' }).screenPromise
     const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
-    expect(names.slice(0, 2).map((name) => /^\p{L}+ PDF/u.exec(name)?.[0])).toEqual(['Editar PDF', 'Organizar PDF'])
-    expect(names.some((name) => name.startsWith('Unir PDF') || name.startsWith('Numerar páginas'))).toBe(false)
+    expect(names.slice(0, 3).map((name) => /^\p{L}+ PDF/u.exec(name)?.[0])).toEqual(['Editar PDF', 'Converter PDF', 'Organizar PDF'])
+    const gone = ['Unir PDF', 'Numerar páginas', 'PDF para Word', 'Desbloquear PDF', 'Extrair texto']
+    expect(names.some((name) => gone.some((title) => name.startsWith(title)))).toBe(false)
+  })
+
+  it('um documento do Word: só o Converter PDF', async () => {
+    const screen = await renderSheet({ kind: 'document', files: [report], formatLabel: 'DOCX', fileKind: 'docx' }).screenPromise
+    const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
+    expect(names).toHaveLength(1)
+    expect(names[0]).toMatch(/^Converter PDF/)
+  })
+
+  it('fotos em "Imagens para PDF": o Converter PDF abre já nas imagens, com elas', async () => {
+    const { router, screenPromise } = renderSheet({ kind: 'image', files: [photo, logo], formatLabel: 'JPG' })
+    const screen = await screenPromise
+    await screen.getByRole('link', { name: /^Imagens para PDF/ }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Ferramenta de documento' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/documentos/converter')
+    expect(router.state.location.search).toBe('?de=imagens')
+    expect(peekHandOff('image')?.map((file) => file.name)).toEqual(['praia.jpg', 'logo.png'])
   })
 
   it('dois PDFs: o Organizar PDF, que os une, e não o editor de um só', async () => {

@@ -24,8 +24,8 @@ import { formatBytes } from '../../core/format'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
-import { labelOf, type KitFile, type ToolDefinition } from './types'
-import { acceptFor, inputHint } from './useKitFiles'
+import { labelOf, type KitFile, type Label, type ToolDefinition } from './types'
+import { acceptFor, inputHint, maxFiles } from './useKitFiles'
 import { useKitTool } from './useKitTool'
 
 const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
@@ -39,7 +39,7 @@ function metaOf(item: KitFile<unknown>) {
 }
 
 /** Ler e processar arquivos acontece em Workers, com o canvas deles (Safari a partir do 16.4). */
-const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+const SUPPORTED = () => typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
 
 /**
  * Tela padrão das ferramentas do kit: escolher (botão, arrastar, colar), conferir, ajustar as opções, processar
@@ -62,10 +62,11 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const busy = phase === 'processing'
   const done = phase === 'done' && result !== null
   const empty = input !== undefined && files.length === 0
-  const max = input?.max ?? 1
+  const max = input ? maxFiles(input, files) : 1
   const min = input?.min ?? 1
-  const dragging = usePageFileDrop(kit.addFiles, SUPPORTED && input !== undefined && !busy)
-  usePasteFiles(kit.addFiles, SUPPORTED && input !== undefined && !busy)
+  const [supported] = useState(tool.supported ?? SUPPORTED)
+  const dragging = usePageFileDrop(kit.addFiles, supported && input !== undefined && !busy)
+  usePasteFiles(kit.addFiles, supported && input !== undefined && !busy)
   useWakeLock(busy)
   const remaining = useRemainingTime(busy && kit.progress > 0 ? kit.progress : undefined, busy)
 
@@ -90,6 +91,9 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const { Workspace } = tool
   const hideFileList = typeof tool.hideFileList === 'function' ? tool.hideFileList(kit.ready) : tool.hideFileList === true
   const noun = input?.noun ?? { one: 'arquivo', many: 'arquivos' }
+  const label = (text: Label<O, I>) => labelOf(text, kit.options, kit.ready)
+  const caveat = tool.caveat ? label(tool.caveat) : ''
+  const { ResultPreview } = tool
   const chooseLabel = max > 1 ? `Selecionar ${noun.many}` : `Selecionar ${noun.one}`
   const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
   const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
@@ -110,7 +114,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     if (busy) {
       return (
         <div className="grid gap-3">
-          <ProgressBar label={labelOf(tool.busyLabel, kit.options)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
+          <ProgressBar label={label(tool.busyLabel)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
           <Button size={size} block onClick={kit.cancel}>
             Cancelar
           </Button>
@@ -121,9 +125,9 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       const many = result.files.length > 1
       return (
         <div className="grid gap-2">
-          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ? labelOf(tool.downloadLabel, kit.options) : 'Baixar')} size={size} stacked />}
+          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ? label(tool.downloadLabel) : 'Baixar')} size={size} stacked />}
           <Button variant="ghost" size={size} block disabled={zipping} onClick={handleReset}>
-            {tool.againLabel ?? (input ? `Processar ${noun.female ? 'outra' : 'outro'} ${noun.one}` : 'Começar de novo')}
+            {tool.againLabel ? label(tool.againLabel) : input ? `Processar ${noun.female ? 'outra' : 'outro'} ${noun.one}` : 'Começar de novo'}
           </Button>
         </div>
       )
@@ -131,7 +135,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     return (
       <div className="grid gap-2">
         <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void kit.start()}>
-          {labelOf(tool.action, kit.options)}
+          {label(tool.action)}
         </Button>
         {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
       </div>
@@ -147,9 +151,9 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       <TopAppBar title={entry.title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
       {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{tool.lead}</p>
+        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{label(tool.lead)}</p>
 
-        {input && !SUPPORTED ? (
+        {input && !supported ? (
           <div className="lg:col-span-2">
             <Alert variant="error" title="Navegador sem suporte" live={false}>
               Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
@@ -167,7 +171,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
               hint={inputHint(input)}
               className="lg:min-h-80"
             />
-            {tool.caveat && <p className="max-w-text text-secondary text-fg-subtle">{tool.caveat}</p>}
+            {caveat && <p className="max-w-text text-secondary text-fg-subtle">{caveat}</p>}
           </div>
         ) : (
           <>
@@ -197,7 +201,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   </Alert>
                 )}
 
-                {done && <ResultView result={result} />}
+                {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
                 {showWorkspace && Workspace && (
                   // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
                   <div className={done ? 'hidden' : undefined}>
@@ -218,7 +222,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                         statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
                         message={item.message}
                         actions={
-                          (max > 1 || item.status === 'rejected') && (
+                          // Mais de um na lista (mesmo onde agora cabe um só): cada um pode sair.
+                          (max > 1 || files.length > 1 || item.status === 'rejected') && (
                             <>
                               {input?.ordered && files.length > 1 && (
                                 <>
@@ -246,7 +251,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 <div className="grid gap-4">
                   <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight">
                     <Icon icon={CircleCheck} className="text-success" />
-                    {labelOf(tool.doneLabel, kit.options)}
+                    {label(tool.doneLabel)}
                   </h2>
                   {result.files.length === 1 && (
                     <p className="truncate text-xs text-fg-muted" title={result.files[0]?.name}>
@@ -271,7 +276,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                     {fields.length > 0 ? 'Opções' : 'Pronto para começar'}
                   </h2>
                   {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
-                  {tool.caveat && <p className="text-xs text-fg-subtle">{tool.caveat}</p>}
+                  {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
                   {phase === 'failed' && (
                     <Alert variant="error" title="Não deu certo">
                       {kit.error}

@@ -10,7 +10,7 @@ const document = (name: string) => `tests/fixtures/documents/${name}`
 for (const page_ of [
   { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais', 'Mais ferramentas'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais', 'Editar vídeo', 'Comprimir vídeo', 'Mais ferramentas'], file: () => videoFixture('segundos.mp4'), tool: 'Adicionar legendas' },
-  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Converter PDF', 'OCR e extrair conteúdo', 'Mais ferramentas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
+  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Mais ferramentas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
   { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Principais', 'Metadados', 'Mais ferramentas'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {

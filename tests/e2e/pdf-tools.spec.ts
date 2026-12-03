@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
-import { PDFDocument, PDFName, PDFDict, PDFArray } from '@cantoo/pdf-lib'
-import { expect, test } from '@playwright/test'
+import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib'
+import { expect, test, type Page } from '@playwright/test'
 import { fixture } from './image-tool.ts'
-import { action, chooseFiles, documentFixture, errorsOf, expectPdf, loadPdf, makePdf, openTool, pdfText, process, unzip, zipText, type Payload } from './kit-tool.ts'
+import { action, chooseFiles, documentFixture, errorsOf, expectPdf, loadPdf, makePdf, openTool, pdfText, process, unzip, zipText } from './kit-tool.ts'
 
 // As ferramentas de PDF, cada uma com o arquivo de verdade: escolher, processar, baixar e conferir o resultado
-// com leitores independentes (pdf.js, pdf-lib e o XML do Office).
+// com leitores independentes (pdf.js, pdf-lib e o XML do Office). O Editar PDF fica em pdf-edit.spec.ts.
 
 test.describe.configure({ timeout: 150_000 })
 
@@ -13,35 +13,49 @@ test.afterEach(({ page }) => {
   expect(errorsOf(page)).toEqual([])
 })
 
+/** O Organizar PDF já no modo pedido (os endereços de Unir, Dividir, Extrair, Excluir e Girar levam a eles). */
+const openOrganize = (page: Page, mode?: string) => openTool(page, mode ? `/documentos/organizar?modo=${mode}` : '/documentos/organizar', 'Organizar PDF')
+
 test.describe('Organizar PDF', () => {
   test('unir: junta na ordem da lista, e a ordem muda pelos botões', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
     await page.getByRole('button', { name: 'Subir b.pdf' }).click()
     const file = await process(page, 'Unir PDFs')
     expectPdf(file)
+    expect(file.name).toBe('b-unido.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A1', 'A2'])
   })
 
   test('unir: pede pelo menos dois', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A'], 'a.pdf')])
     await expect(page.getByText('Escolha pelo menos 2 PDFs.').filter({ visible: true })).toBeVisible()
     await expect(action(page, 'Unir PDFs')).toBeDisabled()
   })
 
+  test('unir: no quadro, as páginas dos dois mudam de lugar entre si', async ({ page }) => {
+    await openOrganize(page, 'unir')
+    await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
+    await page.getByRole('button', { name: 'Mover a página 1 de b.pdf para trás' }).click()
+    await page.getByRole('button', { name: 'Excluir a página 1 de a.pdf' }).click()
+    const file = await process(page, 'Unir PDFs')
+    expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A2'])
+  })
+
   test('dividir: a cada página sai um arquivo, num ZIP', async ({ page }) => {
-    await openTool(page, '/documentos/dividir', 'Dividir PDF')
+    await openOrganize(page, 'dividir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     const file = await process(page, 'Dividir PDF')
+    expect(file.name).toBe('teste-dividido.zip')
     const parts = unzip(file.bytes)
-    expect(Object.keys(parts)).toHaveLength(3)
+    expect(Object.keys(parts).toSorted()).toEqual(['teste-1.pdf', 'teste-2.pdf', 'teste-3.pdf'])
     const texts = await Promise.all(Object.values(parts).map((part) => pdfText(part)))
     expect(texts.flat().map((text) => text.trim())).toEqual(['P1', 'P2', 'P3'])
   })
 
   test('dividir por intervalos: confere os números antes', async ({ page }) => {
-    await openTool(page, '/documentos/dividir', 'Dividir PDF')
+    await openOrganize(page, 'dividir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
     await page.getByLabel('Como dividir').selectOption('ranges')
     await page.getByLabel('Intervalos').fill('1-2, 9')
@@ -52,14 +66,25 @@ test.describe('Organizar PDF', () => {
     expect(texts.map((pages) => pages.map((text) => text.trim()))).toEqual([['P1', 'P2'], ['P3', 'P4']])
   })
 
+  test('dividir ao meio, depois de mudar a ordem: vale a ordem do quadro', async ({ page }) => {
+    await openOrganize(page, 'dividir')
+    await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
+    await page.getByRole('button', { name: 'Mover a página 4 para trás' }).click()
+    await page.getByLabel('Como dividir').selectOption('half')
+    const parts = unzip((await process(page, 'Dividir PDF')).bytes)
+    const texts = await Promise.all(Object.values(parts).map((part) => pdfText(part)))
+    expect(texts.map((pages) => pages.map((text) => text.trim()))).toEqual([['P1', 'P2'], ['P4', 'P3']])
+  })
+
   test('organizar: muda a ordem, gira, duplica e exclui', async ({ page }) => {
-    await openTool(page, '/documentos/organizar', 'Organizar páginas')
+    await openOrganize(page)
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     await page.getByRole('button', { name: 'Mover a página 3 para trás' }).click()
     await page.getByRole('button', { name: 'Excluir a página 1' }).click()
     await page.getByRole('button', { name: 'Duplicar a página 2' }).click()
     await page.getByRole('button', { name: 'Girar a página 3' }).click()
     const file = await process(page, 'Salvar PDF')
+    expect(file.name).toBe('teste-organizado.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P3', 'P2', 'P2'])
     const doc = await loadPdf(file.bytes)
     expect(doc.getPage(0).getRotation().angle).toBe(90)
@@ -68,7 +93,7 @@ test.describe('Organizar PDF', () => {
 
   test('organizar: arrastar pela alça muda a ordem', async ({ page, isMobile }) => {
     test.skip(isMobile, 'O gesto de arrastar é conferido com o mouse.')
-    await openTool(page, '/documentos/organizar', 'Organizar páginas')
+    await openOrganize(page)
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     const cards = page.getByRole('list', { name: 'Páginas' }).getByRole('listitem')
     await expect(cards).toHaveCount(3)
@@ -84,29 +109,75 @@ test.describe('Organizar PDF', () => {
   })
 
   test('extrair páginas: marcadas nas miniaturas ou escritas', async ({ page }) => {
-    await openTool(page, '/documentos/extrair-paginas', 'Extrair páginas')
+    await openOrganize(page, 'extrair')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
     await page.getByRole('button', { name: 'Página 2', exact: true }).click()
     await page.getByRole('button', { name: 'Página 4', exact: true }).click()
     await expect(page.getByLabel('Páginas a extrair')).toHaveValue('2, 4')
     const file = await process(page, 'Extrair páginas')
+    expect(file.name).toBe('teste-paginas.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P2', 'P4'])
   })
 
+  test('extrair páginas escritas, um PDF para cada', async ({ page }) => {
+    await openOrganize(page, 'extrair')
+    await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
+    await page.getByLabel('Páginas a extrair').fill('1, 3-')
+    await page.getByLabel('Páginas a extrair').blur()
+    await expect(page.getByRole('button', { name: 'Página 3', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('switch', { name: 'Um PDF para cada página' }).check()
+    const parts = unzip((await process(page, 'Extrair páginas')).bytes)
+    expect(Object.keys(parts).toSorted()).toEqual(['teste-pagina-1.pdf', 'teste-pagina-3.pdf', 'teste-pagina-4.pdf'])
+  })
+
   test('excluir páginas: as outras ficam', async ({ page }) => {
-    await openTool(page, '/documentos/excluir-paginas', 'Excluir páginas')
+    await openOrganize(page, 'excluir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     await page.getByRole('button', { name: 'Página 2', exact: true }).click()
     const file = await process(page, 'Excluir páginas')
+    expect(file.name).toBe('teste-sem-paginas.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P1', 'P3'])
   })
 
-  test('girar: só a página pedida', async ({ page }) => {
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+  test('excluir todas não pode', async ({ page }) => {
+    await openOrganize(page, 'excluir')
     await chooseFiles(page, [await makePdf(['P1', 'P2'])])
+    await page.getByRole('button', { name: 'Marcar todas' }).click()
+    await expect(page.getByText('Pelo menos uma página precisa ficar.').filter({ visible: true })).toBeVisible()
+    await expect(action(page, 'Excluir páginas')).toBeDisabled()
+  })
+
+  test('girar: só a página pedida', async ({ page }) => {
+    await openOrganize(page, 'girar')
+    await chooseFiles(page, [await makePdf(['P1', 'P2'])])
+    await expect(action(page, 'Salvar PDF')).toBeDisabled()
     await page.getByRole('button', { name: 'Girar a página 2 para a esquerda' }).click()
-    const doc = await loadPdf((await process(page, 'Salvar PDF')).bytes)
+    const file = await process(page, 'Salvar PDF')
+    expect(file.name).toBe('teste-girado.pdf')
+    const doc = await loadPdf(file.bytes)
     expect(doc.getPages().map((item) => item.getRotation().angle)).toEqual([0, 270])
+  })
+
+  test('o modo muda na tela, com os mesmos arquivos', async ({ page }) => {
+    await openOrganize(page)
+    await chooseFiles(page, [await makePdf(['A1'], 'a.pdf'), await makePdf(['B1', 'B2'], 'b.pdf')])
+    await page.getByLabel('O que fazer').selectOption('unir')
+    await expect(action(page, 'Unir PDFs')).toBeEnabled()
+    await page.getByLabel('O que fazer').selectOption('extrair')
+    await page.getByRole('button', { name: 'Página 2 de b.pdf', exact: true }).click()
+    const file = await process(page, 'Extrair páginas')
+    expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B2'])
+  })
+
+  test('PDF com formulário: o resultado avisa que os campos viraram texto fixo', async ({ page }) => {
+    const source = await PDFDocument.create()
+    source.getForm().createTextField('nome').addToPage(source.addPage([300, 300]), { x: 40, y: 200, width: 200, height: 24 })
+    source.addPage([300, 300])
+    await openOrganize(page, 'extrair')
+    await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
+    await page.getByRole('button', { name: 'Página 1', exact: true }).click()
+    await process(page, 'Extrair páginas')
+    await expect(page.getByText('Os campos de formulário viraram texto fixo').filter({ visible: true })).toBeVisible()
   })
 })
 
@@ -213,123 +284,6 @@ test.describe('Extrair do PDF', () => {
   })
 })
 
-test.describe('Marcar páginas', () => {
-  test('numerar: "Página 1 de 3" no pé, e a página girada também recebe', async ({ page }) => {
-    const source = await PDFDocument.load((await makePdf(['A', 'B', 'C'])).buffer)
-    const { degrees } = await import('@cantoo/pdf-lib')
-    source.getPage(1).setRotation(degrees(90))
-    const payload: Payload = { name: 'girada.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }
-    await openTool(page, '/documentos/numerar', 'Numerar páginas')
-    await chooseFiles(page, [payload])
-    await page.getByLabel('Formato').selectOption('page-n-total')
-    const pages = await pdfText((await process(page, 'Numerar páginas')).bytes)
-    expect(pages.map((text) => /Página \d de 3/.exec(text)?.[0])).toEqual(['Página 1 de 3', 'Página 2 de 3', 'Página 3 de 3'])
-  })
-
-  test('cabeçalho e rodapé, com as marcas trocadas', async ({ page }) => {
-    await openTool(page, '/documentos/cabecalho-rodape', 'Cabeçalho e rodapé')
-    await chooseFiles(page, [await makePdf(['A', 'B'], 'contrato.pdf')])
-    await page.getByLabel('Alto, no centro').fill('Relatório {arquivo}')
-    await page.getByLabel('Pé, à direita').fill('{pagina}/{total}')
-    const pages = await pdfText((await process(page, 'Aplicar')).bytes)
-    expect(pages[1]).toContain('Relatório contrato')
-    expect(pages[1]).toContain('2/2')
-  })
-
-  test('marca d’água de texto em todas as páginas, e de imagem', async ({ page }) => {
-    await openTool(page, '/documentos/marca-dagua', 'Marca d’água no PDF')
-    await chooseFiles(page, [await makePdf(['A', 'B'])])
-    await page.getByLabel('Texto').fill('RASCUNHO ção')
-    const pages = await pdfText((await process(page, 'Aplicar marca d’água')).bytes)
-    expect(pages.every((text) => text.includes('RASCUNHO ção'))).toBe(true)
-
-    await action(page, 'Alterar opções').click()
-    await page.getByRole('radio', { name: 'Imagem' }).click()
-    await page.locator('input[type="file"]').last().setInputFiles(fixture('quadrantes.png'))
-    await page.getByRole('switch', { name: 'Atrás do conteúdo' }).check()
-    const doc = await loadPdf((await process(page, 'Aplicar marca d’água')).bytes)
-    const resources = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict)
-    expect(resources?.keys()).toHaveLength(1)
-  })
-})
-
-test.describe('Editar e assinar', () => {
-  test('editar: texto, forma, destaque e comentário entram no arquivo', async ({ page }) => {
-    await openTool(page, '/documentos/editar', 'Editar PDF')
-    await chooseFiles(page, [await makePdf(['Original'])])
-    const sheet = page.getByRole('group', { name: 'Página 1' })
-    const toolbar = page.getByRole('toolbar', { name: 'Ferramentas do editor' })
-    await toolbar.getByRole('button', { name: 'Texto' }).click()
-    await sheet.click({ position: { x: 60, y: 120 } })
-    await page.getByRole('textbox', { name: 'Texto' }).fill('Olá, ação')
-    await toolbar.getByRole('button', { name: 'Retângulo' }).click()
-    await sheet.click({ position: { x: 60, y: 220 } })
-    await toolbar.getByRole('button', { name: 'Comentário' }).click()
-    await sheet.click({ position: { x: 200, y: 120 } })
-    await page.getByRole('textbox', { name: 'Comentário' }).fill('Revisar')
-    const { bytes } = await process(page, 'Salvar PDF')
-    const [text] = await pdfText(bytes)
-    expect(text).toContain('Original')
-    expect(text).toContain('Olá, ação')
-    const doc = await loadPdf(bytes)
-    const annotations = doc.getPage(0).node.Annots()
-    expect(annotations).toBeInstanceOf(PDFArray)
-    expect(annotations?.size()).toBe(1)
-  })
-
-  test('editar: o teclado move e apaga; desfazer volta', async ({ page }) => {
-    await openTool(page, '/documentos/editar', 'Editar PDF')
-    await chooseFiles(page, [await makePdf(['Original'])])
-    await page.getByRole('toolbar').getByRole('button', { name: 'Cobrir' }).click()
-    await page.getByRole('group', { name: 'Página 1' }).click({ position: { x: 60, y: 120 } })
-    const item = page.getByRole('group', { name: 'Página 1' }).getByRole('button', { name: 'Cobrir' })
-    await item.focus()
-    await page.keyboard.press('Delete')
-    await expect(item).toHaveCount(0)
-    await page.getByRole('button', { name: 'Desfazer' }).click()
-    await expect(item).toHaveCount(1)
-  })
-
-  test('assinar: nome digitado vira assinatura na página', async ({ page }) => {
-    await openTool(page, '/documentos/assinar', 'Assinar PDF')
-    await chooseFiles(page, [await makePdf(['Contrato'])])
-    await page.getByRole('toolbar').getByRole('button', { name: 'Assinatura' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Nova assinatura' })
-    await dialog.getByRole('radio', { name: 'Digitar' }).click()
-    await dialog.getByLabel('Nome').fill('Ana Souza')
-    await dialog.getByRole('button', { name: 'Usar assinatura' }).click()
-    await expect(dialog).toBeHidden()
-    const doc = await loadPdf((await process(page, 'Salvar PDF assinado')).bytes)
-    expect(doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(1)
-  })
-
-  test('formulário: preenche, marca e escolhe', async ({ page }) => {
-    const source = await PDFDocument.create()
-    const sheet = source.addPage([400, 400])
-    const form = source.getForm()
-    form.createTextField('nome').addToPage(sheet, { x: 40, y: 320, width: 200, height: 24 })
-    form.createCheckBox('aceito').addToPage(sheet, { x: 40, y: 260, width: 16, height: 16 })
-    const state = form.createDropdown('estado')
-    state.addOptions(['SP', 'RJ'])
-    state.addToPage(sheet, { x: 40, y: 200, width: 100, height: 24 })
-    await openTool(page, '/documentos/formulario', 'Preencher formulário')
-    await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await page.getByLabel('nome').fill('João da Silva')
-    await page.getByRole('switch', { name: 'aceito' }).check()
-    await page.getByLabel('estado').selectOption('RJ')
-    const filled = (await loadPdf((await process(page, 'Salvar formulário')).bytes)).getForm()
-    expect(filled.getTextField('nome').getText()).toBe('João da Silva')
-    expect(filled.getCheckBox('aceito').isChecked()).toBe(true)
-    expect(filled.getDropdown('estado').getSelected()).toEqual(['RJ'])
-  })
-
-  test('formulário: PDF sem campos é recusado com explicação', async ({ page }) => {
-    await openTool(page, '/documentos/formulario', 'Preencher formulário')
-    await chooseFiles(page, [await makePdf(['Sem campos'])])
-    await expect(page.getByText('Este PDF não tem campos de formulário').first()).toBeVisible({ timeout: 30_000 })
-  })
-})
-
 test.describe('Proteger e otimizar', () => {
   test('proteger com senha e desbloquear com ela', async ({ page }) => {
     await openTool(page, '/documentos/proteger', 'Proteger PDF')
@@ -369,7 +323,7 @@ test.describe('Proteger e otimizar', () => {
     const source = await PDFDocument.create()
     source.addPage([300, 300])
     source.encrypt({ userPassword: 'x1y2z3', ownerPassword: 'dono' })
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openOrganize(page, 'girar')
     await chooseFiles(page, [{ name: 'trancado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
     await expect(page.getByText('Este PDF pede senha para abrir').first()).toBeVisible({ timeout: 30_000 })
   })
@@ -435,13 +389,13 @@ test.describe('Proteger e otimizar', () => {
   })
 
   test('arquivo que não é PDF é recusado pelo conteúdo', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [{ name: 'falso.pdf', mimeType: 'application/pdf', buffer: await readFile(fixture('foto.jpg')) }])
     await expect(page.getByText('Este arquivo é JPG, que esta ferramenta não abre').first()).toBeVisible()
   })
 
   test('PDF corrompido: explica e continua', async ({ page }) => {
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openOrganize(page, 'girar')
     await chooseFiles(page, [{ name: 'lixo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nisto não é um PDF de verdade') }])
     await expect(page.getByText('Não foi possível ler o PDF').first()).toBeVisible({ timeout: 30_000 })
   })

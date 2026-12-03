@@ -1,16 +1,20 @@
 import { useCallback, useRef, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { openedKind, toolById } from '../../app/tool-catalog'
 import { useHandedOffFiles, useOpenFilesSource } from '../shared/file-handoff'
-import type { KitFile, ToolDefinition } from './types'
+import { labelOf, type KitFile, type ToolDefinition } from './types'
 import { useKitFiles } from './useKitFiles'
 import { useRun } from './useRun'
 
 /** Estado de uma ferramenta do kit: arquivos, opções, processamento e resultado. */
 export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
-  const [options, setOptions] = useState<O>(tool.defaults)
+  const [params] = useSearchParams()
+  // O endereço vale só ao abrir: "Processar outro arquivo" volta a ele, não ao padrão da ferramenta.
+  const [initial] = useState<O>(() => ({ ...tool.defaults, ...tool.fromAddress?.(params) }))
+  const [options, setOptions] = useState<O>(initial)
   const [announcement, setAnnouncement] = useState('')
-  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: tool.busyLabel, doneLabel: tool.doneLabel, announce: setAnnouncement })
-  const optionsRef = useRef(options)
+  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: labelOf(tool.busyLabel, options), doneLabel: labelOf(tool.doneLabel, options), announce: setAnnouncement })
+  const optionsRef = useRef(initial)
 
   const adjustOptions = (files: ReadonlyArray<KitFile<I>>) => {
     const adjusted = tool.onFiles?.(files, optionsRef.current)
@@ -34,10 +38,10 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     stop()
     dropResult()
     clearFiles()
-    optionsRef.current = tool.defaults
-    setOptions(tool.defaults)
+    optionsRef.current = initial
+    setOptions(initial)
     setAnnouncement('')
-  }, [clearFiles, dropResult, stop, tool])
+  }, [clearFiles, dropResult, stop, initial])
 
   const ready = files.filter((item) => item.status === 'ready')
   const opened = files.some((item) => item.status === 'opening')

@@ -1,0 +1,551 @@
+import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, Copy, FilePlus2, Highlighter, Image as ImageIcon, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { useEffect, useId, useRef, useState } from 'react'
+import { FilePickerButton } from '../../../components/tool/FilePickerButton'
+import { PickList } from '../../../components/tool/PickList'
+import { Button } from '../../../components/ui/Button'
+import { ColorField } from '../../../components/ui/ColorField'
+import { Field } from '../../../components/ui/Field'
+import { Icon } from '../../../components/ui/Icon'
+import { Input } from '../../../components/ui/Input'
+import { SegmentedControl, type SegmentedOption } from '../../../components/ui/SegmentedControl'
+import { Select } from '../../../components/ui/Select'
+import { Slider } from '../../../components/ui/Slider'
+import { TextArea } from '../../../components/ui/TextArea'
+import { Toggle } from '../../../components/ui/Toggle'
+import { acceptOf } from '../../../core/file-kind'
+import { lineDirection, newEditId, pointLine, type EditPage, type FormEdit, type LineDirection, type PageElement } from '../../../core/pdf/edit'
+import type { FontFamily } from '../../../core/pdf/elements'
+import { HEADER_PLACES, type HeaderChoice, type NumbersChoice, type Size, type StampChoices, type WatermarkChoice } from '../../../core/pdf/stamps'
+import type { FormField } from '../../../workers/pdf/forms'
+import { OptionFields } from '../../kit/OptionFields'
+import type { FieldSpec } from '../../kit/types'
+import { fitText, fittedBox, itemName, keepsRatio, newItem, panelOf, type ItemPanel, type NewKind } from './page-items'
+import type { Pen } from './PdfStage'
+import { SignaturePad, type Signature } from './SignaturePad'
+
+const percent = (value: number) => `${value}%`
+const points = (value: number) => `${value.toLocaleString('pt-BR')} pt`
+const share = (value: number, total: number) => Math.round((value / total) * 100)
+
+const FAMILIES: ReadonlyArray<{ value: FontFamily; label: string }> = [
+  { value: 'sans', label: 'Sem serifa' },
+  { value: 'serif', label: 'Com serifa' },
+  { value: 'mono', label: 'Máquina' },
+]
+
+const way = (icon: LucideIcon, name: string, className?: string) => (
+  <span className="inline-flex items-center justify-center">
+    <Icon icon={icon} size="sm" className={className} />
+    <span className="sr-only">{name}</span>
+  </span>
+)
+
+const ARROW_WAYS: ReadonlyArray<SegmentedOption<LineDirection>> = [
+  { value: 'ne', label: way(ArrowUpRight, 'Para cima e para a direita') },
+  { value: 'se', label: way(ArrowDownRight, 'Para baixo e para a direita') },
+  { value: 'sw', label: way(ArrowDownLeft, 'Para baixo e para a esquerda') },
+  { value: 'nw', label: way(ArrowUpLeft, 'Para cima e para a esquerda') },
+]
+
+const LINE_WAYS: ReadonlyArray<SegmentedOption<LineDirection>> = [
+  {
+    value: 'ne',
+    label: (
+      <span className="inline-flex items-center gap-1.5">
+        <Icon icon={Slash} size="sm" />
+        Subindo
+      </span>
+    ),
+  },
+  {
+    value: 'se',
+    label: (
+      <span className="inline-flex items-center gap-1.5">
+        <Icon icon={Slash} size="sm" className="-scale-x-100" />
+        Descendo
+      </span>
+    ),
+  },
+]
+
+/* Os itens da página: escolher, ajustar, duplicar e apagar */
+
+export interface ItemsProps {
+  page: EditPage
+  /** Medidas da página como aparece. */
+  size: Size
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+  onAdd: (element: PageElement) => void
+  onUpdate: (element: PageElement, group?: string) => void
+  onRemove: (id: string) => void
+  busy: boolean
+}
+
+interface ItemFieldsProps extends Pick<ItemsProps, 'size' | 'busy'> {
+  item: PageElement
+  onUpdate: (element: PageElement, group?: string) => void
+  onRemove: () => void
+  onDuplicate: () => void
+  /** O texto acabou de entrar: já pronto para escrever. */
+  fresh: boolean
+}
+
+/** Ajustes do item escolhido; lugar e tamanho também sem arrastar (WCAG 2.5.7). */
+function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }: ItemFieldsProps) {
+  const area = useRef<HTMLTextAreaElement>(null)
+  // No celular, não: o teclado subiria por cima da folha.
+  useEffect(() => {
+    if (!fresh || !matchMedia('(pointer: fine)').matches) return
+    area.current?.focus()
+    area.current?.select()
+  }, [fresh])
+
+  const set = (changes: object, group?: string) => {
+    const next = { ...item, ...changes } as PageElement
+    onUpdate(next.kind === 'text' ? fitText(next) : next, group && `${item.id}-${group}`)
+  }
+  const ratio = item.width / Math.max(1, item.height)
+
+  return (
+    <section aria-label="Ajustes do item" className="grid scroll-mt-2 gap-4">
+      {(item.kind === 'text' || item.kind === 'note') && (
+        <Field label={item.kind === 'text' ? 'Texto' : 'Comentário'}>
+          {(control) => <TextArea {...control} ref={area} rows={2} value={item.text} disabled={busy} maxLength={2000} onChange={(event) => set({ text: event.currentTarget.value }, 'texto')} />}
+        </Field>
+      )}
+      {item.kind === 'text' && (
+        <>
+          <Field label="Letra">{(control) => <Select {...control} options={FAMILIES} value={item.family} disabled={busy} onChange={(family) => set({ family })} />}</Field>
+          <Slider label="Tamanho da letra" min={4} max={120} value={item.size} disabled={busy} formatValue={(value) => `${value} pt`} onChange={(value) => set({ size: value }, 'tamanho')} />
+          <Toggle label="Negrito" checked={item.bold} disabled={busy} onChange={(bold) => set({ bold })} />
+          <Toggle label="Itálico" checked={item.italic} disabled={busy} onChange={(italic) => set({ italic })} />
+        </>
+      )}
+      {(item.kind === 'text' || item.kind === 'highlight' || item.kind === 'cover') && <ColorField label="Cor" value={item.color} disabled={busy} onChange={(color) => set({ color }, 'cor')} />}
+      {'stroke' in item && (
+        <>
+          <ColorField label="Cor do traço" value={item.stroke} disabled={busy} onChange={(stroke) => set({ stroke }, 'traco')} />
+          <Slider label="Espessura" min={0.5} max={20} step={0.5} value={item.line} disabled={busy} formatValue={points} onChange={(line) => set({ line }, 'espessura')} />
+        </>
+      )}
+      {item.kind === 'arrow' && <SegmentedControl label="Direção" columns={4} options={ARROW_WAYS} value={lineDirection(item)} disabled={busy} onChange={(direction) => set(pointLine(direction))} />}
+      {/* Na linha, só a inclinação aparece: a ponta de onde ela sai não muda nada. */}
+      {item.kind === 'line' && <SegmentedControl label="Inclinação" options={LINE_WAYS} value={item.up ? 'ne' : 'se'} disabled={busy} onChange={(direction) => set(pointLine(direction))} />}
+      {(item.kind === 'rect' || item.kind === 'ellipse') && (
+        <>
+          <Toggle label="Preencher" checked={item.fill !== null} disabled={busy} onChange={(filled) => set({ fill: filled ? '#ffd5e2' : null })} />
+          {item.fill !== null && <ColorField label="Cor do fundo" value={item.fill} disabled={busy} onChange={(fill) => set({ fill }, 'fundo')} />}
+        </>
+      )}
+      {item.kind !== 'note' && item.kind !== 'cover' && (
+        <Slider label="Opacidade" min={10} max={100} value={Math.round((item.opacity ?? 1) * 100)} disabled={busy} formatValue={percent} onChange={(value) => set({ opacity: value / 100 }, 'opacidade')} />
+      )}
+      <Slider label="Posição horizontal" value={share(item.x, size.width)} disabled={busy} formatValue={percent} onChange={(value) => set({ x: (value / 100) * size.width }, 'x')} />
+      <Slider label="Posição vertical" value={share(item.y, size.height)} disabled={busy} formatValue={percent} onChange={(value) => set({ y: (value / 100) * size.height }, 'y')} />
+      {item.kind !== 'text' && item.kind !== 'note' && keepsRatio(item) && (
+        <Slider label="Tamanho" min={1} value={share(item.width, size.width)} disabled={busy} formatValue={percent} onChange={(value) => set({ width: (value / 100) * size.width, height: (value / 100) * size.width / ratio }, 'tamanho')} />
+      )}
+      {item.kind !== 'text' && item.kind !== 'note' && !keepsRatio(item) && (
+        <>
+          <Slider label="Largura" min={1} value={share(item.width, size.width)} disabled={busy} formatValue={percent} onChange={(value) => set({ width: (value / 100) * size.width }, 'largura')} />
+          <Slider label="Altura" min={0} value={share(item.height, size.height)} disabled={busy} formatValue={percent} onChange={(value) => set({ height: (value / 100) * size.height }, 'altura')} />
+        </>
+      )}
+      {item.kind === 'cover' && <p className="text-xs text-fg-subtle">Cobrir só tapa o que está embaixo: o texto continua dentro do arquivo. Não use para esconder dados sigilosos.</p>}
+      <div className="flex flex-wrap gap-2">
+        <Button size="sm" icon={Copy} disabled={busy} onClick={onDuplicate}>
+          Duplicar
+        </Button>
+        <Button size="sm" variant="danger" icon={Trash2} disabled={busy} onClick={onRemove}>
+          Excluir
+        </Button>
+      </div>
+    </section>
+  )
+}
+
+/** A lista do que este grupo pôs na página e os ajustes do escolhido. */
+function PageItems({ panel, label, page, size, selectedId, onSelect, onAdd, onUpdate, onRemove, busy, freshId }: ItemsProps & { panel: ItemPanel; label: string; freshId: string | null }) {
+  const settings = useRef<HTMLDivElement>(null)
+  const mine = page.elements.filter((element) => panelOf(element) === panel)
+  const selected = mine.find((element) => element.id === selectedId)
+
+  // Os ajustes do que acabou de entrar ficam à vista: na folha do celular, estariam abaixo da dobra.
+  useEffect(() => {
+    if (freshId !== null && freshId === selectedId) settings.current?.scrollIntoView({ block: 'start' })
+  }, [freshId, selectedId])
+
+  return (
+    <>
+      <PickList label={label} items={mine.map((element) => ({ id: element.id, name: itemName(element, page.elements) }))} selectedId={selected?.id ?? null} onSelect={onSelect} onRemove={onRemove} />
+      {selected && (
+        <div ref={settings} className="scroll-mt-2">
+          <ItemFields
+            key={selected.id}
+            item={selected}
+            size={size}
+            busy={busy}
+            fresh={freshId === selected.id}
+            onUpdate={onUpdate}
+            onRemove={() => onRemove(selected.id)}
+            onDuplicate={() => onAdd({ ...selected, id: newEditId('elemento'), x: selected.x + 12, y: selected.y + 12 })}
+          />
+        </div>
+      )}
+    </>
+  )
+}
+
+const TOOL_BUTTON = 'px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent'
+
+async function imageSize(blob: Blob): Promise<Size> {
+  const bitmap = await createImageBitmap(blob)
+  const size = { width: bitmap.width, height: bitmap.height }
+  bitmap.close()
+  return size
+}
+
+/** Inserir: texto, imagem, formas e comentários. */
+export function InsertPanel(props: ItemsProps & { freshId: string | null }) {
+  const { size, onAdd, busy } = props
+  const [error, setError] = useState('')
+  const tools: ReadonlyArray<{ kind: NewKind; label: string; icon: LucideIcon }> = [
+    { kind: 'text', label: 'Texto', icon: Type },
+    { kind: 'rect', label: 'Retângulo', icon: Square },
+    { kind: 'ellipse', label: 'Elipse', icon: Circle },
+    { kind: 'line', label: 'Linha', icon: Minus },
+    { kind: 'arrow', label: 'Seta', icon: ArrowUpRight },
+    { kind: 'note', label: 'Comentário', icon: MessageSquare },
+  ]
+
+  async function addImage([file]: File[]) {
+    if (!file) return
+    try {
+      const natural = await imageSize(file)
+      setError('')
+      onAdd({ id: newEditId('elemento'), kind: 'image', blob: file, ...fittedBox(size, natural.width, natural.height, 0.4) })
+    } catch (reason) {
+      if (import.meta.env.DEV) console.warn(reason)
+      setError('Não foi possível ler esta imagem.')
+    }
+  }
+
+  return (
+    <div className="grid gap-5">
+      <div role="group" aria-label="Adicionar" className="grid grid-cols-2 gap-2">
+        {tools.map(({ kind, label, icon }) => (
+          <Button key={kind} icon={icon} aria-label={`Adicionar ${label.toLowerCase()}`} disabled={busy} onClick={() => onAdd(newItem(kind, size))} className="px-2">
+            {label}
+          </Button>
+        ))}
+        <FilePickerButton icon={ImageIcon} accept={acceptOf(['png', 'jpeg', 'webp'])} multiple={false} disabled={busy} onFiles={(files) => void addImage(files)} aria-label="Adicionar imagem" className="px-2">
+          Imagem
+        </FilePickerButton>
+      </div>
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <PageItems {...props} panel="inserir" label="Itens desta página" />
+      <p className="text-xs text-fg-subtle">O que você põe entra por cima da página. O texto que já existe no PDF não é reescrito: para isso, use PDF para Word.</p>
+    </div>
+  )
+}
+
+/** Marcar: destacar, desenhar e cobrir. */
+export function MarkPanel(props: ItemsProps & { freshId: string | null; drawing: boolean; onDrawing: (drawing: boolean) => void; pen: Pen; onPen: (pen: Pen) => void }) {
+  const { size, onAdd, busy, drawing, onDrawing, pen, onPen } = props
+  const add = (kind: NewKind) => {
+    onDrawing(false)
+    onAdd(newItem(kind, size))
+  }
+  return (
+    <div className="grid gap-5">
+      <div role="group" aria-label="Adicionar" className="grid grid-cols-2 gap-2">
+        <Button icon={Highlighter} aria-label="Adicionar destaque" disabled={busy} onClick={() => add('highlight')} className="px-2">
+          Destaque
+        </Button>
+        <Button icon={SquareDashed} aria-label="Adicionar cobertura" disabled={busy} onClick={() => add('cover')} className="px-2">
+          Cobertura
+        </Button>
+        <Button icon={Pencil} aria-pressed={drawing} disabled={busy} onClick={() => onDrawing(!drawing)} className={TOOL_BUTTON}>
+          Desenhar
+        </Button>
+      </div>
+      {drawing && (
+        <section aria-label="Caneta" className="grid gap-4">
+          <p className="text-caption font-normal text-fg-subtle">
+            <span className="lg:hidden">Feche este painel e arraste sobre a página para desenhar.</span>
+            <span className="max-lg:hidden">Arraste sobre a página para desenhar.</span>
+          </p>
+          <ColorField label="Cor da caneta" value={pen.color} onChange={(color) => onPen({ ...pen, color })} />
+          <Slider label="Espessura da caneta" min={0.5} max={20} step={0.5} value={pen.line} formatValue={points} onChange={(line) => onPen({ ...pen, line })} />
+        </section>
+      )}
+      <PageItems {...props} panel="marcar" label="Marcas desta página" />
+    </div>
+  )
+}
+
+/** A assinatura na página: 4× as medidas da área de desenhar, sem passar de 30% da página. */
+function signatureItem(signature: Signature, page: Size): PageElement {
+  const box = fittedBox(page, signature.width * 4, signature.height * 4, 0.3)
+  const id = newEditId('elemento')
+  return signature.kind === 'image' ? { id, kind: 'image', blob: signature.blob, ...box, signature: true } : { id, kind: 'ink', stroke: signature.color, line: 1.6, points: signature.points, ...box, signature: true }
+}
+
+/** Assinar: desenhar, digitar ou usar uma imagem, e pôr na página. */
+export function SignPanel(props: ItemsProps & { freshId: string | null }) {
+  const { size, onAdd, busy } = props
+  return (
+    <div className="grid gap-5">
+      <SignaturePad disabled={busy} onDone={(signature) => onAdd(signatureItem(signature, size))} />
+      <PageItems {...props} panel="assinar" label="Assinaturas desta página" />
+    </div>
+  )
+}
+
+/* Formulário */
+
+export type FormState = { status: 'loading' } | { status: 'none' } | { status: 'failed' } | { status: 'ready'; fields: readonly FormField[] }
+
+function FieldControl({ field, value, disabled, onChange }: { field: FormField; value: string; disabled: boolean; onChange: (value: string) => void }) {
+  if (field.kind === 'check') return <Toggle label={field.name} checked={value !== ''} disabled={disabled} onChange={(checked) => onChange(checked ? 'sim' : '')} />
+  return (
+    <Field label={field.required ? `${field.name} (obrigatório)` : field.name}>
+      {(control) =>
+        field.kind === 'choice' || field.kind === 'list' ? (
+          <Select {...control} options={[{ value: '', label: 'Nenhum' }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]} value={value} disabled={disabled} onChange={onChange} />
+        ) : field.multiline ? (
+          <TextArea {...control} value={value} maxLength={field.maxLength} disabled={disabled} onChange={(event) => onChange(event.currentTarget.value)} />
+        ) : (
+          <Input {...control} value={value} maxLength={field.maxLength} disabled={disabled} autoComplete="off" onChange={(event) => onChange(event.currentTarget.value)} />
+        )
+      }
+    </Field>
+  )
+}
+
+/** Formulário: os campos do PDF, com as respostas; travar faz deles texto fixo. */
+export function FormPanel({ state, form, onChange, busy }: { state: FormState; form: FormEdit; onChange: (form: FormEdit, group?: string) => void; busy: boolean }) {
+  if (state.status === 'loading') return <p className="text-secondary text-fg-muted">Lendo os campos do formulário…</p>
+  if (state.status === 'failed') return <p className="text-secondary text-fg-muted">Não deu para ler os campos deste formulário.</p>
+  if (state.status === 'none') return <p className="text-secondary text-fg-muted">Este PDF não tem campos de formulário. Para escrever por cima da página, use Inserir.</p>
+  return (
+    <div className="grid gap-5">
+      <section aria-label="Campos do formulário" className="grid gap-4">
+        {state.fields.map((field) => (
+          <FieldControl key={field.name} field={field} value={form.values[field.name] ?? field.value} disabled={busy} onChange={(value) => onChange({ ...form, values: { ...form.values, [field.name]: value } }, `campo-${field.name}`)} />
+        ))}
+      </section>
+      <Toggle label="Travar as respostas" hint="Os campos viram texto fixo, que não dá mais para mudar." checked={form.flatten} disabled={busy} onChange={(flatten) => onChange({ ...form, flatten })} />
+    </div>
+  )
+}
+
+/* Páginas */
+
+interface PagesPanelProps {
+  count: number
+  /** Posição da página à mostra, a partir de 0. */
+  index: number
+  onTurn: (degrees: number) => void
+  onTurnAll: (degrees: number) => void
+  onMove: (to: number) => void
+  onDuplicate: () => void
+  onBlank: () => void
+  onRemove: () => void
+  busy: boolean
+}
+
+/** Páginas: girar, mudar de lugar, duplicar, excluir e pôr página em branco (a que está à mostra). */
+export function PagesPanel({ count, index, onTurn, onTurnAll, onMove, onDuplicate, onBlank, onRemove, busy }: PagesPanelProps) {
+  const heading = useId()
+  return (
+    <div className="grid gap-5">
+      <section aria-labelledby={heading} className="grid gap-3">
+        <h3 id={heading} className="text-label font-semibold text-fg tabular-nums">{`Página ${index + 1} de ${count}`}</h3>
+        {/* Duas colunas só onde os nomes cabem inteiros (na folha do celular); no painel do computador, uma. */}
+        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+          <Button icon={RotateCcw} disabled={busy} onClick={() => onTurn(-90)} className="px-2">
+            Girar à esquerda
+          </Button>
+          <Button icon={RotateCw} disabled={busy} onClick={() => onTurn(90)} className="px-2">
+            Girar à direita
+          </Button>
+          <Button icon={ChevronLeft} disabled={busy || index === 0} onClick={() => onMove(index - 1)} className="px-2">
+            Para trás
+          </Button>
+          <Button icon={ChevronRight} disabled={busy || index === count - 1} onClick={() => onMove(index + 1)} className="px-2">
+            Para a frente
+          </Button>
+          <Button icon={Copy} disabled={busy} onClick={onDuplicate} className="px-2">
+            Duplicar
+          </Button>
+          <Button icon={FilePlus2} disabled={busy} onClick={onBlank} className="px-2">
+            Em branco depois
+          </Button>
+          <Button variant="danger" icon={Trash2} disabled={busy || count === 1} onClick={onRemove} className="col-span-full">
+            Excluir a página
+          </Button>
+        </div>
+      </section>
+      <section aria-label="Todas as páginas" className="grid gap-3">
+        <h3 className="text-label font-semibold text-fg">Todas as páginas</h3>
+        <div className="grid gap-2">
+          <Button icon={RotateCcw} disabled={busy} onClick={() => onTurnAll(-90)} className="px-2">
+            Girar todas à esquerda
+          </Button>
+          <Button icon={RotateCw} disabled={busy} onClick={() => onTurnAll(90)} className="px-2">
+            Girar todas à direita
+          </Button>
+        </div>
+      </section>
+      <p className="text-xs text-fg-subtle">
+        Toque numa miniatura embaixo para mostrar a página.<span className="max-lg:hidden"> Arraste uma miniatura com o mouse para mudar a ordem.</span> O que você pôs na página vai junto com ela.
+      </p>
+    </div>
+  )
+}
+
+/* Em todas as páginas: numeração, cabeçalho e rodapé, marca d'água */
+
+const PAGES_FIELD = { type: 'text', key: 'pages', label: 'Páginas', placeholder: 'Todas', hint: 'Vazio para todas, ou como 2-, 1-3, 5.' } as const
+
+function lookFields<O extends NumbersChoice | HeaderChoice>(): FieldSpec<O>[] {
+  const on = (options: O) => options.on
+  return [
+    { type: 'select', key: 'family' as Extract<keyof O, string>, label: 'Letra', options: FAMILIES, when: on },
+    { type: 'number', key: 'size' as Extract<keyof O, string>, label: 'Tamanho', min: 6, max: 72, unit: 'pt', when: on },
+    { type: 'number', key: 'margin' as Extract<keyof O, string>, label: 'Distância da borda', min: 0, max: 200, unit: 'pt', when: on },
+    { type: 'color', key: 'color' as Extract<keyof O, string>, label: 'Cor', when: on },
+    { ...PAGES_FIELD, key: 'pages' as Extract<keyof O, string>, when: on },
+  ]
+}
+
+const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
+  { type: 'toggle', key: 'on', label: 'Numerar as páginas' },
+  {
+    type: 'select',
+    key: 'style',
+    label: 'Formato',
+    options: [
+      { value: 'n', label: '1' },
+      { value: 'n-total', label: '1 de 10' },
+      { value: 'page-n', label: 'Página 1' },
+      { value: 'page-n-total', label: 'Página 1 de 10' },
+      { value: 'dash', label: '– 1 –' },
+    ],
+    when: ({ on }) => on,
+  },
+  {
+    type: 'segmented',
+    key: 'vertical',
+    label: 'Altura',
+    options: [
+      { value: 'top', label: 'No alto' },
+      { value: 'bottom', label: 'No pé' },
+    ],
+    when: ({ on }) => on,
+  },
+  {
+    type: 'segmented',
+    key: 'horizontal',
+    label: 'Lado',
+    columns: 3,
+    options: [
+      { value: 'left', label: 'Esquerda' },
+      { value: 'center', label: 'Centro' },
+      { value: 'right', label: 'Direita' },
+    ],
+    when: ({ on }) => on,
+  },
+  { type: 'number', key: 'start', label: 'Começar em', min: 0, max: 9999, hint: 'Para pular a capa, escreva 2- em Páginas.', when: ({ on }) => on },
+  ...lookFields<NumbersChoice>(),
+]
+
+const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
+  { type: 'toggle', key: 'on', label: 'Pôr cabeçalho e rodapé' },
+  { type: 'note', text: 'Use {pagina}, {total}, {data} e {arquivo} no texto: cada página mostra o valor dela.', when: ({ on }) => on },
+  ...HEADER_PLACES.map(([key, , , label]): FieldSpec<HeaderChoice> => ({ type: 'text', key, label, maxLength: 200, when: ({ on }) => on })),
+  { type: 'toggle', key: 'bold', label: 'Negrito', when: ({ on }) => on },
+  ...lookFields<HeaderChoice>(),
+]
+
+const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
+  { type: 'toggle', key: 'on', label: 'Pôr marca d’água' },
+  {
+    type: 'segmented',
+    key: 'kind',
+    label: 'Marca',
+    options: [
+      { value: 'text', label: 'Texto' },
+      { value: 'image', label: 'Imagem' },
+    ],
+    when: ({ on }) => on,
+  },
+  { type: 'text', key: 'text', label: 'Texto da marca', maxLength: 80, when: ({ on, kind }) => on && kind === 'text' },
+  { type: 'select', key: 'family', label: 'Letra da marca', options: FAMILIES, when: ({ on, kind }) => on && kind === 'text' },
+  { type: 'toggle', key: 'bold', label: 'Marca em negrito', when: ({ on, kind }) => on && kind === 'text' },
+  { type: 'color', key: 'color', label: 'Cor da marca', when: ({ on, kind }) => on && kind === 'text' },
+  { type: 'file', key: 'image', label: 'Imagem da marca', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher imagem', hint: 'PNG com fundo transparente fica melhor.', when: ({ on, kind }) => on && kind === 'image' },
+  { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
+  { type: 'slider', key: 'scale', label: 'Tamanho da marca', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
+  { type: 'slider', key: 'rotation', label: 'Inclinação', min: -90, max: 90, step: 5, format: (value) => `${value}°`, when: ({ on }) => on },
+  {
+    type: 'segmented',
+    key: 'layout',
+    label: 'Repetição',
+    options: [
+      { value: 'single', label: 'Uma vez' },
+      { value: 'tile', label: 'Página toda' },
+    ],
+    when: ({ on }) => on,
+  },
+  {
+    type: 'select',
+    key: 'place',
+    label: 'Lugar',
+    when: ({ on, layout }) => on && layout === 'single',
+    options: [
+      { value: 'middle-center', label: 'No centro' },
+      { value: 'top-left', label: 'Alto, à esquerda' },
+      { value: 'top-center', label: 'Alto, no centro' },
+      { value: 'top-right', label: 'Alto, à direita' },
+      { value: 'middle-left', label: 'Meio, à esquerda' },
+      { value: 'middle-right', label: 'Meio, à direita' },
+      { value: 'bottom-left', label: 'Pé, à esquerda' },
+      { value: 'bottom-center', label: 'Pé, no centro' },
+      { value: 'bottom-right', label: 'Pé, à direita' },
+    ],
+  },
+  { type: 'toggle', key: 'behind', label: 'Atrás do conteúdo', hint: 'Em página escaneada ou com fundo pintado, a marca pode ficar escondida. A prévia mostra a marca por cima.', when: ({ on }) => on },
+  { ...PAGES_FIELD, key: 'pages', when: ({ on }) => on },
+]
+
+type StampKey = keyof StampChoices
+
+const SECTIONS: ReadonlyArray<{ key: StampKey; title: string }> = [
+  { key: 'numbers', title: 'Números nas páginas' },
+  { key: 'header', title: 'Cabeçalho e rodapé' },
+  { key: 'watermark', title: 'Marca d’água' },
+]
+
+/** Em todas as páginas: o que se repete em cada página, visto na prévia. */
+export function StampsPanel({ stamps, onChange, busy }: { stamps: StampChoices; onChange: (stamps: StampChoices, group?: string) => void; busy: boolean }) {
+  const change = <K extends StampKey>(key: K, changes: Partial<StampChoices[K]>) => onChange({ ...stamps, [key]: { ...stamps[key], ...changes } }, `${key}-${Object.keys(changes).join()}`)
+  return (
+    <div className="grid gap-6">
+      {SECTIONS.map(({ key, title }) => (
+        <section key={key} aria-label={title} className="grid gap-4">
+          <h3 className="text-label font-semibold text-fg">{title}</h3>
+          {key === 'numbers' && <OptionFields fields={NUMBER_FIELDS} options={stamps.numbers} disabled={busy} onChange={(changes) => change('numbers', changes)} />}
+          {key === 'header' && <OptionFields fields={HEADER_FIELDS} options={stamps.header} disabled={busy} onChange={(changes) => change('header', changes)} />}
+          {key === 'watermark' && <OptionFields fields={WATERMARK_FIELDS} options={stamps.watermark} disabled={busy} onChange={(changes) => change('watermark', changes)} />}
+        </section>
+      ))}
+    </div>
+  )
+}

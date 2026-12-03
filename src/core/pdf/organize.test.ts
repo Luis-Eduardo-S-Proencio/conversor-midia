@@ -1,0 +1,94 @@
+import { describe, expect, it } from 'vitest'
+import { EMPTY_BOARD, appendBlank, boardProblem, duplicateItem, moveItem, parseOrganizeMode, rotateItems, selectPositions, selectedPositions, splitGroups, syncBoard, toRef, type BoardItem } from './organize'
+
+const ids = (items: readonly BoardItem[]) => items.map((item) => item.id)
+const SPLIT = { split: 'every' as const, every: 1, ranges: '' }
+
+describe('o quadro do Organizar PDF', () => {
+  it('o modo vem do endereço; sem ele (ou desconhecido), organizar', () => {
+    expect(parseOrganizeMode('unir')).toBe('unir')
+    expect(parseOrganizeMode(null)).toBe('organizar')
+    expect(parseOrganizeMode('apagar')).toBe('organizar')
+  })
+
+  it('as páginas de cada arquivo entram na ordem dele', () => {
+    const board = syncBoard(EMPTY_BOARD, [
+      { id: 'a', pages: 2 },
+      { id: 'b', pages: 1 },
+    ])
+    expect(ids(board.items)).toEqual(['a:0', 'a:1', 'b:0'])
+    expect(board.seen).toEqual(['a', 'b'])
+  })
+
+  it('arquivo tirado leva as páginas dele; arquivo novo entra no fim; o que já foi mexido fica', () => {
+    const start = syncBoard(EMPTY_BOARD, [
+      { id: 'a', pages: 2 },
+      { id: 'b', pages: 1 },
+    ])
+    const moved = { ...start, items: moveItem(start.items, 'b:0', 0) }
+    const next = syncBoard(moved, [
+      { id: 'b', pages: 1 },
+      { id: 'c', pages: 1 },
+    ])
+    expect(ids(next.items)).toEqual(['b:0', 'c:0'])
+    expect(syncBoard(next, [{ id: 'b', pages: 1 }, { id: 'c', pages: 1 }])).toEqual(next)
+  })
+
+  it('mudar a ordem dos arquivos na lista muda os blocos; a página em branco acompanha a de antes', () => {
+    const start = syncBoard(EMPTY_BOARD, [
+      { id: 'a', pages: 2 },
+      { id: 'b', pages: 1 },
+    ])
+    const withBlank = { ...start, items: appendBlank(moveItem(start.items, 'b:0', 0)) }
+    const blank = withBlank.items.at(-1)?.id ?? ''
+    const next = syncBoard(withBlank, [
+      { id: 'b', pages: 1 },
+      { id: 'a', pages: 2 },
+    ])
+    expect(ids(next.items)).toEqual(['b:0', 'a:0', 'a:1', blank])
+  })
+
+  it('girar (sempre de 0 a 270), duplicar logo depois e marcar por posição', () => {
+    const { items } = syncBoard(EMPTY_BOARD, [{ id: 'a', pages: 3 }])
+    expect(rotateItems(items, new Set(['a:1']), -90).map((item) => item.rotation)).toEqual([0, 270, 0])
+    expect(rotateItems(rotateItems(items, new Set(['a:0']), 270), new Set(['a:0']), 180)[0]?.rotation).toBe(90)
+    const copied = duplicateItem(items, 'a:0')
+    expect(copied.map((item) => item.page)).toEqual([0, 0, 1, 2])
+    expect(copied[1]?.id).not.toBe('a:0')
+    const marked = selectPositions(items, new Set([1, 3]))
+    expect(selectedPositions(marked)).toEqual([1, 3])
+    expect(appendBlank(items).at(-1)).toMatchObject({ page: -1, fileId: '' })
+  })
+
+  it('dividir: a cada tantas, ao meio ou nos intervalos escritos', () => {
+    expect(splitGroups({ ...SPLIT, every: 2 }, 5)).toEqual([[1, 2], [3, 4], [5]])
+    expect(splitGroups({ ...SPLIT, split: 'half' }, 5)).toEqual([
+      [1, 2, 3],
+      [4, 5],
+    ])
+    expect(splitGroups({ ...SPLIT, split: 'ranges', ranges: '1-2, 4-' }, 5)).toEqual([[1, 2], [4, 5]])
+    expect(splitGroups({ ...SPLIT, split: 'ranges', ranges: '9' }, 5)).toEqual({ problem: expect.stringContaining('da página 1 à 5') })
+  })
+
+  it('o que falta para começar, em cada modo, com as mensagens de antes', () => {
+    const { items } = syncBoard(EMPTY_BOARD, [{ id: 'a', pages: 3 }])
+    expect(boardProblem('unir', items, 1, SPLIT)).toBe('Escolha pelo menos 2 PDFs.')
+    expect(boardProblem('unir', items, 2, SPLIT)).toBeNull()
+    expect(boardProblem('girar', items, 1, SPLIT)).toBe('Gire pelo menos uma página.')
+    expect(boardProblem('girar', rotateItems(items, new Set(['a:0']), 90), 1, SPLIT)).toBeNull()
+    expect(boardProblem('extrair', items, 1, SPLIT)).toBe('Marque pelo menos uma página.')
+    expect(boardProblem('excluir', selectPositions(items, new Set([1, 2, 3])), 1, SPLIT)).toBe('Pelo menos uma página precisa ficar.')
+    expect(boardProblem('excluir', selectPositions(items, new Set([2])), 1, SPLIT)).toBeNull()
+    expect(boardProblem('dividir', items.slice(0, 1), 1, SPLIT)).toBe('Este PDF tem só 1 página.')
+    expect(boardProblem('dividir', items, 1, { ...SPLIT, every: 3 })).toBe('Com esse número, o PDF não se divide.')
+    expect(boardProblem('dividir', items, 1, { ...SPLIT, split: 'ranges', ranges: '' })).toMatch(/^Diga quais páginas/)
+    expect(boardProblem('organizar', [], 1, SPLIT)).toBe('Não sobrou nenhuma página.')
+  })
+
+  it('para o Worker: a posição do arquivo na lista, a página e o giro', () => {
+    const item: BoardItem = { id: 'b:2', fileId: 'b', page: 2, rotation: 90, selected: false }
+    expect(toRef(item, ['a', 'b'])).toEqual({ file: 1, page: 2, rotation: 90 })
+    expect(toRef({ ...item, rotation: 0 }, ['a', 'b'])).toEqual({ file: 1, page: 2 })
+    expect(toRef({ ...item, fileId: '', page: -1, rotation: 0 }, ['a', 'b'])).toEqual({ file: 0, page: -1 })
+  })
+})

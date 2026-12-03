@@ -1,5 +1,5 @@
 import { Check, X } from 'lucide-react'
-import { useId, useRef, type PointerEvent, type ReactNode } from 'react'
+import { useEffect, useId, useRef, type PointerEvent, type ReactNode } from 'react'
 import { IconButton } from './Button'
 import { cx } from './cx'
 import { useModalDialog } from './useModalDialog'
@@ -52,6 +52,11 @@ export function BottomSheet({
   const descriptionId = useId()
   const { ref: dialogRef, onCancel: handleCancel, onClick: handleBackdropClick } = useModalDialog(open, onClose)
   const panel = useRef<HTMLDivElement>(null)
+  const body = useRef<HTMLDivElement>(null)
+  // Cada abertura começa do alto: o conteúdo pode ser outro (os grupos dos editores usam a mesma folha).
+  useEffect(() => {
+    if (open && body.current) body.current.scrollTop = 0
+  }, [open])
   const drag = useRef<{ startY: number; startTime: number; offset: number } | null>(null)
 
   function setOffset(offset: number) {
@@ -142,7 +147,9 @@ export function BottomSheet({
             </p>
           )}
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">{children}</div>
+        <div ref={body} className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pb-4">
+          {children}
+        </div>
         {footer && <div className="shrink-0 border-t border-border px-4 pt-3 pb-4">{footer}</div>}
       </div>
     </dialog>

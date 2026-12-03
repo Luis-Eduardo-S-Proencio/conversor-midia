@@ -51,7 +51,8 @@ describe('pesquisa de ferramentas', () => {
     expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
     expect(searchTools('redimensionar imagem')[0]).toMatchObject({ to: '/imagens/editar?painel=recorte', place: 'Editar imagem' })
     expect(searchTools('otimizar para sites')[0]).toMatchObject({ to: '/imagens/comprimir?modo=sites', place: 'Comprimir imagem' })
-    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/unir', place: 'PDF e documentos' })
+    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/organizar?modo=unir', place: 'Organizar PDF' })
+    expect(searchTools('preencher formulário')[0]).toMatchObject({ to: '/documentos/editar?painel=formulario', place: 'Editar PDF' })
   })
 
   it('acentos, maiúsculas e plural não importam', () => {

@@ -174,6 +174,21 @@ Separe no aparelho: um PDF feito no Word ou no Google Docs (contrato, trabalho),
 89. Em Cortes › Dividir, escolha "A cada tantos segundos" com 30 s e exporte: sai um ZIP com as partes. Abra uma delas no aparelho.
 90. Abra o som longo e exporte em WAV; toque em Cancelar no meio: para sem travar. Exporte de novo até o fim e anote o tempo e se a página recarregou sozinha.
 
+### Editar e Organizar PDF (fase 4 da reestruturação, 03/12/2026)
+
+Separe no aparelho: um PDF de várias páginas (um contrato), um PDF com campos para preencher (uma ficha de inscrição) e um segundo PDF qualquer.
+
+91. Abra o contrato em **Editar PDF** (`/documentos/editar`; os endereços antigos de Preencher formulário, Numerar, Cabeçalho e rodapé e Marca d'água levam para cá): a página aparece, com as miniaturas embaixo. Toque na miniatura da página 2: ela aparece grande.
+92. Em Inserir, toque em "Adicionar texto" e escreva: o texto aparece na página. Com o dedo, arraste o texto para outro lugar e aumente pela bolinha do canto. Num texto curto, arrastar pelo meio move (não muda o tamanho).
+93. Ponha uma seta e mude a Direção para a seta que desce para a esquerda: a ponta muda de canto na página. Em Marcar, toque em Desenhar e faça um risco com o dedo: a página não rola junto.
+94. Em Assinar, desenhe a assinatura com o dedo e ponha na página; arraste até a linha de assinatura. Pelo **Assinar PDF**, o editor já abre nesse grupo.
+95. Em Páginas, gire a página 1, duplique-a e exclua a última. Em "Em todas as páginas", ligue os números e a marca d'água. Toque em Desfazer até voltar ao começo e em Refazer até o fim.
+96. Toque em Exportar e anote o tempo. Baixe e abra no leitor de PDF do aparelho: o texto, a seta, o desenho, a assinatura, o giro, os números e a marca d'água estão lá, nas páginas certas.
+97. Abra a ficha: o grupo Formulário mostra os campos. Preencha, exporte e abra no leitor do aparelho: as respostas aparecem e os campos continuam editáveis. Ligue "Travar as respostas" e exporte de novo: os campos viram texto fixo.
+98. Com um PDF de 100 páginas ou mais, ligue a marca d'água, exporte e toque em Cancelar no meio: para sem travar. Exporte até o fim e anote o tempo e se a página recarregou sozinha.
+99. **Organizar PDF** (`/documentos/organizar`; os endereços antigos de Unir, Dividir, Extrair, Excluir e Girar abrem o modo certo): em "O que fazer", escolha "Unir PDFs num só", abra os dois PDFs e arraste uma página pela alça, com o dedo, para outro lugar. Baixe e abra: as páginas estão na ordem do quadro.
+100. Escolha "Dividir em vários PDFs" e "Ao meio": sai um ZIP com duas partes. Em "Extrair páginas", toque em duas miniaturas e baixe: sai um PDF só com elas.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -198,6 +213,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Sem internet: o app precisa ter sido aberto uma vez com internet. Versão nova do site só chega com internet: ela é baixada numa abertura e aparece na seguinte. No iPhone, pelo Safari sem instalar, o sistema pode apagar a cópia guardada depois de algumas semanas sem uso; instalado na Tela de Início, não. Pelo endereço http da rede local, não funciona (o navegador só permite em https).
 - PDF para Word: o PDF guarda letras em posições, não parágrafos nem tabelas; o app deduz a estrutura. Textos comuns saem bem; revistas, folhetos e formulários complicados precisam de ajuste no Word. Se o aparelho não tem a fonte do PDF, o Word usa uma parecida, e as quebras de linha mudam um pouco. Ao abrir um arquivo baixado, o Word pode mostrar a faixa "Modo de exibição protegido": é só tocar em "Habilitar edição". PDF escaneado (sem texto) e PDF com senha são recusados, com explicação. A prévia mostra só o começo, sem cabeçalho, rodapé nem colunas lado a lado.
 - Criar GIF: o GIF não tem som e usa no máximo 256 cores (degradês podem aparecer em faixas). Com fundo parado ele fica leve; com a câmera em movimento, pesa vários MB (no computador, cerca de 2 MB para 5 s em 480 px).
+- Editar PDF: o que se põe entra por cima; o texto que já existe no PDF não é reescrito (para isso, PDF para Word). A Cobertura só tapa: o texto de baixo continua dentro do arquivo. A assinatura é um desenho, sem certificado digital (ICP-Brasil). Mudar as páginas (duplicar, excluir, mudar de lugar, pôr em branco) faz os campos do formulário virarem texto fixo, com aviso; só girar, não. Letras que não existem nas fontes padrão do PDF (emoji, alfabetos não latinos) viram "?", com aviso. O item novo entra no meio da página, no tamanho padrão: para mudar, arraste ou use os controles do grupo.
 - Editar áudio: reduzir ruído e tirar pausas são feitos por cálculo, sem inteligência artificial: vozes ao fundo, latidos e trânsito não saem. Ao ligar o ruído, o app mede o som de novo ("Medindo o som sem o ruído", alguns segundos num som longo), e Exportar espera. O WAV é bem maior que o MP3 (cerca de 10 MB por minuto). Ao ouvir, o som pode demorar um instante para começar depois de uma mudança.
 
 ## 5. Resultado
@@ -218,5 +234,7 @@ Converter vídeo (vídeo longo): ___ s em Compatível (iPhone) · ___ s para WEB
 Criar GIF (3 s, 480 px, Normal): ___ s · ___ MB
 PDF para Word: ___ páginas · ___ MB · ___ s
 Editar áudio: som de ___ min · ___ s para exportar em MP3 com ruído, pausas e 1,5× · ___ s em WAV (som longo)
+Editar PDF: ___ páginas · ___ MB · ___ s para exportar com marca d'água em todas
+Organizar PDF (Unir): ___ PDFs · ___ páginas · ___ s
 Prints ou gravação de tela dos problemas
 ```

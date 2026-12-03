@@ -1,37 +1,47 @@
 import { ChevronLeft, ChevronRight, Copy, FilePlus2, GripVertical, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
 import { useRef, useState, type PointerEvent } from 'react'
-import { Button, IconButton } from '../../components/ui/Button'
-import { cx } from '../../components/ui/cx'
-import { Icon } from '../../components/ui/Icon'
-import { LazyPage } from '../kit/PdfPreview'
-import { usePdfPages } from '../kit/usePdfPages'
-import type { PdfInfo } from './common'
-import { duplicateItem, insertBlank, moveItem, rotateItems, type PageItem } from './page-items'
+import { Button, IconButton } from '../../../components/ui/Button'
+import { cx } from '../../../components/ui/cx'
+import { Icon } from '../../../components/ui/Icon'
+import { appendBlank, duplicateItem, moveItem, rotateItems, type BoardItem } from '../../../core/pdf/organize'
+import { LazyPage } from '../../kit/PdfPreview'
+import type { KitFile } from '../../kit/types'
+import type { PdfInfo } from '../common'
+import { usePdfThumbnails } from './usePdfThumbnails'
+
+export interface BoardAbilities {
+  select?: boolean
+  reorder?: boolean
+  rotate?: boolean
+  edit?: boolean
+}
 
 interface PageBoardProps {
-  file: File
-  info: PdfInfo
-  items: readonly PageItem[]
-  onChange: (items: PageItem[]) => void
+  files: ReadonlyArray<KitFile<PdfInfo>>
+  items: readonly BoardItem[]
+  onChange: (items: BoardItem[]) => void
   busy: boolean
   /** O que dá para fazer com as páginas. */
-  can: { select?: boolean; reorder?: boolean; rotate?: boolean; edit?: boolean }
+  can: BoardAbilities
   /** Como as marcadas aparecem: ficam (extrair) ou saem (excluir). */
   selection?: 'keep' | 'remove'
 }
 
 const THUMBNAIL = 320
+const A4 = { width: 595, height: 842 }
 
 /**
- * Páginas do PDF em miniaturas. Arrastar pela alça (mouse ou dedo) muda a ordem; os botões fazem o mesmo pelo
- * teclado. Marcar, girar, duplicar e excluir conforme a ferramenta.
+ * Páginas de um ou mais PDFs em miniaturas. Arrastar pela alça (mouse ou dedo) muda a ordem; os botões fazem o
+ * mesmo pelo teclado. Marcar, girar, duplicar e excluir conforme o modo.
  */
-export function PageBoard({ file, info, items, onChange, busy, can, selection = 'keep' }: PageBoardProps) {
-  const { urls, request, broken } = usePdfPages(file, THUMBNAIL)
+export function PageBoard({ files, items, onChange, busy, can, selection = 'keep' }: PageBoardProps) {
+  const { urlOf, request, isBroken } = usePdfThumbnails(files, THUMBNAIL)
   const [dragged, setDragged] = useState<string | null>(null)
   const board = useRef<HTMLUListElement>(null)
-  const selected = new Set(items.filter((item) => item.selected).map((item) => item.id))
+  const selected = items.filter((item) => item.selected).length
   const total = items.length
+  const many = files.length > 1
+  const fileOf = new Map(files.map((item) => [item.id, item]))
 
   const toggle = (id: string) => onChange(items.map((item) => (item.id === id ? { ...item, selected: !item.selected } : item)))
   const setAll = (value: boolean) => onChange(items.map((item) => ({ ...item, selected: value })))
@@ -62,23 +72,23 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
             <Button size="sm" disabled={busy} onClick={() => setAll(true)}>
               Marcar todas
             </Button>
-            <Button size="sm" disabled={busy || selected.size === 0} onClick={() => setAll(false)}>
+            <Button size="sm" disabled={busy || selected === 0} onClick={() => setAll(false)}>
               Desmarcar
             </Button>
           </>
         )}
         {can.rotate && (
           <>
-            <Button size="sm" icon={RotateCcw} disabled={busy} onClick={() => onChange(rotateItems(items, allIds, -90))}>
+            <Button size="sm" icon={RotateCcw} aria-label="Girar todas à esquerda" disabled={busy} onClick={() => onChange(rotateItems(items, allIds, -90))}>
               Girar todas
             </Button>
-            <Button size="sm" icon={RotateCw} disabled={busy} onClick={() => onChange(rotateItems(items, allIds, 90))}>
+            <Button size="sm" icon={RotateCw} aria-label="Girar todas à direita" disabled={busy} onClick={() => onChange(rotateItems(items, allIds, 90))}>
               Girar todas
             </Button>
           </>
         )}
         {can.edit && (
-          <Button size="sm" icon={FilePlus2} disabled={busy} onClick={() => onChange(insertBlank(items, null))}>
+          <Button size="sm" icon={FilePlus2} disabled={busy} onClick={() => onChange(appendBlank(items))}>
             Página em branco
           </Button>
         )}
@@ -86,10 +96,13 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
 
       <ul ref={board} aria-label="Páginas" className="grid grid-cols-2 gap-3 sm:grid-cols-3 xl:grid-cols-4">
         {items.map((item, index) => {
-          const box = info.pages[item.page] ?? info.pages[0]
-          const ratio = box ? box.width / box.height : 0.707
+          const source = fileOf.get(item.fileId)
+          const pages = source?.info?.pages ?? []
+          const box = pages[item.page] ?? pages[0] ?? A4
+          const ratio = box.width / box.height
           const turned = item.rotation % 180 !== 0
-          const name = item.page < 0 ? 'em branco' : `${item.page + 1}`
+          const blank = item.page < 0
+          const name = blank ? 'em branco' : many && source ? `${item.page + 1} de ${source.file.name}` : `${item.page + 1}`
           const leaving = selection === 'remove' && item.selected
           return (
             <li
@@ -110,11 +123,11 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
                 className="relative grid aspect-square place-items-center overflow-hidden rounded-md bg-bg p-2"
               >
                 <div className={cx('grid place-items-center transition-transform duration-(--dur-2)', leaving && 'opacity-40')} style={{ rotate: `${item.rotation}deg`, width: turned ? `${Math.min(1, 1 / Math.max(ratio, 1 / ratio)) * 100}%` : ratio >= 1 ? '100%' : `${ratio * 100}%` }}>
-                  <LazyPage ratio={ratio} url={item.page < 0 ? undefined : urls.get(item.page + 1)} alt="" broken={broken.has(item.page + 1)} onVisible={() => item.page >= 0 && request(item.page + 1)} className="w-full rounded-sm" />
+                  <LazyPage ratio={ratio} url={blank ? undefined : urlOf(item.fileId, item.page)} alt="" broken={!blank && isBroken(item.fileId, item.page)} onVisible={() => !blank && request(item.fileId, item.page)} className="w-full rounded-sm" />
                 </div>
               </button>
               <div className="flex min-h-9 items-center justify-between gap-1">
-                <span className="flex items-center gap-1 text-caption text-fg-muted tabular-nums">
+                <span className="flex min-w-0 items-center gap-1 text-caption text-fg-muted tabular-nums">
                   {can.reorder && (
                     <span
                       onPointerDown={(event) => startDrag(event, item.id)}
@@ -122,12 +135,15 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
                       onPointerUp={endDrag}
                       onPointerCancel={endDrag}
                       aria-hidden="true"
-                      className="grid size-9 cursor-grab touch-none place-items-center rounded-sm text-fg-subtle hover:text-fg active:cursor-grabbing"
+                      className="grid size-9 shrink-0 cursor-grab touch-none place-items-center rounded-sm text-fg-subtle hover:text-fg active:cursor-grabbing"
                     >
                       <Icon icon={GripVertical} size="sm" />
                     </span>
                   )}
-                  {item.page < 0 ? 'Em branco' : `Página ${item.page + 1}`}
+                  <span className="truncate" title={many && source ? source.file.name : undefined}>
+                    {blank ? 'Em branco' : `Página ${item.page + 1}`}
+                    {many && source && !blank && <span className="sr-only">{` de ${source.file.name}`}</span>}
+                  </span>
                 </span>
                 {can.rotate && !can.edit && (
                   <span className="flex">
@@ -136,6 +152,11 @@ export function PageBoard({ file, info, items, onChange, busy, can, selection = 
                   </span>
                 )}
               </div>
+              {many && source && !blank && (
+                <p aria-hidden="true" className="-mt-1 truncate px-1 text-caption font-normal text-fg-subtle">
+                  {source.file.name}
+                </p>
+              )}
               {can.edit && (
                 <div className="flex flex-wrap justify-between">
                   <IconButton icon={ChevronLeft} size="sm" label={`Mover a página ${name} para trás`} tooltipAlign="start" disabled={busy || index === 0} onClick={() => onChange(moveItem(items, item.id, index - 1))} />

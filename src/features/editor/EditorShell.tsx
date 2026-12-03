@@ -27,6 +27,8 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
   backTo: string
   /** Os grupos, na ordem das abas. `?painel=` no endereço abre um deles (ou a exportação). */
   panels: readonly ShellPanel[]
+  /** O grupo aberto ao entrar, quando o endereço não pede outro (Assinar PDF abre na assinatura). */
+  startPanel?: string
   history: Pick<EditHistory<unknown>, 'undo' | 'redo' | 'canUndo' | 'canRedo'>
   /** O que está sendo editado, como vai ficar. */
   preview: ReactNode
@@ -60,14 +62,14 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, fileName, backTo, panels, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
+export function EditorShell({ title, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
   const back = useBack(backTo)
   const baseId = useId()
   const [params] = useSearchParams()
   const wanted = params.get('painel')
   const requested = panels.some((panel) => panel.id === wanted) ? wanted : null
-  const [openPanel, setOpenPanel] = useState(requested)
+  const [openPanel, setOpenPanel] = useState(requested ?? (wanted === null ? (startPanel ?? null) : null))
   const [exporting, setExporting] = useState(wanted === EXPORT_PANEL)
   const [spoken, setSpoken] = useState('')
 
@@ -139,9 +141,10 @@ export function EditorShell({ title, fileName, backTo, panels, history, preview,
           <div className={cx('size-full', sheetOpen && 'max-h-[calc(52dvh-var(--header-h)-1.5rem)]')}>{preview}</div>
         </section>
         {wide && active && (
-          <div role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, active.id)} className="min-h-0 overflow-y-auto border-l border-border bg-surface-1 p-5">
+          // Um painel novo para cada grupo: começa do alto, e não onde o anterior foi rolado.
+          <div key={active.id} role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, active.id)} className="min-h-0 overflow-y-auto border-l border-border bg-surface-1 p-5">
             <h2 className="mb-5 text-section text-fg">{active.title}</h2>
-            <div key={active.id}>{active.content}</div>
+            {active.content}
           </div>
         )}
       </div>

@@ -86,6 +86,6 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('word-to-pdf')
     expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['word-to-pdf'])
     expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['excel-to-pdf'])
-    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-merge')
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
   })
 })

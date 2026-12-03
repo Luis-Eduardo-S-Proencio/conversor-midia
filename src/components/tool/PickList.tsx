@@ -1,5 +1,5 @@
 import { Trash2 } from 'lucide-react'
-import { IconButton } from '../../../components/ui/Button'
+import { IconButton } from '../ui/Button'
 
 interface PickListProps {
   label: string
@@ -9,7 +9,7 @@ interface PickListProps {
   onRemove: (id: string) => void
 }
 
-/** O que há sobre a foto, para escolher e apagar sem precisar acertar o toque na imagem. */
+/** O que há sobre a foto ou a página, para escolher e apagar sem precisar acertar o toque na prévia. */
 export function PickList({ label, items, selectedId, onSelect, onRemove }: PickListProps) {
   if (items.length === 0) return null
   return (

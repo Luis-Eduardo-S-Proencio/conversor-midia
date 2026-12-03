@@ -1,7 +1,6 @@
 import { Eraser } from 'lucide-react'
 import { useEffect, useRef, useState, type PointerEvent } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
-import { BottomSheet } from '../../../components/ui/BottomSheet'
 import { Button } from '../../../components/ui/Button'
 import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
@@ -14,10 +13,9 @@ export type Signature =
   | { kind: 'ink'; points: Array<Array<readonly [number, number]>>; width: number; height: number; color: string }
   | { kind: 'image'; blob: Blob; width: number; height: number }
 
-interface SignatureDialogProps {
-  open: boolean
-  onClose: () => void
+interface SignaturePadProps {
   onDone: (signature: Signature) => void
+  disabled: boolean
 }
 
 type Mode = 'draw' | 'type' | 'image'
@@ -76,7 +74,7 @@ async function typedSignature(text: string, color: string): Promise<Signature | 
 }
 
 /** Criar a assinatura: desenhar com o dedo ou o mouse, digitar o nome ou usar uma imagem. */
-export function SignatureDialog({ open, onClose, onDone }: SignatureDialogProps) {
+export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
   const [mode, setMode] = useState<Mode>('draw')
   const [color, setColor] = useState(COLORS[0]?.value ?? '#000000')
   const [text, setText] = useState('')
@@ -103,7 +101,7 @@ export function SignatureDialog({ open, onClose, onDone }: SignatureDialogProps)
       else context.lineTo(x, y)
       context.stroke()
     }
-  }, [strokes, color, mode, open])
+  }, [strokes, color, mode])
 
   const pointOf = (event: PointerEvent<HTMLCanvasElement>): Point => {
     const box = event.currentTarget.getBoundingClientRect()
@@ -140,70 +138,61 @@ export function SignatureDialog({ open, onClose, onDone }: SignatureDialogProps)
   }
 
   return (
-    <BottomSheet
-      open={open}
-      onClose={onClose}
-      title="Nova assinatura"
-      closeLabel="Fechar"
-      footer={
-        mode !== 'image' && (
-          <Button variant="primary" block onClick={() => void apply()}>
-            Usar assinatura
+    <section aria-label="Nova assinatura" className="grid gap-4">
+      <SegmentedControl label="Como assinar" options={MODES} value={mode} onChange={setMode} columns={3} />
+      {mode === 'draw' && (
+        <>
+          <canvas
+            ref={canvas}
+            role="img"
+            aria-label="Área para desenhar a assinatura"
+            className="h-48 w-full touch-none rounded-lg border border-border-strong bg-paper"
+            onPointerDown={(event) => {
+              event.currentTarget.setPointerCapture(event.pointerId)
+              drawing.current = true
+              const point = pointOf(event)
+              setStrokes((current) => [...current, [point]])
+            }}
+            onPointerMove={(event) => {
+              if (!drawing.current) return
+              const point = pointOf(event)
+              setStrokes((current) => [...current.slice(0, -1), [...(current.at(-1) ?? []), point]])
+            }}
+            onPointerUp={() => {
+              drawing.current = false
+            }}
+            onPointerCancel={() => {
+              drawing.current = false
+            }}
+          />
+          <Button variant="ghost" icon={Eraser} disabled={disabled || strokes.length === 0} onClick={() => setStrokes([])} className="justify-self-start">
+            Apagar
           </Button>
-        )
-      }
-    >
-      <div className="grid gap-4">
-        <SegmentedControl label="Como assinar" options={MODES} value={mode} onChange={setMode} columns={3} />
-        {mode === 'draw' && (
-          <>
-            <canvas
-              ref={canvas}
-              role="img"
-              aria-label="Área para desenhar a assinatura"
-              className="h-48 w-full touch-none rounded-lg border border-border-strong bg-paper"
-              onPointerDown={(event) => {
-                event.currentTarget.setPointerCapture(event.pointerId)
-                drawing.current = true
-                const point = pointOf(event)
-                setStrokes((current) => [...current, [point]])
-              }}
-              onPointerMove={(event) => {
-                if (!drawing.current) return
-                const point = pointOf(event)
-                setStrokes((current) => [...current.slice(0, -1), [...(current.at(-1) ?? []), point]])
-              }}
-              onPointerUp={() => {
-                drawing.current = false
-              }}
-              onPointerCancel={() => {
-                drawing.current = false
-              }}
-            />
-            <Button variant="ghost" icon={Eraser} disabled={strokes.length === 0} onClick={() => setStrokes([])} className="justify-self-start">
-              Apagar
-            </Button>
-          </>
-        )}
-        {mode === 'type' && (
-          <Field label="Nome">{(control) => <Input {...control} value={text} maxLength={60} autoComplete="name" onChange={(event) => setText(event.currentTarget.value)} />}</Field>
-        )}
-        {mode !== 'image' && <SegmentedControl label="Cor" options={COLORS} value={color} onChange={setColor} />}
-        {mode === 'image' && (
-          <div className="grid gap-2">
-            <FilePickerButton accept={acceptOf(['png', 'jpeg', 'webp'])} multiple={false} onFiles={(files) => void pickImage(files)}>
-              Escolher imagem
-            </FilePickerButton>
-            <p className="text-xs text-fg-subtle">PNG com fundo transparente fica melhor sobre o documento.</p>
-          </div>
-        )}
-        {error && (
-          <p role="alert" className="text-sm text-danger">
-            {error}
-          </p>
-        )}
-        <p className="text-xs text-fg-subtle">É uma assinatura visual: não tem certificado digital (ICP-Brasil). A imagem fica só neste aparelho.</p>
-      </div>
-    </BottomSheet>
+        </>
+      )}
+      {mode === 'type' && (
+        <Field label="Nome">{(control) => <Input {...control} value={text} maxLength={60} autoComplete="name" onChange={(event) => setText(event.currentTarget.value)} />}</Field>
+      )}
+      {mode !== 'image' && <SegmentedControl label="Cor" options={COLORS} value={color} onChange={setColor} />}
+      {mode === 'image' && (
+        <div className="grid gap-2">
+          <FilePickerButton accept={acceptOf(['png', 'jpeg', 'webp'])} multiple={false} disabled={disabled} onFiles={(files) => void pickImage(files)}>
+            Escolher imagem e pôr na página
+          </FilePickerButton>
+          <p className="text-xs text-fg-subtle">PNG com fundo transparente fica melhor sobre o documento.</p>
+        </div>
+      )}
+      {mode !== 'image' && (
+        <Button variant="primary" disabled={disabled} onClick={() => void apply()}>
+          Pôr na página
+        </Button>
+      )}
+      {error && (
+        <p role="alert" className="text-sm text-danger">
+          {error}
+        </p>
+      )}
+      <p className="text-xs text-fg-subtle">É uma assinatura visual: não tem certificado digital (ICP-Brasil). A imagem fica só neste aparelho.</p>
+    </section>
   )
 }

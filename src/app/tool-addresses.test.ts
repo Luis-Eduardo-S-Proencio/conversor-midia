@@ -113,6 +113,15 @@ describe('endereços antigos', () => {
       '/audio/velocidade': '/audio/editar?painel=velocidade',
       '/audio/remover-silencio': '/audio/editar?painel=limpeza',
       '/audio/reduzir-ruido': '/audio/editar?painel=limpeza',
+      '/documentos/formulario': '/documentos/editar?painel=formulario',
+      '/documentos/numerar': '/documentos/editar?painel=todas-as-paginas',
+      '/documentos/cabecalho-rodape': '/documentos/editar?painel=todas-as-paginas',
+      '/documentos/marca-dagua': '/documentos/editar?painel=todas-as-paginas',
+      '/documentos/unir': '/documentos/organizar?modo=unir',
+      '/documentos/dividir': '/documentos/organizar?modo=dividir',
+      '/documentos/extrair-paginas': '/documentos/organizar?modo=extrair',
+      '/documentos/excluir-paginas': '/documentos/organizar?modo=excluir',
+      '/documentos/girar': '/documentos/organizar?modo=girar',
     })
   })
 

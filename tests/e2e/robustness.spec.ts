@@ -16,7 +16,7 @@ test.skip(({ browserName }) => browserName !== 'chromium')
 test.skip(({ viewport }) => viewport?.width !== 1280, 'não depende da largura')
 
 /** Ferramentas com tela própria, já cobertas pelos testes delas. */
-const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word|audio\/editar)$/
+const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/(pdf-para-word|editar|assinar)|audio\/editar)$/
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
 const TOOLS = PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path))
@@ -67,23 +67,28 @@ for (const { path, heading } of TOOLS) {
 test.describe('arquivos grandes', () => {
   test('500 páginas: unir, e uma a mais é recusada com o limite', async ({ page }) => {
     const pages = Array.from({ length: 500 }, (_, index) => `P${index + 1}`)
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openTool(page, '/documentos/organizar?modo=unir', 'Organizar PDF')
     await page.locator('input[type="file"]').first().setInputFiles([await makePdf(pages, 'a.pdf'), await makePdf(['X'], 'b.pdf')])
     const merged = await process(page, 'Unir PDFs')
     expect((await loadPdf(merged.bytes)).getPageCount()).toBe(501)
 
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openTool(page, '/documentos/organizar?modo=girar', 'Organizar PDF')
     await page.locator('input[type="file"]').first().setInputFiles(await makePdf([...pages, 'X'], 'grande.pdf'))
     await expect(page.getByText(/500 páginas/).filter({ visible: true }).last()).toBeVisible({ timeout: 60_000 })
     expect(errorsOf(page)).toEqual([])
   })
 
-  test('300 páginas: numerar e comprimir', async ({ page }) => {
+  test('300 páginas: numerar no editor e comprimir', async ({ page }) => {
     const file = await makePdf(Array.from({ length: 300 }, (_, index) => `Texto ${index + 1}`), 'longo.pdf')
-    await openTool(page, '/documentos/numerar', 'Numerar páginas')
+    await openTool(page, '/documentos/editar?painel=todas-as-paginas', 'Editar PDF')
     await page.locator('input[type="file"]').first().setInputFiles(file)
-    const numbered = await process(page, /^Numerar/)
-    expect((await pdfText(numbered.bytes))[299]).toContain('300')
+    await page.getByRole('tabpanel', { name: 'Em todas as páginas' }).getByRole('switch', { name: 'Numerar as páginas' }).check({ timeout: 60_000 })
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: 'Exportar' })
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('heading', { name: 'PDF pronto' })).toBeVisible({ timeout: 90_000 })
+    const [numbered] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Baixar', exact: true }).click()])
+    expect((await pdfText(new Uint8Array(await readFile(await numbered.path()))))[299]).toContain('300')
 
     await openTool(page, '/documentos/comprimir', 'Comprimir PDF')
     await page.locator('input[type="file"]').first().setInputFiles(file)

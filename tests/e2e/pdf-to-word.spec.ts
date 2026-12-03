@@ -166,14 +166,14 @@ test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page 
   await expect(button(page, 'Converter')).toBeEnabled({ timeout: TIMEOUT })
 })
 
-test('PDF junto com foto: pede um tipo só; dois PDFs: oferece unir, e não o PDF para Word', async ({ page }) => {
+test('PDF junto com foto: pede um tipo só; dois PDFs: oferece o Organizar PDF (que os une), e não o PDF para Word', async ({ page }) => {
   await page.goto('/')
   const many = page.locator('input[type="file"][multiple]').first()
   await many.setInputFiles([pdf([contract()]), { name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await readFile(fixture('foto.jpg')) }])
   await expect(page.getByRole('alert')).toContainText('Escolha arquivos de um tipo só')
   await many.setInputFiles([pdf([contract()]), pdf([contract()], 'b.pdf')])
   const sheet = page.getByRole('dialog', { name: 'O que fazer com estes arquivos?' })
-  await expect(sheet.getByRole('link', { name: /^Unir PDF/ })).toBeVisible()
+  await expect(sheet.getByRole('link', { name: /^Organizar PDF/ })).toBeVisible()
   await expect(sheet.getByRole('link', { name: /^PDF para Word/ })).toHaveCount(0)
 })
 

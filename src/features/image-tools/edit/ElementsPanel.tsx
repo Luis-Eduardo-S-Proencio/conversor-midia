@@ -17,7 +17,7 @@ import type { FieldSpec } from '../../kit/types'
 import { nextId } from './edit-state'
 import type { PanelContext } from './panel-context'
 import type { Pen } from './PhotoStage'
-import { PickList } from './PickList'
+import { PickList } from '../../../components/tool/PickList'
 import { PlaceFields } from './PlaceFields'
 
 const FONTS = TEXT_FONTS.map((font) => ({ value: font.id, label: font.name }))

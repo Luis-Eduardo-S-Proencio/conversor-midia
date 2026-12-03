@@ -197,8 +197,9 @@ test.describe('Início: ferramentas', () => {
     await expect(page.getByRole('option')).toHaveCount(0)
     await search.fill('unir pdf')
     await expect(first).toContainText('Unir PDF')
+    await expect(first).toContainText('Organizar PDF')
     await search.press('Enter')
-    await expect(page).toHaveURL(/\/documentos\/unir$/)
+    await expect(page).toHaveURL(/\/documentos\/organizar\?modo=unir$/)
   })
 
   test('escolher uma função na pesquisa abre a ferramenta no lugar certo', async ({ page }) => {

@@ -24,7 +24,7 @@ import { formatBytes } from '../../core/format'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
-import type { KitFile, ToolDefinition } from './types'
+import { labelOf, type KitFile, type ToolDefinition } from './types'
 import { acceptFor, inputHint } from './useKitFiles'
 import { useKitTool } from './useKitTool'
 
@@ -88,6 +88,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
   const fields = typeof tool.fields === 'function' ? tool.fields({ options: kit.options, files: kit.ready }) : (tool.fields ?? [])
   const { Workspace } = tool
+  const hideFileList = typeof tool.hideFileList === 'function' ? tool.hideFileList(kit.ready) : tool.hideFileList === true
   const noun = input?.noun ?? { one: 'arquivo', many: 'arquivos' }
   const chooseLabel = max > 1 ? `Selecionar ${noun.many}` : `Selecionar ${noun.one}`
   const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
@@ -109,7 +110,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     if (busy) {
       return (
         <div className="grid gap-3">
-          <ProgressBar label={tool.busyLabel} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
+          <ProgressBar label={labelOf(tool.busyLabel, kit.options)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
           <Button size={size} block onClick={kit.cancel}>
             Cancelar
           </Button>
@@ -120,7 +121,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       const many = result.files.length > 1
       return (
         <div className="grid gap-2">
-          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ?? 'Baixar')} size={size} stacked />}
+          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ? labelOf(tool.downloadLabel, kit.options) : 'Baixar')} size={size} stacked />}
           <Button variant="ghost" size={size} block disabled={zipping} onClick={handleReset}>
             {tool.againLabel ?? (input ? `Processar ${noun.female ? 'outra' : 'outro'} ${noun.one}` : 'Começar de novo')}
           </Button>
@@ -130,7 +131,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     return (
       <div className="grid gap-2">
         <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void kit.start()}>
-          {tool.action}
+          {labelOf(tool.action, kit.options)}
         </Button>
         {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
       </div>
@@ -204,7 +205,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   </div>
                 )}
 
-                {files.length > 0 && !(tool.hideFileList && kit.ready.length === files.length) && (
+                {files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
                   <ul aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
                     {files.map((item, index) => (
                       <FileListItem
@@ -245,7 +246,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 <div className="grid gap-4">
                   <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight">
                     <Icon icon={CircleCheck} className="text-success" />
-                    {tool.doneLabel}
+                    {labelOf(tool.doneLabel, kit.options)}
                   </h2>
                   {result.files.length === 1 && (
                     <p className="truncate text-xs text-fg-muted" title={result.files[0]?.name}>

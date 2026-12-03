@@ -103,27 +103,34 @@ export interface WorkspaceProps<O, I> {
   busy: boolean
 }
 
+/** Texto fixo ou que muda com as opções (ex.: o nome da ação em cada modo). */
+export type Label<O> = string | ((options: O) => string)
+
+export const labelOf = <O>(label: Label<O>, options: O): string => (typeof label === 'function' ? label(options) : label)
+
 export interface ToolDefinition<O extends object, I = unknown> {
   /** Identificador no catálogo: dá o título, o endereço e a categoria. */
   id: string
   lead: string
   input?: InputSpec
   defaults: O
+  /** Opções pedidas no endereço ("?modo=unir", de uma ferramenta que entrou nesta), lidas uma vez ao abrir. */
+  fromAddress?: (params: URLSearchParams) => Partial<O>
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>
   /** Área de trabalho no lugar da prévia simples (ex.: organizar páginas). */
   Workspace?: ComponentType<WorkspaceProps<O, I>>
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */
-  hideFileList?: boolean
+  hideFileList?: boolean | ((files: ReadonlyArray<KitFile<I>>) => boolean)
   /** O que falta para começar; `null` quando está tudo certo. */
   validate?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   run: (context: RunContext<O, I>) => Promise<RunResult>
-  action: string
+  action: Label<O>
   actionIcon?: LucideIcon
-  busyLabel: string
-  doneLabel: string
-  downloadLabel?: string
+  busyLabel: Label<O>
+  doneLabel: Label<O>
+  downloadLabel?: Label<O>
   /** "Processar outro arquivo". */
   againLabel?: string
   /** Aviso sobre limites da ferramenta, junto das opções. */

@@ -90,6 +90,9 @@ async function renderPage(doc: PDFDocumentProxy, number: number, scale: number, 
 
 const TEXT_CHECK_PAGES = 5
 
+/** Quantos campos de formulário o pdf.js achou. Ele devolve um Map, embora os tipos digam objeto: contar só as chaves dava sempre zero. */
+const fieldCount = (fields: unknown): number => (fields instanceof Map ? fields.size : fields !== null && typeof fields === 'object' ? Object.keys(fields).length : 0)
+
 async function overview(doc: PDFDocumentProxy, thumbnailSide: number): Promise<PdfOverview> {
   const pages: PdfPageBox[] = []
   let hasText = false
@@ -112,24 +115,30 @@ async function overview(doc: PDFDocumentProxy, thumbnailSide: number): Promise<P
       return undefined
     })
   }
-  return { pages, hasText, hasForm: fields !== null && Object.keys(fields).length > 0, ...(thumbnail && { thumbnail }) }
+  return { pages, hasText, hasForm: fieldCount(fields) > 0, ...(thumbnail && { thumbnail }) }
 }
 
-/* Sessão: um PDF aberto, com páginas desenhadas conforme aparecem. */
+/* Sessão: PDFs abertos, com páginas desenhadas conforme aparecem. Cada um pela chave dele (vazia, se é um só). */
 
-/** Promessa, e não o documento: a tela pede as páginas logo depois de mandar abrir, sem esperar a leitura. */
-let session: Promise<PDFDocumentProxy> | null = null
+/** Promessas, e não os documentos: a tela pede as páginas logo depois de mandar abrir, sem esperar a leitura. */
+const sessions = new Map<string, Promise<PDFDocumentProxy>>()
 
-async function reopen(previous: Promise<PDFDocumentProxy> | null, { file, password }: FileInput): Promise<PDFDocumentProxy> {
+async function reopen(previous: Promise<PDFDocumentProxy> | undefined, { file, password }: FileInput): Promise<PDFDocumentProxy> {
   // Quem pediu o anterior já soube se ele não abriu.
   const old = await previous?.catch(() => null)
   await old?.loadingTask.destroy()
   return load(file, password)
 }
 
-async function opened(): Promise<PDFDocumentProxy> {
-  if (!session) throw new Error('Nenhum PDF aberto')
-  return session
+async function opened(key: string): Promise<PDFDocumentProxy> {
+  const doc = sessions.get(key)
+  if (!doc) throw new Error('Nenhum PDF aberto')
+  return doc
+}
+
+interface SessionKey {
+  /** Qual dos PDFs abertos; vazio quando a sessão tem um só. */
+  key?: string
 }
 
 interface ImagesInput extends FileInput {
@@ -158,15 +167,24 @@ const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
   inspect: (input: FileInput & { thumbnail?: number }) => withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96)),
 
-  async open(input: FileInput): Promise<PdfOverview> {
-    // Antes de qualquer espera: os pedidos de página que vierem em seguida já encontram esta sessão.
-    session = reopen(session, input)
-    return overview(await session, 0)
+  async open({ key = '', ...input }: FileInput & SessionKey): Promise<PdfOverview> {
+    // Antes de qualquer espera: os pedidos de página que vierem em seguida já encontram este PDF.
+    const doc = reopen(sessions.get(key), input)
+    sessions.set(key, doc)
+    return overview(await doc, 0)
   },
 
-  /** Uma página da sessão, com o maior lado em `side` pixels. */
-  async render({ page, side }: { page: number; side: number }): Promise<Blob> {
-    const doc = await opened()
+  /** Fecha um dos PDFs abertos. */
+  async close({ key = '' }: SessionKey): Promise<void> {
+    const doc = sessions.get(key)
+    sessions.delete(key)
+    const old = await doc?.catch(() => null)
+    await old?.loadingTask.destroy()
+  },
+
+  /** Uma página de um PDF aberto, com o maior lado em `side` pixels. */
+  async render({ page, side, key = '' }: { page: number; side: number } & SessionKey): Promise<Blob> {
+    const doc = await opened(key)
     const proxy = await doc.getPage(page)
     const { width, height } = proxy.getViewport({ scale: 1 })
     return renderPage(doc, page, side / Math.max(width, height), 'image/png')

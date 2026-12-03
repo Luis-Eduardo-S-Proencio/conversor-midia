@@ -86,7 +86,7 @@ export function toolsFor(media: Category): readonly ToolEntry[] {
 export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'image-edit', video: 'video-edit', audio: 'audio-edit' }
 
 /** As mais pedidas, em destaque no Início. */
-export const FEATURED_TOOLS: readonly ToolEntry[] = ['video-edit', 'image-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-merge', 'pdf-compress', 'images-to-pdf', 'audio-convert'].map(toolById)
+export const FEATURED_TOOLS: readonly ToolEntry[] = ['video-edit', 'image-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-organize', 'pdf-compress', 'images-to-pdf', 'audio-convert'].map(toolById)
 
 /** Tipo de arquivo que a ferramenta abre. Os utilitários recebem qualquer um, como documento. */
 export function openedKind({ media, receives }: ToolEntry): MediaKind {

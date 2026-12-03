@@ -7,7 +7,7 @@ import { Slider } from '../../../components/ui/Slider'
 import { Toggle } from '../../../components/ui/Toggle'
 import type { HideRegion } from '../../../core/image/photo-edit'
 import { moveRegionTo, newRegionArea, regionBox, regionFromBox } from '../../../core/image/photo-elements'
-import { PickList } from './PickList'
+import { PickList } from '../../../components/tool/PickList'
 import type { PanelContext } from './panel-context'
 import { PlaceFields } from './PlaceFields'
 

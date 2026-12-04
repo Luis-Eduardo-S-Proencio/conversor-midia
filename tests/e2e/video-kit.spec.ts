@@ -232,14 +232,6 @@ test('silenciar trechos: o resto do som continua', async ({ page }) => {
   expect(levels.inside).toBeLessThan(0.01)
 })
 
-test('FPS: 15 quadros por segundo', async ({ page }) => {
-  await openTool(page, '/videos/fps', 'FPS e bitrate')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.getByLabel('Quadros por segundo').selectOption('15')
-  const info = await describeVideo((await process(page, 'Aplicar')).bytes)
-  expect(Math.abs(info.packets / info.duration - 15)).toBeLessThan(1.5)
-})
-
 test('vídeo sem faixa legível é recusado com explicação', async ({ page }) => {
   await openTool(page, '/videos/girar', 'Girar e espelhar vídeo')
   await chooseFiles(page, [videoFixture('cortado.mp4')])

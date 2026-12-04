@@ -115,10 +115,11 @@ const isSingle = (tool: ToolEntry) => tool.single === true || (tool.media === 'v
 
 /**
  * Ferramentas oferecidas para um arquivo aberto ("O que fazer com este arquivo?"): com vários, só as que
- * trabalham com vários; com um, fica de fora o que precisa de mais (ex.: unir).
+ * trabalham com vários; com um, fica de fora o que precisa de mais (ex.: unir). Os documentos do Office e o
+ * MKV só vão para as ferramentas que dizem abri-los (`opens`).
  */
 export function toolsForOpened(kind: MediaKind, count: number, fileKind?: FileKind): readonly ToolEntry[] {
-  const office = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx'
+  const uncommon = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx' || fileKind === 'mkv'
   const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind), ...featureEntries((feature) => feature.receives === kind)]
-  return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !office) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
+  return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !uncommon) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
 }

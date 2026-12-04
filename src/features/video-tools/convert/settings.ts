@@ -9,6 +9,33 @@ export const CONVERT_LABELS: VideoToolLabels = {
   cancelled: 'Conversão cancelada.',
 }
 
+/** Os do Extrair áudio, a ferramenta que virou a saída "Só o som". */
+export const AUDIO_OUTPUT_LABELS: VideoToolLabels = {
+  action: 'Extrair áudio',
+  progress: 'Extraindo',
+  done: 'extraído',
+  cancelled: 'Extração cancelada.',
+  output: 'audio',
+  again: 'Extrair de outro vídeo',
+}
+
+/** O que sai: o vídeo em outro formato ou só o som (era a ferramenta Extrair áudio). */
+export type ConvertOutput = 'video' | 'audio'
+
+export const OUTPUT_OPTIONS: ReadonlyArray<{ value: ConvertOutput; label: string }> = [
+  { value: 'video', label: 'Vídeo' },
+  { value: 'audio', label: 'Só o som' },
+]
+
+/** Saída pedida no endereço: o Extrair áudio de antes abre com ?saida=som. */
+export const parseConvertOutput = (text: string | null): ConvertOutput => (text === 'som' ? 'audio' : 'video')
+
+/** A descrição da página muda com a saída (a de "Só o som" era a do Extrair áudio). */
+export const OUTPUT_DESCRIPTIONS: Record<ConvertOutput, string> = {
+  video: 'Troque o formato entre MP4, MOV, WEBM e MKV, ou salve só o som. Quando dá, só copia: rápido e sem perder qualidade.',
+  audio: 'Salve só o som do vídeo, em M4A, MP3 ou WEBM.',
+}
+
 const AUDIO_CODEC_LABELS = { aac: 'AAC', opus: 'Opus' } as const
 
 export const TRY_OTHER_BROWSER = 'Tente no Chrome, no Edge ou no Safari.'

@@ -7,8 +7,11 @@ import type { VideoFormat } from './formats'
 
 const REFERENCE_PIXELS = 1920 * 1080
 const REFERENCE_BITRATE = 3_000_000
-/** Taxa do vídeo refeito em cada formato, em relação ao H.264: o VP9 (WEBM) precisa de cerca de 60% para a mesma qualidade. */
-export const FORMAT_EFFICIENCY: Record<VideoFormat, number> = { mp4: 1, mov: 1, webm: 0.6 }
+/**
+ * Taxa do vídeo refeito em cada formato, em relação ao H.264: o VP9 (WEBM) precisa de cerca de 60% para a mesma
+ * qualidade. O MKV é refeito em H.264, como o MP4.
+ */
+export const FORMAT_EFFICIENCY: Record<VideoFormat, number> = { mp4: 1, mov: 1, webm: 0.6, mkv: 1 }
 export const MIN_VIDEO_BITRATE = 100_000
 
 const even = (value: number) => Math.max(2, 2 * Math.round(value / 2))

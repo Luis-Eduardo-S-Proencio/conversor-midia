@@ -14,6 +14,7 @@ import {
 } from '../../../core/video/gif'
 import { formatTime } from '../../../core/video/time'
 import type { TrimError, TrimField, TrimFields, TrimFocusRequest, TrimRange } from '../../../core/video/trim'
+import { VIDEO_INPUT_WITH_MKV } from '../../../core/video/formats'
 import { useVideoTool } from '../shared/useVideoTool'
 import { GIF_LABELS } from './settings'
 
@@ -37,7 +38,7 @@ export interface GifPlan {
  * trecho; tamanho e fluidez continuam valendo nos próximos vídeos (o tamanho, enquanto couber neles).
  */
 export function useGifTool() {
-  const tool = useVideoTool(GIF_LABELS)
+  const tool = useVideoTool(GIF_LABELS, { input: VIDEO_INPUT_WITH_MKV })
   const { info, fileId } = tool.state
   const { invalidateResult, run } = tool
   const [edit, setEdit] = useState<{ fileId: number; fields: TrimFields }>()

@@ -54,7 +54,7 @@ export interface CropJob {
 
 /**
  * Refaz o vídeo nas medidas (pares, como ele aparece, nunca maiores que as dele) e na taxa de bits pedidas;
- * o som é copiado. Serve ao Comprimir e ao Mudar resolução.
+ * o som é copiado. Serve a todos os modos do Comprimir vídeo (nível, até X MB, resolução e avançado).
  */
 export interface CompressJob {
   kind: 'compress'
@@ -63,6 +63,8 @@ export interface CompressJob {
   height: number
   /** Taxa do vídeo, em bits por segundo. */
   bitrate: number
+  /** Quadros por segundo do resultado (um de `COMPRESS_FRAME_RATES`, no modo Avançado); sem ele, os do original. */
+  frameRate?: number
 }
 
 /**
@@ -76,7 +78,7 @@ export interface ExtractAudioJob {
 }
 
 /**
- * Troca o formato do arquivo (MP4, MOV ou WEBM, diferente do original). O que o formato novo comporta é
+ * Troca o formato do arquivo (MP4, MOV, WEBM ou MKV, diferente do original). O que o formato novo comporta é
  * copiado sem refazer; o resto é refeito (H.264 e AAC no MP4 e no MOV, VP9 e Opus no WEBM), pelas regras de
  * `core/video/convert.ts`.
  */
@@ -84,7 +86,7 @@ export interface ConvertJob {
   kind: 'convert'
   file: Blob
   format: VideoFormat
-  /** Só muda algo para HEVC indo para MP4 ou MOV: "fast" copia o HEVC; "compatible" o refaz em H.264. */
+  /** Só muda algo para HEVC indo para MP4, MOV ou MKV: "fast" copia o HEVC; "compatible" o refaz em H.264. */
   mode: VideoMode
   /** Taxa do vídeo, em bits por segundo, usada se ele for refeito. */
   bitrate: number
@@ -131,6 +133,8 @@ export interface VideoInfo {
   /** Medidas do quadro como ele aparece: rotação e proporção de pixel já aplicadas. */
   width: number
   height: number
+  /** Quadros por segundo, pela média dos primeiros quadros (mostrado no Comprimir › Avançado). */
+  frameRate: number
   /** Codec do vídeo como o Mediabunny o nomeia ("avc", "hevc", "vp9"...). */
   codec: string
   hasAudio: boolean
@@ -141,7 +145,7 @@ export interface VideoInfo {
   /** O navegador decodifica o vídeo (ler os quadros basta para criar GIF). */
   canDecodeVideo: boolean
   /**
-   * O navegador decodifica o som e o codifica no formato de som do arquivo (AAC no MP4 e no MOV, Opus
+   * O navegador decodifica o som e o codifica no formato de som do arquivo (AAC no MP4, no MOV e no MKV, Opus
    * no WEBM); sempre verdadeiro sem som. Recodificam o som: remover partes e o corte exato de WEBM.
    */
   canTranscodeAudio: boolean
@@ -153,11 +157,11 @@ export interface VideoInfo {
   canEncodeAac: boolean
   /** O navegador decodifica o som e roda o codificador próprio de MP3 (WebAssembly). */
   canEncodeMp3: boolean
-  /** Tem rotação gravada (ex.: celular em pé). O WEBM não guarda rotação: converter para ele refaz o vídeo. */
+  /** Tem rotação gravada (ex.: celular em pé). O WEBM e o MKV não a guardam: converter para eles refaz o vídeo. */
   rotated: boolean
   /**
-   * Para cada formato, se o navegador consegue refazer o vídeo e o som nos codecs dele (H.264 e AAC no MP4
-   * e no MOV, VP9 e Opus no WEBM): é o que o Converter vídeo precisa quando não dá para copiar. Som: falso sem som.
+   * Para cada formato, se o navegador consegue refazer o vídeo e o som nos codecs dele (H.264 e AAC no MP4,
+   * no MOV e no MKV, VP9 e Opus no WEBM): é o que o Converter vídeo precisa quando não dá para copiar. Som: falso sem som.
    */
   reencodable: Record<VideoFormat, { video: boolean; audio: boolean }>
   /** Há mais de uma faixa de vídeo ou de áudio: o resultado fica só com as principais. */

@@ -40,8 +40,6 @@ const LOADERS: Record<string, LoadPage> = {
   'video-edit': page(() => import('../features/video-tools/edit/EditPage'), 'EditPage'),
   'video-compress': page(() => import('../features/video-tools/compress/CompressPage'), 'CompressPage'),
   'video-crop': page(() => import('../features/video-tools/crop/VideoCropPage'), 'VideoCropPage'),
-  'video-resize': page(() => import('../features/video-tools/resize/ResizePage'), 'ResizePage'),
-  'video-audio': page(() => import('../features/video-tools/audio/ExtractAudioPage'), 'ExtractAudioPage'),
   'video-convert': page(() => import('../features/video-tools/convert/ConvertPage'), 'ConvertPage'),
   'video-gif': page(() => import('../features/video-tools/gif/GifPage'), 'GifPage'),
 
@@ -77,7 +75,6 @@ const LOADERS: Record<string, LoadPage> = {
   'video-mute': kitNamed(() => import('../features/media-tools/video-tools'), 'mute'),
   'video-add-audio': kitNamed(() => import('../features/media-tools/video-tools'), 'addAudio'),
   'video-silence': kitNamed(() => import('../features/media-tools/video-tools'), 'silence'),
-  'video-bitrate': kitNamed(() => import('../features/media-tools/video-tools'), 'bitrate'),
   'util-qr': kitNamed(() => import('../features/utility-tools/generate-tools'), 'qr'),
   'util-barcode': kitNamed(() => import('../features/utility-tools/generate-tools'), 'barcode'),
   'util-password': kitNamed(() => import('../features/utility-tools/generate-tools'), 'password'),

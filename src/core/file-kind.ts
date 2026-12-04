@@ -62,7 +62,7 @@ export const FILE_KINDS: Record<FileKind, KindInfo> = {
   mp4: { label: 'MP4', accept: 'video/mp4' },
   mov: { label: 'MOV', accept: 'video/quicktime,.mov' },
   webm: { label: 'WEBM', accept: 'video/webm' },
-  mkv: { label: 'MKV', accept: '.mkv' },
+  mkv: { label: 'MKV', accept: 'video/x-matroska,.mkv' },
   avi: { label: 'AVI', accept: '.avi' },
   mp3: { label: 'MP3', accept: 'audio/mpeg,.mp3' },
   wav: { label: 'WAV', accept: 'audio/wav,.wav' },

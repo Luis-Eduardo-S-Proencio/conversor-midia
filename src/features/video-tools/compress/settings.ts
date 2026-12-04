@@ -1,10 +1,73 @@
+import { parseSizeDestination, type SizeDestinationId } from '../../../app/destinations'
 import type { VideoToolLabels } from '../shared/useVideoTool'
+
+/**
+ * Como comprimir. "Nível": Leve, Média ou Forte. "Até X MB": cabe no limite de um destino ou num tamanho escrito.
+ * "Resolução": era a ferramenta Mudar resolução. "Avançado": era FPS e bitrate.
+ */
+export type CompressMode = 'level' | 'size' | 'resolution' | 'advanced'
+
+export const COMPRESS_MODES: ReadonlyArray<{ value: CompressMode; label: string }> = [
+  { value: 'level', label: 'Nível' },
+  { value: 'size', label: 'Até X MB' },
+  { value: 'resolution', label: 'Resolução' },
+  { value: 'advanced', label: 'Avançado' },
+]
+
+/** O que cada modo faz, embaixo da escolha (as duas últimas eram a descrição das ferramentas de antes). */
+export const MODE_HINTS: Record<CompressMode, string> = {
+  level: 'Quanto mais forte, menor o arquivo e mais detalhes se perdem.',
+  size: 'A resolução e a qualidade são calculadas para caber no limite.',
+  resolution: 'Diminua a resolução do vídeo para 1080p, 720p, 480p ou 360p.',
+  advanced: 'Escolha os quadros por segundo e a taxa de bits do vídeo.',
+}
+
+/** Limite escolhido no modo "Até X MB": um destino ou um tamanho escrito pela pessoa. */
+export type SizeChoice = SizeDestinationId | 'custom'
+
+const ADDRESS_MODES: Partial<Record<string, CompressMode>> = { nivel: 'level', tamanho: 'size', resolucao: 'resolution', avancado: 'advanced' }
+
+/**
+ * Modo pedido no endereço: Mudar resolução abre com ?modo=resolucao e FPS e bitrate com ?modo=avancado; um atalho
+ * com destino (?destino=whatsapp) abre em "Até X MB". Sem pedido, "Nível".
+ */
+export function parseCompressAddress(params: URLSearchParams): { mode: CompressMode; size: SizeChoice } {
+  const destination = parseSizeDestination(params.get('destino'))
+  const asked = ADDRESS_MODES[params.get('modo') ?? '']
+  return { mode: asked ?? (destination ? 'size' : 'level'), size: destination ?? 'whatsapp' }
+}
 
 export const COMPRESS_LABELS: VideoToolLabels = {
   action: 'Comprimir',
   progress: 'Comprimindo',
   done: 'comprimido',
   cancelled: 'Compressão cancelada.',
+}
+
+/** Os de Mudar resolução, a ferramenta que virou o modo. */
+export const RESOLUTION_LABELS: VideoToolLabels = {
+  action: 'Mudar resolução',
+  progress: 'Redimensionando',
+  done: 'redimensionado',
+  cancelled: 'Mudança de resolução cancelada.',
+  again: 'Mudar a resolução de outro vídeo',
+}
+
+/** Os de FPS e bitrate, a ferramenta que virou o modo Avançado. */
+export const ADVANCED_LABELS: VideoToolLabels = {
+  action: 'Aplicar',
+  progress: 'Refazendo',
+  done: 'refeito',
+  cancelled: 'Processamento cancelado.',
+  again: 'Escolher outro vídeo',
+  purpose: 'mudar os quadros e a taxa',
+}
+
+export const MODE_LABELS: Record<CompressMode, VideoToolLabels> = {
+  level: COMPRESS_LABELS,
+  size: COMPRESS_LABELS,
+  resolution: RESOLUTION_LABELS,
+  advanced: ADVANCED_LABELS,
 }
 
 const MB = 1024 * 1024
@@ -18,3 +81,10 @@ export function parseMegabytes(text: string): number | null {
 
 /** Sufixo do arquivo de saída: "praia.mp4" → "praia-comprimido.mp4". */
 export const COMPRESS_SUFFIX = '-comprimido'
+
+/** Sufixo do modo Avançado, o mesmo da ferramenta FPS e bitrate: "praia.mp4" → "praia-fps.mp4". */
+export const ADVANCED_SUFFIX = '-fps'
+
+/** Por que só dá para diminuir: a pessoa pode achar que aumentar a resolução melhora o vídeo. */
+export const ONLY_DOWNSCALE =
+  'Só dá para diminuir a resolução. Aumentar não melhora a qualidade: não cria detalhes que o vídeo não tem e só deixa o arquivo maior. Por isso as resoluções iguais ou maiores que a do vídeo ficam desligadas.'

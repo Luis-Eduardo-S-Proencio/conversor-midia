@@ -18,10 +18,13 @@ test.describe('Editor de vídeo', () => {
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
     await expect(page.getByRole('radiogroup', { name: 'Formato final' })).toBeVisible({ timeout: OPEN_TIMEOUT })
 
-    await (await toolLink(page, 'video', 'Extrair áudio')).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
+    const compress = await toolLink(page, 'video', 'Comprimir vídeo')
+    // Mudar resolução, FPS e bitrate e Extrair áudio são modos do Comprimir e do Converter, não ferramentas à parte.
+    await expect(page.getByRole('dialog', { name: 'Ferramentas de vídeo' }).getByRole('link', { name: /^(Extrair áudio|Mudar resolução|FPS e bitrate)/ })).toHaveCount(0)
+    await compress.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
     await expect(page.getByText('segundos.mp4', { exact: true }).first()).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await expect(page.getByRole('radiogroup', { name: 'Formato do áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radiogroup', { name: 'Modo' })).toBeVisible({ timeout: OPEN_TIMEOUT })
   })
 
   test('do editor para o GIF e de volta, com o mesmo vídeo', async ({ page }) => {

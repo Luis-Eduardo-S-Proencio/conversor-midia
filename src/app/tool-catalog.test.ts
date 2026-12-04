@@ -39,8 +39,6 @@ describe('catálogo de ferramentas', () => {
       '/videos/editar': 'Editar vídeo',
       '/videos/recortar': 'Recortar vídeo',
       '/videos/comprimir': 'Comprimir vídeo',
-      '/videos/extrair-audio': 'Extrair áudio',
-      '/videos/resolucao': 'Mudar resolução',
       '/videos/converter': 'Converter vídeo',
       '/videos/gif': 'Criar GIF',
       '/documentos/converter': 'Converter PDF',
@@ -53,8 +51,8 @@ describe('catálogo de ferramentas', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
   })
 
-  it('são 52 ferramentas (eram 64 antes do Converter PDF, do Proteger PDF e do OCR e extrair conteúdo)', () => {
-    expect(ALL_TOOLS).toHaveLength(52)
+  it('são 49 ferramentas (eram 52 antes do Comprimir vídeo com Resolução e Avançado e do Converter vídeo com Só o som)', () => {
+    expect(ALL_TOOLS).toHaveLength(49)
   })
 
   it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {

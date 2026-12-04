@@ -65,8 +65,9 @@ export interface VideoToolInfo {
 const even = (value: number) => Math.max(2, 2 * Math.round(value / 2))
 const fonts = textFontLoader((globalThis as { fonts?: FontFaceSet }).fonts)
 
-const CODECS: Record<VideoFormat, VideoCodec[]> = { mp4: ['avc'], mov: ['avc'], webm: ['vp9', 'vp8', 'av1'] }
-const AUDIO_CODECS: Record<VideoFormat, AudioCodec> = { mp4: 'aac', mov: 'aac', webm: 'opus' }
+// O MKV não chega aqui (as ferramentas do kit só abrem MP4, MOV e WEBM); ele entra só para o tipo ficar completo.
+const CODECS: Record<VideoFormat, VideoCodec[]> = { mp4: ['avc'], mov: ['avc'], webm: ['vp9', 'vp8', 'av1'], mkv: ['avc'] }
+const AUDIO_CODECS: Record<VideoFormat, AudioCodec> = { mp4: 'aac', mov: 'aac', webm: 'opus', mkv: 'aac' }
 const AUDIO_BITRATE = 160_000
 
 const NO_DECODE = 'Este navegador não consegue ler este vídeo (por exemplo, HEVC do iPhone em alguns navegadores). Tente em outro, como o Chrome, o Edge ou o Safari.'
@@ -555,23 +556,6 @@ export const silenceParts = ({ file, ranges, mode }: FileInput & { ranges: TimeR
       RATE,
       context,
     )
-  })
-
-/* FPS e taxa */
-
-export interface BitrateInput extends FileInput {
-  frameRate: number | null
-  /** Bits por segundo. */
-  bitrate: number | null
-}
-
-export const changeBitrate = ({ file, frameRate, bitrate }: BitrateInput, context: TaskContext): Promise<Blob> =>
-  withVideo(file, async (opened) => {
-    if (!(await opened.video.canDecode())) throw new UserError(NO_DECODE)
-    const width = even(opened.width)
-    const height = even(opened.height)
-    const codec = await encoderFor(opened.format, width, height)
-    return convert(opened, { video: { forceTranscode: true, codec, width, height, fit: 'fill', quality: new Quality({ bitrate: bitrate ?? (await bitrateOf(opened, width, height)) }), ...(frameRate !== null && { frameRate }) } }, context)
   })
 
 /* Unir */

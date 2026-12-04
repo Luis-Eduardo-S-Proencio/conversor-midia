@@ -1,26 +1,23 @@
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import type { Dimensions } from '../../../core/image/resize'
 import { describeSizeChange, formatBytes, formatDimensions } from '../../../core/format'
-import { resolutionLabel, type Resolution, type ResolutionChoice } from '../../../core/video/resize'
-import { Note } from '../shared/Note'
+import { resolutionChoices, resolutionLabel, type Resolution } from '../../../core/video/resize'
 import { ONLY_DOWNSCALE } from './settings'
-import type { ResizePlan } from './useResizeTool'
+import type { CompressionPlan } from './plan'
 
-interface ResizeOptionsProps {
+interface ResolutionOptionsProps {
   /** Tamanho do vídeo original, para a variação do tamanho estimado. */
   originalBytes: number
-  choices: readonly ResolutionChoice[]
-  plan: ResizePlan
-  onResolutionChange: (resolution: Resolution) => void
   /** Medidas do vídeo como ele aparece. */
   current: Dimensions
-  hasAudio: boolean
-  extraTracks: boolean
+  plan: CompressionPlan
+  onResolutionChange: (resolution: Resolution) => void
   disabled?: boolean
 }
 
-/** Resolução final (só menores que a do vídeo), com as medidas de antes e de depois, e o que acontece com o vídeo. */
-export function ResizeOptions({ choices, plan, onResolutionChange, current, originalBytes, hasAudio, extraTracks, disabled = false }: ResizeOptionsProps) {
+/** Modo Resolução (era Mudar resolução): só menores que a do vídeo, com as medidas de antes e de depois. */
+export function ResolutionOptions({ originalBytes, current, plan, onResolutionChange, disabled = false }: ResolutionOptionsProps) {
+  const choices = resolutionChoices(current)
   // O controle trabalha com texto; a resolução volta a ser número pela própria lista.
   const options = choices.map(({ resolution, available }) => ({ value: String(resolution), label: resolutionLabel(resolution), disabled: !available }))
   const select = (value: string) => {
@@ -52,9 +49,6 @@ export function ResizeOptions({ choices, plan, onResolutionChange, current, orig
           </div>
         )}
       </dl>
-
-      <Note>{`O vídeo é refeito em qualidade alta, nunca acima da do original, o que pode demorar em vídeos longos.${hasAudio ? ' O som é copiado, sem perder qualidade.' : ''}`}</Note>
-      {extraTracks && <Note>Este vídeo tem mais de uma faixa de vídeo ou de áudio: o resultado fica só com a principal de cada.</Note>}
     </div>
   )
 }

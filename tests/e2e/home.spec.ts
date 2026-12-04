@@ -213,12 +213,13 @@ test.describe('Início: ferramentas', () => {
 
 // Endereços com a ferramenta já ajustada continuam valendo (links salvos ou compartilhados).
 test.describe('ferramenta já ajustada pelo endereço', () => {
-  test('?destino=whatsapp abre o Comprimir vídeo ajustado para até 64 MB', async ({ page }) => {
+  test('?destino=whatsapp abre o Comprimir vídeo em "Até X MB", ajustado para até 64 MB', async ({ page }) => {
     await page.goto('/videos/comprimir?destino=whatsapp')
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
     test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
-    await expect(page.getByText('Ajustado para WhatsApp')).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radio', { name: 'Até X MB' })).toBeChecked({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radiogroup', { name: 'Para enviar por' }).getByRole('radio', { name: 'WhatsApp' })).toBeChecked()
     await expect(page.getByText('64 MB', { exact: true })).toBeVisible()
   })
 
@@ -229,10 +230,12 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
     await expect(page.getByRole('radio', { name: 'PDF' })).toBeChecked()
   })
 
-  test('?formato=mp3 abre o Extrair áudio com MP3 escolhido', async ({ page }) => {
+  test('?formato=mp3 no endereço do Extrair áudio abre o Converter vídeo em "Só o som", com MP3 escolhido', async ({ page }) => {
     await page.goto('/videos/extrair-audio?formato=mp3')
-    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+    await expect(page).toHaveURL(/\/videos\/converter\?formato=mp3&saida=som$/)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
+    await expect(page.getByRole('radio', { name: 'Só o som' })).toBeChecked({ timeout: OPEN_TIMEOUT })
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     await expect(mp3).toBeVisible({ timeout: OPEN_TIMEOUT })
     test.skip(await mp3.isDisabled(), 'este navegador não gera MP3')

@@ -10,6 +10,7 @@ import type { OpenedMedia } from './useOpenMedia'
 const photo = new File([new Uint8Array([0xff, 0xd8, 0xff])], 'praia.jpg', { type: 'image/jpeg' })
 const logo = new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], 'logo.png', { type: 'image/png' })
 const clip = new File([new Uint8Array([0, 0, 0, 8])], 'ferias.mp4', { type: 'video/mp4' })
+const movie = new File([new Uint8Array([0x1a, 0x45, 0xdf, 0xa3])], 'filme.mkv', { type: 'video/x-matroska' })
 const song = new File([new Uint8Array([0x49, 0x44, 0x33])], 'musica.mp3', { type: 'audio/mpeg' })
 const contract = new File([new Uint8Array([0x25, 0x50, 0x44, 0x46])], 'contrato.pdf', { type: 'application/pdf' })
 const report = new File([new Uint8Array([0x50, 0x4b, 0x03, 0x04])], 'relatorio.docx', { type: 'application/vnd.openxmlformats-officedocument.wordprocessingml.document' })
@@ -77,11 +78,26 @@ describe('"O que fazer com este arquivo?"', () => {
   })
 
   it('um vídeo: o editor vem primeiro, como recomendado', async () => {
-    const { screenPromise } = renderSheet({ kind: 'video', files: [clip], formatLabel: 'MP4' })
+    const { screenPromise } = renderSheet({ kind: 'video', files: [clip], formatLabel: 'MP4', fileKind: 'mp4' })
     const screen = await screenPromise
     const links = screen.getByRole('dialog').getByRole('link')
     expect(links.elements().some((link) => (link.textContent ?? '').startsWith('Unir vídeos'))).toBe(false)
     expect(links.elements()[0]?.textContent).toMatch(/^Editar vídeo\s*Recomendado/)
+    const names = links.elements().map((link) => link.textContent ?? '')
+    for (const title of ['Converter vídeo', 'Comprimir vídeo', 'Criar GIF']) expect(names.some((name) => name.startsWith(title))).toBe(true)
+    // Mudar resolução, FPS e bitrate e Extrair áudio entraram no Comprimir e no Converter: não aparecem à parte.
+    expect(names.some((name) => /^(Mudar resolução|FPS e bitrate|Extrair áudio)/.test(name))).toBe(false)
+  })
+
+  it('um MKV: só as ferramentas que o abrem (Converter, Comprimir e Criar GIF)', async () => {
+    const { router, screenPromise } = renderSheet({ kind: 'video', files: [movie], formatLabel: 'MKV', fileKind: 'mkv' })
+    const screen = await screenPromise
+    const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
+    expect(names.map((name) => /^(Converter vídeo|Comprimir vídeo|Criar GIF)/.exec(name)?.[0]).sort()).toEqual(['Comprimir vídeo', 'Converter vídeo', 'Criar GIF'])
+    await screen.getByRole('link', { name: /^Converter vídeo/ }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Ferramenta de vídeo' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/videos/converter')
+    expect(peekHandOff('video')?.map((file) => file.name)).toEqual(['filme.mkv'])
   })
 
   it('sons: o Editar áudio vem primeiro, com Converter e Comprimir; gravar fica de fora', async () => {

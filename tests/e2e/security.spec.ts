@@ -74,7 +74,7 @@ test.describe('cabeçalhos de segurança', () => {
     await expect(page.getByRole('heading', { name: 'Vídeo editado' })).toBeVisible()
 
     // MP3: o codificador carrega sob demanda e roda em WebAssembly, num Worker criado pelo Worker de vídeo.
-    await page.goto('/videos/extrair-audio')
+    await page.goto('/videos/converter?saida=som')
     await page.locator('input[type="file"]').first().setInputFiles(videoFixture('segundos.mp4'))
     await page.getByRole('radio', { name: 'MP3' }).click()
     await page.getByRole('button', { name: 'Extrair áudio', exact: true }).click()

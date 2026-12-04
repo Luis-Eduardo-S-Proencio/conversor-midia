@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { concat, jpegBytes } from '../../test/image-bytes'
 import { ebmlBytes, ftypBytes } from '../../test/video-bytes'
-import { checkVideoFile } from './inspect'
+import { VIDEO_INPUT_WITH_MKV } from './formats'
+import { VIDEO_LIMITS, checkVideoFile } from './inspect'
 
 const blob = (bytes: Uint8Array<ArrayBuffer>) => new Blob([bytes])
 
@@ -20,8 +21,13 @@ describe('checkVideoFile', () => {
     })
   })
 
-  it('recusa outros formatos dizendo qual é, e o que não reconhece', async () => {
+  it('MKV só nas ferramentas que o abrem; nas outras, recusado pelo nome', async () => {
     expect(await checkVideoFile(blob(ebmlBytes('matroska')))).toEqual({ ok: false, reason: { code: 'unsupported-format', formatName: 'MKV' } })
+    expect(await checkVideoFile(blob(ebmlBytes('matroska')), VIDEO_LIMITS, VIDEO_INPUT_WITH_MKV.formats)).toEqual({ ok: true, format: 'mkv' })
+    expect(await checkVideoFile(blob(ebmlBytes('webm')), VIDEO_LIMITS, VIDEO_INPUT_WITH_MKV.formats)).toEqual({ ok: true, format: 'webm' })
+  })
+
+  it('recusa outros formatos dizendo qual é, e o que não reconhece', async () => {
     expect(await checkVideoFile(blob(jpegBytes({ width: 1, height: 1 })))).toEqual({
       ok: false,
       reason: { code: 'unsupported-format', formatName: 'JPG', category: 'image' },

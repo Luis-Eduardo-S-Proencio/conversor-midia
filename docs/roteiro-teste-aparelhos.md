@@ -82,13 +82,13 @@ Marque ✔ ou ✘ e anote o que estranhar.
 35. Opcional: com o VoiceOver ou o TalkBack ligado, o fim da conversão é anunciado ("Imagem convertida. Pronta para baixar."), cada toque em girar ou espelhar diz como a imagem ficou, e a área de recorte e os cantos têm nomes em português. No Editar vídeo, "Dividir" e "Excluir" anunciam o que aconteceu, e as alças dizem o tempo da ponta.
 36. Opcional, só no endereço https, instale o app pelo menu do site: os três pontos no canto do cabeçalho › "Instalar o app". No Android (Chrome), abre o pedido de instalação do próprio Chrome. No iPhone, aparecem as instruções: Compartilhar › Adicionar à Tela de Início. Aberto pelo ícone, o app aparece sem a barra do navegador e com o ícone certo, e o menu não mostra mais "Instalar o app".
 
-**Extrair áudio** (`/videos/extrair-audio`; itens novos, no fim para não mudar a numeração acima)
+**Extrair áudio** (hoje a saída "Só o som" do Converter vídeo; `/videos/extrair-audio` leva para lá; itens novos, no fim para não mudar a numeração acima)
 
 37. Abra o vídeo curto da câmera: o formato já vem em M4A, com "Cópia exata do som do vídeo". Extraia: termina quase na hora. Toque no player de "Como ficou" e ouça o som. Baixe e abra o `.m4a` no app de música ou de arquivos do aparelho, e envie pelo WhatsApp.
 38. Com o mesmo vídeo, toque em "Alterar opções", escolha MP3 e extraia. Anote o tempo com o vídeo longo. O `.mp3` baixado toca no aparelho.
 39. Escolha um vídeo sem som (uma gravação de tela sem áudio, por exemplo): aparece "Este vídeo não tem som" e o botão fica desligado.
 
-**Mudar resolução** (`/videos/resolucao`; itens novos, no fim para não mudar a numeração acima)
+**Mudar resolução** (hoje o modo Resolução do Comprimir vídeo; `/videos/resolucao` leva para lá; itens novos, no fim para não mudar a numeração acima)
 
 40. Abra o vídeo curto da câmera, gravado em pé: as resoluções iguais ou maiores que a do vídeo aparecem desligadas, com a explicação de que só dá para diminuir. Escolha 720p, mude e baixe: o vídeo continua em pé, sem esticar, com som, e a galeria mostra 720 de largura. Anote o tempo.
 41. Com o vídeo longo, escolha 480p: anote o tempo e o tamanho antes e depois.
@@ -202,6 +202,17 @@ Separe no aparelho, além dos PDFs de cima: um documento do Word (.docx), uma pl
 107. Com o PDF com fotos, escolha "Extrair imagens" (a partir de 64 px) e abra o ZIP: as fotos estão lá. Com o PDF com tabela, "Extrair tabelas": o CSV abre no Excel com as colunas separadas.
 108. **Comprimir PDF**: com o PDF com fotos, escolha Forte e comprima. Em "Antes e depois na resolução de impressão", toque numa foto da página e arraste a marca com o dedo: os dois pedaços mudam juntos, e a página não rola junto. Toque em "Próxima página". Anote o tempo até o detalhe aparecer e se a página recarregou sozinha.
 
+### Comprimir e Converter vídeo (fase 5 da reestruturação, parte 1, 04/12/2026)
+
+Separe no aparelho, além dos vídeos de cima: se conseguir, um vídeo .mkv (de um computador ou baixado de um site; o celular não grava MKV).
+
+109. **Comprimir vídeo** (`/videos/comprimir`): abra o vídeo longo. Em "Modo" aparecem Nível, Até X MB, Resolução e Avançado, em duas linhas, sem cortar nada. Em "Até X MB", toque em WhatsApp: aparecem o limite (64 MB), a resolução final e o tamanho estimado. Comprima, baixe e envie pelo WhatsApp: abre e toca com som.
+110. No modo **Resolução** (o endereço antigo `/videos/resolucao` abre aqui), com o vídeo curto gravado em pé: as resoluções iguais ou maiores aparecem desligadas, com a explicação. Escolha 480p e toque em "Mudar resolução": o vídeo sai em pé, sem esticar, com som.
+111. No modo **Avançado** (o endereço antigo `/videos/fps` abre aqui): aparece "Original: … quadros por segundo e … kbit/s". Escolha 15 e toque em "Aplicar": o vídeo dura o mesmo, o som acompanha a imagem, e o arquivo fica menor. Ligue "Escolher a taxa de bits" e escreva 1000: anote o "Cerca de" e o tamanho real.
+112. **Converter vídeo** (`/videos/converter`): em "Saída", escolha "Só o som" (o endereço antigo `/videos/extrair-audio` abre já nela). Com o vídeo curto, M4A vem marcado e termina quase na hora; em MP3, anote o tempo com o vídeo longo. Os dois tocam no aparelho. Na tela vazia, tocar em "MP3" (em "Salvar só o som em") já deixa tudo escolhido para o próximo vídeo.
+113. **MKV**: abra o vídeo .mkv pelo "Abrir" do Início: o "O que fazer com este arquivo?" mostra só Converter vídeo, Comprimir vídeo e Criar GIF. Converta para MP4: o resultado toca no aparelho. Depois converta um vídeo do celular para MKV e anote se o aparelho o abre (no iPhone, em geral só com um app como o VLC: é o aviso da tela).
+114. Abra o mesmo .mkv no Editar vídeo ou no Recortar vídeo: aparece "MKV não é aceito. Use MP4, MOV ou WEBM."
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -216,10 +227,10 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Converter, comprimir, redimensionar, girar, espelhar e recortar removem metadados, como localização e data. A exceção é quando a original é mantida. Os vídeos editados e recortados também saem sem metadados.
 - Vídeo recortado ou cortado no modo Exato sai em H.264 (MP4 e MOV) ou VP9 (WEBM), recodificado em alta qualidade: pode ficar maior que o original.
 - Editar vídeo: com um pedaço só, salvar copia o vídeo sem refazer quando o corte cai num ponto-chave (rápido); senão, e sempre com mais de um pedaço, o vídeo é refeito. Na prévia, pode haver um "soluço" curtinho nas emendas; no arquivo salvo, não.
-- Comprimir mostra um tamanho estimado: o real pode ficar um pouco acima ou abaixo. Se não ficar menor que o original, o app entrega o original.
+- Comprimir mostra um tamanho estimado: o real pode ficar um pouco acima ou abaixo. Nos modos Nível e Até X MB, se não ficar menor que o original, o app entrega o original; nos modos Resolução e Avançado, sai sempre o vídeo refeito, como nas ferramentas de antes.
 - O limite é de 1 GB por vídeo. Num celular com pouca memória, vídeos bem menores que isso podem falhar com a mensagem de memória. **Anote o tamanho e a duração se acontecer.**
-- Extrair áudio: o M4A copiado é instantâneo; o MP3 é refeito e leva mais tempo (no computador, cerca de 10 s para cada 3 minutos de som). O som de vídeos WEBM sai em WEBM, que iPhones mais antigos podem não tocar: para eles, existem M4A e MP3.
-- Converter vídeo: entre MP4 e MOV, um vídeo H.264 só é copiado (instantâneo). Para WEBM, ou de WEBM para MP4 e MOV, o vídeo é refeito e demora em vídeos longos. Um vídeo pequeno e já bem comprimido pode sair um pouco maior ao ser refeito. No Firefox, MP4 e MOV ficam indisponíveis quando o som precisa ser refeito (o Firefox não gera AAC).
+- Converter vídeo, saída "Só o som" (era Extrair áudio): o M4A copiado é instantâneo; o MP3 é refeito e leva mais tempo (no computador, cerca de 10 s para cada 3 minutos de som). O som de vídeos WEBM sai em WEBM, que iPhones mais antigos podem não tocar: para eles, existem M4A e MP3.
+- Converter vídeo: entre MP4 e MOV, um vídeo H.264 só é copiado (instantâneo). Para WEBM, ou de WEBM para MP4 e MOV, o vídeo é refeito e demora em vídeos longos. Um vídeo pequeno e já bem comprimido pode sair um pouco maior ao ser refeito. No Firefox, MP4 e MOV ficam indisponíveis quando o som precisa ser refeito (o Firefox não gera AAC); o MKV, que copia quase tudo, continua disponível. iPhones e muitos celulares só abrem MKV com um app, como o VLC.
 - Efeitos no Editar vídeo: com filtro ou ajustes, o vídeo é sempre refeito, e cada quadro passa pela conta das cores (mais lento que só o texto em vídeos grandes, como 4K). Em outra velocidade, o vídeo e o som são refeitos; no Firefox, que não gera o som AAC, mudar a velocidade de MP4 e MOV fica indisponível, com explicação. Acelerado, o vídeo não passa de 60 quadros por segundo; a 0,25×, um vídeo de 30 quadros por segundo fica com 7,5 (anda aos pulinhos, como em qualquer câmera lenta sem quadros inventados). No Safari, a prévia das cores usa um filtro que versões antigas podem não mostrar no vídeo: **anote se o vídeo não mudar de cor na prévia** (o arquivo salvo sai certo do mesmo jeito).
 - Texto no Editar vídeo: com texto, o vídeo é sempre refeito (mais lento que só cortar). No Safari, o texto do arquivo salvo pode sair numa fonte um pouco diferente da prévia (lá, a fonte do app não carrega na parte que salva o vídeo). **Anote se acontecer.**
 - Criar colagem: o arquivo sai em JPG, com até 2048 px no lado maior (menos, se as fotos forem pequenas). Sobre a prévia, arrastar move a foto e não rola a página: para rolar, toque fora da colagem.
@@ -241,8 +252,8 @@ Itens com problema: (número do item + o que aconteceu)
 Foto grande: resolução ___ · ___ s até a prévia · ___ s para converter · ___ s para redimensionar a 50%
 Melhorar imagem: foto de ___ MP · ruído ___ s · ampliar 2× ___ s
 Vídeo: duração ___ · tamanho ___ · formato (HEVC/H.264) ___ · ___ s para salvar a edição com uma parte excluída · ___ s para recortar · comprimir (Média): ___ MB → ___ MB em ___ s
-Extrair áudio (vídeo longo): ___ s em M4A · ___ s em MP3
-Mudar resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB
+Converter vídeo, Só o som (vídeo longo): ___ s em M4A · ___ s em MP3
+Comprimir vídeo, modo Resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB
 Converter vídeo (vídeo longo): ___ s em Compatível (iPhone) · ___ s para WEBM · ___ MB → ___ MB
 Criar GIF (3 s, 480 px, Normal): ___ s · ___ MB
 PDF para Word: ___ páginas · ___ MB · ___ s

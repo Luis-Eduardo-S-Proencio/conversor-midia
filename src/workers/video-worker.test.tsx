@@ -6,6 +6,7 @@ import detalhadoUrl from '../../tests/fixtures/videos/detalhado.mp4?url'
 import giradoUrl from '../../tests/fixtures/videos/girado.mp4?url'
 import jaComprimidoUrl from '../../tests/fixtures/videos/ja-comprimido.mp4?url'
 import longoUrl from '../../tests/fixtures/videos/longo.mp4?url'
+import quadrantesMkvUrl from '../../tests/fixtures/videos/quadrantes.mkv?url'
 import quadrantesUrl from '../../tests/fixtures/videos/quadrantes.mov?url'
 import quadrantesWebmUrl from '../../tests/fixtures/videos/quadrantes.webm?url'
 import segundosMp4Url from '../../tests/fixtures/videos/segundos.mp4?url'
@@ -55,6 +56,19 @@ describe('Worker de vídeo: abrir', () => {
     expect(webm.info).toMatchObject({ format: 'webm', codec: 'vp9', hasAudio: true })
     const mov = await client.run({ kind: 'inspect', file: await fixtureBlob(quadrantesUrl) })
     expect(mov.info).toMatchObject({ format: 'mov', codec: 'avc', hasAudio: false, width: 320, height: 240 })
+  })
+
+  it('MKV também é reconhecido pelo conteúdo', async () => {
+    const { info } = await client.run({ kind: 'inspect', file: await fixtureBlob(quadrantesMkvUrl) })
+    expect(info).toMatchObject({ format: 'mkv', codec: 'avc', hasAudio: true, audioCodec: 'aac', width: 320, height: 240 })
+    expect(info.duration).toBeCloseTo(1, 1)
+  })
+
+  it('quadros por segundo do original (o modo Avançado do Comprimir os mostra)', async () => {
+    const mp4 = await client.run({ kind: 'inspect', file: await fixtureBlob(segundosMp4Url) })
+    expect(mp4.info.frameRate).toBeCloseTo(30, 0)
+    const slow = await client.run({ kind: 'inspect', file: await fixtureBlob(detalhadoUrl) })
+    expect(slow.info.frameRate).toBeCloseTo(6, 0)
   })
 
   it('vídeo girado: medidas do quadro como ele aparece', async () => {
@@ -267,12 +281,49 @@ describe('Worker de vídeo: comprimir', () => {
     expect(progress.length).toBeGreaterThan(0)
   })
 
-  it('medidas ímpares, maiores que o vídeo ou taxa inválida são recusadas', async () => {
+  it('quadros por segundo escolhidos (modo Avançado): 30 viram 15, com a mesma duração e as cores no tempo certo', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url) // 4 s a 30 quadros por segundo, uma cor por segundo
+    const result = await client.run({ kind: 'compress', file, width: 320, height: 240, bitrate: 300_000, frameRate: 15 })
+    const packets = await videoPackets(result.blob)
+    expect(packets.length).toBeGreaterThanOrEqual(58)
+    expect(packets.length).toBeLessThanOrEqual(62)
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'MP4', videoCodec: 'avc', audioCodec: 'aac' })
+      expect(video.duration).toBeCloseTo(4, 1)
+      expect(await video.colorAt(0.5, 160, 120)).toBe('red')
+      expect(await video.colorAt(2.5, 160, 120)).toBe('blue')
+    } finally {
+      video.dispose()
+    }
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file)) // som copiado
+  })
+
+  it('MKV continua MKV, com o som copiado e sem metadados (título, localização)', SLOW, async () => {
+    const file = await fixtureBlob(quadrantesMkvUrl)
+    const result = await client.run({ kind: 'compress', file, width: 320, height: 240, bitrate: 200_000 })
+    expect(result.blob.type).toBe('video/x-matroska')
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'Matroska', videoCodec: 'avc', audioCodec: 'aac', width: 320, height: 240 })
+      expect(video.tags).not.toHaveProperty('title')
+      expect(await video.colorAt(0.5, 80, 60)).toBe('red')
+      expect(await video.colorAt(0.5, 240, 180)).toBe('yellow')
+    } finally {
+      video.dispose()
+    }
+    expect(new TextDecoder('latin1').decode(new Uint8Array(await result.blob.arrayBuffer()))).not.toContain('Viagem de teste')
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
+  })
+
+  it('medidas ímpares, maiores que o vídeo, taxa inválida ou quadros por segundo fora dos oferecidos são recusados', async () => {
     const file = await fixtureBlob(detalhadoUrl)
     for (const job of [
       { width: 955, height: 720, bitrate: 420_000 },
       { width: 1200, height: 900, bitrate: 420_000 },
       { width: 954, height: 720, bitrate: 0 },
+      { width: 954, height: 720, bitrate: 420_000, frameRate: 12 },
+      { width: 954, height: 720, bitrate: 420_000, frameRate: 0 },
     ]) {
       await expect(client.run({ kind: 'compress', file, ...job })).rejects.toEqual(new VideoJobError('unexpected'))
     }
@@ -459,6 +510,14 @@ describe('Worker de vídeo: extrair áudio', () => {
     expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
   })
 
+  it('MKV para M4A: o som AAC é copiado byte a byte', SLOW, async () => {
+    const file = await fixtureBlob(quadrantesMkvUrl)
+    const result = await client.run({ kind: 'extract-audio', file, format: 'm4a' })
+    expect(result.copied).toBe(true)
+    expect(result.blob.type).toBe('audio/mp4')
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
+  })
+
   it('WEBM para WEBM: o som Opus é copiado byte a byte', SLOW, async () => {
     const file = await fixtureBlob(segundosWebmUrl)
     const result = await client.run({ kind: 'extract-audio', file, format: 'webm' })
@@ -628,6 +687,14 @@ describe('Worker de vídeo: criar GIF', () => {
     expect(colorAt(gif, 5, 240, 180)).toBe('yellow')
   })
 
+  it('a partir de um MKV, com os quadrantes no lugar', SLOW, async () => {
+    const result = await client.run(gifJob(await fixtureBlob(quadrantesMkvUrl), { start: 0, end: 0.5 }))
+    const gif = decodeGif(new Uint8Array(await result.blob.arrayBuffer()))
+    expect([gif.width, gif.height]).toEqual([320, 240])
+    expect(colorAt(gif, 2, 80, 60)).toBe('red')
+    expect(colorAt(gif, 2, 240, 180)).toBe('yellow')
+  })
+
   it('vídeo gravado em pé: o GIF sai em pé', SLOW, async () => {
     const result = await client.run(gifJob(await fixtureBlob(giradoUrl), { start: 0, end: 0.5, width: 240, height: 320 }))
     const gif = decodeGif(new Uint8Array(await result.blob.arrayBuffer()))
@@ -661,7 +728,8 @@ describe('Worker de vídeo: converter', () => {
     const { info } = await client.run({ kind: 'inspect', file: await fixtureBlob(segundosMp4Url) })
     expect(info.rotated).toBe(false)
     // MP4 e MOV pedem H.264 e AAC (o Firefox não gera AAC); WEBM, VP9 e Opus.
-    expect(info.reencodable).toEqual({ mp4: { video: true, audio: aac }, mov: { video: true, audio: aac }, webm: { video: true, audio: true } })
+    // MKV refeito sai em H.264 e AAC, como o MP4.
+    expect(info.reencodable).toEqual({ mp4: { video: true, audio: aac }, mov: { video: true, audio: aac }, webm: { video: true, audio: true }, mkv: { video: true, audio: aac } })
     const silent = await client.run({ kind: 'inspect', file: await fixtureBlob(giradoUrl) })
     expect(silent.info).toMatchObject({ rotated: true, reencodable: { webm: { video: true, audio: false } } })
   })
@@ -698,6 +766,56 @@ describe('Worker de vídeo: converter', () => {
     }
     expect(new TextDecoder('latin1').decode(new Uint8Array(await result.blob.arrayBuffer()))).not.toContain('Viagem de teste')
     expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+  })
+
+  it('MP4 para MKV: vídeo e som copiados byte a byte, sem refazer', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(convertJob(file, 'mkv'))
+    expect(result).toMatchObject({ video: 'copy', audio: 'copy' })
+    expect(result.blob.type).toBe('video/x-matroska')
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'Matroska', videoCodec: 'avc', audioCodec: 'aac', width: 320, height: 240 })
+      expect(video.duration).toBeCloseTo(4, 1)
+      expect(await video.colorAt(2.5, 160, 120)).toBe('blue')
+    } finally {
+      video.dispose()
+    }
+    expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
+  })
+
+  it('MKV para MP4: copiado e sem metadados (título, localização)', SLOW, async () => {
+    const file = await fixtureBlob(quadrantesMkvUrl)
+    const result = await client.run(convertJob(file, 'mp4'))
+    expect(result).toMatchObject({ video: 'copy', audio: 'copy' })
+    expect(result.blob.type).toBe('video/mp4')
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'MP4', videoCodec: 'avc', audioCodec: 'aac', width: 320, height: 240 })
+      expect(video.tags).not.toHaveProperty('title')
+      expect(await video.colorAt(0.5, 80, 60)).toBe('red')
+      expect(await video.colorAt(0.5, 240, 180)).toBe('yellow')
+    } finally {
+      video.dispose()
+    }
+    expect(new TextDecoder('latin1').decode(new Uint8Array(await result.blob.arrayBuffer()))).not.toContain('Viagem de teste')
+    expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
+  })
+
+  it('WEBM para MKV: VP9 e Opus copiados, que o MKV comporta', SLOW, async () => {
+    const file = await fixtureBlob(quadrantesWebmUrl)
+    const result = await client.run(convertJob(file, 'mkv'))
+    expect(result).toMatchObject({ video: 'copy', audio: 'copy' })
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'Matroska', videoCodec: 'vp9', audioCodec: 'opus', width: 640, height: 480 })
+    } finally {
+      video.dispose()
+    }
+    expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+    expect(await audioPackets(result.blob)).toEqual(await audioPackets(file))
   })
 
   it('MP4 para WEBM: refeito em VP9 e Opus, na taxa de som pedida, com as cores, o tom e a duração', SLOW, async () => {
@@ -783,6 +901,19 @@ describe('Worker de vídeo: converter', () => {
       expect(await rotated.colorAt(0.5, 120, 20)).toBe('red')
     } finally {
       rotated.dispose()
+    }
+  })
+
+  it('vídeo gravado em pé para MKV: refeito em H.264 já em pé (a rotação do MKV não é confiável nos players)', SLOW, async () => {
+    const result = await client.run(convertJob(await fixtureBlob(giradoUrl), 'mkv', 300_000))
+    expect(result).toMatchObject({ video: 'encode', audio: null })
+    const upright = await readVideo(result.blob)
+    try {
+      expect(upright).toMatchObject({ format: 'Matroska', videoCodec: 'avc', rotation: 0, width: 240, height: 320 })
+      expect(await upright.colorAt(0.5, 120, 20)).toBe('red')
+      expect(await upright.colorAt(0.5, 120, 300)).toBe('blue')
+    } finally {
+      upright.dispose()
     }
   })
 

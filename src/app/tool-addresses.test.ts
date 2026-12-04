@@ -106,6 +106,9 @@ describe('endereços antigos', () => {
       '/imagens/ampliar': '/imagens/melhorar?modo=ampliar',
       '/imagens/nitidez': '/imagens/melhorar?modo=nitidez',
       '/videos/cortar': '/videos/editar?painel=edicao',
+      '/videos/extrair-audio': '/videos/converter?saida=som',
+      '/videos/resolucao': '/videos/comprimir?modo=resolucao',
+      '/videos/fps': '/videos/comprimir?modo=avancado',
       '/audio/cortar': '/audio/editar?painel=cortes',
       '/audio/juntar': '/audio/editar?painel=cortes',
       '/audio/dividir': '/audio/editar?painel=cortes',
@@ -157,6 +160,9 @@ describe('endereços antigos', () => {
     expect(redirectTarget('/videos/comprimir', '?destino=whatsapp', '#opcoes')).toEqual({ pathname: '/videos/comprimir', search: '?destino=whatsapp', hash: '#opcoes' })
     expect(redirectTarget('/videos/editar?painel=edicao', '?painel=texto&origem=inicio', '')).toEqual({ pathname: '/videos/editar', search: '?painel=edicao&origem=inicio', hash: '' })
     expect(redirectTarget('/imagens/converter', '', '')).toEqual({ pathname: '/imagens/converter', search: '', hash: '' })
+    // O atalho "Vídeo para MP3" abria o Extrair áudio com ?formato=mp3: o pedido segue para a saída "Só o som".
+    expect(redirectTarget('/videos/converter?saida=som', '?formato=mp3', '')).toEqual({ pathname: '/videos/converter', search: '?formato=mp3&saida=som', hash: '' })
+    expect(redirectTarget('/videos/comprimir?modo=resolucao', '?destino=whatsapp', '')).toEqual({ pathname: '/videos/comprimir', search: '?destino=whatsapp&modo=resolucao', hash: '' })
   })
 })
 

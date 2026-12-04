@@ -1,6 +1,6 @@
 /**
  * Gera os vídeos de teste em tests/fixtures/videos/ (pequenos, sem gravações reais).
- * Uso: npm run fixtures. Codifica com o Mediabunny no Chromium do Playwright, que tem os codificadores
+ * Uso: npm run fixtures; só alguns: node scripts/generate-video-fixtures.ts quadrantes.mkv. Codifica com o Mediabunny no Chromium do Playwright, que tem os codificadores
  * do WebCodecs (H.264, VP9, AAC, Opus). A página e o pacote são servidos pelo próprio Playwright:
  * nada é baixado da internet.
  */
@@ -173,6 +173,8 @@ const RECIPES: Record<string, Recipe> = {
   'quadrantes.webm': { container: 'webm', duration: 1, video: { codec: 'vp9', width: 640, height: 480, drawing: 'quadrants' }, audio: { codec: 'opus' } },
   'som-pcm.mov': { container: 'mov', duration: 1, video: { codec: 'avc', width: 160, height: 120, drawing: 'quadrants' }, audio: { codec: 'pcm-s16' } },
   'video.mkv': { container: 'mkv', duration: 1, video: { codec: 'vp9', width: 160, height: 120, drawing: 'quadrants' } },
+  // MKV com H.264, AAC e metadados: entra no Converter, no Comprimir e no Criar GIF, e o resultado sai sem eles.
+  'quadrantes.mkv': { container: 'mkv', duration: 1, video: { codec: 'avc', width: 320, height: 240, drawing: 'quadrants' }, audio: { codec: 'aac' }, tags: true },
   // Com textura e em qualidade alta: comprimir reduz bastante; o lado menor (736) passa de 720 (nível Forte).
   'detalhado.mp4': {
     container: 'mp4',
@@ -188,6 +190,10 @@ const RECIPES: Record<string, Recipe> = {
   },
 }
 
+// Nomes pedidos na linha de comando: só eles são gerados de novo (os outros arquivos ficam como estão).
+const only = process.argv.slice(2)
+const wanted = (name: string) => only.length === 0 || only.includes(name)
+
 const browser = await chromium.launch()
 try {
   const page = await browser.newPage()
@@ -200,13 +206,15 @@ try {
   await page.goto(`${ORIGIN}/`)
 
   const fixtures: Record<string, Uint8Array> = {}
-  for (const [name, recipe] of Object.entries(RECIPES)) fixtures[name] = await render(page, recipe)
+  for (const [name, recipe] of Object.entries(RECIPES)) if (wanted(name)) fixtures[name] = await render(page, recipe)
 
-  // Índice no fim e só a primeira metade dos bytes: o arquivo não pode ser lido.
-  const unindexed = await render(page, { ...RECIPES['segundos.mp4']!, fastStart: false })
-  fixtures['cortado.mp4'] = unindexed.slice(0, Math.floor(unindexed.length / 2))
-  fixtures['texto.mp4'] = concat('Isto é um texto com extensão de vídeo, não um vídeo.\n')
-  fixtures['vazio.mp4'] = new Uint8Array()
+  if (wanted('cortado.mp4')) {
+    // Índice no fim e só a primeira metade dos bytes: o arquivo não pode ser lido.
+    const unindexed = await render(page, { ...RECIPES['segundos.mp4']!, fastStart: false })
+    fixtures['cortado.mp4'] = unindexed.slice(0, Math.floor(unindexed.length / 2))
+  }
+  if (wanted('texto.mp4')) fixtures['texto.mp4'] = concat('Isto é um texto com extensão de vídeo, não um vídeo.\n')
+  if (wanted('vazio.mp4')) fixtures['vazio.mp4'] = new Uint8Array()
 
   await mkdir(OUTPUT_DIR, { recursive: true })
   for (const [name, bytes] of Object.entries(fixtures)) {

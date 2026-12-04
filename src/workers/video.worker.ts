@@ -1,5 +1,5 @@
 /**
- * Worker de vídeo: abre, corta, recorta, comprime e converte vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs),
+ * Worker de vídeo: abre (MP4, MOV, WEBM e MKV), corta, recorta, comprime e converte vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs),
  * fora da thread principal. O arquivo é lido aos pedaços e o resultado é montado na memória do Worker;
  * nada sai do aparelho. Cada pedido recebe exatamente uma resposta, de sucesso ou com um código de erro estável.
  */
@@ -11,7 +11,9 @@ import {
   Conversion,
   EncodedPacketSink,
   Input,
+  MATROSKA,
   MP4,
+  MkvOutputFormat,
   MovOutputFormat,
   Mp3OutputFormat,
   Mp4OutputFormat,
@@ -40,6 +42,7 @@ import { GIF_END, GIF_MAX_COLORS, GifFrameEncoder, gifHeader } from '../core/ima
 import { ColorHistogram, buildPalette } from '../core/image/encode/quantize'
 import type { Dimensions } from '../core/image/resize'
 import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE, copyableAudioFormat, reencodedAudioBitrate, type AudioFormat } from '../core/video/audio'
+import { COMPRESS_FRAME_RATES } from '../core/video/compress'
 import { VIDEO_MODES, convertActions } from '../core/video/convert'
 import { MIN_VIDEO_CROP_SIDE, encodableCrop, encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
@@ -87,23 +90,26 @@ class JobError extends Error {
   }
 }
 
-const INPUT_FORMATS: InputFormat[] = [MP4, QTFF, WEBM]
+/** O MKV só abre nas ferramentas que o aceitam: as outras o recusam antes, pela assinatura. */
+const INPUT_FORMATS: InputFormat[] = [MP4, QTFF, WEBM, MATROSKA]
 
-/** Codecs para recodificar, em ordem de preferência. MP4 e MOV saem só em H.264, que toca em todo lugar. */
+/** Codecs para recodificar, em ordem de preferência. MP4, MOV e MKV saem só em H.264, que toca em todo lugar. */
 const TRANSCODE_CODECS: Record<VideoFormat, VideoCodec[]> = {
   mp4: ['avc'],
   mov: ['avc'],
   webm: ['vp9', 'vp8', 'av1'],
+  mkv: ['avc'],
 }
 
 /**
- * Som recodificado (remover partes, corte exato de WEBM, converter): AAC no MP4 e no MOV, para tocar em todo
- * lugar, inclusive nos aparelhos da Apple; Opus (ou Vorbis) no WEBM.
+ * Som recodificado (remover partes, corte exato de WEBM, converter): AAC no MP4, no MOV e no MKV, para tocar em
+ * todo lugar, inclusive nos aparelhos da Apple; Opus (ou Vorbis) no WEBM.
  */
 const AUDIO_CODECS: Record<VideoFormat, AudioCodec[]> = {
   mp4: ['aac'],
   mov: ['aac'],
   webm: ['opus', 'vorbis'],
+  mkv: ['aac'],
 }
 
 /** Configuração de referência para saber se o navegador gera um codec de som. */
@@ -142,6 +148,7 @@ interface OpenedVideo {
 function formatOf(format: InputFormat): VideoFormat {
   if (format === QTFF) return 'mov'
   if (format === WEBM) return 'webm'
+  if (format === MATROSKA) return 'mkv'
   return 'mp4'
 }
 
@@ -206,6 +213,7 @@ async function displaySize(video: InputVideoTrack): Promise<Dimensions> {
 function outputFormatFor(format: VideoFormat) {
   if (format === 'mov') return new MovOutputFormat()
   if (format === 'webm') return new WebMOutputFormat()
+  if (format === 'mkv') return new MkvOutputFormat()
   return new Mp4OutputFormat()
 }
 
@@ -295,6 +303,8 @@ interface TranscodeRequest {
   bitrate?: number
   /** Formato do arquivo gerado, ao converter; sem ele, o do original. */
   target?: VideoFormat
+  /** Quadros por segundo do resultado (Comprimir › Avançado); sem ele, os do original. */
+  frameRate?: number
 }
 
 /**
@@ -318,7 +328,7 @@ async function qualityBitrate(opened: OpenedVideo, target: Dimensions, format: V
  * Opções para recodificar o vídeo. Sem recorte nem medidas novas, medidas ímpares perdem 1 px
  * (H.264 exige pares).
  */
-async function transcodeOptions(opened: OpenedVideo, { area, size, bitrate, target: format = opened.format }: TranscodeRequest = {}): Promise<ConversionVideoOptions> {
+async function transcodeOptions(opened: OpenedVideo, { area, size, bitrate, target: format = opened.format, frameRate }: TranscodeRequest = {}): Promise<ConversionVideoOptions> {
   const { video } = opened
   const full = await displaySize(video)
   const even = encodableSize(full)
@@ -334,6 +344,7 @@ async function transcodeOptions(opened: OpenedVideo, { area, size, bitrate, targ
     quality,
     ...(crop && { crop: { left: crop.x, top: crop.y, width: crop.width, height: crop.height } }),
     ...(size && { width: size.width, height: size.height, fit: 'fill' as const }),
+    ...(frameRate !== undefined && { frameRate }),
   }
 }
 
@@ -409,6 +420,15 @@ function controlsSize(codec: VideoCodec): Promise<boolean> {
   return check
 }
 
+/** Quadros lidos para medir os quadros por segundo (4 s a 30 qps): basta para a média, sem ler o vídeo inteiro. */
+const FRAME_RATE_PACKETS = 120
+
+/** Quadros por segundo do original, com duas casas: mostrado no Comprimir › Avançado. */
+async function frameRateOf(video: InputVideoTrack): Promise<number> {
+  const { averagePacketRate } = await video.computePacketStats(FRAME_RATE_PACKETS)
+  return Math.round(averagePacketRate * 100) / 100
+}
+
 async function inspect(job: InspectJob): Promise<InspectOutput> {
   const opened = await openVideo(job.file)
   try {
@@ -423,9 +443,9 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
       video: canDecodeVideo && (await getFirstEncodableVideoCodec(TRANSCODE_CODECS[target], { ...even, quality: QUALITY })) !== null,
       audio: canDecodeAudio && (await getFirstEncodableAudioCodec(AUDIO_CODECS[target], STEREO_48K)) !== null,
     })
-    // MP4 e MOV refazem nos mesmos codecs (H.264 e AAC).
+    // MP4, MOV e MKV refazem nos mesmos codecs (H.264 e AAC).
     const isobmff = await encodable('mp4')
-    const reencodable = { mp4: isobmff, mov: isobmff, webm: await encodable('webm') }
+    const reencodable = { mp4: isobmff, mov: isobmff, webm: await encodable('webm'), mkv: isobmff }
     const canTranscodeVideo = reencodable[format].video
     // Recodificam o som: remover partes (emendas) e o corte exato de WEBM (o formato não começa antes do zero).
     const canTranscodeAudio = !audio || reencodable[format].audio
@@ -437,6 +457,7 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
         duration,
         width,
         height,
+        frameRate: await frameRateOf(video),
         codec: (await video.getCodec()) ?? '',
         hasAudio: audio !== null,
         audioBitrate: audio ? await audioBitrate(audio) : null,
@@ -541,8 +562,8 @@ async function trim(job: TrimJob, onProgress: ProgressReporter): Promise<TrimOut
       const blob = await convert(opened, { trim: { start: job.start, end }, video }, onProgress)
       return { kind: 'trim', blob, copied: false }
     }
-    // WEBM não guarda quadros antes do zero: lá o corte rápido não existe e o exato vale sempre.
-    const exact = job.mode === 'exact' || opened.format === 'webm'
+    // WEBM e MKV não guardam quadros antes do zero: lá o corte rápido não existe e o exato vale sempre.
+    const exact = job.mode === 'exact' || opened.format === 'webm' || opened.format === 'mkv'
     const keyStart = exact ? await reading(copyableStart(opened.video, job.start)) : job.start
     const copied = keyStart !== null
     const video = copied ? {} : await reading(transcodeOptions(opened))
@@ -720,10 +741,11 @@ async function compress(job: CompressJob, onProgress: ProgressReporter): Promise
   const opened = await openVideo(job.file)
   try {
     const full = await reading(displaySize(opened.video))
-    const { width, height, bitrate } = job
+    const { width, height, bitrate, frameRate } = job
     // Lados pares podem passar 1 px do original (ex.: 1081 vira 1082); nunca mais que isso.
     const valid =
       [width, height, bitrate].every(Number.isInteger) &&
+      (frameRate === undefined || COMPRESS_FRAME_RATES.includes(frameRate)) &&
       width >= 2 &&
       height >= 2 &&
       width % 2 === 0 &&
@@ -732,7 +754,7 @@ async function compress(job: CompressJob, onProgress: ProgressReporter): Promise
       height <= full.height + 1 &&
       bitrate > 0
     if (!valid) throw new JobError('unexpected')
-    const video = await reading(transcodeOptions(opened, { size: { width, height }, bitrate }))
+    const video = await reading(transcodeOptions(opened, { size: { width, height }, bitrate, frameRate }))
     const blob = await convert(opened, { video }, onProgress)
     return { kind: 'compress', blob }
   } finally {

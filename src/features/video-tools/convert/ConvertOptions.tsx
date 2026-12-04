@@ -20,14 +20,16 @@ function describePlan({ target, video, audio }: ConvertPlan): string {
       : audio === 'encode'
         ? 'O vídeo é copiado e só o som é refeito: é rápido, mesmo em vídeos longos.'
         : 'Só troca o formato do arquivo: é rápido, mesmo em vídeos longos, e não perde qualidade.'
-  return target === 'webm' ? `${speed} iPhones e Macs mais antigos podem não tocar WEBM.` : speed
+  if (target === 'webm') return `${speed} iPhones e Macs mais antigos podem não tocar WEBM.`
+  if (target === 'mkv') return `${speed} iPhones e muitos celulares só abrem MKV com um app, como o VLC.`
+  return speed
 }
 
 interface ConvertOptionsProps {
   choices: readonly TargetChoice[]
   plan: ConvertPlan
   onTargetChange: (target: VideoFormat) => void
-  /** Escolha entre "compatível" e "rápido"; vazia quando não se aplica (só HEVC para MP4 ou MOV). */
+  /** Escolha entre "compatível" e "rápido"; vazia quando não se aplica (só HEVC para MP4, MOV ou MKV). */
   modeChoices: readonly ModeChoice[]
   mode: VideoMode
   onModeChange: (mode: VideoMode) => void

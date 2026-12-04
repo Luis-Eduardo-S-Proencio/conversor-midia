@@ -3,7 +3,7 @@ import type { MediaKind } from '../../core/media-kind'
 /** Extensões que as ferramentas abrem: só esses resultados podem seguir para outra ferramenta. */
 const REUSABLE: Record<MediaKind, RegExp> = {
   image: /\.(jpe?g|png|webp)$/i,
-  video: /\.(mp4|mov|webm)$/i,
+  video: /\.(mp4|mov|webm|mkv)$/i,
   document: /\.pdf$/i,
   audio: /\.(mp3|wav|m4a|ogg|flac)$/i,
 }

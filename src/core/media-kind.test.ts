@@ -47,7 +47,6 @@ describe('detectMediaKind', () => {
   })
 
   it.each([
-    ['MKV', ebmlBytes('matroska')],
     ['ZIP comum', concat('PK', [3, 4], 'foto.jpg')],
     ['texto', concat('olá, isto não é mídia')],
     ['vazio', new Uint8Array()],
@@ -65,6 +64,7 @@ describe('detectMedia', () => {
     ['MP4', ftypBytes('isom'), 'video'],
     ['MOV', ftypBytes('qt  '), 'video'],
     ['WEBM', ebmlBytes('webm'), 'video'],
+    ['MKV', ebmlBytes('matroska'), 'video'],
   ])('dá o tipo e o nome do formato de %s, pelo conteúdo', (label, bytes, kind) => {
     expect(detectMedia(bytes)).toMatchObject({ kind, formatLabel: label })
   })

@@ -30,6 +30,8 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
+    // Mudar resolução, FPS e bitrate e Extrair áudio já entraram no Comprimir e no Converter: não há mais outros grupos.
+    expect(titles(pageSections('video'))).toEqual(['Principais', 'Editar vídeo'])
     expect(titles(pageSections('document'))).toEqual(['Principais', 'Mais ferramentas'])
     expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-convert', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
     expect(titles(pageSections('audio'))).toEqual(['Principais', 'Mais ferramentas'])

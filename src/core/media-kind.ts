@@ -8,10 +8,13 @@ export const MEDIA_SIGNATURE_BYTES = 4096
 
 const DOCUMENT_KINDS: readonly FileKind[] = ['pdf', 'docx', 'xlsx', 'pptx']
 
+/** Vídeo que só algumas ferramentas abrem (Converter, Comprimir e Criar GIF): o catálogo diz quais (`opens`). */
+const SOME_VIDEO_KINDS: readonly FileKind[] = ['mkv']
+
 /** A que grupo de ferramentas pertence um arquivo; `null` quando nenhuma o abre. */
 export function mediaKindOf(kind: FileKind): MediaKind | null {
   if (IMAGE_KINDS.includes(kind)) return 'image'
-  if (VIDEO_KINDS.includes(kind)) return 'video'
+  if (VIDEO_KINDS.includes(kind) || SOME_VIDEO_KINDS.includes(kind)) return 'video'
   if (AUDIO_KINDS.includes(kind)) return 'audio'
   return DOCUMENT_KINDS.includes(kind) ? 'document' : null
 }

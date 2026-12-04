@@ -20,7 +20,6 @@ const tasks = {
   mute: video.mute,
   addAudio: video.addAudio,
   silenceParts: video.silenceParts,
-  changeBitrate: video.changeBitrate,
   joinVideos: video.joinVideos,
   reverse: video.reverse,
   freeze: video.freeze,

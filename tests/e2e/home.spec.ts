@@ -75,7 +75,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('MP4', { exact: true })).toBeVisible()
     const tools = dialog.getByRole('link')
-    expect(await tools.count()).toBeGreaterThan(15)
+    // As 12 de vídeo menos Unir vídeos, que pede dois (dividir, velocidade, som e as outras estão dentro do Editar vídeo).
+    await expect(tools).toHaveCount(11)
     await expect(tools.first()).toHaveText(/^Editar vídeo\s*Recomendado/)
 
     await tools.first().click()

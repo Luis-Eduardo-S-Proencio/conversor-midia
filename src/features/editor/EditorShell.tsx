@@ -43,12 +43,17 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
   exportBlocker?: string
   /** O grupo aberto agora (`null`: nenhum, só no celular): a prévia pode mudar conforme ele. */
   onPanelChange?: (id: string | null) => void
-  /** Um objeto novo abre o grupo (algo dele foi tocado na prévia). Só no computador: no celular, a folha taparia o que se está mexendo. */
+  /**
+   * Um objeto novo abre o grupo (algo dele foi tocado na prévia). Só no computador: no celular, a folha taparia o
+   * que se está mexendo, a não ser que o pedido diga `force`.
+   */
   panelRequest?: PanelRequest
 }
 
 export interface PanelRequest {
   panel: string
+  /** Abre também no celular: o que foi tocado só continua nele (escrever num texto novo). */
+  force?: boolean
 }
 
 /** Painel ao lado da prévia a partir daqui; abaixo, ele sobe como folha. */
@@ -84,7 +89,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
   const [seenRequest, setSeenRequest] = useState(panelRequest)
   if (panelRequest !== seenRequest) {
     setSeenRequest(panelRequest)
-    if (wide && panelRequest) setOpenPanel(panelRequest.panel)
+    if (panelRequest && (wide || panelRequest.force)) setOpenPanel(panelRequest.panel)
   }
 
   const busy = exporter.phase === 'processing'

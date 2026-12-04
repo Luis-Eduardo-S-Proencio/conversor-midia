@@ -41,13 +41,6 @@ export interface TrimFocusRequest {
   field: TrimField
 }
 
-/**
- * Como cortar. Exato recodifica o começo do vídeo quando o início não cai num quadro-chave; Rápido
- * copia o vídeo sem recodificar, a partir do quadro-chave anterior ao início. O Editar vídeo usa só o
- * Exato (o que a pessoa vê é o que sai); o Rápido continua no Worker.
- */
-export type TrimMode = 'exact' | 'fast'
-
 /** O que o navegador consegue fazer com o vídeo (vem da abertura no Worker). */
 export interface TrimCapabilities {
   format: VideoFormat
@@ -57,21 +50,11 @@ export interface TrimCapabilities {
 }
 
 /**
- * Modos possíveis para este vídeo neste navegador. Exato exige recodificar o vídeo (e, em WEBM, o som);
- * Rápido não existe em WEBM, que não guarda quadros antes do início.
+ * Corta exato, começando em qualquer ponto: a imagem é copiada quando o começo cai num quadro-chave e refeita
+ * quando não cai, e o som do WEBM pode ser refeito (ele não guarda quadros antes do começo). Sem isso, só dá para
+ * tirar o final, que copia.
  */
-export function availableTrimModes({ format, canTranscodeVideo, canTranscodeAudio }: TrimCapabilities): Record<TrimMode, boolean> {
-  return {
-    exact: canTranscodeVideo && (format !== 'webm' || canTranscodeAudio),
-    fast: format !== 'webm',
-  }
-}
-
-/**
- * Juntar pedaços (salvar mais de um no Editar vídeo): o vídeo e o som são sempre recodificados (o som em
- * AAC no MP4 e no MOV, em Opus no WEBM), então o navegador precisa conseguir as duas coisas.
- */
-export const canRemoveParts = ({ canTranscodeVideo, canTranscodeAudio }: TrimCapabilities) => canTranscodeVideo && canTranscodeAudio
+export const canTrimExactly = ({ format, canTranscodeVideo, canTranscodeAudio }: TrimCapabilities): boolean => canTranscodeVideo && (format !== 'webm' || canTranscodeAudio)
 
 const FIELD_NAMES: Record<TrimField, string> = { start: 'o início', end: 'o fim' }
 

@@ -63,15 +63,17 @@ test.describe('cabeçalhos de segurança', () => {
     // As miniaturas da barra do editor também vêm de blob: (img-src).
     await page.goto('/videos/editar')
     await page.locator('input[type="file"]').first().setInputFiles(videoFixture('segundos.mp4'))
-    const player = page.locator('video')
+    const player = page.getByLabel('Vídeo segundos.mp4, como está ficando')
     await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1)
-    await page.getByRole('group', { name: /^Linha do tempo/ }).focus()
+    await page.getByRole('group', { name: 'Linha do tempo do vídeo editado' }).focus()
     await page.keyboard.press('Shift+ArrowRight')
     await page.getByRole('button', { name: 'Dividir', exact: true }).click()
     await page.getByRole('button', { name: /^Pedaço 1 de 2/ }).click()
     await page.getByRole('button', { name: 'Excluir', exact: true }).click()
-    await page.getByRole('button', { name: 'Salvar vídeo', exact: true }).click()
-    await expect(page.getByRole('heading', { name: 'Vídeo editado' })).toBeVisible()
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    const exportSheet = page.getByRole('dialog', { name: 'Exportar' })
+    await exportSheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(exportSheet.getByRole('heading', { name: 'Vídeo pronto' })).toBeVisible()
 
     // MP3: o codificador carrega sob demanda e roda em WebAssembly, num Worker criado pelo Worker de vídeo.
     await page.goto('/videos/converter?saida=som')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { availableTrimModes, canRemoveParts, checkRange, checkTimeValues, fieldsOfRange, type TrimFields } from './trim'
+import { canTrimExactly, checkRange, checkTimeValues, fieldsOfRange, type TrimFields } from './trim'
 
 /** As duas etapas da validação dos campos, como o Criar GIF usa. */
 function validateTrim(fields: TrimFields, duration: number) {
@@ -7,29 +7,22 @@ function validateTrim(fields: TrimFields, duration: number) {
   return checked.ok ? checkRange(fields, checked.values, duration, 'O trecho') : checked
 }
 
-describe('modos de corte', () => {
+describe('corte exato', () => {
   const capable = { canTranscodeVideo: true, canTranscodeAudio: true }
 
-  it('MP4 e MOV: exato e rápido; WEBM: só exato', () => {
-    expect(availableTrimModes({ format: 'mp4', ...capable })).toEqual({ exact: true, fast: true })
-    expect(availableTrimModes({ format: 'mov', ...capable })).toEqual({ exact: true, fast: true })
-    expect(availableTrimModes({ format: 'webm', ...capable })).toEqual({ exact: true, fast: false })
+  it('MP4, MOV e WEBM, quando o navegador refaz o vídeo', () => {
+    expect(canTrimExactly({ format: 'mp4', ...capable })).toBe(true)
+    expect(canTrimExactly({ format: 'mov', ...capable })).toBe(true)
+    expect(canTrimExactly({ format: 'webm', ...capable })).toBe(true)
   })
 
-  it('sem recodificar o vídeo (ex.: HEVC num navegador sem o decodificador), só o rápido', () => {
-    expect(availableTrimModes({ format: 'mov', canTranscodeVideo: false, canTranscodeAudio: true })).toEqual({ exact: false, fast: true })
-    expect(availableTrimModes({ format: 'webm', canTranscodeVideo: false, canTranscodeAudio: true })).toEqual({ exact: false, fast: false })
+  it('sem refazer o vídeo (ex.: HEVC num navegador sem o decodificador), não', () => {
+    expect(canTrimExactly({ format: 'mov', canTranscodeVideo: false, canTranscodeAudio: true })).toBe(false)
   })
 
-  it('WEBM com som que não dá para recodificar não tem corte exato', () => {
-    expect(availableTrimModes({ format: 'webm', canTranscodeVideo: true, canTranscodeAudio: false })).toEqual({ exact: false, fast: false })
-    expect(availableTrimModes({ format: 'mp4', canTranscodeVideo: true, canTranscodeAudio: false })).toEqual({ exact: true, fast: true })
-  })
-
-  it('remover partes exige recodificar o vídeo e o som', () => {
-    expect(canRemoveParts({ format: 'mp4', ...capable })).toBe(true)
-    expect(canRemoveParts({ format: 'mp4', canTranscodeVideo: true, canTranscodeAudio: false })).toBe(false)
-    expect(canRemoveParts({ format: 'webm', canTranscodeVideo: false, canTranscodeAudio: true })).toBe(false)
+  it('WEBM com som que não dá para refazer, não; MP4, sim', () => {
+    expect(canTrimExactly({ format: 'webm', canTranscodeVideo: true, canTranscodeAudio: false })).toBe(false)
+    expect(canTrimExactly({ format: 'mp4', canTranscodeVideo: true, canTranscodeAudio: false })).toBe(true)
   })
 })
 

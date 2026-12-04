@@ -265,14 +265,17 @@ export function splitPoints({ mode, every, points }: SplitEdit, duration: number
   return result.ok ? result.points.filter((point) => point > 0.05 && point < duration - 0.05) : []
 }
 
-/** O que falta para dividir; `null` quando está tudo certo (ou não é para dividir). */
-export function splitProblem(split: SplitEdit, duration: number): string | null {
+/**
+ * O que falta para dividir; `null` quando está tudo certo (ou não é para dividir). O Editar vídeo usa a mesma regra,
+ * com o próprio limite e o próprio nome (`max`, `noun`).
+ */
+export function splitProblem(split: SplitEdit, duration: number, { max = MAX_PARTS, noun = 'o áudio' }: { max?: number; noun?: string } = {}): string | null {
   if (split.mode === 'none') return null
   if (split.mode === 'points') {
     const result = parsePoints(split.points, duration)
     if (!result.ok) return result.message
   }
   const parts = splitPoints(split, duration).length + 1
-  if (parts > MAX_PARTS) return `São mais de ${MAX_PARTS} partes: aumente a duração de cada uma.`
-  return parts < 2 ? 'Com essa duração, o áudio não se divide.' : null
+  if (parts > max) return `São mais de ${max} partes: aumente a duração de cada uma.`
+  return parts < 2 ? `Com essa duração, ${noun} não se divide.` : null
 }

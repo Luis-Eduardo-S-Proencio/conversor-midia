@@ -1,8 +1,10 @@
 import { useEffect, useId, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
-function overlayOf(state: unknown): string | undefined {
-  return typeof state === 'object' && state !== null ? (state as { overlay?: string }).overlay : undefined
+/** Os painéis abertos, de baixo para cima, guardados no passo do histórico. */
+function overlaysOf(state: unknown): string[] {
+  const list = typeof state === 'object' && state !== null ? (state as { overlays?: unknown }).overlays : undefined
+  return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : []
 }
 
 /** pending: o passo foi pedido e ainda não chegou; active: o passo está no topo do histórico. */
@@ -12,7 +14,8 @@ type Phase = 'none' | 'pending' | 'active'
  * Painel ou diálogo aberto empilha um passo no histórico (mesmo endereço, sem rolar a página).
  * Assim o voltar do navegador, o gesto do Android e o botão voltar do app instalado fecham o
  * painel primeiro, em vez de sair da tela. Fechar pelo próprio painel (✕, Esc, arrastar) desfaz
- * esse passo, para o histórico não acumular entradas mortas.
+ * esse passo, para o histórico não acumular entradas mortas. Um painel pode abrir sobre outro (uma
+ * confirmação sobre a folha de um grupo): o passo guarda a pilha, e cada um só fecha quando sai dela.
  */
 export function useBackDismiss(open: boolean, onDismiss: () => void): void {
   const id = useId()
@@ -34,14 +37,14 @@ export function useBackDismiss(open: boolean, onDismiss: () => void): void {
     phase.current = 'pending'
     const { pathname, search, hash, state } = current.current
     const base = typeof state === 'object' && state !== null ? state : {}
-    void navigate({ pathname, search, hash }, { state: { ...base, overlay: id }, preventScrollReset: true })
+    void navigate({ pathname, search, hash }, { state: { ...base, overlays: [...overlaysOf(state), id] }, preventScrollReset: true })
   }, [open, id, navigate])
 
   // Acompanha o topo do histórico: o passo chegou, ou saiu (voltar) e então o painel fecha.
   useEffect(() => {
-    const onTop = overlayOf(location.state) === id
-    if (phase.current === 'pending' && onTop) phase.current = 'active'
-    else if (phase.current === 'active' && !onTop) {
+    const stacked = overlaysOf(location.state).includes(id)
+    if (phase.current === 'pending' && stacked) phase.current = 'active'
+    else if (phase.current === 'active' && !stacked) {
       phase.current = 'none'
       dismiss.current()
     }
@@ -52,6 +55,6 @@ export function useBackDismiss(open: boolean, onDismiss: () => void): void {
     if (open || phase.current === 'none') return
     const wasActive = phase.current === 'active'
     phase.current = 'none'
-    if (wasActive && overlayOf(current.current.state) === id) void navigate(-1)
+    if (wasActive && overlaysOf(current.current.state).at(-1) === id) void navigate(-1)
   }, [open, id, navigate])
 }

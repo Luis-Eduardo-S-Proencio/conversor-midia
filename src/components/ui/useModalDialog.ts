@@ -40,6 +40,8 @@ export function useModalDialog(open: boolean, onClose: () => void, { historyStep
       opener.current = document.activeElement instanceof HTMLElement ? document.activeElement : null
       delete dialog.dataset.closing
       dialog.showModal()
+      // Ao abrir, o navegador leva o foco ao primeiro controle; um campo para escrever logo (data-autofocus) fica com ele.
+      dialog.querySelector<HTMLElement>('[data-autofocus]')?.focus({ preventScroll: true })
       return
     }
     if (!dialog.open) return

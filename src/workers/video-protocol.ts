@@ -5,7 +5,8 @@ import type { VideoFormat } from '../core/video/formats'
 import type { VideoLook } from '../core/video/look'
 import type { GifFrameRate } from '../core/video/gif'
 import type { VideoErrorCode } from '../core/video/messages'
-import type { TrimMode, TrimRange } from '../core/video/trim'
+import type { RenderSound } from '../core/video/project'
+import type { Piece } from '../core/video/timeline'
 
 /* Tarefas que o Worker de vídeo executa. O vídeo resultante sai no mesmo formato do original, menos ao converter. */
 
@@ -17,32 +18,31 @@ export interface InspectJob {
   checkSizeControl?: boolean
 }
 
-/** Mantém só o trecho entre `start` e `end`, em segundos. */
-export interface TrimJob {
-  kind: 'trim'
+/**
+ * Grava o Editar vídeo de uma vez (um arquivo; a divisão em partes pede um por parte): os pedaços na ordem em que
+ * tocam, cada um com a própria velocidade, de trás para a frente ou parado num quadro; os textos e a cor; e o som
+ * (o do vídeo, sem ele, mudo em trechos, com um som novo). Um trecho só, na velocidade normal e sem nada
+ * desenhado, copia a imagem sem refazer; com textos ou cor e o som como está, copia o som (`saveMode` em
+ * core/video/project).
+ */
+export interface RenderJob {
+  kind: 'render'
   file: Blob
-  start: number
-  end: number
-  mode: TrimMode
-  /** Textos e cor desenhados nos quadros (Editar vídeo): com eles, o vídeo é sempre refeito. */
+  pieces: Piece[]
   look?: VideoLook
+  sound: RenderSound
 }
 
 /**
- * Mantém os trechos pedidos (em segundos, em ordem e sem sobreposição) e os junta, um logo depois do
- * outro: é assim que partes do meio são removidas. O vídeo e o som são recodificados.
+ * Cópia leve de um trecho (no máximo `MAX_REVERSE_SECONDS`), já de trás para a frente, com o som também
+ * invertido: é o que a prévia toca nos pedaços ao contrário. MP4 (H.264 e AAC) quando o navegador gera; senão,
+ * WEBM (VP9 ou VP8 e Opus), como no Firefox, que não gera AAC.
  */
-export interface JoinJob {
-  kind: 'join'
+export interface ReversePreviewJob {
+  kind: 'reverse-preview'
   file: Blob
-  ranges: TrimRange[]
-  /** Textos e cor desenhados nos quadros (Editar vídeo). */
-  look?: VideoLook
-  /**
-   * Velocidade do resultado (Editar vídeo; uma das de `SPEEDS`, 1 quando ausente): o vídeo anda mais depressa
-   * ou mais devagar, e o som acompanha sem mudar o tom.
-   */
-  speed?: number
+  start: number
+  end: number
 }
 
 /** Mantém só a área pedida, em pixels do quadro como ele aparece (rotação já aplicada). */
@@ -119,10 +119,10 @@ export interface ThumbnailsJob {
   height: number
 }
 
-export type VideoJob = InspectJob | TrimJob | JoinJob | CropJob | CompressJob | ExtractAudioJob | ConvertJob | GifJob | ThumbnailsJob
+export type VideoJob = InspectJob | RenderJob | ReversePreviewJob | CropJob | CompressJob | ExtractAudioJob | ConvertJob | GifJob | ThumbnailsJob
 
-/** Tarefas que geram o arquivo final (todas menos abrir e as miniaturas). */
-export type ProcessingJob = Exclude<VideoJob, InspectJob | ThumbnailsJob>
+/** Tarefas que geram o arquivo final (todas menos abrir, as miniaturas e a prévia invertida). */
+export type ProcessingJob = Exclude<VideoJob, InspectJob | ThumbnailsJob | ReversePreviewJob>
 
 /* Resultados, um por tipo de tarefa. */
 
@@ -155,6 +155,11 @@ export interface VideoInfo {
   canDecodeAudio: boolean
   /** O navegador decodifica o som e gera AAC (extrair em M4A refeito). O Firefox não gera AAC. */
   canEncodeAac: boolean
+  /**
+   * O navegador gera o som do formato do arquivo (AAC no MP4, no MOV e no MKV, Opus no WEBM), mesmo sem som no
+   * vídeo: é o que o Editar vídeo precisa para pôr um som novo ou refazer o som.
+   */
+  canEncodeSound: boolean
   /** O navegador decodifica o som e roda o codificador próprio de MP3 (WebAssembly). */
   canEncodeMp3: boolean
   /** Tem rotação gravada (ex.: celular em pé). O WEBM e o MKV não a guardam: converter para eles refaz o vídeo. */
@@ -178,15 +183,15 @@ export interface InspectOutput {
   info: VideoInfo
 }
 
-export interface TrimOutput {
-  kind: 'trim'
+export interface RenderOutput {
+  kind: 'render'
   blob: Blob
-  /** O vídeo foi copiado sem recodificar (corte rápido, ou início num quadro-chave). */
+  /** A imagem foi copiada sem refazer. */
   copied: boolean
 }
 
-export interface JoinOutput {
-  kind: 'join'
+export interface ReversePreviewOutput {
+  kind: 'reverse-preview'
   blob: Blob
 }
 
@@ -236,8 +241,8 @@ export interface ThumbnailsOutput {
 
 export type VideoJobOutput =
   | InspectOutput
-  | TrimOutput
-  | JoinOutput
+  | RenderOutput
+  | ReversePreviewOutput
   | CropOutput
   | CompressOutput
   | ExtractAudioOutput

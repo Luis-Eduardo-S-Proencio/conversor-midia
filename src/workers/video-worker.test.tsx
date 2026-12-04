@@ -14,12 +14,14 @@ import segundosWebmUrl from '../../tests/fixtures/videos/segundos.webm?url'
 import soAudioUrl from '../../tests/fixtures/videos/so-audio.mp4?url'
 import somPcmUrl from '../../tests/fixtures/videos/som-pcm.mov?url'
 import textoUrl from '../../tests/fixtures/videos/texto.mp4?url'
+import type { RenderSound } from '../core/video/project'
 import type { VideoText } from '../core/video/text'
+import type { Piece } from '../core/video/timeline'
 import { audioPackets, measureTone, readAudio } from '../test/audio-reader'
 import { decodeGif } from '../test/format-readers'
 import { classify, fixtureBlob, readVideo, videoPackets } from '../test/video-reader'
 import { VideoJobError, createVideoWorkerClient, isAbortError } from './video-client'
-import type { ConvertJob, ExtractAudioJob, GifJob } from './video-protocol'
+import type { ConvertJob, ExtractAudioJob, GifJob, RenderJob } from './video-protocol'
 
 // Worker real, no Chromium: confere formato, codec, duração, medidas, cores dos quadros e faixas do resultado.
 // Vídeos de teste (tests/fixtures/videos): "segundos" troca de cor a cada segundo (vermelho, verde, azul,
@@ -83,13 +85,16 @@ describe('Worker de vídeo: abrir', () => {
   })
 })
 
-describe('Worker de vídeo: cortar trecho', () => {
-  it('exato, começando no meio de um grupo de quadros: recodifica e começa no quadro pedido, com som', SLOW, async () => {
+/** Um trecho do original, para a frente e na velocidade normal (mude com `extra`). */
+const clip = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
+/** O som do vídeo como está. */
+const SOUND: RenderSound = { keep: true, silences: [], beep: false }
+const renderJob = (file: Blob, pieces: Piece[], extra: Partial<RenderJob> = {}): RenderJob => ({ kind: 'render', file, pieces, sound: SOUND, ...extra })
+
+describe('Worker de vídeo: gravar um trecho (Editar vídeo)', () => {
+  it('começando no meio de um grupo de quadros: refaz a imagem e começa no quadro pedido, com som', SLOW, async () => {
     const progress: number[] = []
-    const result = await client.run(
-      { kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 1.5, end: 3, mode: 'exact' },
-      { onProgress: (value) => progress.push(value) },
-    )
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(1.5, 3)]), { onProgress: (value) => progress.push(value) })
     expect(result.copied).toBe(false)
     expect(result.blob.type).toBe('video/mp4')
     const video = await readVideo(result.blob)
@@ -108,8 +113,8 @@ describe('Worker de vídeo: cortar trecho', () => {
     expect(progress.every((value, index) => value >= 0 && value <= 1 && value >= (progress[index - 1] ?? 0))).toBe(true)
   })
 
-  it('exato, começando num quadro-chave: copia sem recodificar', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 2, end: 3, mode: 'exact' })
+  it('começando num quadro-chave: copia sem refazer', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(2, 3)]))
     expect(result.copied).toBe(true)
     const video = await readVideo(result.blob)
     try {
@@ -122,8 +127,8 @@ describe('Worker de vídeo: cortar trecho', () => {
     }
   })
 
-  it('só o fim cortado: o vídeo é copiado do começo, sem recodificar', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 2.5, mode: 'exact' })
+  it('só o fim cortado: o vídeo é copiado do começo, sem refazer', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2.5)]))
     expect(result.copied).toBe(true)
     const video = await readVideo(result.blob)
     try {
@@ -135,58 +140,39 @@ describe('Worker de vídeo: cortar trecho', () => {
     }
   })
 
-  it('rápido: copia a partir do quadro-chave anterior, que fica escondido antes do início', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 1.5, end: 3, mode: 'fast' })
-    expect(result.copied).toBe(true)
+  it('WEBM: começa no quadro pedido (o formato não guarda quadros antes do zero), com som em Opus', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(1.5, 3)]))
+    expect(result.blob.type).toBe('video/webm')
     const video = await readVideo(result.blob)
     try {
-      expect(video.videoCodec).toBe('avc')
-      expect(video.firstTimestamp).toBeCloseTo(-0.5, 2) // quadro-chave de 1 s, meio segundo antes do início
+      expect(video).toMatchObject({ format: 'WebM', videoCodec: 'vp9', audioCodec: 'opus' })
+      expect(video.firstTimestamp).toBeGreaterThanOrEqual(0)
       expect(video.duration).toBeCloseTo(1.5, 1)
+      expect(await video.colorAt(0, 160, 120)).toBe('green')
       expect(await video.colorAt(1.45, 160, 120)).toBe('blue')
     } finally {
       video.dispose()
     }
   })
 
-  it('WEBM: sempre exato (o formato não guarda quadros antes do zero), com som em Opus', SLOW, async () => {
-    for (const mode of ['exact', 'fast'] as const) {
-      const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosWebmUrl), start: 1.5, end: 3, mode })
-      expect(result.blob.type).toBe('video/webm')
-      const video = await readVideo(result.blob)
-      try {
-        expect(video).toMatchObject({ format: 'WebM', videoCodec: 'vp9', audioCodec: 'opus' })
-        expect(video.firstTimestamp).toBeGreaterThanOrEqual(0)
-        expect(video.duration).toBeCloseTo(1.5, 1)
-        expect(await video.colorAt(0, 160, 120)).toBe('green')
-        expect(await video.colorAt(1.45, 160, 120)).toBe('blue')
-      } finally {
-        video.dispose()
-      }
-    }
-  })
-
   it('trecho fora do vídeo é recusado', async () => {
     const file = await fixtureBlob(segundosMp4Url)
-    await expect(client.run({ kind: 'trim', file, start: 5, end: 6, mode: 'exact' })).rejects.toEqual(new VideoJobError('unexpected'))
-    await expect(client.run({ kind: 'trim', file, start: 2, end: 1, mode: 'exact' })).rejects.toEqual(new VideoJobError('unexpected'))
+    await expect(client.run(renderJob(file, [clip(5, 6)]))).rejects.toEqual(new VideoJobError('unexpected'))
+    await expect(client.run(renderJob(file, [clip(2, 1)]))).rejects.toEqual(new VideoJobError('unexpected'))
   })
 })
 
-describe('Worker de vídeo: remover partes (juntar trechos)', () => {
+describe('Worker de vídeo: vários pedaços (Editar vídeo)', () => {
   it('MP4 sem 1,5–2,5 s: o resto se junta, sem quadros da parte removida, com som do mesmo tamanho', SLOW, async () => {
     const file = await fixtureBlob(segundosMp4Url)
-    const ranges = [
-      { start: 0, end: 1.5 },
-      { start: 2.5, end: 4 },
-    ]
+    const pieces = [clip(0, 1.5), clip(2.5, 4)]
     if (!(await canEncodeAac())) {
       // Sem codificador de AAC (Firefox), o som do MP4 não pode ser refeito: erro claro, nada pela metade.
-      await expect(client.run({ kind: 'join', file, ranges })).rejects.toEqual(new VideoJobError('encode-unsupported'))
+      await expect(client.run(renderJob(file, pieces))).rejects.toEqual(new VideoJobError('audio-encode-unsupported'))
       return
     }
     const progress: number[] = []
-    const result = await client.run({ kind: 'join', file, ranges }, { onProgress: (value) => progress.push(value) })
+    const result = await client.run(renderJob(file, pieces), { onProgress: (value) => progress.push(value) })
     expect(result.blob.type).toBe('video/mp4')
     const video = await readVideo(result.blob)
     try {
@@ -205,12 +191,7 @@ describe('Worker de vídeo: remover partes (juntar trechos)', () => {
   })
 
   it('WEBM com várias partes removidas: cada emenda no lugar certo, som em Opus', SLOW, async () => {
-    const ranges = [
-      { start: 0, end: 0.5 },
-      { start: 1, end: 2 },
-      { start: 3, end: 4 },
-    ]
-    const result = await client.run({ kind: 'join', file: await fixtureBlob(segundosWebmUrl), ranges })
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 0.5), clip(1, 2), clip(3, 4)]))
     expect(result.blob.type).toBe('video/webm')
     const video = await readVideo(result.blob)
     try {
@@ -226,23 +207,182 @@ describe('Worker de vídeo: remover partes (juntar trechos)', () => {
     }
   })
 
-  it('trechos fora de ordem, sobrepostos ou fora do vídeo são recusados', async () => {
-    const file = await fixtureBlob(segundosWebmUrl)
-    const bad = [
-      [
-        { start: 0, end: 2 },
-        { start: 1, end: 3 },
-      ],
-      [
-        { start: 2, end: 3 },
-        { start: 0, end: 1 },
-      ],
-      [{ start: 1, end: 9 }],
-      [],
-    ]
-    for (const ranges of bad) {
-      await expect(client.run({ kind: 'join', file, ranges })).rejects.toEqual(new VideoJobError('unexpected'))
+  it('pedaços em outra ordem tocam na ordem pedida', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(3, 4), clip(0, 1)]))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.duration).toBeCloseTo(2, 1)
+      expect(await video.colorAt(0.5, 160, 120)).toBe('yellow')
+      expect(await video.colorAt(1.5, 160, 120)).toBe('red')
+    } finally {
+      video.dispose()
     }
+  })
+
+  it('pedaço fora do vídeo, velocidade estranha, só quadros parados ou nenhum pedaço: recusados', async () => {
+    const file = await fixtureBlob(segundosWebmUrl)
+    const bad: Piece[][] = [[clip(1, 9)], [clip(0, 2, { speed: 7 })], [clip(1, 1, { hold: 2 })], [clip(0, 1), clip(1, 1, { hold: 99 })], []]
+    for (const pieces of bad) {
+      await expect(client.run(renderJob(file, pieces))).rejects.toEqual(new VideoJobError('unexpected'))
+    }
+  })
+})
+
+describe('Worker de vídeo: velocidade, ao contrário e quadro parado (Editar vídeo)', () => {
+  it('cada pedaço na sua velocidade: 2× no começo e normal no fim', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 2, { speed: 2 }), clip(2, 4)]))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.duration).toBeCloseTo(3, 1)
+      expect(video.audioDuration).toBeCloseTo(3, 1)
+      expect(await video.colorAt(0.25, 160, 120)).toBe('red') // 0,5 s do original
+      expect(await video.colorAt(0.75, 160, 120)).toBe('green') // 1,5 s
+      expect(await video.colorAt(1.5, 160, 120)).toBe('blue') // 2,5 s
+      expect(await video.colorAt(2.5, 160, 120)).toBe('yellow') // 3,5 s
+    } finally {
+      video.dispose()
+    }
+    const tone = await measureTone(result.blob, 0.2, 0.8)
+    expect(tone.frequency).toBeGreaterThan(440 * 0.95) // acelerado, no mesmo tom
+    expect(tone.frequency).toBeLessThan(440 * 1.05)
+  })
+
+  it('ao contrário: as cores voltam do amarelo ao vermelho, e o som vem junto', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4, { reverse: true })]))
+    expect(result.copied).toBe(false)
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.duration).toBeCloseTo(4, 1)
+      expect(video.audioDuration).toBeCloseTo(4, 1)
+      expect(await video.colorAt(0.5, 160, 120)).toBe('yellow')
+      expect(await video.colorAt(1.5, 160, 120)).toBe('blue')
+      expect(await video.colorAt(2.5, 160, 120)).toBe('green')
+      expect(await video.colorAt(3.5, 160, 120)).toBe('red')
+    } finally {
+      video.dispose()
+    }
+    const tone = await measureTone(result.blob, 0.5, 3.5)
+    expect(tone.rms).toBeGreaterThan(0.1)
+  })
+
+  it('ao contrário só num pedaço, acelerado: o resto continua para a frente', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 1), clip(2, 4, { reverse: true, speed: 2 })]))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.duration).toBeCloseTo(2, 1)
+      expect(await video.colorAt(0.5, 160, 120)).toBe('red')
+      expect(await video.colorAt(1.25, 160, 120)).toBe('yellow') // 3,5 s do original
+      expect(await video.colorAt(1.75, 160, 120)).toBe('blue') // 2,5 s do original
+    } finally {
+      video.dispose()
+    }
+  })
+
+  it('quadro parado: a imagem para por 2 s, em silêncio, e o vídeo continua depois', SLOW, async () => {
+    const pieces = [clip(0, 1), clip(0.5, 0.5, { id: 2, hold: 2 }), clip(1, 2, { id: 3 })]
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), pieces))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.duration).toBeCloseTo(4, 1)
+      expect(video.audioDuration).toBeCloseTo(4, 1)
+      expect(await video.colorAt(0.5, 160, 120)).toBe('red')
+      expect(await video.colorAt(2, 160, 120)).toBe('red') // o quadro de 0,5 s, parado
+      expect(await video.colorAt(3.5, 160, 120)).toBe('green') // 1,5 s do original
+    } finally {
+      video.dispose()
+    }
+    expect((await measureTone(result.blob, 1.2, 2.8)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 3.2, 3.8)).rms).toBeGreaterThan(0.1)
+  })
+
+  it('prévia invertida: uma cópia pequena do trecho, já de trás para a frente, com som', SLOW, async () => {
+    const result = await client.run({ kind: 'reverse-preview', file: await fixtureBlob(detalhadoUrl), start: 0, end: 1 })
+    const video = await readVideo(result.blob)
+    try {
+      expect(Math.max(video.width, video.height)).toBeLessThanOrEqual(640)
+      expect(video.duration).toBeCloseTo(1, 1)
+      expect(video.audioCodec).not.toBeNull()
+    } finally {
+      video.dispose()
+    }
+    const colors = await client.run({ kind: 'reverse-preview', file: await fixtureBlob(segundosWebmUrl), start: 0, end: 2 })
+    const reversed = await readVideo(colors.blob)
+    try {
+      expect(await reversed.colorAt(0.5, 160, 120)).toBe('green')
+      expect(await reversed.colorAt(1.5, 160, 120)).toBe('red')
+    } finally {
+      reversed.dispose()
+    }
+  })
+
+  it('a prévia invertida tem o mesmo limite de 3 minutos', async () => {
+    const file = await fixtureBlob(segundosWebmUrl)
+    await expect(client.run({ kind: 'reverse-preview', file, start: 0, end: 200 })).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+})
+
+describe('Worker de vídeo: som (Editar vídeo)', () => {
+  it('tirar o som: a imagem é copiada como estava, sem faixa de som', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, keep: false } }))
+    expect(result.copied).toBe(true)
+    const video = await readVideo(result.blob)
+    try {
+      expect(video.audioCodec).toBeNull()
+      expect(video.duration).toBeCloseTo(4, 1)
+    } finally {
+      video.dispose()
+    }
+    expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+  })
+
+  it('trechos mudos: a imagem é copiada, e o som some só no trecho (ou vira bip)', SLOW, async (context) => {
+    if (!(await canEncodeAac())) context.skip()
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, silences: [{ start: 1, end: 2 }] } }))
+    expect(result.copied).toBe(true)
+    expect(await videoPackets(result.blob)).toEqual(await videoPackets(file))
+    expect((await measureTone(result.blob, 1.1, 1.9)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 2.2, 3.8)).rms).toBeGreaterThan(0.1)
+    const beep = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, silences: [{ start: 1, end: 2 }], beep: true } }))
+    const tone = await measureTone(beep.blob, 1.1, 1.9)
+    expect(tone.frequency).toBeGreaterThan(950)
+    expect(tone.frequency).toBeLessThan(1050)
+  })
+
+  it('trecho mudo num pedaço cortado: o silêncio vai junto com a imagem', SLOW, async () => {
+    // Fica 2–4 s; o trecho mudo é 2,5–3 s do original: 0,5–1 s do resultado.
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(2, 4)], { sound: { ...SOUND, silences: [{ start: 2.5, end: 3 }] } }))
+    expect((await measureTone(result.blob, 0.6, 0.9)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 1.2, 1.8)).rms).toBeGreaterThan(0.1)
+  })
+
+  it('som novo no lugar do som do vídeo: a imagem é copiada, e o som escolhido se repete até o fim', SLOW, async (context) => {
+    if (!(await canEncodeAac())) context.skip()
+    // "so-audio.mp4": 1 s de tom de 440 Hz; o vídeo tem 4 s.
+    const music = { file: await fixtureBlob(soAudioUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: null }
+    const file = await fixtureBlob(segundosMp4Url)
+    const looped = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music } }))
+    expect(looped.copied).toBe(true)
+    expect(await videoPackets(looped.blob)).toEqual(await videoPackets(file))
+    expect((await measureTone(looped.blob, 2.2, 2.8)).rms).toBeGreaterThan(0.1)
+    const once = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music: { ...music, loop: false, start: 1 } } }))
+    expect((await measureTone(once.blob, 0.2, 0.8)).rms).toBeLessThan(0.01) // começa em 1 s, sem o som do vídeo
+    expect((await measureTone(once.blob, 1.2, 1.8)).rms).toBeGreaterThan(0.1)
+    expect((await measureTone(once.blob, 2.5, 3.5)).rms).toBeLessThan(0.01) // tocou uma vez só
+  })
+
+  it('som novo terminando baixo: os últimos 2 s descem até o silêncio', SLOW, async () => {
+    const music = { file: await fixtureBlob(soAudioUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: 4 }
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music } }))
+    const middle = await measureTone(result.blob, 0.5, 1.5)
+    const end = await measureTone(result.blob, 3.6, 3.95)
+    expect(end.rms).toBeLessThan(middle.rms * 0.4)
+  })
+
+  it('som que não abre: erro próprio, para a pessoa escolher outro', SLOW, async () => {
+    const music = { file: await fixtureBlob(textoUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: null }
+    await expect(client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music } }))).rejects.toEqual(new VideoJobError('music-unreadable'))
   })
 })
 
@@ -431,14 +571,14 @@ describe('Worker de vídeo: recortar', () => {
 describe('Worker de vídeo: vídeo refeito não fica mais pesado que o original', () => {
   it('cortar no meio de um grupo de quadros (refeito): o trecho sai menor que o vídeo inteiro', SLOW, async () => {
     const file = await fixtureBlob(jaComprimidoUrl)
-    const result = await client.run({ kind: 'trim', file, start: 0.3, end: 1, mode: 'exact' })
+    const result = await client.run(renderJob(file, [clip(0.3, 1)]))
     expect(result.copied).toBe(false)
     expect(result.blob.size).toBeLessThan(file.size)
   })
 
-  it('remover partes: o que sobra sai menor que o vídeo inteiro', SLOW, async () => {
+  it('pedaços cortados: o que sobra sai menor que o vídeo inteiro', SLOW, async () => {
     const file = await fixtureBlob(jaComprimidoUrl)
-    const result = await client.run({ kind: 'join', file, ranges: [{ start: 0, end: 0.4 }, { start: 0.6, end: 1 }] })
+    const result = await client.run(renderJob(file, [clip(0, 0.4), clip(0.6, 1)]))
     expect(result.blob.size).toBeLessThan(file.size)
   })
 
@@ -448,10 +588,10 @@ describe('Worker de vídeo: vídeo refeito não fica mais pesado que o original'
     expect(result.blob.size).toBeLessThan(file.size * 0.8)
   })
 
-  it('remover partes: o som é refeito perto da taxa do original, não a 192 kbit/s', SLOW, async () => {
+  it('pedaços cortados: o som é refeito perto da taxa do original, não a 192 kbit/s', SLOW, async () => {
     if (!(await canEncodeAac())) return
     // Som de 96 kbit/s; ficam 3 s: cerca de 36 KB (a 192 kbit/s seriam 72 KB).
-    const result = await client.run({ kind: 'join', file: await fixtureBlob(segundosMp4Url), ranges: [{ start: 0, end: 1.5 }, { start: 2.5, end: 4 }] })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 1.5), clip(2.5, 4)]))
     const bytes = (await audioPackets(result.blob)).reduce((total, packet) => total + packet.byteLength, 0)
     expect(bytes).toBeLessThan(50_000)
   })
@@ -952,8 +1092,13 @@ describe('Worker de vídeo: textos (Editar vídeo)', () => {
   /** Ponto dentro da bolha, acima das letras: a letra tem 16% do lado menor do quadro. */
   const aboveLetters = (centerY: number, shortSide: number) => Math.round(centerY - 0.85 * 0.16 * shortSide)
 
-  it('num corte, o vídeo é refeito com o texto nos quadros, só no tempo dele, e o som continua', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 4, mode: 'exact', look: { texts: [bubble()] } })
+  const sameBytes = (a: Uint8Array | undefined, b: Uint8Array) => a !== undefined && a.length === b.length && a.every((byte, index) => byte === b[index])
+  /** Os pacotes de `part` aparecem em seguida, iguais, em `whole`: o som foi copiado, não refeito. */
+  const copiedFrom = (whole: Uint8Array[], part: Uint8Array[]) => part.length > 0 && whole.some((_, start) => part.every((packet, index) => sameBytes(whole[start + index], packet)))
+
+  it('o vídeo é refeito com o texto nos quadros, só no tempo dele, e o som é copiado sem refazer', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { look: { texts: [bubble()] } }))
     expect(result.copied).toBe(false)
     const video = await readVideo(result.blob)
     try {
@@ -966,20 +1111,35 @@ describe('Worker de vídeo: textos (Editar vídeo)', () => {
     } finally {
       video.dispose()
     }
+    // Assim funciona também onde o navegador não gera AAC (Firefox), como o corte com texto de antes.
+    const [original, copied] = await Promise.all([audioPackets(file), audioPackets(result.blob)])
+    expect(copied.length).toBeGreaterThan(original.length - 4)
+    expect(copied).toEqual(original.slice(0, copied.length))
   })
 
-  it('juntando pedaços, o texto aparece no tempo do vídeo original', SLOW, async (context) => {
+  it('texto num trecho do meio: o som copiado é o do trecho, no tempo dele', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(1, 3)], { look: { texts: [bubble({ start: 1, end: 2 })] } }))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ audioCodec: 'aac' })
+      expect(video.duration).toBeCloseTo(2, 1)
+      expect(await video.colorAt(1.5, 10, 10)).toBe('blue') // 2,5 s do original
+    } finally {
+      video.dispose()
+    }
+    const [original, copied] = await Promise.all([audioPackets(file), audioPackets(result.blob)])
+    expect(copiedFrom(original, copied)).toBe(true)
+    expect(copied.length).toBeLessThan(original.length * 0.6)
+    const tone = await measureTone(result.blob, 0.2, 1.8)
+    expect(tone.frequency).toBeGreaterThan(440 * 0.95)
+    expect(tone.frequency).toBeLessThan(440 * 1.05)
+  })
+
+  it('com pedaços cortados, o texto aparece no tempo do vídeo original', SLOW, async (context) => {
     if (!(await canEncodeAac())) context.skip()
     // Fica 0–1 s (vermelho) e 2–4 s (azul, amarelo); o texto está em 2–2,9 s do original: 1–1,9 s do resultado.
-    const result = await client.run({
-      kind: 'join',
-      file: await fixtureBlob(segundosMp4Url),
-      ranges: [
-        { start: 0, end: 1 },
-        { start: 2, end: 4 },
-      ],
-      look: { texts: [bubble({ color: '#32d74b', start: 2, end: 2.9 })] },
-    })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 1), clip(2, 4)], { look: { texts: [bubble({ color: '#32d74b', start: 2, end: 2.9 })] } }))
     const video = await readVideo(result.blob)
     try {
       expect(video.duration).toBeCloseTo(3, 1)
@@ -993,14 +1153,7 @@ describe('Worker de vídeo: textos (Editar vídeo)', () => {
   })
 
   it('vídeo gravado em pé: o texto sai em pé, no mesmo lugar da prévia, e o arquivo fica sem rotação', SLOW, async () => {
-    const result = await client.run({
-      kind: 'trim',
-      file: await fixtureBlob(giradoUrl),
-      start: 0,
-      end: 0.5,
-      mode: 'exact',
-      look: { texts: [bubble({ y: 0.25, color: '#32d74b', end: 1 })] },
-    })
+    const result = await client.run(renderJob(await fixtureBlob(giradoUrl), [clip(0, 0.5)], { look: { texts: [bubble({ y: 0.25, color: '#32d74b', end: 1 })] } }))
     const video = await readVideo(result.blob)
     try {
       expect(video).toMatchObject({ width: 240, height: 320, rotation: 0 })
@@ -1011,7 +1164,7 @@ describe('Worker de vídeo: textos (Editar vídeo)', () => {
   })
 
   it('com outra fonte (carregada do próprio site pelo Worker), o texto sai do mesmo jeito', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 1, mode: 'exact', look: { texts: [bubble({ font: 'condensada' })] } })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 1)], { look: { texts: [bubble({ font: 'condensada' })] } }))
     const video = await readVideo(result.blob)
     try {
       expect(await video.colorAt(0.5, 160, aboveLetters(120, 240))).toBe('yellow')
@@ -1020,15 +1173,8 @@ describe('Worker de vídeo: textos (Editar vídeo)', () => {
     }
   })
 
-  it('texto inválido é ignorado: sem nada válido, o corte segue como antes (copiando)', SLOW, async () => {
-    const result = await client.run({
-      kind: 'trim',
-      file: await fixtureBlob(segundosMp4Url),
-      start: 0,
-      end: 2,
-      mode: 'exact',
-      look: { texts: [bubble({ color: 'vermelho' })] },
-    })
+  it('texto inválido é ignorado: sem nada válido, o trecho é copiado', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2)], { look: { texts: [bubble({ color: 'vermelho' })] } }))
     expect(result.copied).toBe(true)
   })
 })
@@ -1038,7 +1184,7 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
 
   it('filtro P&B: o vídeo é refeito em cinza, e o texto por cima continua na cor dele', SLOW, async () => {
     const text: VideoText = { id: 1, text: 'aaa', style: 'bolha', color: '#32d74b', size: 0.16, align: 'center', x: 0.5, y: 0.5, start: 0, end: 4 }
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 4, mode: 'exact', look: { texts: [text], color: pb } })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 4)], { look: { texts: [text], color: pb } }))
     expect(result.copied).toBe(false)
     const video = await readVideo(result.blob)
     try {
@@ -1053,7 +1199,7 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
   })
 
   it('só com cor (sem texto), o vídeo também é refeito', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 2, mode: 'exact', look: { texts: [], color: pb } })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2)], { look: { texts: [], color: pb } }))
     expect(result.copied).toBe(false)
     const video = await readVideo(result.blob)
     try {
@@ -1063,14 +1209,14 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
     }
   })
 
-  it('cor que não muda nada é ignorada: o corte segue copiando', SLOW, async () => {
-    const result = await client.run({ kind: 'trim', file: await fixtureBlob(segundosMp4Url), start: 0, end: 2, mode: 'exact', look: { texts: [], color: { ...pb, intensity: 0 } } })
+  it('cor que não muda nada é ignorada: o trecho é copiado', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2)], { look: { texts: [], color: { ...pb, intensity: 0 } } }))
     expect(result.copied).toBe(true)
   })
 
   it('2×: o vídeo dura a metade, as cores chegam na metade do tempo e o som fica no mesmo tom', SLOW, async (context) => {
     if (!(await canEncodeAac())) context.skip()
-    const result = await client.run({ kind: 'join', file: await fixtureBlob(segundosMp4Url), ranges: [{ start: 0, end: 4 }], speed: 2 })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 4, { speed: 2 })]))
     const video = await readVideo(result.blob)
     try {
       expect(video.duration).toBeCloseTo(2, 1)
@@ -1088,19 +1234,10 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
     expect(tone.rms).toBeGreaterThan(0.1)
   })
 
-  it('0,5× juntando pedaços: dura o dobro do que ficou, e o som acompanha a imagem até o fim', SLOW, async (context) => {
+  it('0,5× em pedaços cortados: dura o dobro do que ficou, e o som acompanha a imagem até o fim', SLOW, async (context) => {
     if (!(await canEncodeAac())) context.skip()
     // Ficam 0–1 s (vermelho) e 2–3 s (azul): 2 s, que a 0,5× viram 4 s.
-    const result = await client.run({
-      kind: 'join',
-      file: await fixtureBlob(segundosMp4Url),
-      ranges: [
-        { start: 0, end: 1 },
-        { start: 2, end: 3 },
-      ],
-      speed: 0.5,
-      look: { texts: [], color: pb },
-    })
+    const result = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 1, { speed: 0.5 }), clip(2, 3, { speed: 0.5 })], { look: { texts: [], color: pb } }))
     const video = await readVideo(result.blob)
     try {
       expect(video.duration).toBeCloseTo(4, 1)
@@ -1114,14 +1251,7 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
     expect(tone.frequency).toBeLessThan(440 * 1.05)
   })
 
-  it('velocidade fora das oferecidas é a normal', SLOW, async (context) => {
-    if (!(await canEncodeAac())) context.skip()
-    const result = await client.run({ kind: 'join', file: await fixtureBlob(segundosMp4Url), ranges: [{ start: 0, end: 2 }], speed: 7 })
-    const video = await readVideo(result.blob)
-    try {
-      expect(video.duration).toBeCloseTo(2, 1)
-    } finally {
-      video.dispose()
-    }
+  it('velocidade fora das oferecidas é recusada', async () => {
+    await expect(client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2, { speed: 7 })]))).rejects.toEqual(new VideoJobError('unexpected'))
   })
 })

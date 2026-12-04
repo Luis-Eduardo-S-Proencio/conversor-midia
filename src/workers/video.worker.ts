@@ -1,61 +1,56 @@
 /**
- * Worker de vídeo: abre (MP4, MOV, WEBM e MKV), corta, recorta, comprime e converte vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs),
- * fora da thread principal. O arquivo é lido aos pedaços e o resultado é montado na memória do Worker;
+ * Worker de vídeo: abre (MP4, MOV, WEBM e MKV), grava o Editar vídeo (video-render.ts), recorta, comprime e converte
+ * vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs), fora da thread principal. O arquivo é lido aos pedaços e o resultado é montado na memória do Worker;
  * nada sai do aparelho. Cada pedido recebe exatamente uma resposta, de sucesso ou com um código de erro estável.
  */
 import {
-  BlobSource,
   BufferTarget,
   CanvasSink,
   CanvasSource,
-  Conversion,
-  EncodedPacketSink,
-  Input,
-  MATROSKA,
-  MP4,
-  MkvOutputFormat,
-  MovOutputFormat,
   Mp3OutputFormat,
   Mp4OutputFormat,
   Output,
-  QTFF,
   Quality,
-  WEBM,
   WebMOutputFormat,
   canEncodeAudio,
   getFirstEncodableAudioCodec,
   getFirstEncodableVideoCodec,
   type AudioCodec,
-  AudioSample,
   type ConversionAudioOptions,
-  type ConversionVideoOptions,
-  type DiscardedTrack,
   type InputAudioTrack,
-  type InputFormat,
   type InputVideoTrack,
   type OutputFormat,
   type VideoCodec,
-  VideoSample,
 } from 'mediabunny'
-import { isCropWithin, type CropRect } from '../core/image/crop'
+import { isCropWithin } from '../core/image/crop'
 import { GIF_END, GIF_MAX_COLORS, GifFrameEncoder, gifHeader } from '../core/image/encode/gif'
 import { ColorHistogram, buildPalette } from '../core/image/encode/quantize'
-import type { Dimensions } from '../core/image/resize'
-import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE, copyableAudioFormat, reencodedAudioBitrate, type AudioFormat } from '../core/video/audio'
+import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE, copyableAudioFormat, type AudioFormat } from '../core/video/audio'
 import { COMPRESS_FRAME_RATES } from '../core/video/compress'
 import { VIDEO_MODES, convertActions } from '../core/video/convert'
 import { MIN_VIDEO_CROP_SIDE, encodableCrop, encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
 import { GIF_FRAME_RATES, MAX_GIF_SECONDS, gifDelays, gifFrameTimes, gifPaletteTimes } from '../core/video/gif'
-import { cappedVideoBitrate } from '../core/video/sizing'
-import { applyColorMatrix, colorMatrix, sanitizeSpeed } from '../core/video/effects'
-import { sanitizeLook, type VideoLook } from '../core/video/look'
-import { createTimeStretcher, type TimeStretcher } from '../core/video/time-stretch'
-import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas } from '../core/video/text'
-import { textFontLoader } from './text-font-files'
-import type { VideoErrorCode } from '../core/video/messages'
-import { joinSegments, keptPieces, segmentAt, type JoinSegment } from '../core/video/remove'
-import { TIME_TOLERANCE, type TrimRange } from '../core/video/trim'
+import { TIME_TOLERANCE } from '../core/video/trim'
+import {
+  AUDIO_CODECS,
+  JobError,
+  QUALITY,
+  STEREO_48K,
+  TRANSCODE_CODECS,
+  audioBitrate,
+  convert,
+  displaySize,
+  openVideo,
+  outputFormatFor,
+  reading,
+  selectedTracks,
+  throttled,
+  toJobError,
+  transcodeOptions,
+  type ProgressReporter,
+} from './video-common'
+import { render, reversePreview } from './video-render'
 import type {
   CompressJob,
   CompressOutput,
@@ -69,56 +64,13 @@ import type {
   GifOutput,
   InspectJob,
   InspectOutput,
-  JoinJob,
-  JoinOutput,
   ThumbnailsJob,
   ThumbnailsOutput,
-  TrimJob,
-  TrimOutput,
   VideoJob,
   VideoJobOutput,
   VideoWorkerRequest,
   VideoWorkerResponse,
 } from './video-protocol'
-
-class JobError extends Error {
-  readonly code: VideoErrorCode
-
-  constructor(code: VideoErrorCode) {
-    super(code)
-    this.code = code
-  }
-}
-
-/** O MKV só abre nas ferramentas que o aceitam: as outras o recusam antes, pela assinatura. */
-const INPUT_FORMATS: InputFormat[] = [MP4, QTFF, WEBM, MATROSKA]
-
-/** Codecs para recodificar, em ordem de preferência. MP4, MOV e MKV saem só em H.264, que toca em todo lugar. */
-const TRANSCODE_CODECS: Record<VideoFormat, VideoCodec[]> = {
-  mp4: ['avc'],
-  mov: ['avc'],
-  webm: ['vp9', 'vp8', 'av1'],
-  mkv: ['avc'],
-}
-
-/**
- * Som recodificado (remover partes, corte exato de WEBM, converter): AAC no MP4, no MOV e no MKV, para tocar em
- * todo lugar, inclusive nos aparelhos da Apple; Opus (ou Vorbis) no WEBM.
- */
-const AUDIO_CODECS: Record<VideoFormat, AudioCodec[]> = {
-  mp4: ['aac'],
-  mov: ['aac'],
-  webm: ['opus', 'vorbis'],
-  mkv: ['aac'],
-}
-
-/** Configuração de referência para saber se o navegador gera um codec de som. */
-const STEREO_48K = { numberOfChannels: 2, sampleRate: 48_000 }
-
-const QUALITY = new Quality('high')
-
-/** Pacotes de som lidos para medir a taxa média (cerca de 4 s de AAC). */
-const AUDIO_STATS_PACKETS = 200
 
 /* Clipes de teste para saber se o codificador respeita a taxa: meio segundo, pequeno, com textura. */
 const PROBE_SIZE = { width: 320, height: 240 }
@@ -129,241 +81,6 @@ const PROBE_LOW_BITRATE = 150_000
 const PROBE_HIGH_BITRATE = 1_500_000
 /** O clipe na taxa baixa precisa sair com menos de 60% do tamanho do outro. */
 const PROBE_MAX_RATIO = 0.6
-
-/** Diferença (em segundos) até a qual o início do corte conta como o próprio quadro-chave. */
-const KEY_FRAME_TOLERANCE = 0.001
-
-type ProgressReporter = (value: number) => void
-
-interface OpenedVideo {
-  input: Input
-  format: VideoFormat
-  video: InputVideoTrack
-  audio: InputAudioTrack | null
-  extraTracks: boolean
-  /** Tamanho do arquivo, em bytes: com a duração, dá a taxa do original. */
-  bytes: number
-}
-
-function formatOf(format: InputFormat): VideoFormat {
-  if (format === QTFF) return 'mov'
-  if (format === WEBM) return 'webm'
-  if (format === MATROSKA) return 'mkv'
-  return 'mp4'
-}
-
-/** Falta de memória aparece como RangeError no Chromium e como InternalError no Firefox. */
-function isMemoryError(error: unknown): boolean {
-  return error instanceof Error && (error instanceof RangeError || error.name === 'InternalError') && /alloc|memory/i.test(error.message)
-}
-
-/** Erro do Mediabunny ou do navegador vira um código estável; o detalhe técnico fica no console de desenvolvimento. */
-function toJobError(error: unknown, fallback: VideoErrorCode): JobError {
-  if (error instanceof JobError) return error
-  if (import.meta.env.DEV) console.error(error)
-  return new JobError(isMemoryError(error) ? 'memory' : fallback)
-}
-
-/** Leitura do arquivo antes de processar: falha aqui é arquivo ilegível (corrompido ou incompleto). */
-async function reading<T>(task: Promise<T>): Promise<T> {
-  try {
-    return await task
-  } catch (error) {
-    throw toJobError(error, 'read-failed')
-  }
-}
-
-/**
- * Abre o vídeo e escolhe as faixas principais (uma de vídeo e, se houver, uma de áudio). Faixas
- * extras, como uma segunda língua, ficam de fora; a interface avisa quando existem.
- */
-async function openVideo(file: Blob): Promise<OpenedVideo> {
-  const input = new Input({ source: new BlobSource(file), formats: INPUT_FORMATS })
-  try {
-    const format = formatOf(await input.getFormat())
-    // Sem faixa nenhuma, o índice do arquivo falta ou está danificado (ex.: arquivo incompleto).
-    if ((await input.getTracks()).length === 0) throw new JobError('read-failed')
-    const videoTracks = await input.getVideoTracks()
-    const audioTracks = await input.getAudioTracks()
-    const video = await input.getPrimaryVideoTrack()
-    if (!video) throw new JobError('no-video')
-    if ((await video.getCodec()) === null) throw new JobError('codec-unsupported')
-    const audio = await input.getPrimaryAudioTrack({ filter: async (track) => (await track.getCodec()) !== null })
-    // Áudio que não dá para ler nem copiar: melhor recusar do que entregar o vídeo mudo sem avisar.
-    if (audioTracks.length > 0 && !audio) throw new JobError('codec-unsupported')
-    return { input, format, video, audio, extraTracks: videoTracks.length > 1 || audioTracks.length > 1, bytes: file.size }
-  } catch (error) {
-    input.dispose()
-    throw toJobError(error, 'read-failed')
-  }
-}
-
-const selectedTracks = ({ video, audio }: OpenedVideo) => (audio ? [video, audio] : [video])
-
-/**
- * Medidas do quadro como ele aparece: pixels quadrados (proporção de pixel aplicada) e rotação aplicada.
- * É o mesmo espaço em que o Mediabunny aplica o recorte.
- */
-async function displaySize(video: InputVideoTrack): Promise<Dimensions> {
-  const width = await video.getSquarePixelWidth()
-  const height = await video.getSquarePixelHeight()
-  return (await video.getRotation()) % 180 === 0 ? { width, height } : { width: height, height: width }
-}
-
-function outputFormatFor(format: VideoFormat) {
-  if (format === 'mov') return new MovOutputFormat()
-  if (format === 'webm') return new WebMOutputFormat()
-  if (format === 'mkv') return new MkvOutputFormat()
-  return new Mp4OutputFormat()
-}
-
-/** Faixa descartada pelo Mediabunny vira erro: o vídeo nunca sai sem som ou sem imagem em silêncio. */
-function discardError(discarded: readonly DiscardedTrack[]): JobError | null {
-  const problem = discarded.find((item) => item.reason !== 'discarded_by_user')
-  if (!problem) return null
-  switch (problem.reason) {
-    case 'unknown_source_codec':
-      return new JobError('codec-unsupported')
-    case 'undecodable_source_codec':
-      return new JobError('decode-unsupported')
-    case 'no_encodable_target_codec':
-      return new JobError('encode-unsupported')
-    default:
-      return new JobError('unexpected')
-  }
-}
-
-/** Avisa o progresso só quando muda o ponto percentual, sem inundar a thread principal de mensagens. */
-function throttled(report: ProgressReporter): ProgressReporter {
-  let last = -1
-  return (value) => {
-    const percent = Math.floor(Math.min(1, Math.max(0, value)) * 100)
-    if (percent === last) return
-    last = percent
-    report(percent / 100)
-  }
-}
-
-interface ConvertOptions {
-  trim?: { start: number; end: number }
-  video: ConversionVideoOptions
-  /** Sem opções, o som é copiado quando possível. */
-  audio?: ConversionAudioOptions
-  /** Tipo do arquivo gerado; sem ele, o mesmo formato do vídeo original. */
-  container?: { format: OutputFormat; mimeType: string }
-  /**
-   * Só copiar, como foi prometido na tela: faixa que o Mediabunny teria de refazer vira erro, em vez de
-   * ser refeita em silêncio. Mantém também o início do som como no original (o Opus começa alguns
-   * milissegundos antes do zero, e sem isto o Mediabunny preferiria refazê-lo).
-   */
-  copyOnly?: boolean
-}
-
-/** Gera o arquivo (por padrão, o vídeo no mesmo formato do original), sem metadados (localização, data, aparelho). */
-async function convert(opened: OpenedVideo, options: ConvertOptions, onProgress: ProgressReporter): Promise<Blob> {
-  const { input, format, video, audio } = opened
-  const container = options.container ?? { format: outputFormatFor(format), mimeType: VIDEO_FORMATS[format].mimeType }
-  const output = new Output({ format: container.format, target: new BufferTarget() })
-  let conversion: Conversion
-  try {
-    conversion = await Conversion.init({
-      input,
-      output,
-      trim: options.trim,
-      ...(options.copyOnly && { copy: { mode: 'forced' as const } }),
-      video: (track) => (track.id === video.id ? options.video : { discard: true }),
-      audio: (track) => (audio && track.id === audio.id ? (options.audio ?? {}) : { discard: true }),
-      tags: {},
-      showWarnings: false,
-    })
-  } catch (error) {
-    throw toJobError(error, 'read-failed')
-  }
-  const discarded = discardError(conversion.discardedTracks)
-  if (discarded) throw discarded
-  if (!conversion.isValid) throw new JobError('unexpected')
-
-  conversion.onProgress = throttled(onProgress)
-  try {
-    await conversion.execute()
-  } catch (error) {
-    throw toJobError(error, 'unexpected')
-  }
-  const { buffer } = output.target
-  if (!buffer) throw new JobError('unexpected')
-  return new Blob([buffer], { type: container.mimeType })
-}
-
-interface TranscodeRequest {
-  /** Recorte pedido, já com medidas pares. */
-  area?: CropRect
-  /** Novas medidas (pares) do quadro inteiro, ao comprimir. */
-  size?: Dimensions
-  /** Taxa do vídeo em bits por segundo; sem ela, qualidade alta, limitada à do original (`qualityBitrate`). */
-  bitrate?: number
-  /** Formato do arquivo gerado, ao converter; sem ele, o do original. */
-  target?: VideoFormat
-  /** Quadros por segundo do resultado (Comprimir › Avançado); sem ele, os do original. */
-  frameRate?: number
-}
-
-/**
- * Taxa do vídeo refeito quando a ferramenta não pede uma (corte exato, remover partes, recortar): qualidade
- * alta para o quadro final, mas nunca acima do que o original tem. Sem isso, o navegador refaria um vídeo
- * já comprimido (ex.: do WhatsApp) com qualidade constante alta, e um trecho sairia maior que o vídeo inteiro.
- */
-async function qualityBitrate(opened: OpenedVideo, target: Dimensions, format: VideoFormat): Promise<number> {
-  const { input, video, audio, bytes } = opened
-  const source = {
-    original: await displaySize(video),
-    originalBytes: bytes,
-    duration: await input.computeDuration(selectedTracks(opened)),
-    audioBitrate: audio ? await audioBitrate(audio) : null,
-    codec: (await video.getCodec()) ?? undefined,
-  }
-  return cappedVideoBitrate(source, target, format)
-}
-
-/**
- * Opções para recodificar o vídeo. Sem recorte nem medidas novas, medidas ímpares perdem 1 px
- * (H.264 exige pares).
- */
-async function transcodeOptions(opened: OpenedVideo, { area, size, bitrate, target: format = opened.format, frameRate }: TranscodeRequest = {}): Promise<ConversionVideoOptions> {
-  const { video } = opened
-  const full = await displaySize(video)
-  const even = encodableSize(full)
-  const crop = size ? undefined : (area ?? (even.width === full.width && even.height === full.height ? undefined : { x: 0, y: 0, ...even }))
-  const target = size ?? crop ?? full
-  if (!(await video.canDecode())) throw new JobError('decode-unsupported')
-  const quality = new Quality({ bitrate: bitrate ?? (await qualityBitrate(opened, target, format)) })
-  const codec = await getFirstEncodableVideoCodec(TRANSCODE_CODECS[format], { width: target.width, height: target.height, quality })
-  if (!codec) throw new JobError('encode-unsupported')
-  return {
-    forceTranscode: true,
-    codec,
-    quality,
-    ...(crop && { crop: { left: crop.x, top: crop.y, width: crop.width, height: crop.height } }),
-    ...(size && { width: size.width, height: size.height, fit: 'fill' as const }),
-    ...(frameRate !== undefined && { frameRate }),
-  }
-}
-
-/**
- * Início do corte em que o vídeo pode ser copiado sem recodificar: o começo do vídeo (corte só no fim)
- * ou um quadro-chave. `null` quando o início cai no meio de um grupo de quadros.
- */
-async function copyableStart(video: InputVideoTrack, start: number): Promise<number | null> {
-  const first = await video.getFirstTimestamp()
-  if (start <= first + KEY_FRAME_TOLERANCE) return Math.min(start, first)
-  const key = await new EncodedPacketSink(video).getKeyPacket(start, { verifyKeyPackets: true })
-  return key && start - key.timestamp < KEY_FRAME_TOLERANCE ? key.timestamp : null
-}
-
-/** Taxa média do som, medida nos primeiros pacotes (alguns segundos bastam: o som tem taxa quase constante). */
-async function audioBitrate(audio: InputAudioTrack): Promise<number | null> {
-  const { averageBitrate } = await audio.computePacketStats(AUDIO_STATS_PACKETS)
-  return Number.isFinite(averageBitrate) && averageBitrate > 0 ? Math.round(averageBitrate) : null
-}
 
 /** Bytes de um clipe de teste curto, com textura, codificado na taxa pedida. */
 async function probeClipBytes(codec: VideoCodec, bitrate: number): Promise<number> {
@@ -467,6 +184,7 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
         audioCodec: audio ? await audio.getCodec() : null,
         canDecodeAudio,
         canEncodeAac: isobmff.audio,
+        canEncodeSound: (await getFirstEncodableAudioCodec(AUDIO_CODECS[format], STEREO_48K)) !== null,
         // O MP3 vem do codificador próprio, em WebAssembly (desligado, por exemplo, no Modo de Isolamento do iPhone).
         canEncodeMp3: canDecodeAudio && typeof WebAssembly === 'object',
         rotated: (await video.getRotation()) !== 0,
@@ -477,243 +195,6 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
     }
   } catch (error) {
     throw toJobError(error, 'read-failed')
-  } finally {
-    opened.input.dispose()
-  }
-}
-
-/**
- * As fontes dos textos, do próprio site, para saírem iguais à prévia. Sem suporte a fontes no Worker (alguns
- * Safari), fica a reserva de cada uma: o texto sai, com outra fonte.
- */
-const loadTextFont = textFontLoader((self as unknown as { fonts?: { add(face: FontFace): unknown } }).fonts)
-
-/**
- * Desenha num quadro a cor (filtro e ajustes, no quadro inteiro) e, por cima, os textos que aparecem nele
- * (pelo tempo dele no vídeo original). Um canvas só, reaproveitado: o quadro desenhado vira um VideoSample
- * novo (cópia) antes do próximo.
- */
-function lookPainter(look: VideoLook) {
-  const matrix = look.color ? colorMatrix(look.color) : null
-  let surface: { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D } | undefined
-  return (sample: VideoSample, sourceTime: number): VideoSample => {
-    const visible = textsAt(look.texts, sourceTime)
-    if (visible.length === 0 && !matrix) return sample
-    const width = sample.displayWidth
-    const height = sample.displayHeight
-    if (!surface || surface.canvas.width !== width || surface.canvas.height !== height) {
-      const canvas = new OffscreenCanvas(width, height)
-      // Com cor, todo quadro é lido de volta: o navegador guarda o canvas na memória comum, não na da placa de vídeo.
-      const context = canvas.getContext('2d', { willReadFrequently: matrix !== null })
-      if (!context) throw new JobError('memory')
-      surface = { canvas, context }
-    }
-    const { canvas, context } = surface
-    context.clearRect(0, 0, width, height)
-    sample.draw(context, 0, 0, width, height)
-    if (matrix) {
-      const image = context.getImageData(0, 0, width, height)
-      applyColorMatrix(image.data, matrix)
-      context.putImageData(image, 0, 0)
-    }
-    const target = context as unknown as TextCanvas
-    const measure = canvasMeasure(target)
-    for (const text of visible) drawText(target, text, layoutText(text, { width, height }, measure))
-    const painted = new VideoSample(canvas, { timestamp: sample.timestamp, duration: sample.duration })
-    sample.close()
-    return painted
-  }
-}
-
-/**
- * Opções do vídeo refeito com os textos. O quadro chega em pé (a rotação vai para os pixels, não para os
- * metadados), como na prévia. `keep` decide antes se o quadro fica (e para onde anda), ao juntar pedaços.
- */
-async function lookVideoOptions(
-  opened: OpenedVideo,
-  look: VideoLook,
-  originOf: (sample: VideoSample) => number,
-  keep?: (sample: VideoSample) => VideoSample | null,
-): Promise<ConversionVideoOptions> {
-  await Promise.all([...new Set(look.texts.map((text) => text.font ?? 'inter'))].map((id) => loadTextFont(id)))
-  const paint = lookPainter(look)
-  return {
-    ...(await reading(transcodeOptions(opened))),
-    allowTransformationMetadata: false,
-    process: (sample) => {
-      // O tempo no original vem antes de o quadro andar para encostar no pedaço anterior.
-      const origin = originOf(sample)
-      const kept = keep ? keep(sample) : sample
-      return kept ? paint(kept, origin) : null
-    },
-  }
-}
-
-async function trim(job: TrimJob, onProgress: ProgressReporter): Promise<TrimOutput> {
-  const opened = await openVideo(job.file)
-  try {
-    const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
-    if (!(job.start >= 0 && job.end > job.start && job.start < duration)) throw new JobError('unexpected')
-    const end = Math.min(job.end, duration)
-    const look = sanitizeLook(job.look, duration)
-    if (look) {
-      // Com textos, cada quadro é redesenhado: não há o que copiar.
-      const video = await lookVideoOptions(opened, look, (sample) => job.start + sample.timestamp)
-      const blob = await convert(opened, { trim: { start: job.start, end }, video }, onProgress)
-      return { kind: 'trim', blob, copied: false }
-    }
-    // WEBM e MKV não guardam quadros antes do zero: lá o corte rápido não existe e o exato vale sempre.
-    const exact = job.mode === 'exact' || opened.format === 'webm' || opened.format === 'mkv'
-    const keyStart = exact ? await reading(copyableStart(opened.video, job.start)) : job.start
-    const copied = keyStart !== null
-    const video = copied ? {} : await reading(transcodeOptions(opened))
-    const blob = await convert(opened, { trim: { start: keyStart ?? job.start, end }, video }, onProgress)
-    return { kind: 'trim', blob, copied }
-  } finally {
-    opened.input.dispose()
-  }
-}
-
-/** Quadro dentro de um pedaço que fica: encosta no pedaço anterior. Fora dos pedaços, sai do vídeo. */
-function joinVideoSample(segments: readonly JoinSegment[], sample: VideoSample): VideoSample | null {
-  const segment = segmentAt(segments, sample.timestamp)
-  if (!segment) return null
-  const start = sample.timestamp
-  const end = Math.min(start + sample.duration, segment.end)
-  sample.setTimestamp(start - segment.shift)
-  sample.setDuration(end - start)
-  return sample
-}
-
-/**
- * Bloco de som (cerca de 20 ms): fica só o que cai dentro dos pedaços, cortado na amostra exata e
- * encostado no pedaço anterior. Assim o som emendado continua contínuo e junto da imagem.
- */
-function joinAudioSample(segments: readonly JoinSegment[], sample: AudioSample): AudioSample[] | null {
-  const parts: AudioSample[] = []
-  for (const piece of keptPieces(segments, sample.timestamp, sample.duration)) {
-    const from = Math.round((piece.from - sample.timestamp) * sample.sampleRate)
-    const to = Math.min(sample.numberOfFrames, Math.round((piece.to - sample.timestamp) * sample.sampleRate))
-    if (to <= from) continue
-    const part = sample.trim(from, to)
-    part.setTimestamp(piece.outputStart)
-    parts.push(part)
-  }
-  return parts.length > 0 ? parts : null
-}
-
-/** Acelerado, o vídeo não passa de 60 quadros por segundo: os quadros a mais saem, como em qualquer vídeo acelerado. */
-const MAX_SPEED_FRAME_RATE = 60
-
-/** Quadro já no tempo do resultado, passando `speed` vezes mais depressa. */
-function speedVideo(speed: number) {
-  let lastKept = Number.NEGATIVE_INFINITY
-  return (sample: VideoSample): VideoSample | null => {
-    const timestamp = sample.timestamp / speed
-    if (timestamp < lastKept + 1 / MAX_SPEED_FRAME_RATE - 1e-6) return null
-    lastKept = timestamp
-    sample.setTimestamp(timestamp)
-    sample.setDuration(sample.duration / speed)
-    return sample
-  }
-}
-
-/** Folga para reconhecer o último bloco de som (o que chega ao fim do último pedaço). */
-const AUDIO_END_TOLERANCE = 0.001
-
-/**
- * Som do resultado em outra velocidade, sem mudar o tom (`core/video/time-stretch.ts`). Recebe, a cada bloco
- * do original, as partes que ficam (já emendadas) e devolve o som esticado, contínuo a partir do zero. No
- * bloco que chega a `end` (o fim do último pedaço, no tempo dos blocos), entrega o resto.
- */
-function speedAudio(speed: number, end: number) {
-  let stretcher: TimeStretcher | undefined
-  let layout: { channels: number; rate: number } | undefined
-  let written = 0
-  let finished = false
-  const toSample = (planes: Float32Array[]): AudioSample | null => {
-    const length = planes[0]?.length ?? 0
-    if (!layout || length === 0) return null
-    const data = new Float32Array(length * planes.length)
-    planes.forEach((plane, channel) => data.set(plane, channel * length))
-    const sample = new AudioSample({ data, format: 'f32-planar', numberOfChannels: layout.channels, sampleRate: layout.rate, timestamp: written / layout.rate })
-    written += length
-    return sample
-  }
-  return (source: AudioSample, parts: AudioSample[] | null): AudioSample[] | null => {
-    if (finished) return null
-    const output: AudioSample[] = []
-    for (const part of parts ?? []) {
-      layout ??= { channels: part.numberOfChannels, rate: part.sampleRate }
-      stretcher ??= createTimeStretcher(layout.channels, layout.rate, speed)
-      const planes = Array.from({ length: layout.channels }, (_, channel) => {
-        const plane = new Float32Array(part.numberOfFrames)
-        part.copyTo(plane, { planeIndex: Math.min(channel, part.numberOfChannels - 1), format: 'f32-planar' })
-        return plane
-      })
-      part.close()
-      const ready = toSample(stretcher.push(planes))
-      if (ready) output.push(ready)
-    }
-    if (stretcher && source.timestamp + source.duration >= end - AUDIO_END_TOLERANCE) {
-      finished = true
-      const rest = toSample(stretcher.flush())
-      if (rest) output.push(rest)
-    }
-    return output.length > 0 ? output : null
-  }
-}
-
-/** Trechos em ordem, sem sobreposição, dentro do vídeo. */
-function validRanges(ranges: readonly TrimRange[], duration: number): boolean {
-  return (
-    ranges.length > 0 &&
-    ranges.every(
-      (range, index) =>
-        Number.isFinite(range.start) &&
-        range.start >= 0 &&
-        range.end > range.start &&
-        range.end <= duration + TIME_TOLERANCE &&
-        range.start >= (ranges[index - 1]?.end ?? 0),
-    )
-  )
-}
-
-async function join(job: JoinJob, onProgress: ProgressReporter): Promise<JoinOutput> {
-  const opened = await openVideo(job.file)
-  try {
-    const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
-    if (!validRanges(job.ranges, duration)) throw new JobError('unexpected')
-    const ranges = job.ranges.map((range) => ({ start: range.start, end: Math.min(range.end, duration) }))
-    const first = ranges[0]
-    const last = ranges.at(-1)
-    if (!first || !last) throw new JobError('unexpected')
-    // O Mediabunny entrega os quadros já com o tempo contado a partir do início do primeiro pedaço.
-    const segments = joinSegments(ranges)
-    const look = sanitizeLook(job.look, duration)
-    // Na velocidade normal, o pedaço só encosta no anterior; em outra, o tempo do resultado anda mais depressa ou mais devagar.
-    const speed = sanitizeSpeed(job.speed)
-    const retime = speed === 1 ? null : speedVideo(speed)
-    const keep = (sample: VideoSample) => {
-      const kept = joinVideoSample(segments, sample)
-      return kept && retime ? retime(kept) : kept
-    }
-    const video: ConversionVideoOptions = look
-      ? await lookVideoOptions(opened, look, (sample) => first.start + sample.timestamp, keep)
-      : { ...(await reading(transcodeOptions(opened))), process: keep }
-    // Som refeito perto da taxa do original, para o arquivo não crescer à toa.
-    const audioRate = opened.audio ? await reading(audioBitrate(opened.audio)) : null
-    const stretch = speed === 1 ? null : speedAudio(speed, last.end - first.start)
-    const audio: ConversionAudioOptions = {
-      ...(opened.format !== 'webm' && { codec: 'aac' as const }),
-      quality: new Quality({ bitrate: reencodedAudioBitrate(audioRate) }),
-      process: (sample) => {
-        const parts = joinAudioSample(segments, sample)
-        return stretch ? stretch(sample, parts) : parts
-      },
-    }
-    const blob = await convert(opened, { trim: { start: first.start, end: last.end }, video, audio }, onProgress)
-    return { kind: 'join', blob }
   } finally {
     opened.input.dispose()
   }
@@ -989,10 +470,10 @@ function run(job: VideoJob, onProgress: ProgressReporter): Promise<VideoJobOutpu
   switch (job.kind) {
     case 'inspect':
       return inspect(job)
-    case 'trim':
-      return trim(job, onProgress)
-    case 'join':
-      return join(job, onProgress)
+    case 'render':
+      return render(job, onProgress)
+    case 'reverse-preview':
+      return reversePreview(job, onProgress)
     case 'crop':
       return crop(job, onProgress)
     case 'compress':

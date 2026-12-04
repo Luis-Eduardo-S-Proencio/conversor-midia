@@ -1,15 +1,21 @@
 /**
- * Editar vídeo: os pedaços que ficam (em segundos do vídeo original, em ordem e sem sobreposição), as
- * operações da barra (dividir, marcar a parte a tirar e excluí-la), desfazer e refazer, a conversão entre o tempo do
- * vídeo editado (os pedaços encostados um no outro) e o do original, e o que salvar. Funções puras: sem
- * React nem DOM.
+ * Editar vídeo: os pedaços do vídeo editado, na ordem em que tocam. Cada pedaço é um trecho do original (em
+ * segundos dele), com a própria velocidade e, se a pessoa quiser, de trás para a frente; ou um quadro parado (o
+ * quadro de um momento, por alguns segundos). Aqui ficam as operações da barra (dividir, marcar a parte a tirar e
+ * excluí-la, congelar, inverter, mudar a velocidade), a conversão entre o tempo do vídeo editado e o do original e
+ * as miniaturas visíveis. Funções puras: sem React nem DOM.
  */
-import { mergeRanges } from './remove'
 import { MIN_TRIM_SECONDS, TIME_TOLERANCE, type TrimRange } from './trim'
 
 export interface Piece extends TrimRange {
   /** Identifica o pedaço na tela (seleção), mesmo depois de outros saírem. */
   id: number
+  /** Uma de `SPEEDS` (core/video/effects): o pedaço anda tantas vezes mais depressa. */
+  speed: number
+  /** Toca do fim para o começo (imagem e som). */
+  reverse: boolean
+  /** Quadro parado: o quadro de `start` (igual a `end`) fica na tela por tantos segundos do vídeo editado. */
+  hold?: number
 }
 
 export interface Edit {
@@ -17,72 +23,128 @@ export interface Edit {
   nextId: number
 }
 
-/** O vídeo inteiro, num pedaço só. */
-export const initialEdit = (duration: number): Edit => ({ pieces: [{ id: 1, start: 0, end: duration }], nextId: 2 })
+/** Quadro parado: de meio segundo a 15 s, 2 s ao congelar. */
+export const HOLD_LIMITS = { min: 0.5, max: 15, step: 0.5, initial: 2 } as const
+
+/** Um pedaço só pode tocar ao contrário até este tamanho (o vídeo invertido é lido de trás para a frente, aos poucos, e o som inteiro dele fica na memória). */
+export const MAX_REVERSE_SECONDS = 180
+
+/** O vídeo inteiro, num pedaço só, na velocidade normal. */
+export const initialEdit = (duration: number): Edit => ({ pieces: [{ id: 1, start: 0, end: duration, speed: 1, reverse: false }], nextId: 2 })
+
+export const isFreeze = (piece: Piece): boolean => piece.hold !== undefined
+
+/** Quanto o pedaço dura no vídeo editado. */
+export const pieceLength = (piece: Piece): number => piece.hold ?? (piece.end - piece.start) / piece.speed
 
 /** Duração do vídeo editado: a soma dos pedaços. */
-export const editedDuration = (pieces: readonly TrimRange[]) => pieces.reduce((total, piece) => total + piece.end - piece.start, 0)
+export const editedDuration = (pieces: readonly Piece[]) => pieces.reduce((total, piece) => total + pieceLength(piece), 0)
 
 /** Onde cada pedaço começa no vídeo editado. */
-export function pieceOffsets(pieces: readonly TrimRange[]): number[] {
+export function pieceOffsets(pieces: readonly Piece[]): number[] {
   let offset = 0
   return pieces.map((piece) => {
     const start = offset
-    offset += piece.end - piece.start
+    offset += pieceLength(piece)
     return start
   })
+}
+
+/** O tempo do original que o pedaço mostra `offset` segundos depois do começo dele (no vídeo editado). */
+export function sourceAt(piece: Piece, offset: number): number {
+  if (isFreeze(piece)) return piece.start
+  const step = Math.min(piece.end - piece.start, Math.max(0, offset) * piece.speed)
+  return piece.reverse ? piece.end - step : piece.start + step
+}
+
+/** Quantos segundos depois do começo do pedaço (no vídeo editado) ele mostra o tempo do original. */
+export function offsetIn(piece: Piece, sourceTime: number): number {
+  if (isFreeze(piece)) return 0
+  const clamped = Math.min(piece.end, Math.max(piece.start, sourceTime))
+  return (piece.reverse ? piece.end - clamped : clamped - piece.start) / piece.speed
 }
 
 /**
  * Pedaço e tempo do original para um ponto do vídeo editado. Na emenda, já vale o pedaço seguinte; depois
  * do fim, o fim do último.
  */
-export function sourceTimeAt(pieces: readonly TrimRange[], editedTime: number): { index: number; time: number } {
+export function sourceTimeAt(pieces: readonly Piece[], editedTime: number): { index: number; time: number } {
   const offsets = pieceOffsets(pieces)
   for (let index = pieces.length - 1; index >= 0; index -= 1) {
-    const piece = pieces[index] as TrimRange
     const offset = offsets[index] ?? 0
-    if (editedTime >= offset || index === 0) {
-      return { index, time: Math.min(piece.end, piece.start + Math.max(0, editedTime - offset)) }
-    }
+    if (editedTime >= offset || index === 0) return { index, time: sourceAt(pieces[index] as Piece, editedTime - offset) }
   }
   return { index: 0, time: 0 }
 }
 
-/** Ponto do vídeo editado para um tempo do original. Em parte excluída: o começo do pedaço seguinte (ou o fim). */
-export function editedTimeAt(pieces: readonly TrimRange[], sourceTime: number): number {
+/**
+ * Ponto do vídeo editado para um tempo do original: o primeiro pedaço que o mostra. Num tempo que nenhum pedaço
+ * mostra (parte excluída), o começo do primeiro pedaço que vem depois dele no original (ou o fim).
+ */
+export function editedTimeAt(pieces: readonly Piece[], sourceTime: number): number {
   const offsets = pieceOffsets(pieces)
-  for (let index = 0; index < pieces.length; index += 1) {
-    const piece = pieces[index] as TrimRange
-    const offset = offsets[index] ?? 0
-    if (sourceTime < piece.start) return offset
-    if (sourceTime <= piece.end) return offset + sourceTime - piece.start
-  }
-  return editedDuration(pieces)
+  const showing = pieces.findIndex((piece) => !isFreeze(piece) && sourceTime >= piece.start && sourceTime <= piece.end)
+  if (showing >= 0) return (offsets[showing] ?? 0) + offsetIn(pieces[showing] as Piece, sourceTime)
+  const after = pieces.findIndex((piece) => piece.start > sourceTime)
+  return after >= 0 ? (offsets[after] ?? 0) : editedDuration(pieces)
 }
 
-/** O pedaço que o ponto divide e onde, quando fica ao menos 0,1 s de cada lado. */
+/**
+ * Onde, no vídeo editado, aparece um trecho do original: um intervalo por pedaço que o mostra (um quadro parado
+ * dentro do trecho conta inteiro). Em ordem, os encostados juntos.
+ */
+export function editedSpans(pieces: readonly Piece[], range: TrimRange): TrimRange[] {
+  const offsets = pieceOffsets(pieces)
+  const spans: TrimRange[] = []
+  pieces.forEach((piece, index) => {
+    const offset = offsets[index] ?? 0
+    if (isFreeze(piece)) {
+      if (piece.start >= range.start && piece.start < range.end) spans.push({ start: offset, end: offset + pieceLength(piece) })
+      return
+    }
+    const from = Math.max(piece.start, range.start)
+    const to = Math.min(piece.end, range.end)
+    if (to - from <= 1e-6) return
+    const [a, b] = [offsetIn(piece, from), offsetIn(piece, to)].toSorted((x, y) => x - y) as [number, number]
+    spans.push({ start: offset + a, end: offset + b })
+  })
+  const merged: TrimRange[] = []
+  for (const span of spans) {
+    const last = merged.at(-1)
+    if (last && span.start - last.end < 1e-6) last.end = Math.max(last.end, span.end)
+    else merged.push({ ...span })
+  }
+  return merged
+}
+
+/** O pedaço que o ponto divide e onde (no original), quando fica ao menos 0,1 s de cada lado. Quadro parado não se divide. */
 function splitPoint(edit: Edit, editedTime: number): { index: number; time: number } | null {
   const { index, time } = sourceTimeAt(edit.pieces, editedTime)
   const piece = edit.pieces[index]
-  if (!piece) return null
+  if (!piece || isFreeze(piece)) return null
   const fits = time - piece.start >= MIN_TRIM_SECONDS - TIME_TOLERANCE && piece.end - time >= MIN_TRIM_SECONDS - TIME_TOLERANCE
   return fits ? { index, time } : null
 }
 
 export const canSplitAt = (edit: Edit, editedTime: number) => splitPoint(edit, editedTime) !== null
 
+/** As duas partes de um pedaço partido num tempo do original, na ordem em que tocam. */
+function halves(piece: Piece, time: number, nextId: number): [Piece, Piece] {
+  const early = { ...piece, end: time }
+  const late = { ...piece, start: time }
+  // Ao contrário, a parte do fim do original toca primeiro.
+  return piece.reverse ? [late, { ...early, id: nextId }] : [early, { ...late, id: nextId }]
+}
+
 /** Divide o pedaço no ponto do vídeo editado; `null` quando o ponto fica a menos de 0,1 s de uma ponta. */
 export function splitAt(edit: Edit, editedTime: number): Edit | null {
   const point = splitPoint(edit, editedTime)
   if (!point) return null
-  const piece = edit.pieces[point.index] as Piece
   const pieces = [...edit.pieces]
-  pieces.splice(point.index, 1, { ...piece, end: point.time }, { id: edit.nextId, start: point.time, end: piece.end })
+  pieces.splice(point.index, 1, ...halves(edit.pieces[point.index] as Piece, point.time, edit.nextId))
   return { pieces, nextId: edit.nextId + 1 }
 }
 
-/** Tira o pedaço; `null` para o último que sobra (o vídeo ficaria vazio). */
 export type Edge = 'start' | 'end'
 
 /**
@@ -117,42 +179,111 @@ export function moveSelectionEdge(edit: Edit, selection: Selection, edge: Edge, 
 
 /**
  * Tira do vídeo a parte marcada: o pedaço some inteiro, perde uma ponta ou vira dois (antes e depois da
- * parte). Sobra menor que 0,1 s sai junto, em vez de virar um pedaço que ninguém consegue tocar.
- * `null` quando não sobraria vídeo nenhum.
+ * parte). Sobra menor que 0,1 s sai junto, em vez de virar um pedaço que ninguém consegue tocar. Um quadro
+ * parado sai inteiro. `null` quando não sobraria vídeo nenhum (só quadros parados não contam).
  */
 export function removeSelection(edit: Edit, selection: Selection): Edit | null {
   const index = edit.pieces.findIndex((piece) => piece.id === selection.id)
   const piece = edit.pieces[index]
   if (!piece) return null
-  const keepBefore = selection.start - piece.start >= MIN_TRIM_SECONDS - TIME_TOLERANCE
-  const keepAfter = piece.end - selection.end >= MIN_TRIM_SECONDS - TIME_TOLERANCE
   const rest: Piece[] = []
-  if (keepBefore) rest.push({ ...piece, end: selection.start })
-  if (keepAfter) rest.push({ id: keepBefore ? edit.nextId : piece.id, start: selection.end, end: piece.end })
+  let nextId = edit.nextId
+  if (!isFreeze(piece)) {
+    const before = selection.start - piece.start >= MIN_TRIM_SECONDS - TIME_TOLERANCE ? { ...piece, end: selection.start } : null
+    const after = piece.end - selection.end >= MIN_TRIM_SECONDS - TIME_TOLERANCE ? { ...piece, start: selection.end } : null
+    // Na ordem em que tocam: ao contrário, o que vem depois no original toca antes.
+    const kept = (piece.reverse ? [after, before] : [before, after]).filter((part): part is Piece => part !== null)
+    kept.forEach((part, position) => rest.push(position === 0 ? part : { ...part, id: nextId++ }))
+  }
   const pieces = [...edit.pieces]
   pieces.splice(index, 1, ...rest)
-  if (pieces.length === 0) return null
-  return { pieces, nextId: keepBefore && keepAfter ? edit.nextId + 1 : edit.nextId }
+  if (!pieces.some((item) => !isFreeze(item))) return null
+  return { pieces, nextId }
 }
 
 /** Dá para excluir a parte marcada sem apagar o vídeo inteiro. */
 export const canRemoveSelection = (edit: Edit, selection: Selection | undefined): boolean =>
   selection !== undefined && removeSelection(edit, selection) !== null
 
-export type SavePlan = { kind: 'unchanged' } | { kind: 'trim'; range: TrimRange } | { kind: 'join'; ranges: TrimRange[] }
+/**
+ * Congela o quadro do ponto da linha: um quadro parado entra ali (o pedaço é dividido, se o ponto cai no meio
+ * dele). Perto de uma ponta (menos de 0,1 s), entra na ponta. `null` num quadro parado.
+ */
+export function freezeAt(edit: Edit, editedTime: number, hold: number = HOLD_LIMITS.initial): { edit: Edit; id: number } | null {
+  const offsets = pieceOffsets(edit.pieces)
+  const { index } = sourceTimeAt(edit.pieces, editedTime)
+  const piece = edit.pieces[index]
+  if (!piece || isFreeze(piece)) return null
+  const local = editedTime - (offsets[index] ?? 0)
+  const length = pieceLength(piece)
+  const id = edit.nextId
+  const frozen = (time: number): Piece => ({ id, start: time, end: time, speed: 1, reverse: false, hold })
+  const pieces = [...edit.pieces]
+  if (local * piece.speed < MIN_TRIM_SECONDS) {
+    pieces.splice(index, 0, frozen(sourceAt(piece, 0)))
+    return { edit: { pieces, nextId: id + 1 }, id }
+  }
+  if ((length - local) * piece.speed < MIN_TRIM_SECONDS) {
+    // O último quadro do pedaço: um pouco antes do fim dele no original (no fim exato já começa o quadro seguinte).
+    const last = piece.reverse ? piece.start : Math.max(piece.start, piece.end - 0.001)
+    pieces.splice(index + 1, 0, frozen(last))
+    return { edit: { pieces, nextId: id + 1 }, id }
+  }
+  const time = sourceAt(piece, local)
+  const [first, second] = halves(piece, time, id + 1)
+  pieces.splice(index, 1, first, frozen(time), second)
+  return { edit: { pieces, nextId: id + 2 }, id }
+}
+
+/** Muda um pedaço (velocidade, ao contrário, tempo parado), sem mexer nos outros. */
+export function updatePiece(edit: Edit, id: number, change: (piece: Piece) => Piece): Edit {
+  return { ...edit, pieces: edit.pieces.map((piece) => (piece.id === id ? change(piece) : piece)) }
+}
+
+/** Um pedaço pode tocar ao contrário (quadro parado não; pedaço longo demais também não). */
+export const canReverse = (piece: Piece): boolean => !isFreeze(piece) && piece.end - piece.start <= MAX_REVERSE_SECONDS + TIME_TOLERANCE
+
+/** A mesma velocidade em todos os pedaços (o quadro parado não tem velocidade). */
+export const setAllSpeeds = (edit: Edit, speed: number): Edit => ({ ...edit, pieces: edit.pieces.map((piece) => (isFreeze(piece) ? piece : { ...piece, speed })) })
+
+/** A velocidade comum a todos os pedaços, ou `null` quando há mais de uma. */
+export function sharedSpeed(pieces: readonly Piece[]): number | null {
+  const speeds = new Set(pieces.filter((piece) => !isFreeze(piece)).map((piece) => piece.speed))
+  return speeds.size === 1 ? ([...speeds][0] ?? 1) : null
+}
+
+export const clampHold = (hold: number) => Math.min(HOLD_LIMITS.max, Math.max(HOLD_LIMITS.min, hold))
 
 /**
- * O que salvar. Pedaços encostados (só divididos) voltam a ser um. Um trecho só é um corte comum, que pode
- * copiar sem refazer; vários são juntados (e refeitos).
+ * Os pedaços como vão para o arquivo: dentro do vídeo, com os que só foram divididos (encostados, na mesma
+ * velocidade e no mesmo sentido) juntos de novo.
  */
-export function savePlan(edit: Edit, duration: number): SavePlan {
-  const ranges = mergeRanges(edit.pieces, duration)
-  const [only] = ranges
-  if (ranges.length === 1 && only) {
-    const whole = only.start <= TIME_TOLERANCE && only.end >= duration - TIME_TOLERANCE
-    return whole ? { kind: 'unchanged' } : { kind: 'trim', range: only }
+export function tidyPieces(pieces: readonly Piece[], duration: number): Piece[] {
+  const snap = (time: number) => (time <= TIME_TOLERANCE ? 0 : time >= duration - TIME_TOLERANCE ? duration : Math.min(time, duration))
+  const result: Piece[] = []
+  for (const piece of pieces) {
+    const current = { ...piece, start: snap(piece.start), end: isFreeze(piece) ? snap(piece.start) : snap(piece.end) }
+    const last = result.at(-1)
+    const continues =
+      last &&
+      !isFreeze(last) &&
+      !isFreeze(current) &&
+      last.speed === current.speed &&
+      last.reverse === current.reverse &&
+      (current.reverse ? Math.abs(last.start - current.end) <= TIME_TOLERANCE : Math.abs(current.start - last.end) <= TIME_TOLERANCE)
+    if (continues && last) {
+      if (current.reverse) last.start = current.start
+      else last.end = current.end
+    } else result.push(current)
   }
-  return { kind: 'join', ranges }
+  return result
+}
+
+/** O vídeo como era: um pedaço só, inteiro, na velocidade normal e no sentido normal. */
+export function isWholeVideo(pieces: readonly Piece[], duration: number): boolean {
+  const tidy = tidyPieces(pieces, duration)
+  const [only] = tidy
+  return tidy.length === 1 && only !== undefined && !isFreeze(only) && only.speed === 1 && !only.reverse && only.start === 0 && only.end === duration
 }
 
 /* Miniaturas da barra */
@@ -174,16 +305,16 @@ export interface Tile {
  * Miniaturas a desenhar na janela visível da barra (de `viewStart` a `viewEnd`, em pixels do vídeo editado),
  * cada uma presa ao seu pedaço. Só as visíveis: num vídeo longo com zoom, a barra inteira teria milhares.
  */
-export function visibleTiles(pieces: readonly TrimRange[], pixelsPerSecond: number, tileWidth: number, viewStart: number, viewEnd: number): Tile[] {
+export function visibleTiles(pieces: readonly Piece[], pixelsPerSecond: number, tileWidth: number, viewStart: number, viewEnd: number): Tile[] {
   const tiles: Tile[] = []
   const offsets = pieceOffsets(pieces)
   pieces.forEach((piece, index) => {
     const pieceLeft = (offsets[index] ?? 0) * pixelsPerSecond
-    const pieceWidth = (piece.end - piece.start) * pixelsPerSecond
+    const pieceWidth = pieceLength(piece) * pixelsPerSecond
     if (pieceLeft + pieceWidth <= viewStart || pieceLeft >= viewEnd) return
     const first = Math.max(0, Math.floor((viewStart - pieceLeft) / tileWidth))
     for (let left = first * tileWidth; left < pieceWidth && pieceLeft + left < viewEnd; left += tileWidth) {
-      tiles.push({ piece: index, left, source: piece.start + left / pixelsPerSecond })
+      tiles.push({ piece: index, left, source: sourceAt(piece, left / pixelsPerSecond) })
     }
   })
   return tiles

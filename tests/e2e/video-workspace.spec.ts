@@ -27,7 +27,9 @@ test.describe('Editor de vídeo', () => {
     await expect(page.getByRole('radiogroup', { name: 'Modo' })).toBeVisible({ timeout: OPEN_TIMEOUT })
   })
 
-  test('do editor para o GIF e de volta, com o mesmo vídeo', async ({ page }) => {
+  test('do editor para o GIF e de volta, com o mesmo vídeo', async ({ page }, testInfo) => {
+    // No celular, a barra do editor não tem lugar para "Outras ferramentas" (como nos outros editores).
+    test.skip(testInfo.project.name === 'mobile', 'no celular, o editor não tem "Outras ferramentas"')
     await open(page, '/videos/editar', 'Editar vídeo')
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))

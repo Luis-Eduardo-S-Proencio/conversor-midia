@@ -17,12 +17,7 @@ const tasks = {
   rotate: video.rotate,
   watermark: video.watermark,
   subtitles: video.subtitles,
-  mute: video.mute,
-  addAudio: video.addAudio,
-  silenceParts: video.silenceParts,
   joinVideos: video.joinVideos,
-  reverse: video.reverse,
-  freeze: video.freeze,
   frames: video.frames,
 }
 

@@ -6,8 +6,6 @@ import {
   CanvasSink,
   CanvasSource,
   Conversion,
-  EncodedPacketSink,
-  EncodedVideoPacketSource,
   Input,
   MP4,
   MovOutputFormat,
@@ -29,7 +27,6 @@ import {
   type VideoCodec,
   type VideoSample,
 } from 'mediabunny'
-import { softLimit, type Planes } from '../../core/audio/dsp'
 import type { TimeRange } from '../../core/audio/ranges'
 import { UserError } from '../../core/user-error'
 import { VIDEO_FORMATS, type VideoFormat } from '../../core/video/formats'
@@ -39,7 +36,7 @@ import { fontOf, type TextFontId } from '../../core/video/text'
 import { decodeImage } from '../decode-image'
 import type { TaskContext } from '../rpc-host'
 import { textFontLoader } from '../text-font-files'
-import { PcmWriter, openAudio, readAllPcm, readPcm } from './pcm'
+import { PcmWriter, readPcm } from './pcm'
 
 interface OpenedVideo {
   input: Input
@@ -410,155 +407,10 @@ export const subtitles = ({ file, cues, shift, size, color, background, position
     )
   })
 
-/* Som */
-
-export const mute = ({ file }: FileInput, context: TaskContext): Promise<Blob> => withVideo(file, (opened) => convert(opened, { video: {}, audio: 'discard' }, context))
-
-/** Copia os quadros do vídeo, sem refazer, e grava um som novo ao lado. */
-async function copyVideoWithAudio(opened: OpenedVideo, sound: (writer: PcmWriter) => Promise<void>, rate: number, context: TaskContext): Promise<Blob> {
-  const { video, format, duration } = opened
-  const codec = await video.getCodec()
-  if (!codec) throw new UserError('Este vídeo usa um formato que a ferramenta não lê.')
-  const audioCodec = AUDIO_CODECS[format]
-  if (!(await canEncodeAudio(audioCodec, { numberOfChannels: 2, sampleRate: rate }))) throw new UserError(NO_AUDIO_ENCODE)
-  const output = new Output({ format: outputFormat(format), target: new BufferTarget() })
-  const videoSource = new EncodedVideoPacketSource(codec)
-  const audioSource = new AudioSampleSource({ codec: audioCodec, quality: new Quality({ bitrate: AUDIO_BITRATE }) })
-  output.addVideoTrack(videoSource, { rotation: await video.getRotation() })
-  output.addAudioTrack(audioSource)
-  await output.start()
-  const copy = async () => {
-    const config = await video.getDecoderConfig()
-    const sink = new EncodedPacketSink(video)
-    let first = true
-    for await (const packet of sink.packets()) {
-      await videoSource.add(packet, first && config ? { decoderConfig: config } : undefined)
-      first = false
-      context.progress(packet.timestamp / Math.max(0.1, duration))
-    }
-    videoSource.close()
-  }
-  const write = async () => {
-    await sound(new PcmWriter(audioSource, rate))
-    audioSource.close()
-  }
-  await Promise.all([copy(), write()])
-  await output.finalize()
-  const { buffer } = output.target
-  if (!buffer) throw new Error('Sem resultado')
-  return new Blob([buffer], { type: VIDEO_FORMATS[format].mimeType })
-}
-
-export interface AddAudioInput extends FileInput {
-  audio: Blob
-  mode: 'replace' | 'mix'
-  /** Volumes, de 0 a 2. */
-  volume: number
-  originalVolume: number
-  /** Repete a música até o fim do vídeo. */
-  loop: boolean
-  /** Segundo do vídeo em que o som novo começa. */
-  start: number
-  fadeOut: boolean
-}
-
-const RATE = 48_000
-const BLOCK = 4096
-
-/** Junta blocos de tamanhos variados em blocos iguais. */
-async function* rechunk(blocks: AsyncIterable<Planes>, size: number): AsyncGenerator<Planes> {
-  let held: Planes = [new Float32Array(0), new Float32Array(0)]
-  for await (const planes of blocks) {
-    held = held.map((plane, channel) => {
-      const next = planes[channel] ?? planes[0] ?? new Float32Array(0)
-      const joined = new Float32Array(plane.length + next.length)
-      joined.set(plane)
-      joined.set(next, plane.length)
-      return joined
-    })
-    const length = held[0]?.length ?? 0
-    let at = 0
-    for (; at + size <= length; at += size) yield held.map((plane) => plane.slice(at, at + size))
-    held = held.map((plane) => plane.slice(at))
-  }
-  if ((held[0]?.length ?? 0) > 0) yield held
-}
-
-export const addAudio = ({ file, audio, mode, volume, originalVolume, loop, start, fadeOut }: AddAudioInput, context: TaskContext): Promise<Blob> =>
-  withVideo(file, async (opened) => {
-    const music = await openAudio(audio)
-    try {
-      const total = Math.round(opened.duration * RATE)
-      const added = async function* (): AsyncGenerator<Planes> {
-        if (start > 0) yield [new Float32Array(Math.round(start * RATE)), new Float32Array(Math.round(start * RATE))]
-        // Som vazio não pode se repetir para sempre.
-        do yield* readPcm(music.track, { rate: RATE, channels: 2 })
-        while (loop && music.duration > 0.05)
-      }
-      const original = mode === 'mix' && opened.audio && (await opened.audio.canDecode()) ? rechunk(readPcm(opened.audio, { rate: RATE, channels: 2 }), BLOCK) : null
-      return await copyVideoWithAudio(
-        opened,
-        async (writer) => {
-          const extra = rechunk(added(), BLOCK)
-          let done = 0
-          while (done < total) {
-            const size = Math.min(BLOCK, total - done)
-            const [fromMusic, fromVideo] = await Promise.all([extra.next(), original?.next()])
-            const out: Planes = [new Float32Array(size), new Float32Array(size)]
-            for (const [channel, plane] of out.entries()) {
-              const a = fromMusic.done ? undefined : fromMusic.value[channel]
-              const b = fromVideo === undefined || fromVideo.done ? undefined : fromVideo.value[channel]
-              for (let index = 0; index < size; index += 1) {
-                let gain = volume
-                if (fadeOut && done + index > total - 2 * RATE) gain *= Math.max(0, (total - done - index) / (2 * RATE))
-                plane[index] = softLimit((a?.[index] ?? 0) * gain + (b?.[index] ?? 0) * originalVolume)
-              }
-            }
-            await writer.write(out)
-            done += size
-          }
-        },
-        RATE,
-        context,
-      )
-    } finally {
-      music.input.dispose()
-    }
-  })
-
-export const silenceParts = ({ file, ranges, mode }: FileInput & { ranges: TimeRange[]; mode: 'silence' | 'beep' }, context: TaskContext): Promise<Blob> =>
-  withVideo(file, async (opened) => {
-    const { audio } = opened
-    if (!audio) throw new UserError('Este vídeo não tem som.')
-    if (!(await audio.canDecode())) throw new UserError(NO_DECODE)
-    const edge = 0.01 * RATE
-    return copyVideoWithAudio(
-      opened,
-      async (writer) => {
-        let position = 0
-        for await (const planes of readPcm(audio, { rate: RATE, channels: 2 })) {
-          const length = planes[0]?.length ?? 0
-          for (const range of ranges) {
-            const from = Math.round(range.start * RATE)
-            const to = Math.round(range.end * RATE)
-            for (let index = Math.max(0, from - position); index < Math.min(length, to - position); index += 1) {
-              const at = position + index
-              // Entrada e saída de 10 ms: sem estalo.
-              const gain = Math.max(0, 1 - Math.min((at - from) / edge, (to - at) / edge, 1))
-              const beep = mode === 'beep' ? 0.25 * Math.sin((2 * Math.PI * 1000 * at) / RATE) * (1 - gain) : 0
-              for (const plane of planes) plane[index] = (plane[index] ?? 0) * gain + beep
-            }
-          }
-          position += length
-          await writer.write(planes)
-        }
-      },
-      RATE,
-      context,
-    )
-  })
-
 /* Unir */
+
+/** O som do Unir, em 48 kHz e dois canais. */
+const RATE = 48_000
 
 export interface JoinVideosInput {
   files: Blob[]
@@ -635,118 +487,6 @@ export async function joinVideos({ files, size, background }: JoinVideosInput, c
     for (const item of opened) item.input.dispose()
   }
 }
-
-/* Ao contrário */
-
-/** Lido em janelas do fim para o começo: só os quadros de uma janela ficam na memória. */
-const REVERSE_WINDOW = 0.4
-const MAX_REVERSE_SECONDS = 180
-
-export const reverse = ({ file, sound }: FileInput & { sound: boolean }, context: TaskContext): Promise<Blob> =>
-  withVideo(file, async (opened) => {
-    const { duration } = opened
-    if (duration > MAX_REVERSE_SECONDS) throw new UserError('Para inverter, o vídeo pode ter até 3 minutos. Corte um trecho antes.')
-    if (!(await opened.video.canDecode())) throw new UserError(NO_DECODE)
-    const limit = Math.min(1, MAX_LONG_SIDE / Math.max(opened.width, opened.height))
-    const width = even(opened.width * limit)
-    const height = even(opened.height * limit)
-    const codec = await encoderFor(opened.format, width, height)
-    const canvas = new OffscreenCanvas(width, height)
-    const target = canvas.getContext('2d', { alpha: false })
-    if (!target) throw new Error('Sem canvas')
-    const withSound = sound && opened.audio !== null && (await opened.audio.canDecode()) && (await canEncodeAudio(AUDIO_CODECS[opened.format], { numberOfChannels: 2, sampleRate: RATE }))
-    const output = new Output({ format: outputFormat(opened.format), target: new BufferTarget() })
-    const videoSource = new CanvasSource(canvas, { codec, quality: new Quality({ bitrate: await bitrateOf(opened, width, height) }) })
-    output.addVideoTrack(videoSource)
-    const audioSource = withSound ? new AudioSampleSource({ codec: AUDIO_CODECS[opened.format], quality: new Quality({ bitrate: AUDIO_BITRATE }) }) : null
-    if (audioSource) output.addAudioTrack(audioSource)
-    await output.start()
-    const frames = async () => {
-      const sink = new VideoSampleSink(opened.video)
-      for (let end = duration; end > 0; end -= REVERSE_WINDOW) {
-        const start = Math.max(0, end - REVERSE_WINDOW)
-        const held: Array<{ bitmap: ImageBitmap; timestamp: number; duration: number }> = []
-        for await (const sample of sink.samples(start, end)) {
-          if (sample.timestamp >= start - 1e-6 && sample.timestamp < end - 1e-6) {
-            sample.draw(target, 0, 0, width, height)
-            held.push({ bitmap: await createImageBitmap(canvas), timestamp: sample.timestamp, duration: sample.duration })
-          }
-          sample.close()
-        }
-        for (const frame of held.toReversed()) {
-          target.drawImage(frame.bitmap, 0, 0)
-          frame.bitmap.close()
-          await videoSource.add(Math.max(0, duration - frame.timestamp - frame.duration), frame.duration)
-        }
-        context.progress((duration - start) / duration)
-      }
-      videoSource.close()
-    }
-    const audio = async () => {
-      if (!audioSource || !opened.audio) return
-      const planes = await readAllPcm(opened.audio, { end: duration, rate: RATE, channels: 2 })
-      for (const plane of planes) plane.reverse()
-      const writer = new PcmWriter(audioSource, RATE, Math.max(0, duration - (planes[0]?.length ?? 0) / RATE))
-      for (let at = 0; at < (planes[0]?.length ?? 0); at += RATE) await writer.write(planes.map((plane) => plane.subarray(at, at + RATE).slice()))
-      audioSource.close()
-    }
-    await Promise.all([frames(), audio()])
-    await output.finalize()
-    const { buffer } = output.target
-    if (!buffer) throw new Error('Sem resultado')
-    return new Blob([buffer], { type: VIDEO_FORMATS[opened.format].mimeType })
-  })
-
-/* Congelar */
-
-export const freeze = ({ file, at, hold }: FileInput & { at: number; hold: number }, context: TaskContext): Promise<Blob> =>
-  withVideo(file, async (opened) => {
-    if (!(await opened.video.canDecode())) throw new UserError(NO_DECODE)
-    const width = even(opened.width)
-    const height = even(opened.height)
-    const codec = await encoderFor(opened.format, width, height)
-    const canvas = new OffscreenCanvas(width, height)
-    const target = canvas.getContext('2d', { alpha: false })
-    if (!target) throw new Error('Sem canvas')
-    const withSound = opened.audio !== null && (await opened.audio.canDecode())
-    if (withSound && !(await canEncodeAudio(AUDIO_CODECS[opened.format], { numberOfChannels: 2, sampleRate: RATE }))) throw new UserError(NO_AUDIO_ENCODE)
-    const output = new Output({ format: outputFormat(opened.format), target: new BufferTarget() })
-    const videoSource = new CanvasSource(canvas, { codec, quality: new Quality({ bitrate: await bitrateOf(opened, width, height) }) })
-    output.addVideoTrack(videoSource)
-    const audioSource = withSound ? new AudioSampleSource({ codec: AUDIO_CODECS[opened.format], quality: new Quality({ bitrate: AUDIO_BITRATE }) }) : null
-    if (audioSource) output.addAudioTrack(audioSource)
-    await output.start()
-    const step = 1 / 15
-    const frames = async () => {
-      let frozen = false
-      for await (const sample of new VideoSampleSink(opened.video).samples()) {
-        const time = Math.max(0, sample.timestamp)
-        sample.draw(target, 0, 0, width, height)
-        const length = sample.duration || 1 / JOIN_FPS
-        sample.close()
-        await videoSource.add(time + (frozen ? hold : 0), length)
-        if (!frozen && time + length >= at - 1e-6) {
-          frozen = true
-          for (let extra = 0; extra < hold - 1e-6; extra += step) await videoSource.add(time + length + extra, Math.min(step, hold - extra))
-        }
-        context.progress(time / Math.max(0.1, opened.duration))
-      }
-      videoSource.close()
-    }
-    const sound = async () => {
-      if (!audioSource || !opened.audio) return
-      const writer = new PcmWriter(audioSource, RATE)
-      for await (const planes of readPcm(opened.audio, { end: at, rate: RATE, channels: 2 })) await writer.write(planes)
-      await writer.silence(Math.max(0, at + hold - writer.seconds), 2)
-      for await (const planes of readPcm(opened.audio, { start: at, rate: RATE, channels: 2 })) await writer.write(planes)
-      audioSource.close()
-    }
-    await Promise.all([frames(), sound()])
-    await output.finalize()
-    const { buffer } = output.target
-    if (!buffer) throw new Error('Sem resultado')
-    return new Blob([buffer], { type: VIDEO_FORMATS[opened.format].mimeType })
-  })
 
 /* Quadros */
 

@@ -1,21 +1,15 @@
 import { useEffect, useRef } from 'react'
 import { Button } from '../../components/ui/Button'
-import { AUDIO_KINDS } from '../../core/file-kind'
-import { SPEEDS } from '../../core/video/effects'
-import { everySeconds, parsePoints, parseSeconds, parseTimeRanges } from '../../core/video/parse-points'
+import { everySeconds, parsePoints, parseSeconds } from '../../core/video/parse-points'
 import { decodeSubtitles, parseSubtitles } from '../../core/video/subtitles'
 import { TEXT_FONTS, type TextFontId } from '../../core/video/text'
 import { formatTime } from '../../core/video/time'
 import { UserError } from '../../core/user-error'
 import { runMedia } from '../../workers/media-tools-client'
-import { createVideoWorkerClient } from '../../workers/video-client'
-import type { ProcessingJob } from '../../workers/video-protocol'
-import { videoErrorMessage } from '../../core/video/messages'
-import { VideoJobError } from '../../workers/video-client'
 import type { FieldSpec, KitFile, RunContext, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
 import { firstItem, inspectVideo, mediaBase, videoInput, type VideoToolInfo } from './common'
 
-/* Ferramentas de vídeo do kit. As de corte e velocidade usam o Worker de vídeo que já existia. */
+/* Ferramentas de vídeo do kit. Dividir, velocidade, ao contrário, congelar e o som ficaram no Editar vídeo. */
 
 const EXTENSION: Record<string, string> = { 'video/mp4': 'mp4', 'video/quicktime': 'mov', 'video/webm': 'webm' }
 const videoName = (file: File, suffix: string, blob: Blob) => `${mediaBase(file, 'video')}-${suffix}.${EXTENSION[blob.type] ?? 'mp4'}`
@@ -70,20 +64,6 @@ const single =
     return { files: [{ name: videoName(item.file, suffix, blob), blob }] }
   }
 
-/** Uma tarefa do Worker de vídeo original (corte exato, velocidade). */
-async function runVideoJob(job: ProcessingJob, signal: AbortSignal, onProgress: (value: number) => void): Promise<Blob> {
-  const client = createVideoWorkerClient()
-  try {
-    const output = await client.run(job, { signal, onProgress })
-    return output.blob
-  } catch (error) {
-    if (error instanceof VideoJobError) throw new UserError(videoErrorMessage(error.code))
-    throw error
-  } finally {
-    client.dispose()
-  }
-}
-
 /* Unir */
 
 interface JoinOptions {
@@ -118,69 +98,6 @@ export const join: ToolDefinition<JoinOptions, VideoToolInfo> = {
   async run({ files, options, signal, onProgress }) {
     const blob = await runMedia('joinVideos', { files: files.map((item) => item.file), ...options }, { signal, onProgress })
     return { files: [{ name: videoName(firstItem(files).file, 'unido', blob), blob }], details: [{ label: 'Duração', value: formatTime(files.reduce((sum, item) => sum + (item.info?.duration ?? 0), 0)) }] }
-  },
-}
-
-/* Dividir */
-
-interface SplitOptions {
-  mode: 'every' | 'points' | 'half'
-  every: number
-  points: string
-}
-
-function splitPoints(options: SplitOptions, total: number): number[] {
-  if (options.mode === 'half') return [total / 2]
-  if (options.mode === 'every') return everySeconds(total, options.every)
-  const result = parsePoints(options.points, total)
-  return result.ok ? result.points : []
-}
-
-export const split: ToolDefinition<SplitOptions, VideoToolInfo> = {
-  id: 'video-split',
-  lead: 'Divida um vídeo em partes: do mesmo tamanho (30 s para status, por exemplo) ou nos tempos que você escrever.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: { mode: 'every', every: 30, points: '' },
-  fields: [
-    {
-      type: 'select',
-      key: 'mode',
-      label: 'Como dividir',
-      options: [
-        { value: 'every', label: 'A cada tantos segundos' },
-        { value: 'points', label: 'Nos tempos que eu escrever' },
-        { value: 'half', label: 'Ao meio' },
-      ],
-    },
-    { type: 'number', key: 'every', label: 'Duração de cada parte', min: 1, max: 3600, unit: 's', when: (o) => o.mode === 'every' },
-    { type: 'text', key: 'points', label: 'Tempos de corte', placeholder: '1:30 3:00', when: (o) => o.mode === 'points', hint: 'Separados por espaço.' },
-  ],
-  validate(options, [item]) {
-    const total = item?.info?.duration ?? 0
-    if (options.mode === 'points') {
-      const result = parsePoints(options.points, total)
-      if (!result.ok) return result.message
-    }
-    const parts = splitPoints(options, total).length + 1
-    if (parts > 60) return 'São mais de 60 partes: aumente a duração de cada uma.'
-    return parts < 2 ? 'Com essa duração, o vídeo não se divide.' : null
-  },
-  action: 'Dividir vídeo',
-  busyLabel: 'Dividindo o vídeo',
-  doneLabel: 'Vídeo dividido',
-  async run({ files, options, signal, onProgress }) {
-    const item = firstItem(files)
-    const total = item.info?.duration ?? 0
-    const edges = [0, ...splitPoints(options, total), total]
-    const outputs: RunResult['files'] = []
-    const parts = edges.length - 1
-    for (let index = 0; index < parts; index += 1) {
-      const blob = await runVideoJob({ kind: 'trim', file: item.file, start: edges[index] ?? 0, end: edges[index + 1] ?? total, mode: 'exact' }, signal, (value) => onProgress((index + value) / parts))
-      outputs.push({ name: videoName(item.file, `parte-${String(index + 1).padStart(String(parts).length, '0')}`, blob), blob })
-    }
-    return { files: outputs, zipName: `${mediaBase(item.file, 'video')}-partes.zip`, details: [{ label: 'Partes', value: `${parts} partes` }] }
   },
 }
 
@@ -286,62 +203,7 @@ export const rotate: ToolDefinition<RotateOptions, VideoToolInfo> = {
   run: single('girado', (file, options, call) => runMedia('rotate', { file, turns: Number(options.turns) as 0 | 1 | 2 | 3, flipX: options.flipX, flipY: options.flipY }, call)),
 }
 
-/* Velocidade */
-
-interface SpeedOptions {
-  speed: string
-}
-
-export const speed: ToolDefinition<SpeedOptions, VideoToolInfo> = {
-  id: 'video-speed',
-  lead: 'Câmera lenta ou vídeo acelerado, com o som acompanhando sem mudar o tom.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: { speed: '2' },
-  fields: ({ options, files: [item] }) => [
-    {
-      type: 'select',
-      key: 'speed',
-      label: 'Velocidade',
-      options: SPEEDS.filter((value) => value !== 1).map((value) => ({ value: String(value), label: `${value.toLocaleString('pt-BR')}× ${value < 1 ? '(câmera lenta)' : '(acelerado)'}` })),
-      hint: item?.info ? `O vídeo ficará com ${formatTime(item.info.duration / Number(options.speed))}.` : undefined,
-    },
-  ],
-  action: 'Mudar velocidade',
-  busyLabel: 'Refazendo o vídeo',
-  doneLabel: 'Velocidade mudada',
-  run: single('velocidade', (file, options, { signal, onProgress }, info) => runVideoJob({ kind: 'join', file, ranges: [{ start: 0, end: info.duration }], speed: Number(options.speed) }, signal, onProgress)),
-}
-
-/* Ao contrário */
-
-interface ReverseOptions {
-  sound: boolean
-}
-
-export const reverse: ToolDefinition<ReverseOptions, VideoToolInfo> = {
-  id: 'video-reverse',
-  lead: 'Reproduza o vídeo de trás para a frente, com ou sem o som invertido.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: { sound: false },
-  fields: [{ type: 'toggle', key: 'sound', label: 'Inverter o som também', hint: 'Desligado, o vídeo sai sem som.' }],
-  caveat: 'Vídeos de até 3 minutos. Todo o vídeo é refeito, o que pode demorar.',
-  validate: (_options, [item]) => ((item?.info?.duration ?? 0) > 180 ? 'O vídeo tem mais de 3 minutos. Corte um trecho antes.' : null),
-  action: 'Inverter vídeo',
-  busyLabel: 'Invertendo o vídeo',
-  doneLabel: 'Vídeo invertido',
-  run: single('invertido', (file, options, call) => runMedia('reverse', { file, sound: options.sound }, call)),
-}
-
-/* Congelar */
-
-interface FreezeOptions {
-  at: string
-  hold: number
-}
+/* Momento (Miniatura) */
 
 const momentField = <O extends { at: string }>(label: string): FieldSpec<O> => ({ type: 'text', key: 'at' as Extract<keyof O, string>, label, placeholder: '0:05', hint: 'Em minutos e segundos, ou use o momento mostrado no vídeo.' })
 
@@ -361,22 +223,6 @@ function momentProblem(text: string, item: KitFile<VideoToolInfo> | undefined): 
   const at = parseSeconds(text)
   if (at === null) return 'Escreva o momento, como 0:05.'
   return at > (item?.info?.duration ?? 0) ? 'Esse momento passa do fim do vídeo.' : null
-}
-
-export const freeze: ToolDefinition<FreezeOptions, VideoToolInfo> = {
-  id: 'video-freeze',
-  lead: 'Pare a imagem num momento por alguns segundos e depois siga o vídeo.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: MomentWorkspace,
-  defaults: { at: '0:01', hold: 2 },
-  fields: [momentField<FreezeOptions>('Momento'), { type: 'slider', key: 'hold', label: 'Tempo parado', min: 0.5, max: 15, step: 0.5, format: (v) => `${v.toLocaleString('pt-BR')} s` }],
-  caveat: 'Durante a parada, o som fica em silêncio.',
-  validate: (options, [item]) => momentProblem(options.at, item),
-  action: 'Congelar quadro',
-  busyLabel: 'Refazendo o vídeo',
-  doneLabel: 'Quadro congelado',
-  run: single('congelado', (file, options, call) => runMedia('freeze', { file, at: parseSeconds(options.at) ?? 0, hold: options.hold }, call)),
 }
 
 /* Quadros */
@@ -614,108 +460,4 @@ export const subtitles: ToolDefinition<SubtitleOptions, VideoToolInfo> = {
     const result = await single<SubtitleOptions>('legendado', (file, o, call) => runMedia('subtitles', { file, cues, shift: o.shift, size: o.size / 100, color: o.color, background: o.background, position: o.position, font: o.font }, call))(context)
     return { ...result, details: [{ label: 'Legendas', value: cues.length === 1 ? '1 legenda' : `${cues.length} legendas` }] }
   },
-}
-
-/* Som */
-
-const needsSound = (_options: unknown, [item]: ReadonlyArray<KitFile<VideoToolInfo>>) => (item?.info && !item.info.hasAudio ? 'Este vídeo não tem som.' : null)
-
-export const mute: ToolDefinition<object, VideoToolInfo> = {
-  id: 'video-mute',
-  lead: 'Tire todo o som do vídeo. A imagem é copiada sem perder qualidade.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: {},
-  validate: needsSound,
-  action: 'Remover áudio',
-  busyLabel: 'Removendo o som',
-  doneLabel: 'Áudio removido',
-  run: single('sem-audio', (file, _options, call) => runMedia('mute', { file }, call)),
-}
-
-interface AddAudioOptions {
-  audio: File | null
-  mode: 'replace' | 'mix'
-  volume: number
-  originalVolume: number
-  loop: boolean
-  start: number
-  fadeOut: boolean
-}
-
-export const addAudio: ToolDefinition<AddAudioOptions, VideoToolInfo> = {
-  id: 'video-add-audio',
-  lead: 'Ponha música ou narração no vídeo, no lugar do som original ou junto com ele.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: { audio: null, mode: 'replace', volume: 100, originalVolume: 60, loop: true, start: 0, fadeOut: true },
-  fields: ({ files: [item] }) => [
-    { type: 'file', key: 'audio', label: 'Áudio', kinds: AUDIO_KINDS, button: 'Escolher áudio' },
-    {
-      type: 'segmented',
-      key: 'mode',
-      label: 'Som original',
-      options: [
-        { value: 'replace', label: 'Substituir' },
-        { value: 'mix', label: 'Misturar', disabled: item?.info?.hasAudio === false },
-      ],
-    },
-    { type: 'slider', key: 'volume', label: 'Volume do áudio novo', min: 5, max: 200, step: 5, format: (v) => `${v}%` },
-    { type: 'slider', key: 'originalVolume', label: 'Volume do som original', min: 0, max: 200, step: 5, format: (v) => `${v}%`, when: (o) => o.mode === 'mix' },
-    { type: 'number', key: 'start', label: 'Começar em', min: 0, max: 36000, step: 0.1, unit: 's' },
-    { type: 'toggle', key: 'loop', label: 'Repetir até o fim' },
-    { type: 'toggle', key: 'fadeOut', label: 'Terminar baixando o volume' },
-  ],
-  caveat: 'A imagem é copiada sem refazer.',
-  validate: (options, [item]) => (!options.audio ? 'Escolha o áudio.' : options.start >= (item?.info?.duration ?? Number.POSITIVE_INFINITY) ? 'O começo passa do fim do vídeo.' : null),
-  action: 'Aplicar áudio',
-  busyLabel: 'Gravando o som',
-  doneLabel: 'Áudio aplicado',
-  run: single('com-audio', (file, o, call) => {
-    if (!o.audio) throw new UserError('Escolha o áudio.')
-    return runMedia('addAudio', { file, audio: o.audio, mode: o.mode, volume: o.volume / 100, originalVolume: o.originalVolume / 100, loop: o.loop, start: o.start, fadeOut: o.fadeOut }, call)
-  }),
-}
-
-interface SilenceOptions {
-  ranges: string
-  mode: 'silence' | 'beep'
-}
-
-export const silence: ToolDefinition<SilenceOptions, VideoToolInfo> = {
-  id: 'video-silence',
-  lead: 'Deixe mudo (ou com um bip) só em partes do vídeo.',
-  input: videoInput(),
-  inspect: inspectVideo,
-  Workspace: PlayerWorkspace,
-  defaults: { ranges: '', mode: 'silence' },
-  fields: [
-    { type: 'text', key: 'ranges', label: 'Trechos', placeholder: '0:10-0:15; 1:02-1:04', multiline: true, hint: 'Separados por ponto e vírgula ou um por linha.' },
-    {
-      type: 'segmented',
-      key: 'mode',
-      label: 'No lugar do som',
-      options: [
-        { value: 'silence', label: 'Silêncio' },
-        { value: 'beep', label: 'Bip' },
-      ],
-    },
-  ],
-  caveat: 'A imagem é copiada sem refazer.',
-  validate(options, files) {
-    const problem = needsSound(options, files)
-    if (problem) return problem
-    const result = parseTimeRanges(options.ranges, files[0]?.info?.duration ?? 0)
-    return result.ok ? null : result.message
-  },
-  action: 'Silenciar trechos',
-  busyLabel: 'Silenciando',
-  doneLabel: 'Trechos silenciados',
-  run: single('silenciado', (file, options, call, info) => {
-    const result = parseTimeRanges(options.ranges, info.duration)
-    if (!result.ok) throw new UserError(result.message)
-    return runMedia('silenceParts', { file, ranges: result.ranges, mode: options.mode }, call)
-  }),
 }

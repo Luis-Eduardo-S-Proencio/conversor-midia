@@ -29,7 +29,8 @@ describe('seções das páginas de categoria', () => {
     expect(titles(pageSections('image'))).toEqual(['Principais', 'Mais ferramentas'])
     expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
-    expect(inSection('video', 'Editar vídeo')).toHaveLength(15)
+    // Dividir, velocidade, ao contrário, congelar e o som já entraram no Editar vídeo; ficam as da parte 3.
+    expect(inSection('video', 'Editar vídeo')).toHaveLength(8)
     // Mudar resolução, FPS e bitrate e Extrair áudio já entraram no Comprimir e no Converter: não há mais outros grupos.
     expect(titles(pageSections('video'))).toEqual(['Principais', 'Editar vídeo'])
     expect(titles(pageSections('document'))).toEqual(['Principais', 'Mais ferramentas'])
@@ -61,7 +62,7 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('ferramenta fora da nova estrutura é erro, para não sumir das páginas', () => {
-    expect(homeOf(toolById('video-speed')).id).toBe('video-edit')
+    expect(homeOf(toolById('video-rotate')).id).toBe('video-edit')
     expect(() => homeOf({ id: 'ferramenta-nova' })).toThrow('ferramenta-nova')
   })
 

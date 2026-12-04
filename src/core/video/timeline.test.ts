@@ -1,21 +1,29 @@
 import { describe, expect, it } from 'vitest'
 import {
   canRemoveSelection,
+  canReverse,
   canSplitAt,
   editedDuration,
+  editedSpans,
   editedTimeAt,
+  freezeAt,
   initialEdit,
+  isWholeVideo,
   moveSelectionEdge,
   pieceOffsets,
   removeSelection,
-  savePlan,
   selectPiece,
   selectionLimits,
+  setAllSpeeds,
+  sharedSpeed,
   sourceTimeAt,
   splitAt,
   thumbnailCell,
+  tidyPieces,
+  updatePiece,
   visibleTiles,
   type Edit,
+  type Piece,
   type Selection,
 } from './timeline'
 
@@ -145,26 +153,134 @@ describe('tempo editado e tempo do original', () => {
   })
 })
 
-describe('salvar', () => {
-  it('sem corte nenhum (ou só divisões), nada a salvar', () => {
-    expect(savePlan(initialEdit(10), 10)).toEqual({ kind: 'unchanged' })
-    expect(savePlan(fourPieces(), 10)).toEqual({ kind: 'unchanged' })
+describe('velocidade', () => {
+  it('cada pedaço tem a própria velocidade: o vídeo editado encurta ou alonga', () => {
+    let edit = splitAt(initialEdit(10), 4) as Edit // 0–4 e 4–10
+    edit = updatePiece(edit, edit.pieces[0]?.id ?? -1, (piece) => ({ ...piece, speed: 2 }))
+    expect(editedDuration(edit.pieces)).toBe(8) // 2 s + 6 s
+    expect(pieceOffsets(edit.pieces)).toEqual([0, 2])
+    expect(sourceTimeAt(edit.pieces, 1)).toEqual({ index: 0, time: 2 })
+    expect(editedTimeAt(edit.pieces, 3)).toBe(1.5)
+    expect(sharedSpeed(edit.pieces)).toBeNull()
   })
 
-  it('um trecho só: corte comum (pode copiar sem refazer)', () => {
+  it('o vídeo todo numa velocidade só', () => {
+    const edit = setAllSpeeds(fourPieces(), 0.5)
+    expect(sharedSpeed(edit.pieces)).toBe(0.5)
+    expect(editedDuration(edit.pieces)).toBe(20)
+  })
+
+  it('dividir um pedaço acelerado divide no lugar certo do original', () => {
+    const fast = setAllSpeeds(initialEdit(10), 2)
+    expect(ranges(splitAt(fast, 2) as Edit)).toEqual([
+      [0, 4],
+      [4, 10],
+    ])
+  })
+})
+
+describe('ao contrário', () => {
+  const reversed = (edit: Edit, index: number) => updatePiece(edit, edit.pieces[index]?.id ?? -1, (piece) => ({ ...piece, reverse: true }))
+
+  it('o pedaço toca do fim para o começo', () => {
+    const edit = reversed(initialEdit(10), 0)
+    expect(sourceTimeAt(edit.pieces, 0).time).toBe(10)
+    expect(sourceTimeAt(edit.pieces, 3).time).toBe(7)
+    expect(editedTimeAt(edit.pieces, 7)).toBe(3)
+  })
+
+  it('dividir um pedaço invertido: a parte do fim do original toca primeiro', () => {
+    const edit = splitAt(reversed(initialEdit(10), 0), 3) as Edit
+    expect(ranges(edit)).toEqual([
+      [7, 10],
+      [0, 7],
+    ])
+    expect(edit.pieces.every((piece) => piece.reverse)).toBe(true)
+  })
+
+  it('excluir no meio de um pedaço invertido mantém a ordem em que tocam', () => {
+    const edit = reversed(initialEdit(10), 0)
+    const without = removeSelection(edit, { ...whole(edit, 0), start: 3, end: 6 }) as Edit
+    expect(ranges(without)).toEqual([
+      [6, 10],
+      [0, 3],
+    ])
+  })
+
+  it('só pedaços de até 3 minutos', () => {
+    expect(canReverse(initialEdit(180).pieces[0] as Piece)).toBe(true)
+    expect(canReverse(initialEdit(181).pieces[0] as Piece)).toBe(false)
+  })
+
+  it('onde um trecho do original aparece no editado, num pedaço invertido', () => {
+    const edit = reversed(initialEdit(10), 0)
+    expect(editedSpans(edit.pieces, { start: 2, end: 4 })).toEqual([{ start: 6, end: 8 }])
+  })
+})
+
+describe('congelar', () => {
+  it('no meio de um pedaço, divide e põe o quadro parado entre as partes', () => {
+    const result = freezeAt(initialEdit(10), 4, 2)
+    expect(result).not.toBeNull()
+    const { edit, id } = result as { edit: Edit; id: number }
+    expect(edit.pieces.map((piece) => [piece.start, piece.end, piece.hold])).toEqual([
+      [0, 4, undefined],
+      [4, 4, 2],
+      [4, 10, undefined],
+    ])
+    expect(edit.pieces[1]?.id).toBe(id)
+    expect(editedDuration(edit.pieces)).toBe(12)
+    expect(sourceTimeAt(edit.pieces, 5)).toEqual({ index: 1, time: 4 })
+    expect(editedTimeAt(edit.pieces, 5)).toBe(7) // o tempo vem do pedaço que toca, não do quadro parado
+  })
+
+  it('perto de uma ponta, entra na ponta sem dividir', () => {
+    const start = freezeAt(initialEdit(10), 0.05) as { edit: Edit }
+    expect(start.edit.pieces.map((piece) => piece.hold)).toEqual([2, undefined])
+    const end = freezeAt(initialEdit(10), 10) as { edit: Edit }
+    expect(end.edit.pieces.map((piece) => piece.hold)).toEqual([undefined, 2])
+    expect(end.edit.pieces[1]?.start).toBeCloseTo(9.999, 5)
+  })
+
+  it('o quadro parado não se divide, sai inteiro e não basta sozinho', () => {
+    const { edit } = freezeAt(initialEdit(10), 4) as { edit: Edit }
+    expect(canSplitAt(edit, 5)).toBe(false)
+    expect(freezeAt(edit, 5)).toBeNull()
+    const without = removeSelection(edit, whole(edit, 1)) as Edit
+    expect(ranges(without)).toEqual([
+      [0, 4],
+      [4, 10],
+    ])
+    const onlyFreeze = removeSelection(freezeAt(initialEdit(10), 0)?.edit as Edit, { id: 1, start: 0, end: 10 })
+    expect(onlyFreeze).toBeNull()
+  })
+
+  it('um texto do momento congelado aparece durante toda a parada', () => {
+    const { edit } = freezeAt(initialEdit(10), 4) as { edit: Edit }
+    expect(editedSpans(edit.pieces, { start: 3, end: 5 })).toEqual([{ start: 3, end: 7 }])
+  })
+})
+
+describe('arrumar para gravar', () => {
+  it('pedaços só divididos voltam a ser um; o vídeo inteiro conta como sem mudança', () => {
+    expect(ranges({ pieces: tidyPieces(fourPieces().pieces, 10), nextId: 0 })).toEqual([[0, 10]])
+    expect(isWholeVideo(fourPieces().pieces, 10)).toBe(true)
+  })
+
+  it('velocidades ou sentidos diferentes não se juntam', () => {
+    const edit = splitAt(initialEdit(10), 4) as Edit
+    const faster = updatePiece(edit, edit.pieces[1]?.id ?? -1, (piece) => ({ ...piece, speed: 2 }))
+    expect(tidyPieces(faster.pieces, 10)).toHaveLength(2)
+    expect(isWholeVideo(faster.pieces, 10)).toBe(false)
+    const reversed = splitAt(updatePiece(initialEdit(10), 1, (piece) => ({ ...piece, reverse: true })), 3) as Edit
+    expect(tidyPieces(reversed.pieces, 10).map(({ start, end }) => [start, end])).toEqual([[0, 10]])
+    expect(isWholeVideo(reversed.pieces, 10)).toBe(false)
+  })
+
+  it('cortes contam: sobra um trecho só', () => {
     const edit = removeSelection(fourPieces(), whole(fourPieces(), 0)) as Edit
-    expect(savePlan(edit, 10)).toEqual({ kind: 'trim', range: { start: 2, end: 10 } })
-  })
-
-  it('vários trechos: junta os pedaços, com os encostados unidos', () => {
-    const edit = removeSelection(fourPieces(), whole(fourPieces(), 2)) as Edit
-    expect(savePlan(edit, 10)).toEqual({
-      kind: 'join',
-      ranges: [
-        { start: 0, end: 5 },
-        { start: 8, end: 10 },
-      ],
-    })
+    expect(tidyPieces(edit.pieces, 10).map(({ start, end }) => [start, end])).toEqual([[2, 10]])
+    expect(isWholeVideo(edit.pieces, 10)).toBe(false)
   })
 })
 

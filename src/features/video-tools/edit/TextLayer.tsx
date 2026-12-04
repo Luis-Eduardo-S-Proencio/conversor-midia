@@ -3,6 +3,16 @@ import { cx } from '../../../components/ui/cx'
 import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas, type TextFontId, type TextLayout, type VideoText } from '../../../core/video/text'
 import { ensureTextFont } from './text-fonts'
 
+/** Área mínima de pegar um texto, em px da tela: um texto pequeno (ou ainda vazio) num player de celular fica menor que um dedo. Cresce em volta do texto, sem mudar o lugar dele. */
+const MIN_TARGET = 44
+
+/** O retângulo do texto na tela, com pelo menos a área mínima, no mesmo centro. */
+function targetStyle(bounds: { x: number; y: number; width: number; height: number }, ratio: number) {
+  const width = Math.max(MIN_TARGET, bounds.width / ratio)
+  const height = Math.max(MIN_TARGET, bounds.height / ratio)
+  return { left: (bounds.x + bounds.width / 2) / ratio - width / 2, top: (bounds.y + bounds.height / 2) / ratio - height / 2, width, height }
+}
+
 /** Retângulo onde o quadro do vídeo aparece dentro do player (o vídeo é encaixado sem cortar). */
 interface Rect {
   left: number
@@ -194,7 +204,7 @@ export function TextLayer({ video, texts, sourceTime, selectedId, onSelect, onMo
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg',
               selected && 'outline-solid outline-2 outline-offset-2 outline-accent shadow-[0_0_0_4px_rgb(0_0_0/0.25)]',
             )}
-            style={{ left: bounds.x / ratio, top: bounds.y / ratio, width: bounds.width / ratio, height: bounds.height / ratio }}
+            style={targetStyle(bounds, ratio)}
           />
         )
       })}

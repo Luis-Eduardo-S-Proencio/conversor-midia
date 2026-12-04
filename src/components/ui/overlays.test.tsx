@@ -78,6 +78,24 @@ describe('BottomSheet', () => {
     expect(onClose).toHaveBeenCalledOnce()
   })
 
+  it('um campo marcado para escrever logo (data-autofocus) fica com o foco ao abrir', async () => {
+    function Writing() {
+      const [open, setOpen] = useState(false)
+      return (
+        <>
+          <Button onClick={() => setOpen(true)}>Novo texto</Button>
+          <BottomSheet open={open} title="Texto" closeLabel="Fechar" onClose={() => setOpen(false)}>
+            <input aria-label="Texto" data-autofocus />
+          </BottomSheet>
+        </>
+      )
+    }
+    const { screenPromise } = withRouter(<Writing />)
+    const screen = await screenPromise
+    await screen.getByRole('button', { name: 'Novo texto' }).click()
+    await expect.element(screen.getByRole('textbox', { name: 'Texto' })).toHaveFocus()
+  })
+
   it('o voltar (navegador ou gesto do Android) fecha o painel antes de sair da tela', async () => {
     const onClose = vi.fn()
     const { router, screenPromise } = withRouter(<SheetHarness onClose={onClose} />)
@@ -92,6 +110,38 @@ describe('BottomSheet', () => {
     await vi.waitFor(() => expect(onClose).toHaveBeenCalledOnce())
     await expect.element(dialog).not.toBeInTheDocument()
     expect(router.state.location.pathname).toBe('/')
+  })
+
+  it('uma confirmação aberta sobre o painel fecha sozinha: o painel continua aberto', async () => {
+    function Stacked() {
+      const [sheet, setSheet] = useState(false)
+      const [confirm, setConfirm] = useState(false)
+      return (
+        <>
+          <Button onClick={() => setSheet(true)}>Abrir edição</Button>
+          <BottomSheet open={sheet} title="Edição" onClose={() => setSheet(false)}>
+            <Button onClick={() => setConfirm(true)}>Trocar de vídeo</Button>
+          </BottomSheet>
+          <ConfirmDialog open={confirm} title="Trocar de vídeo?" confirmLabel="Trocar" cancelLabel="Continuar editando" onCancel={() => setConfirm(false)} onConfirm={() => setConfirm(false)} />
+        </>
+      )
+    }
+    const { router, screenPromise } = withRouter(<Stacked />)
+    const screen = await screenPromise
+    await screen.getByRole('button', { name: 'Abrir edição' }).click()
+    const sheet = screen.getByRole('dialog', { name: 'Edição' })
+    await screen.getByRole('button', { name: 'Trocar de vídeo' }).click()
+    const confirm = screen.getByRole('alertdialog', { name: 'Trocar de vídeo?' })
+    await expect.element(confirm).toBeVisible()
+    await expect.element(sheet).toBeInTheDocument()
+
+    await screen.getByRole('button', { name: 'Continuar editando' }).click()
+    await expect.element(confirm).not.toBeInTheDocument()
+    await vi.waitFor(() => expect(router.state.historyAction).toBe('POP'))
+    await expect.element(sheet).toBeVisible()
+    // O voltar seguinte fecha o painel.
+    await router.navigate(-1)
+    await expect.element(sheet).not.toBeInTheDocument()
   })
 
   it('fechar pelo painel desfaz o passo do histórico', async () => {

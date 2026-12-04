@@ -1,16 +1,10 @@
-import type { VideoToolLabels } from '../shared/useVideoTool'
-
-export const EDIT_LABELS: VideoToolLabels = {
-  action: 'Salvar vídeo',
-  progress: 'Salvando',
-  done: 'editado',
-  cancelled: 'Salvamento cancelado. A edição continua como estava.',
-  again: 'Editar outro vídeo',
-  purpose: 'editar',
+/** Miniaturas lado a lado numa imagem só, com as medidas de cada uma. */
+export interface Thumbnails {
+  url: string
+  count: number
+  width: number
+  height: number
 }
-
-/** "praia.mp4" → "praia-editado.mp4". */
-export const EDIT_SUFFIX = '-editado'
 
 /** Altura da barra de miniaturas na tela, em pixels. */
 export const STRIP_HEIGHT = 56

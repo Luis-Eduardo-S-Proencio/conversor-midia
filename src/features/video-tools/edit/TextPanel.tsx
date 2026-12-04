@@ -159,6 +159,8 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, onD
         <textarea
           ref={field}
           id={fieldId}
+          // Numa folha (celular), quem abre a folha dá o foco a ele; ao lado do player, o efeito acima.
+          data-autofocus={startsEmpty || undefined}
           value={text.text}
           maxLength={TEXT_LIMITS.maxLength}
           rows={2}

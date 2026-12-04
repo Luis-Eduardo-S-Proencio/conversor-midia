@@ -51,8 +51,8 @@ describe('catálogo de ferramentas', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
   })
 
-  it('são 49 ferramentas (eram 52 antes do Comprimir vídeo com Resolução e Avançado e do Converter vídeo com Só o som)', () => {
-    expect(ALL_TOOLS).toHaveLength(49)
+  it('são 42 ferramentas (eram 49 antes do Editar vídeo com Dividir, Velocidade, Ao contrário, Congelar e o som)', () => {
+    expect(ALL_TOOLS).toHaveLength(42)
   })
 
   it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {

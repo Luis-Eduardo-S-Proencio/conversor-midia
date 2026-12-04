@@ -5,7 +5,8 @@ import { action, chooseFiles, errorsOf, openTool, process, unzip } from './kit-t
 import { videoFixture } from './video-tool.ts'
 
 // As ferramentas de vídeo do kit: o arquivo baixado é lido por fora (Mediabunny, sem decodificar) e os quadros,
-// pelo player do navegador.
+// pelo player do navegador. Dividir, Velocidade, Ao contrário, Congelar e as de som viraram funções do Editar vídeo e
+// são conferidas em video-edit.spec.ts.
 
 test.describe.configure({ timeout: 150_000 })
 
@@ -70,16 +71,6 @@ test('unir: durações somadas e o segundo vídeo depois do primeiro', async ({ 
   expect(info.hasAudio).toBe(true)
 })
 
-test('dividir: partes do tamanho pedido', async ({ page }) => {
-  await openTool(page, '/videos/dividir', 'Dividir vídeo')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.getByLabel('Duração de cada parte').fill('2')
-  const parts = Object.values(unzip((await process(page, 'Dividir vídeo')).bytes))
-  expect(parts.length).toBeGreaterThanOrEqual(2)
-  const info = await describeVideo(parts[0] as Uint8Array)
-  expect(Math.abs(info.duration - 2)).toBeLessThan(0.3)
-})
-
 test('proporção 9:16: quadro em pé, par, com o vídeo inteiro', async ({ page }) => {
   await openTool(page, '/videos/proporcao', 'Mudar proporção')
   await chooseFiles(page, [videoFixture('segundos.mp4')])
@@ -99,40 +90,6 @@ test('girar 90°: medidas trocadas e os cantos no lugar certo', async ({ page })
   expect([info.width, info.height]).toEqual([before.height, before.width])
   // O canto de baixo à esquerda vai para o alto à esquerda.
   expect(dominant(await colorAt(page, bytes, 0.2, 0.25, 0.25))).toBe(dominant(await colorAt(page, original, 0.2, 0.25, 0.75)))
-})
-
-test('velocidade 2×: metade da duração', async ({ page }) => {
-  await openTool(page, '/videos/velocidade', 'Mudar velocidade')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  const before = await readInfo('segundos.mp4')
-  const info = await describeVideo((await process(page, 'Mudar velocidade')).bytes)
-  expect(Math.abs(info.duration - before.duration / 2)).toBeLessThan(0.3)
-})
-
-test('ao contrário: o começo mostra o fim', async ({ page }) => {
-  await openTool(page, '/videos/ao-contrario', 'Vídeo ao contrário')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.getByRole('switch', { name: 'Inverter o som também' }).check()
-  const before = await readInfo('segundos.mp4')
-  const original = await readBytes('segundos.mp4')
-  const { bytes } = await process(page, 'Inverter vídeo')
-  const info = await describeVideo(bytes)
-  expect(Math.abs(info.duration - before.duration)).toBeLessThan(0.3)
-  expect(info.hasAudio).toBe(true)
-  expect(dominant(await colorAt(page, bytes, 0.5))).toBe(dominant(await colorAt(page, original, before.duration - 0.5)))
-  expect(dominant(await colorAt(page, bytes, info.duration - 0.5))).toBe(dominant(await colorAt(page, original, 0.5)))
-})
-
-test('congelar: a duração cresce e o quadro fica parado', async ({ page }) => {
-  await openTool(page, '/videos/congelar', 'Congelar quadro')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.getByLabel('Momento', { exact: true }).fill('0:00,5')
-  await page.getByRole('slider', { name: 'Tempo parado' }).fill('2')
-  const before = await readInfo('segundos.mp4')
-  const { bytes } = await process(page, 'Congelar quadro')
-  const info = await describeVideo(bytes)
-  expect(Math.abs(info.duration - before.duration - 2)).toBeLessThan(0.4)
-  expect(dominant(await colorAt(page, bytes, 0.6))).toBe(dominant(await colorAt(page, bytes, 2.2)))
 })
 
 test('quadros e miniatura: imagens nas medidas do vídeo', async ({ page }) => {
@@ -173,63 +130,6 @@ test('legendas: o SRT é gravado na hora certa', async ({ page }) => {
   await page.getByRole('radio', { name: 'Tarja' }).click()
   await process(page, 'Gravar legendas')
   await expect(page.getByText('2 legendas')).toBeVisible()
-})
-
-test('remover áudio: sem som, com os mesmos quadros', async ({ page }) => {
-  await openTool(page, '/videos/remover-audio', 'Remover áudio')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  const before = await readInfo('segundos.mp4')
-  const info = await describeVideo((await process(page, 'Remover áudio')).bytes)
-  expect(info.hasAudio).toBe(false)
-  expect(info.packets).toBe(before.packets)
-})
-
-/** WAV curto, com um tom. */
-function tone(): { name: string; mimeType: string; buffer: Buffer } {
-  const rate = 48_000
-  const buffer = Buffer.alloc(44 + rate * 2)
-  buffer.write('RIFF', 0)
-  buffer.writeUInt32LE(36 + rate * 2, 4)
-  buffer.write('WAVEfmt ', 8)
-  buffer.writeUInt32LE(16, 16)
-  buffer.writeUInt16LE(1, 20)
-  buffer.writeUInt16LE(1, 22)
-  buffer.writeUInt32LE(rate, 24)
-  buffer.writeUInt32LE(rate * 2, 28)
-  buffer.writeUInt16LE(2, 32)
-  buffer.writeUInt16LE(16, 34)
-  buffer.write('data', 36)
-  buffer.writeUInt32LE(rate * 2, 40)
-  for (let index = 0; index < rate; index += 1) buffer.writeInt16LE(Math.round(Math.sin((2 * Math.PI * 440 * index) / rate) * 12000), 44 + index * 2)
-  return { name: 'musica.wav', mimeType: 'audio/wav', buffer }
-}
-
-test('trocar áudio: a música curta se repete até o fim, sem refazer a imagem', async ({ page }) => {
-  await openTool(page, '/videos/trocar-audio', 'Adicionar ou trocar áudio')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.locator('input[type="file"]').last().setInputFiles(tone())
-  const before = await readInfo('segundos.mp4')
-  const { bytes } = await process(page, 'Aplicar áudio')
-  const info = await describeVideo(bytes)
-  expect(info.hasAudio).toBe(true)
-  expect(info.packets).toBe(before.packets)
-  expect(Math.abs(info.duration - before.duration)).toBeLessThan(0.2)
-})
-
-test('silenciar trechos: o resto do som continua', async ({ page }) => {
-  await openTool(page, '/videos/silenciar', 'Silenciar trechos')
-  await chooseFiles(page, [videoFixture('segundos.mp4')])
-  await page.getByLabel('Trechos').fill('0:01-0:02')
-  const { bytes } = await process(page, 'Silenciar trechos')
-  const levels = await page.evaluate(async (data) => {
-    const context = new OfflineAudioContext(1, 48_000, 48_000)
-    const audio = await context.decodeAudioData(new Uint8Array(data).buffer)
-    const plane = audio.getChannelData(0)
-    const level = (from: number, to: number) => Math.max(...plane.subarray(Math.floor(from * audio.sampleRate), Math.floor(to * audio.sampleRate)).map(Math.abs))
-    return { before: level(0.3, 0.8), inside: level(1.2, 1.8) }
-  }, Array.from(bytes))
-  expect(levels.before).toBeGreaterThan(0.02)
-  expect(levels.inside).toBeLessThan(0.01)
 })
 
 test('vídeo sem faixa legível é recusado com explicação', async ({ page }) => {

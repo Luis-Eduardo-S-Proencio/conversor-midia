@@ -123,4 +123,8 @@ describe('orientação', () => {
     expect(applyStep(UPRIGHT, 'flip-vertical')).toEqual({ quarterTurns: 2, mirrored: true })
     expect(describeOrientation(applyStep(UPRIGHT, 'flip-vertical'))).toBe('Espelhada na vertical')
   })
+
+  it('o vídeo, no masculino', () => {
+    expect(describeOrientation({ quarterTurns: 1, mirrored: true }, 'masculine')).toBe('Girado 90° para a esquerda e espelhado na horizontal')
+  })
 })

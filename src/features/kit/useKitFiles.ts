@@ -53,21 +53,23 @@ interface KitFilesOptions<I> {
   onListChange: () => void
   /** Um arquivo ficou pronto. */
   onReady?: (files: ReadonlyArray<KitFile<I>>) => void
+  /** Um arquivo terminou de abrir, pronto ou recusado. */
+  onSettled?: (files: ReadonlyArray<KitFile<I>>) => void
 }
 
 /**
  * Arquivos abertos numa ferramenta ou num editor: validados pelo conteúdo, com miniatura e dados. As URLs das
  * miniaturas são liberadas ao remover o arquivo ou sair da tela.
  */
-export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChange, onReady }: KitFilesOptions<I>) {
+export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChange, onReady, onSettled }: KitFilesOptions<I>) {
   const [files, setFiles] = useState<ReadonlyArray<KitFile<I>>>([])
   const [notice, setNotice] = useState('')
   const filesRef = useRef(files)
   const urls = useRef(new Map<string, string>())
   const opening = useRef(new Map<string, AbortController>())
-  const callbacks = useRef({ announce, isLocked, onListChange, onReady })
+  const callbacks = useRef({ announce, isLocked, onListChange, onReady, onSettled })
   useLayoutEffect(() => {
-    callbacks.current = { announce, isLocked, onListChange, onReady }
+    callbacks.current = { announce, isLocked, onListChange, onReady, onSettled }
   })
 
   const commit = useCallback((next: ReadonlyArray<KitFile<I>>) => {
@@ -98,6 +100,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
     (id: string, changes: Partial<KitFile<I>>) => {
       commit(filesRef.current.map((item) => (item.id === id ? { ...item, ...changes } : item)))
       if (changes.status === 'ready') callbacks.current.onReady?.(filesRef.current)
+      if (changes.status === 'ready' || changes.status === 'rejected') callbacks.current.onSettled?.(filesRef.current)
     },
     [commit],
   )

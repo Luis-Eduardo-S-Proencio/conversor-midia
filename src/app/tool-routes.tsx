@@ -39,7 +39,6 @@ const LOADERS: Record<string, LoadPage> = {
 
   'video-edit': page(() => import('../features/video-tools/edit/EditPage'), 'EditPage'),
   'video-compress': page(() => import('../features/video-tools/compress/CompressPage'), 'CompressPage'),
-  'video-crop': page(() => import('../features/video-tools/crop/VideoCropPage'), 'VideoCropPage'),
   'video-convert': page(() => import('../features/video-tools/convert/ConvertPage'), 'ConvertPage'),
   'video-gif': page(() => import('../features/video-tools/gif/GifPage'), 'GifPage'),
 
@@ -61,13 +60,6 @@ const LOADERS: Record<string, LoadPage> = {
   'audio-convert': kitNamed(() => import('../features/media-tools/audio-tools'), 'convert'),
   'audio-compress': kitNamed(() => import('../features/media-tools/audio-tools'), 'compress'),
   'audio-record': kitNamed(() => import('../features/media-tools/record-tools'), 'record'),
-  'video-join': kitNamed(() => import('../features/media-tools/video-tools'), 'join'),
-  'video-aspect': kitNamed(() => import('../features/media-tools/video-tools'), 'aspect'),
-  'video-rotate': kitNamed(() => import('../features/media-tools/video-tools'), 'rotate'),
-  'video-frames': kitNamed(() => import('../features/media-tools/video-tools'), 'frames'),
-  'video-thumbnail': kitNamed(() => import('../features/media-tools/video-tools'), 'thumbnail'),
-  'video-watermark': kitNamed(() => import('../features/media-tools/video-tools'), 'watermark'),
-  'video-subtitles': kitNamed(() => import('../features/media-tools/video-tools'), 'subtitles'),
   'util-qr': kitNamed(() => import('../features/utility-tools/generate-tools'), 'qr'),
   'util-barcode': kitNamed(() => import('../features/utility-tools/generate-tools'), 'barcode'),
   'util-password': kitNamed(() => import('../features/utility-tools/generate-tools'), 'password'),

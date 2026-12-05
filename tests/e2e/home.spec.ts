@@ -75,8 +75,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('MP4', { exact: true })).toBeVisible()
     const tools = dialog.getByRole('link')
-    // As 12 de vídeo menos Unir vídeos, que pede dois (dividir, velocidade, som e as outras estão dentro do Editar vídeo).
-    await expect(tools).toHaveCount(11)
+    // As 4 de vídeo: dividir, unir, enquadrar, legendas e as outras estão dentro do Editar vídeo.
+    await expect(tools).toHaveCount(4)
     await expect(tools.first()).toHaveText(/^Editar vídeo\s*Recomendado/)
 
     await tools.first().click()
@@ -243,9 +243,10 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
     await expect(mp3).toBeChecked()
   })
 
-  test('?proporcao=9:16 abre o Recortar vídeo em 9:16, mesmo com o vídeo deitado', async ({ page }) => {
+  test('?proporcao=9:16 no endereço do Recortar vídeo abre o Enquadramento do Editar vídeo em 9:16, mesmo com o vídeo deitado', async ({ page }) => {
     await page.goto('/videos/recortar?proporcao=9:16')
-    await expect(page.getByRole('heading', { level: 1, name: 'Recortar vídeo' })).toBeVisible()
+    await expect(page).toHaveURL(/\/videos\/editar\?.*painel=enquadramento/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
     test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
     await fileInput(page).setInputFiles(videoFixture('quadrantes.mov'))
     await expect(page.getByRole('radio', { name: '9:16' })).toBeChecked({ timeout: OPEN_TIMEOUT })

@@ -17,14 +17,13 @@ import {
   selectionLimits,
   sourceAt,
   sourceTimeAt,
-  thumbnailCell,
   visibleTiles,
   type Edge,
   type Edit,
   type Piece,
   type Selection,
 } from '../../../core/video/timeline'
-import { STRIP_HEIGHT, keyStep, rulerStep, type Thumbnails } from './settings'
+import { STRIP_HEIGHT, firstSheet, keyStep, rulerStep, thumbnailAt, type ThumbnailSet } from './settings'
 
 /** Largura visível das alças das pontas (o mínimo da WCAG 2.2); a área de toque se estende além dela. */
 const HANDLE_WIDTH = 24
@@ -48,9 +47,9 @@ const TAP_FOCUS_WINDOW = 800
 /** Rolagem até este tempo (ms) depois de um foco por toque é a do navegador mostrando o pedaço. */
 const TAP_SCROLL_WINDOW = 200
 
-/** "Pedaço 2 de 3: de 0:01,00 a 0:02,00 do vídeo original, a 2×, ao contrário". */
-function pieceLabel(piece: Piece, index: number, count: number): string {
-  const name = `Pedaço ${index + 1} de ${count}`
+/** "Pedaço 2 de 3: de 0:01,00 a 0:02,00 do vídeo original, a 2×, ao contrário" (com vários vídeos, o nome do vídeo dele). */
+function pieceLabel(piece: Piece, index: number, count: number, video?: string): string {
+  const name = `Pedaço ${index + 1} de ${count}${video ? `, de ${video}` : ''}`
   if (isFreeze(piece)) return `${name}: quadro parado de ${formatTime(piece.start)} do vídeo original, por ${String(piece.hold).replace('.', ',')} s`
   const extras = [piece.speed !== 1 ? `a ${speedLabel(piece.speed)}` : '', piece.reverse ? 'ao contrário' : ''].filter(Boolean)
   return [`${name}: de ${formatTime(piece.start)} a ${formatTime(piece.end)} do vídeo original`, ...extras].join(', ')
@@ -62,7 +61,9 @@ interface EditTimelineProps {
   duration: number
   /** A parte marcada para sair (dentro de um pedaço). */
   selection?: Selection
-  thumbnails?: Thumbnails
+  thumbnails?: ThumbnailSet
+  /** O nome do vídeo de um pedaço, quando há mais de um vídeo. */
+  videoOf?: (piece: Piece) => string | undefined
   pixelsPerSecond: number
   /** Ponto atual no vídeo editado (a linha do meio). */
   time: number
@@ -96,6 +97,7 @@ export function EditTimeline({
   duration,
   selection,
   thumbnails,
+  videoOf,
   pixelsPerSecond,
   time,
   onScrub,
@@ -205,10 +207,12 @@ export function EditTimeline({
     if (current.moved) element.scrollLeft = current.scrollLeft - dx
   }
 
-  const tileWidth = thumbnails ? Math.max(8, Math.round((STRIP_HEIGHT * thumbnails.width) / thumbnails.height)) : 0
+  // As miniaturas têm a largura das do primeiro vídeo pronto; as de um vídeo de outra proporção ficam centradas nela.
+  const sample = firstSheet(thumbnails)
+  const tileWidth = sample ? Math.max(8, Math.round((STRIP_HEIGHT * sample.width) / sample.height)) : 0
   const viewStart = scrollLeft - pad - width
   const viewEnd = scrollLeft - pad + 2 * width
-  const tiles = thumbnails ? visibleTiles(pieces, pixelsPerSecond, tileWidth, viewStart, viewEnd) : []
+  const tiles = sample ? visibleTiles(pieces, pixelsPerSecond, tileWidth, viewStart, viewEnd) : []
   const step = rulerStep(pixelsPerSecond)
   const firstTick = Math.max(0, Math.floor(viewStart / pixelsPerSecond / step) * step)
   const ticks: number[] = []
@@ -263,7 +267,7 @@ export function EditTimeline({
                 key={piece.id}
                 type="button"
                 aria-pressed={isSelected}
-                aria-label={pieceLabel(piece, index, pieces.length)}
+                aria-label={pieceLabel(piece, index, pieces.length, videoOf?.(piece))}
                 disabled={disabled}
                 onClick={() => {
                   // Fim de um arraste com o mouse: não é um toque no pedaço.
@@ -279,21 +283,26 @@ export function EditTimeline({
                 {thumbnails &&
                   tiles
                     .filter((tile) => tile.piece === index)
-                    .map((tile) => (
-                      <span
-                        key={tile.left}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0 bg-no-repeat"
-                        style={{
-                          left: tile.left,
-                          width: tileWidth,
-                          height: STRIP_HEIGHT,
-                          backgroundImage: `url(${thumbnails.url})`,
-                          backgroundSize: `${tileWidth * thumbnails.count}px ${STRIP_HEIGHT}px`,
-                          backgroundPosition: `${-thumbnailCell(tile.source, duration, thumbnails.count) * tileWidth}px 0`,
-                        }}
-                      />
-                    ))}
+                    .map((tile) => {
+                      const shown = thumbnailAt(thumbnails, tile.source)
+                      if (!shown) return null
+                      const { sheet, cell } = shown
+                      return (
+                        <span
+                          key={tile.left}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-0 bg-no-repeat"
+                          style={{
+                            left: tile.left,
+                            width: tileWidth,
+                            height: STRIP_HEIGHT,
+                            backgroundImage: `url(${sheet.url})`,
+                            backgroundSize: `${tileWidth * sheet.count}px ${(tileWidth * sheet.height) / sheet.width}px`,
+                            backgroundPosition: `${-cell * tileWidth}px center`,
+                          }}
+                        />
+                      )
+                    })}
                 <PieceBadge piece={piece} />
                 {/* A parte marcada, por cima das miniaturas: moldura e um véu no acento. */}
                 {marked && (

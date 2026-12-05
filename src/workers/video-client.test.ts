@@ -38,7 +38,7 @@ function setup() {
 }
 
 const file = new Blob(['x'])
-const trimJob: RenderJob = { kind: 'render', file, pieces: [{ id: 1, start: 1, end: 2, speed: 1, reverse: false }], sound: { keep: true, silences: [], beep: false } }
+const trimJob: RenderJob = { kind: 'render', files: [file], pieces: [{ id: 1, start: 1, end: 2, speed: 1, reverse: false }], sound: { keep: true, silences: [], beep: false } }
 const trimmed = new Blob(['trecho'])
 const done = (id: number): VideoWorkerResponse => ({ id, type: 'done', output: { kind: 'render', blob: trimmed, copied: false } })
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))

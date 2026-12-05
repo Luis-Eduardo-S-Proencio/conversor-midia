@@ -16,7 +16,10 @@ export interface ToolEntry {
   media: Category
   /** Outras formas de pedir a mesma coisa, para a pesquisa. */
   keywords?: string
-  /** Trabalha com um arquivo por vez (Recortar imagem): fica fora das opções quando há várias imagens abertas. */
+  /**
+   * Trabalha com um arquivo por vez (Recortar imagem): fica fora das opções quando há várias imagens abertas. Os
+   * vídeos são assim sem dizer; `false` diz que aceita vários (Editar vídeo, que os une).
+   */
   single?: boolean
   /** Só faz sentido a partir de tantos arquivos (Criar colagem: 2): com menos, fica fora das opções do arquivo aberto. */
   minFiles?: number

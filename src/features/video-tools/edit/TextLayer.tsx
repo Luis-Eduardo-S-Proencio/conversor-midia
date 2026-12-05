@@ -1,7 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent, type RefObject } from 'react'
+import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { cx } from '../../../components/ui/cx'
-import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas, type TextFontId, type TextLayout, type VideoText } from '../../../core/video/text'
-import { ensureTextFont } from './text-fonts'
+import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas, type TextLayout, type VideoText } from '../../../core/video/text'
+import type { StageRect } from './FrameStage'
+import { useFontsReady } from './text-fonts'
 
 /** Área mínima de pegar um texto, em px da tela: um texto pequeno (ou ainda vazio) num player de celular fica menor que um dedo. Cresce em volta do texto, sem mudar o lugar dele. */
 const MIN_TARGET = 44
@@ -13,73 +14,12 @@ function targetStyle(bounds: { x: number; y: number; width: number; height: numb
   return { left: (bounds.x + bounds.width / 2) / ratio - width / 2, top: (bounds.y + bounds.height / 2) / ratio - height / 2, width, height }
 }
 
-/** Retângulo onde o quadro do vídeo aparece dentro do player (o vídeo é encaixado sem cortar). */
-interface Rect {
-  left: number
-  top: number
-  width: number
-  height: number
-}
-
-/** Onde o quadro aparece: o player mostra o vídeo inteiro, com faixas pretas onde sobra espaço. */
-function contentRect(video: HTMLVideoElement): Rect | null {
-  const { videoWidth, videoHeight, clientWidth, clientHeight } = video
-  if (!videoWidth || !videoHeight || !clientWidth || !clientHeight) return null
-  const scale = Math.min(clientWidth / videoWidth, clientHeight / videoHeight)
-  const width = videoWidth * scale
-  const height = videoHeight * scale
-  return {
-    left: video.offsetLeft + video.clientLeft + (clientWidth - width) / 2,
-    top: video.offsetTop + video.clientTop + (clientHeight - height) / 2,
-    width,
-    height,
-  }
-}
-
-/** Mede o player a cada mudança de tamanho e quando o vídeo carrega. */
-function useContentRect(video: RefObject<HTMLVideoElement | null>): Rect | null {
-  const [rect, setRect] = useState<Rect | null>(null)
-  useLayoutEffect(() => {
-    const element = video.current
-    if (!element) return
-    const measure = () => setRect(contentRect(element))
-    measure()
-    const observer = new ResizeObserver(measure)
-    observer.observe(element)
-    element.addEventListener('loadedmetadata', measure)
-    return () => {
-      observer.disconnect()
-      element.removeEventListener('loadedmetadata', measure)
-    }
-  }, [video])
-  return rect
-}
-
-/** Carrega os pesos da fonte usados pelos textos antes de desenhar (o canvas não espera a fonte sozinho). */
-function useFontsReady(texts: readonly VideoText[]): number {
-  const [version, setVersion] = useState(0)
-  const fonts = [...new Set(texts.map((text) => text.font ?? 'inter'))].join('|')
-  useEffect(() => {
-    if (!fonts) return
-    let alive = true
-    Promise.all(fonts.split('|').map((font) => ensureTextFont(font as TextFontId))).then(
-      () => alive && setVersion((value) => value + 1),
-      (error: unknown) => {
-        if (import.meta.env.DEV) console.error(error) // sem a fonte, o texto aparece na do sistema
-      },
-    )
-    return () => {
-      alive = false
-    }
-  }, [fonts])
-  return version
-}
-
 /** Passo das setas ao mover um texto: 1% do quadro; com Shift, 5%. */
 const keyStep = (shift: boolean) => (shift ? 0.05 : 0.01)
 
 interface TextLayerProps {
-  video: RefObject<HTMLVideoElement | null>
+  /** Onde o quadro do vídeo aparece na prévia. */
+  rect: StageRect
   texts: readonly VideoText[]
   /** Instante do vídeo original que o player mostra. */
   sourceTime: number
@@ -94,13 +34,12 @@ interface TextLayerProps {
  * Por cima do desenho, cada texto visível tem uma área de toque: tocar abre o texto, arrastar o move, e as
  * setas também o movem.
  */
-export function TextLayer({ video, texts, sourceTime, selectedId, onSelect, onMove, disabled }: TextLayerProps) {
-  const rect = useContentRect(video)
+export function TextLayer({ rect, texts, sourceTime, selectedId, onSelect, onMove, disabled }: TextLayerProps) {
   const canvas = useRef<HTMLCanvasElement>(null)
   const drag = useRef<{ id: number; pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
   const frame = useRef(0)
   const suppressClick = useRef(false)
-  const fontsVersion = useFontsReady(texts)
+  const fontsVersion = useFontsReady(texts.map((text) => text.font ?? 'inter'))
   // Tocando, o tempo muda a cada quadro, mas o desenho só muda quando entra ou sai um texto (ou quando os textos mudam).
   const visibleIds = textsAt(texts, sourceTime)
     .map((text) => text.id)
@@ -116,7 +55,7 @@ export function TextLayer({ video, texts, sourceTime, selectedId, onSelect, onMo
   useLayoutEffect(() => {
     const element = canvas.current
     const context = element?.getContext('2d')
-    if (!element || !context || !rect) return
+    if (!element || !context) return
     const width = Math.max(1, Math.round(rect.width * ratio))
     const height = Math.max(1, Math.round(rect.height * ratio))
     if (element.width !== width) element.width = width
@@ -143,7 +82,7 @@ export function TextLayer({ video, texts, sourceTime, selectedId, onSelect, onMo
 
   function moveDrag(event: PointerEvent<HTMLButtonElement>) {
     const current = drag.current
-    if (!current || current.pointerId !== event.pointerId || !rect) return
+    if (!current || current.pointerId !== event.pointerId) return
     const dx = event.clientX - current.x
     const dy = event.clientY - current.y
     if (!current.moved && Math.hypot(dx, dy) < 4) return
@@ -171,7 +110,6 @@ export function TextLayer({ video, texts, sourceTime, selectedId, onSelect, onMo
     onMove(text.id, Math.min(1, Math.max(0, text.x + move[0])), Math.min(1, Math.max(0, text.y + move[1])))
   }
 
-  if (!rect) return null
   return (
     <div aria-hidden={visible.length === 0 || undefined} className="pointer-events-none absolute" style={{ left: rect.left, top: rect.top, width: rect.width, height: rect.height }}>
       <canvas ref={canvas} className="absolute inset-0 size-full" />

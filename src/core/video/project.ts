@@ -1,15 +1,20 @@
 /**
- * Editar vídeo: o projeto (`VideoProject`: os pedaços, os textos, a cor, o som e a divisão em arquivos) e o
- * plano de cada arquivo que sai (`RenderPlan`), que a tela mostra e o Worker grava de uma vez. Funções puras: sem
- * React nem DOM. Os tempos dos pedaços, dos textos e dos trechos mudos são do vídeo original (vão junto com a
- * imagem quando algo é cortado); os da divisão e do som novo são do vídeo editado.
+ * Editar vídeo: o projeto (`VideoProject`: os vídeos abertos, os pedaços, os textos, a cor, o enquadramento, as
+ * imagens, as legendas, a marca d'água, o som e a divisão em arquivos) e o plano de cada arquivo que sai
+ * (`RenderPlan`), que a tela mostra e o Worker grava de uma vez. Funções puras: sem React nem DOM. Os tempos dos
+ * pedaços, dos textos, das imagens, das legendas e dos trechos mudos são do original — a fila dos vídeos abertos
+ * (core/video/clips) — e vão junto com a imagem quando algo é cortado; os da divisão e do som novo são do vídeo
+ * editado.
  */
 import { splitPoints, splitProblem, type SplitEdit } from '../audio/edit'
 import { addRange, takeRange, tidyRanges, type TimeRange } from '../audio/ranges'
+import { appendClipPieces, clipEdges, clipsEdit, clipsInUse, pieceClip, piecesWithinClips, removeClipPieces, sourceDuration, type VideoClip } from './clips'
 import { NO_COLOR, SPEEDS, colorMatrix, type ColorEffect } from './effects'
+import { PLAIN_FRAME, changesFrame, frameChanges, sanitizeFrame, type VideoFrame } from './frame'
 import { sanitizeLook, type VideoLook } from './look'
+import { imagesInRanges, subtitlesInRanges, type VideoImage, type VideoMark, type VideoSubtitles } from './overlays'
 import { textsInRanges, type VideoText } from './text'
-import { HOLD_LIMITS, MAX_REVERSE_SECONDS, editedDuration, initialEdit, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
+import { HOLD_LIMITS, MAX_REVERSE_SECONDS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
 import { TIME_TOLERANCE } from './trim'
 
 /** O som escolhido para pôr no vídeo (Adicionar ou trocar áudio). Fica só na memória da aba, como o vídeo. */
@@ -43,10 +48,19 @@ export interface VideoSound {
 }
 
 export interface VideoProject {
+  /** Os vídeos abertos, na ordem em que entraram (a fila do original). Só crescem. */
+  clips: VideoClip[]
   cut: Edit
   texts: VideoText[]
   nextTextId: number
   color: ColorEffect
+  /** Girar e espelhar, recortar e a proporção. */
+  frame: VideoFrame
+  images: VideoImage[]
+  nextImageId: number
+  subtitles: VideoSubtitles | null
+  /** Marca d'água de texto, no vídeo inteiro. */
+  mark: VideoMark | null
   sound: VideoSound
   /** Dividir o vídeo editado em vários arquivos. */
   split: SplitEdit
@@ -68,7 +82,51 @@ export const MAX_VIDEO_PARTS = 60
 /** Quanto antes do fim o som novo começa a baixar (Terminar baixando o volume). */
 export const MUSIC_FADE_SECONDS = 2
 
-export const startProject = (duration: number): VideoProject => ({ cut: initialEdit(duration), texts: [], nextTextId: 1, color: NO_COLOR, sound: ORIGINAL_SOUND, split: NO_SPLIT })
+export const startProject = (clips: readonly VideoClip[]): VideoProject => ({
+  clips: [...clips],
+  cut: clipsEdit(clips),
+  texts: [],
+  nextTextId: 1,
+  color: NO_COLOR,
+  frame: PLAIN_FRAME,
+  images: [],
+  nextImageId: 1,
+  subtitles: null,
+  mark: null,
+  sound: ORIGINAL_SOUND,
+  split: NO_SPLIT,
+})
+
+/** Onde cada vídeo começa no original, e o fim. */
+export const projectEdges = (project: Pick<VideoProject, 'clips'>) => clipEdges(project.clips)
+
+/** Duração do original: os vídeos abertos, um depois do outro. */
+export const projectDuration = (project: Pick<VideoProject, 'clips'>) => sourceDuration(project.clips)
+
+/** Algum vídeo aberto tem som. */
+export const projectHasAudio = (project: Pick<VideoProject, 'clips'>) => project.clips.some((clip) => clip.hasAudio)
+
+/** Vídeos novos entram no fim, cada um inteiro. */
+export function addClips(project: VideoProject, clips: readonly VideoClip[]): VideoProject {
+  const all = [...project.clips, ...clips]
+  return { ...project, clips: all, cut: appendClipPieces(project.cut, clipEdges(all), project.clips.length) }
+}
+
+/** Tira um vídeo da edição (os pedaços dele); `null` quando não sobraria vídeo nenhum. */
+export function removeClip(project: VideoProject, index: number): VideoProject | null {
+  const cut = removeClipPieces(project.cut, projectEdges(project), index)
+  return cut && { ...project, cut }
+}
+
+/** Os vídeos que tocam nos pedaços, na ordem em que aparecem. */
+export const clipsOf = (project: Pick<VideoProject, 'clips'>, pieces: readonly Piece[]): VideoClip[] =>
+  clipsInUse(projectEdges(project), pieces).flatMap((index) => project.clips[index] ?? [])
+
+/** O primeiro vídeo que toca: dá as medidas e o formato do arquivo. */
+export const leadClip = (project: Pick<VideoProject, 'clips'>, pieces: readonly Piece[]): VideoClip | undefined => clipsOf(project, pieces)[0] ?? project.clips[0]
+
+/** Algum vídeo dos pedaços tem som. */
+export const piecesHaveAudio = (project: Pick<VideoProject, 'clips'>, pieces: readonly Piece[]) => clipsOf(project, pieces).some((clip) => clip.hasAudio)
 
 /** O que falta para dividir o vídeo editado; `null` quando está tudo certo (ou não é para dividir). */
 export const videoSplitProblem = (split: SplitEdit, total: number) => splitProblem(split, total, { max: MAX_VIDEO_PARTS, noun: 'o vídeo' })
@@ -103,12 +161,19 @@ export function slicePieces(pieces: readonly Piece[], from: number, to: number):
 /** Os trechos do original que aparecem (um quadro parado mostra um instante). */
 const shownRanges = (pieces: readonly Piece[]): TimeRange[] => pieces.map((piece) => (isFreeze(piece) ? { start: piece.start, end: piece.start + 0.001 } : { start: piece.start, end: piece.end }))
 
-/** Os textos que aparecem nos pedaços e a cor, se muda algo. Sem nada disso, os quadros não são redesenhados. */
-export function lookOf(project: Pick<VideoProject, 'texts' | 'color'>, pieces: readonly Piece[]): VideoLook | undefined {
-  const texts = textsInRanges(project.texts, shownRanges(pieces))
+/**
+ * O que se desenha nos pedaços: os textos, as imagens e as legendas que aparecem neles, a cor (se muda algo) e a
+ * marca d'água. Sem nada disso, os quadros não são redesenhados.
+ */
+export function lookOf(project: Pick<VideoProject, 'texts' | 'color' | 'images' | 'subtitles' | 'mark'>, pieces: readonly Piece[]): VideoLook | undefined {
+  const ranges = shownRanges(pieces)
+  const texts = textsInRanges(project.texts, ranges)
   const color = colorMatrix(project.color) ? project.color : undefined
-  if (texts.length === 0 && !color) return undefined
-  return color ? { texts, color } : { texts }
+  const images = imagesInRanges(project.images, ranges)
+  const subtitles = project.subtitles && subtitlesInRanges(project.subtitles, ranges) ? project.subtitles : undefined
+  const mark = project.mark?.text.trim() ? project.mark : undefined
+  if (texts.length === 0 && !color && images.length === 0 && !subtitles && !mark) return undefined
+  return { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }) }
 }
 
 /** O som novo como o Worker o recebe: volumes em frações e tempos contados no arquivo que sai. */
@@ -131,10 +196,11 @@ export interface RenderSound {
   music?: RenderMusic
 }
 
-/** Um arquivo que sai: os pedaços, na ordem em que tocam, o que se desenha nos quadros e o som. */
+/** Um arquivo que sai: os pedaços, na ordem em que tocam, o que se desenha nos quadros, o enquadramento e o som. */
 export interface RenderPlan {
   pieces: Piece[]
   look?: VideoLook
+  frame: VideoFrame
   sound: RenderSound
   /** Duração do arquivo, em segundos. */
   duration: number
@@ -162,8 +228,8 @@ function soundFor(sound: VideoSound, from: number, total: number): RenderSound {
  * Os arquivos que saem: um só, ou uma parte do vídeo editado para cada arquivo (Dividir em partes). Os pedaços já
  * vêm arrumados: os que só foram divididos voltam a ser um.
  */
-export function renderPlans(project: VideoProject, duration: number): RenderPlan[] {
-  const pieces = tidyPieces(project.cut.pieces, duration)
+export function renderPlans(project: VideoProject): RenderPlan[] {
+  const pieces = tidyPieces(project.cut.pieces, projectEdges(project))
   const total = editedDuration(pieces)
   const points = videoSplitProblem(project.split, total) === null ? splitPoints(project.split, total) : []
   const edges = [0, ...points, total]
@@ -171,7 +237,7 @@ export function renderPlans(project: VideoProject, duration: number): RenderPlan
     const from = edges[index] ?? 0
     const part = points.length === 0 ? pieces : slicePieces(pieces, from, end)
     const look = lookOf(project, part)
-    return { pieces: part, ...(look && { look }), sound: soundFor(project.sound, from, total), duration: end - from }
+    return { pieces: part, ...(look && { look }), frame: project.frame, sound: soundFor(project.sound, from, total), duration: end - from }
   })
 }
 
@@ -182,40 +248,68 @@ export const soundIsRedone = (sound: RenderSound, hasAudio: boolean) => Boolean(
 export const hasSoundTrack = (sound: RenderSound, hasAudio: boolean) => Boolean(sound.music) || (hasAudio && sound.keep)
 
 /**
- * Como o arquivo é gravado. `copy`: um trecho só, na velocidade normal, sem nada desenhado: a imagem e o som são
- * copiados (quando o começo cai num quadro-chave; senão, a imagem é refeita). `copy-video`: o mesmo, com o som
- * refeito (mudo em trechos ou com o som novo). `draw`: o mesmo trecho com textos ou cor e o som como está: a imagem
- * é refeita e o som, copiado (como no corte de antes; assim funciona também onde o navegador não gera o som, como o
- * AAC no Firefox). `encode`: todo o resto, refeito de uma vez.
+ * Como o arquivo é gravado. `copy`: um trecho só, na velocidade normal, sem nada desenhado nem enquadramento: a
+ * imagem e o som são copiados (quando o começo cai num quadro-chave; senão, a imagem é refeita). `copy-video`: o
+ * mesmo, com o som refeito (mudo em trechos ou com o som novo). `draw`: o mesmo trecho com algo desenhado (textos,
+ * cor, imagens, legendas, marca) ou enquadrado (girado, recortado, noutra proporção) e o som como está: a imagem é
+ * refeita e o som, copiado (como no corte de antes; assim funciona também onde o navegador não gera o som, como o
+ * AAC no Firefox). `encode`: todo o resto (vários pedaços ou vídeos), refeito de uma vez.
  */
 export type SaveMode = 'copy' | 'copy-video' | 'draw' | 'encode'
 
-export function saveMode(plan: Pick<RenderPlan, 'pieces' | 'look' | 'sound'>, hasAudio: boolean): SaveMode {
+export function saveMode(plan: Pick<RenderPlan, 'pieces' | 'look' | 'frame' | 'sound'>, hasAudio: boolean): SaveMode {
   const [only] = plan.pieces
   const single = plan.pieces.length === 1 && only !== undefined && !isFreeze(only) && only.speed === 1 && !only.reverse
   if (!single) return 'encode'
   const redone = soundIsRedone(plan.sound, hasAudio)
-  if (plan.look) return redone ? 'encode' : 'draw'
+  if (plan.look || changesFrame(plan.frame)) return redone ? 'encode' : 'draw'
   return redone ? 'copy-video' : 'copy'
 }
 
 /* O que mudou */
 
-export type ProjectChange = 'cut' | 'speed' | 'reverse' | 'freeze' | 'text' | 'color' | 'mute' | 'music' | 'silence'
+export type ProjectChange =
+  | 'cut'
+  | 'join'
+  | 'speed'
+  | 'reverse'
+  | 'freeze'
+  | 'text'
+  | 'color'
+  | 'rotate'
+  | 'crop'
+  | 'ratio'
+  | 'images'
+  | 'subtitles'
+  | 'mark'
+  | 'mute'
+  | 'music'
+  | 'silence'
 
 /** O que a pessoa mudou no vídeo (a divisão em arquivos fica de fora). */
-export function projectChanges(project: VideoProject, duration: number, hasAudio: boolean): ProjectChange[] {
-  const pieces = tidyPieces(project.cut.pieces, duration)
-  const clips = pieces.filter((piece) => !isFreeze(piece))
-  const covered = tidyRanges(clips, duration)
+export function projectChanges(project: VideoProject): ProjectChange[] {
+  const edges = projectEdges(project)
+  const duration = edges.at(-1) ?? 0
+  const pieces = tidyPieces(project.cut.pieces, edges)
+  const moving = pieces.filter((piece) => !isFreeze(piece))
+  const covered = tidyRanges(moving, duration)
   const changes: ProjectChange[] = []
   const whole = covered.length === 1 && (covered[0]?.start ?? 1) <= TIME_TOLERANCE && (covered[0]?.end ?? 0) >= duration - TIME_TOLERANCE
-  if (!whole) changes.push('cut')
-  if (clips.some((piece) => piece.speed !== 1)) changes.push('speed')
-  if (clips.some((piece) => piece.reverse)) changes.push('reverse')
+  // Pedaços do mesmo vídeo fora da ordem dele (a ordem dos vídeos é do Unir).
+  const reordered = moving.some((piece, index) => moving.slice(0, index).some((before) => pieceClip(edges, before) === pieceClip(edges, piece) && before.start > piece.start + TIME_TOLERANCE))
+  if (!whole || reordered) changes.push('cut')
+  if (clipsInUse(edges, pieces).length > 1) changes.push('join')
+  if (moving.some((piece) => piece.speed !== 1)) changes.push('speed')
+  if (moving.some((piece) => piece.reverse)) changes.push('reverse')
   if (pieces.some(isFreeze)) changes.push('freeze')
-  if (textsInRanges(project.texts, shownRanges(pieces)).length > 0) changes.push('text')
-  if (colorMatrix(project.color)) changes.push('color')
+  const look = lookOf(project, pieces)
+  if (look && look.texts.length > 0) changes.push('text')
+  if (look?.color) changes.push('color')
+  changes.push(...frameChanges(project.frame))
+  if (look?.images) changes.push('images')
+  if (look?.subtitles) changes.push('subtitles')
+  if (look?.mark) changes.push('mark')
+  const hasAudio = piecesHaveAudio(project, pieces)
   const { sound } = project
   if (sound.music) changes.push('music')
   else if (hasAudio && !sound.keep) changes.push('mute')
@@ -224,10 +318,23 @@ export function projectChanges(project: VideoProject, duration: number, hasAudio
 }
 
 /** Nada a exportar: o vídeo como era, sem divisão em arquivos. */
-export const isUntouched = (project: VideoProject, duration: number, hasAudio: boolean) => project.split.mode === 'none' && projectChanges(project, duration, hasAudio).length === 0
+export const isUntouched = (project: VideoProject) => project.split.mode === 'none' && projectChanges(project).length === 0
 
 /** Nome que conta o que mudou, como as ferramentas que o editor reuniu ("-invertido", "-sem-audio"); várias coisas, "-editado". */
-const SUFFIXES: Partial<Record<ProjectChange, string>> = { speed: '-velocidade', reverse: '-invertido', freeze: '-congelado', mute: '-sem-audio', music: '-com-audio', silence: '-silenciado' }
+const SUFFIXES: Partial<Record<ProjectChange, string>> = {
+  join: '-unido',
+  speed: '-velocidade',
+  reverse: '-invertido',
+  freeze: '-congelado',
+  rotate: '-girado',
+  crop: '-recortado',
+  ratio: '-proporcao',
+  subtitles: '-legendado',
+  mark: '-marca',
+  mute: '-sem-audio',
+  music: '-com-audio',
+  silence: '-silenciado',
+}
 
 export function outputSuffix(changes: readonly ProjectChange[]): string {
   const [only] = changes
@@ -240,8 +347,13 @@ const MAX_PIECES = 500
 const MAX_SILENCES = 500
 const finite = (...values: unknown[]) => values.every((value) => typeof value === 'number' && Number.isFinite(value))
 
-/** Pedaços válidos para o vídeo de `duration` segundos; `null` com qualquer coisa fora do lugar. */
-export function sanitizePieces(pieces: readonly Piece[], duration: number): Piece[] | null {
+/**
+ * Pedaços válidos para o original de `edges` (a duração, ou onde cada vídeo começa e o fim), cada um dentro de um
+ * vídeo só; `null` com qualquer coisa fora do lugar.
+ */
+export function sanitizePieces(pieces: readonly Piece[], edges: number | readonly number[]): Piece[] | null {
+  const marks = typeof edges === 'number' ? [0, edges] : edges
+  const duration = marks.at(-1) ?? 0
   if (!Array.isArray(pieces) || pieces.length === 0 || pieces.length > MAX_PIECES) return null
   const result: Piece[] = []
   for (const [index, piece] of pieces.entries()) {
@@ -256,7 +368,7 @@ export function sanitizePieces(pieces: readonly Piece[], duration: number): Piec
     if (piece.reverse && end - piece.start > MAX_REVERSE_SECONDS + TIME_TOLERANCE) return null
     result.push({ id: index, start: piece.start, end, speed: piece.speed, reverse: piece.reverse })
   }
-  return result.some((piece) => !isFreeze(piece)) ? result : null
+  return result.some((piece) => !isFreeze(piece)) && piecesWithinClips(marks, result) ? result : null
 }
 
 /** Som válido; `null` com qualquer coisa fora do lugar. */
@@ -280,11 +392,15 @@ export function sanitizeSound(sound: RenderSound, duration: number): RenderSound
   return valid ? { keep: sound.keep, silences, beep: sound.beep, music } : null
 }
 
-/** O plano inteiro como o Worker aceita. */
-export function sanitizePlan(plan: Pick<RenderPlan, 'pieces' | 'look' | 'sound'>, duration: number): Pick<RenderPlan, 'pieces' | 'look' | 'sound'> | null {
-  const pieces = sanitizePieces(plan.pieces, duration)
+export type PlanRequest = Pick<RenderPlan, 'pieces' | 'look' | 'sound'> & { frame?: VideoFrame }
+
+/** O plano inteiro como o Worker aceita, para o original de `edges` (como em `sanitizePieces`). */
+export function sanitizePlan(plan: PlanRequest, edges: number | readonly number[]): Pick<RenderPlan, 'pieces' | 'look' | 'frame' | 'sound'> | null {
+  const duration = typeof edges === 'number' ? edges : (edges.at(-1) ?? 0)
+  const pieces = sanitizePieces(plan.pieces, edges)
   const sound = pieces && sanitizeSound(plan.sound, duration)
-  if (!pieces || !sound) return null
+  const frame = sanitizeFrame(plan.frame)
+  if (!pieces || !sound || !frame) return null
   const look = sanitizeLook(plan.look, duration)
-  return { pieces, ...(look && { look }), sound }
+  return { pieces, ...(look && { look }), frame, sound }
 }

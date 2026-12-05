@@ -110,8 +110,8 @@ export function openedKind({ media, receives }: ToolEntry): MediaKind {
 /** Todos os tipos que ela abre: o dela e o das funções que abrem outro (Converter PDF: documentos e imagens). */
 export const openedKinds = (tool: ToolEntry): MediaKind[] => [...new Set([openedKind(tool), ...(tool.features ?? []).flatMap((feature) => feature.receives ?? [])])]
 
-/** Vídeos são abertos um de cada vez, menos na ferramenta de unir. As de som aceitam vários (o editor os junta). */
-const isSingle = (tool: ToolEntry) => tool.single === true || (tool.media === 'video' && tool.minFiles === undefined)
+/** Vídeos são abertos um de cada vez, menos no Editar vídeo (que os une). As de som aceitam vários (o editor os junta). */
+const isSingle = (tool: ToolEntry) => tool.single ?? (tool.media === 'video' && tool.minFiles === undefined)
 
 /**
  * Ferramentas oferecidas para um arquivo aberto ("O que fazer com este arquivo?"): com vários, só as que

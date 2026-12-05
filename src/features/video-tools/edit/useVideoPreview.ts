@@ -1,9 +1,10 @@
-import { useEffect, useRef, useState } from 'react'
+import { useEffect, useMemo, useRef, useState } from 'react'
+import { pieceClip } from '../../../core/video/clips'
 import { isFreeze, type Piece } from '../../../core/video/timeline'
 import { createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
-import type { VideoInfo } from '../../../workers/video-protocol'
+import type { ClipFile } from './clip-files'
 import { proxyFor, type ReverseProxy } from './project-player'
-import { THUMBNAIL_HEIGHT, thumbnailCount, type Thumbnails } from './settings'
+import { THUMBNAIL_HEIGHT, thumbnailCount, type ThumbnailSet, type Thumbnails } from './settings'
 
 /** Cópias invertidas guardadas além das que os pedaços usam agora: desfazer não espera de novo. */
 const SPARE_PROXIES = 4
@@ -22,12 +23,15 @@ const logged = (error: unknown) => {
 
 /**
  * O que a prévia do Editar vídeo pede ao Worker, num Worker só dela (a exportação tem o próprio): as miniaturas da
- * barra, logo ao abrir, e uma cópia leve invertida para cada pedaço ao contrário, uma por vez, guardadas enquanto
- * servem. Sem elas (vídeo que o navegador não lê, cópia que não deu para fazer), a barra e a prévia funcionam igual.
+ * barra de cada vídeo, logo ao abri-lo, e uma cópia leve invertida para cada pedaço ao contrário, uma por vez,
+ * guardadas enquanto servem. Os tempos são os da fila dos vídeos (`edges`). Sem elas (vídeo que o navegador não lê,
+ * cópia que não deu para fazer), a barra e a prévia funcionam igual.
  */
-export function useVideoPreview(file: File, info: VideoInfo, pieces: readonly Piece[]) {
+export function useVideoPreview(sources: readonly ClipFile[], edges: readonly number[], pieces: readonly Piece[]) {
   const client = useRef<VideoWorkerClient | null>(null)
-  const [thumbnails, setThumbnails] = useState<Thumbnails>()
+  const [sheets, setSheets] = useState<ReadonlyMap<string, Thumbnails>>(new Map())
+  const requested = useRef(new Map<string, AbortController>())
+  const urls = useRef<string[]>([])
   const [proxies, setProxies] = useState<readonly ReverseProxy[]>([])
   const proxiesRef = useRef<readonly ReverseProxy[]>([])
   const [failed, setFailed] = useState<readonly Range[]>([])
@@ -43,43 +47,57 @@ export function useVideoPreview(file: File, info: VideoInfo, pieces: readonly Pi
 
   useEffect(() => {
     const instance = createVideoWorkerClient()
+    const pending = requested.current
+    const made = urls.current
     client.current = instance
     return () => {
       running.current?.abort()
       running.current = null
+      for (const controller of pending.values()) controller.abort()
+      pending.clear()
       instance.dispose()
       client.current = null
+      for (const url of made) URL.revokeObjectURL(url)
+      made.length = 0
       for (const proxy of proxiesRef.current) URL.revokeObjectURL(proxy.url)
       proxiesRef.current = []
     }
   }, [])
 
+  // As miniaturas de cada vídeo, uma vez só: o vídeo que entra depois ganha as dele sem refazer as dos outros.
   useEffect(() => {
     const worker = client.current
-    if (!worker || !info.canDecodeVideo) return
-    const controller = new AbortController()
-    let url: string | null = null
-    worker.run({ kind: 'thumbnails', file, count: thumbnailCount(info.duration), height: THUMBNAIL_HEIGHT }, { signal: controller.signal }).then((output) => {
-      if (controller.signal.aborted) return
-      url = URL.createObjectURL(output.blob)
-      setThumbnails({ url, count: output.count, width: output.width, height: output.height })
-    }, logged)
-    return () => {
-      controller.abort()
-      if (url) URL.revokeObjectURL(url)
+    if (!worker) return
+    for (const { clip, file, info } of sources) {
+      if (requested.current.has(clip.id) || !info.canDecodeVideo) continue
+      const controller = new AbortController()
+      requested.current.set(clip.id, controller)
+      worker.run({ kind: 'thumbnails', file, count: thumbnailCount(info.duration), height: THUMBNAIL_HEIGHT }, { signal: controller.signal }).then((output) => {
+        if (controller.signal.aborted) return
+        const url = URL.createObjectURL(output.blob)
+        urls.current.push(url)
+        setSheets((current) => new Map(current).set(clip.id, { url, count: output.count, width: output.width, height: output.height }))
+      }, logged)
     }
-  }, [file, info])
+  }, [sources])
 
-  // O primeiro pedaço ao contrário sem cópia pronta (nem uma que não deu certo antes).
-  const waiting = pieces.find((piece) => piece.reverse && !isFreeze(piece) && !proxyFor(proxies, piece) && !failed.some((range) => covers(range, piece)))
+  const thumbnails = useMemo<ThumbnailSet>(() => ({ sheets: sources.map(({ clip }) => sheets.get(clip.id)), edges }), [sources, sheets, edges])
+
+  // O primeiro pedaço ao contrário sem cópia pronta (nem uma que não deu certo antes), num vídeo que o navegador lê.
+  const readable = (piece: Piece) => sources[pieceClip(edges, piece)]?.info.canDecodeVideo === true
+  const waiting = pieces.find((piece) => piece.reverse && !isFreeze(piece) && readable(piece) && !proxyFor(proxies, piece) && !failed.some((range) => covers(range, piece)))
   const wantedStart = waiting?.start
   const wantedEnd = waiting?.end
 
   // Uma cópia por vez: a próxima começa quando esta termina (a lista muda e o efeito roda de novo).
   useEffect(() => {
     const worker = client.current
-    if (wantedStart === undefined || wantedEnd === undefined || !worker || running.current || !info.canDecodeVideo) return
+    if (wantedStart === undefined || wantedEnd === undefined || !worker || running.current) return
+    const index = pieceClip(edges, { start: wantedStart, end: wantedEnd })
+    const source = sources[index]
+    if (!source) return
     const range = { start: wantedStart, end: wantedEnd }
+    const offset = edges[index] ?? 0
     const controller = new AbortController()
     running.current = controller
     const finish = () => {
@@ -87,7 +105,8 @@ export function useVideoPreview(file: File, info: VideoInfo, pieces: readonly Pi
       setProgress(null)
       setFinished((count) => count + 1)
     }
-    worker.run({ kind: 'reverse-preview', file, ...range }, { signal: controller.signal, onProgress: setProgress }).then(
+    // A cópia é feita do vídeo dele, no tempo dele; guardada no tempo da fila.
+    worker.run({ kind: 'reverse-preview', file: source.file, start: range.start - offset, end: range.end - offset }, { signal: controller.signal, onProgress: setProgress }).then(
       (output) => {
         finish()
         const fresh = { ...range, url: URL.createObjectURL(output.blob) }
@@ -107,13 +126,13 @@ export function useVideoPreview(file: File, info: VideoInfo, pieces: readonly Pi
         setFailed((list) => [...list, range])
       },
     )
-  }, [wantedStart, wantedEnd, finished, file, info.canDecodeVideo])
+  }, [wantedStart, wantedEnd, finished, sources, edges])
 
   return {
     thumbnails,
     proxies,
     /** De 0 a 1, enquanto uma cópia invertida está sendo feita. */
-    reverseProgress: waiting && info.canDecodeVideo ? (progress ?? 0) : null,
+    reverseProgress: waiting ? (progress ?? 0) : null,
     /** Algum pedaço ao contrário ficou sem a cópia: a prévia mostra os quadros dele sem som. */
     reverseFailed: pieces.some((piece) => piece.reverse && failed.some((range) => covers(range, piece))),
   }

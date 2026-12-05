@@ -1,6 +1,6 @@
 /**
- * Worker de vídeo: abre (MP4, MOV, WEBM e MKV), grava o Editar vídeo (video-render.ts), recorta, comprime e converte
- * vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs), fora da thread principal. O arquivo é lido aos pedaços e o resultado é montado na memória do Worker;
+ * Worker de vídeo: abre (MP4, MOV, WEBM e MKV), grava o Editar vídeo e tira quadros dele (video-render.ts), comprime e
+ * converte vídeos, extrai o som, cria GIFs e miniaturas, com o Mediabunny (WebCodecs), fora da thread principal. O arquivo é lido aos pedaços e o resultado é montado na memória do Worker;
  * nada sai do aparelho. Cada pedido recebe exatamente uma resposta, de sucesso ou com um código de erro estável.
  */
 import {
@@ -22,13 +22,12 @@ import {
   type OutputFormat,
   type VideoCodec,
 } from 'mediabunny'
-import { isCropWithin } from '../core/image/crop'
 import { GIF_END, GIF_MAX_COLORS, GifFrameEncoder, gifHeader } from '../core/image/encode/gif'
 import { ColorHistogram, buildPalette } from '../core/image/encode/quantize'
 import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE, copyableAudioFormat, type AudioFormat } from '../core/video/audio'
 import { COMPRESS_FRAME_RATES } from '../core/video/compress'
 import { VIDEO_MODES, convertActions } from '../core/video/convert'
-import { MIN_VIDEO_CROP_SIDE, encodableCrop, encodableSize } from '../core/video/crop'
+import { encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
 import { GIF_FRAME_RATES, MAX_GIF_SECONDS, gifDelays, gifFrameTimes, gifPaletteTimes } from '../core/video/gif'
 import { TIME_TOLERANCE } from '../core/video/trim'
@@ -50,14 +49,12 @@ import {
   transcodeOptions,
   type ProgressReporter,
 } from './video-common'
-import { render, reversePreview } from './video-render'
+import { frames, render, reversePreview } from './video-render'
 import type {
   CompressJob,
   CompressOutput,
   ConvertJob,
   ConvertOutput,
-  CropJob,
-  CropOutput,
   ExtractAudioJob,
   ExtractAudioOutput,
   GifJob,
@@ -195,24 +192,6 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
     }
   } catch (error) {
     throw toJobError(error, 'read-failed')
-  } finally {
-    opened.input.dispose()
-  }
-}
-
-async function crop(job: CropJob, onProgress: ProgressReporter): Promise<CropOutput> {
-  const opened = await openVideo(job.file)
-  try {
-    const area = encodableCrop(job.crop)
-    const valid =
-      [area.x, area.y, area.width, area.height].every(Number.isInteger) &&
-      area.width >= MIN_VIDEO_CROP_SIDE &&
-      area.height >= MIN_VIDEO_CROP_SIDE &&
-      isCropWithin(area, await reading(displaySize(opened.video)))
-    if (!valid) throw new JobError('unexpected')
-    const video = await reading(transcodeOptions(opened, { area }))
-    const blob = await convert(opened, { video }, onProgress)
-    return { kind: 'crop', blob, width: area.width, height: area.height }
   } finally {
     opened.input.dispose()
   }
@@ -472,10 +451,10 @@ function run(job: VideoJob, onProgress: ProgressReporter): Promise<VideoJobOutpu
       return inspect(job)
     case 'render':
       return render(job, onProgress)
+    case 'frames':
+      return frames(job, onProgress)
     case 'reverse-preview':
       return reversePreview(job, onProgress)
-    case 'crop':
-      return crop(job, onProgress)
     case 'compress':
       return compress(job, onProgress)
     case 'extract-audio':

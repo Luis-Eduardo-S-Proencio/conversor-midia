@@ -1,15 +1,21 @@
 import { describe, expect, it } from 'vitest'
+import type { VideoClip } from './clips'
 import { NO_COLOR } from './effects'
+import { PLAIN_FRAME, turnFrame } from './frame'
+import { MARK_DEFAULTS, SUBTITLE_DEFAULTS } from './overlays'
 import {
   MUSIC_DEFAULTS,
+  addClips,
   addSilence,
   hearsOriginal,
   isUntouched,
   lookOf,
   outputSuffix,
   projectChanges,
+  removeClip,
   removeSilence,
   renderPlans,
+  sanitizePlan,
   sanitizePieces,
   sanitizeSound,
   saveMode,
@@ -22,7 +28,12 @@ import {
   type VideoProject,
 } from './project'
 import { newText } from './text'
-import { freezeAt, removeSelection, selectPiece, splitAt, updatePiece, type Edit, type Piece, type Selection } from './timeline'
+import { freezeAt, movePiece, removeSelection, selectPiece, splitAt, updatePiece, type Edit, type Piece, type Selection } from './timeline'
+
+const clip = (duration = 10, extra: Partial<VideoClip> = {}): VideoClip => ({ id: 'a', name: 'a.mp4', duration, width: 320, height: 240, hasAudio: true, ...extra })
+
+/** O que se desenha, sem imagens, legendas nem marca. */
+const drawn = (texts: ReturnType<typeof newText>[], color = NO_COLOR) => ({ texts, color, images: [], subtitles: null, mark: null })
 
 const piece = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 
@@ -30,7 +41,7 @@ const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ file: new Blob
 
 /** Vídeo de 10 s com o pedaço único mudado. */
 const changed = (change: (piece: Piece) => Piece): VideoProject => {
-  const project = startProject(10)
+  const project = startProject([clip()])
   return { ...project, cut: updatePiece(project.cut, 1, change) }
 }
 
@@ -38,49 +49,49 @@ const span = (pieces: readonly Piece[]) => pieces.map(({ start, end, hold, rever
 
 describe('o que mudou e o nome do arquivo', () => {
   it('o projeto novo não muda nada; dividir em arquivos já é algo a exportar', () => {
-    const project = startProject(10)
-    expect(projectChanges(project, 10, true)).toEqual([])
-    expect(isUntouched(project, 10, true)).toBe(true)
-    expect(isUntouched({ ...project, split: { ...project.split, mode: 'half' } }, 10, true)).toBe(false)
+    const project = startProject([clip()])
+    expect(projectChanges(project)).toEqual([])
+    expect(isUntouched(project)).toBe(true)
+    expect(isUntouched({ ...project, split: { ...project.split, mode: 'half' } })).toBe(false)
   })
 
   it('só dividir os pedaços não muda o vídeo', () => {
-    const project = startProject(10)
-    expect(isUntouched({ ...project, cut: splitAt(project.cut, 4) as Edit }, 10, true)).toBe(true)
+    const project = startProject([clip()])
+    expect(isUntouched({ ...project, cut: splitAt(project.cut, 4) as Edit })).toBe(true)
   })
 
   it('uma mudança só dá o nome da ferramenta que o editor reuniu', () => {
-    expect(outputSuffix(projectChanges(changed((item) => ({ ...item, speed: 2 })), 10, true))).toBe('-velocidade')
-    expect(outputSuffix(projectChanges(changed((item) => ({ ...item, reverse: true })), 10, true))).toBe('-invertido')
-    const frozen = startProject(10)
-    expect(outputSuffix(projectChanges({ ...frozen, cut: freezeAt(frozen.cut, 4)?.edit as Edit }, 10, true))).toBe('-congelado')
-    const sound = startProject(10).sound
-    expect(outputSuffix(projectChanges({ ...startProject(10), sound: { ...sound, keep: false } }, 10, true))).toBe('-sem-audio')
-    expect(outputSuffix(projectChanges({ ...startProject(10), sound: { ...sound, music: music() } }, 10, true))).toBe('-com-audio')
-    expect(outputSuffix(projectChanges({ ...startProject(10), sound: addSilence(sound, { start: 1, end: 2 }, 10) }, 10, true))).toBe('-silenciado')
+    expect(outputSuffix(projectChanges(changed((item) => ({ ...item, speed: 2 }))))).toBe('-velocidade')
+    expect(outputSuffix(projectChanges(changed((item) => ({ ...item, reverse: true }))))).toBe('-invertido')
+    const frozen = startProject([clip()])
+    expect(outputSuffix(projectChanges({ ...frozen, cut: freezeAt(frozen.cut, 4)?.edit as Edit }))).toBe('-congelado')
+    const sound = startProject([clip()]).sound
+    expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: { ...sound, keep: false } }))).toBe('-sem-audio')
+    expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: { ...sound, music: music() } }))).toBe('-com-audio')
+    expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: addSilence(sound, { start: 1, end: 2 }, 10) }))).toBe('-silenciado')
   })
 
   it('cortes, textos, cor ou várias mudanças: "-editado"', () => {
-    const project = startProject(10)
+    const project = startProject([clip()])
     const cut = removeSelection(project.cut, { ...(selectPiece(project.cut, 1) as Selection), end: 3 }) as Edit
-    expect(projectChanges({ ...project, cut }, 10, true)).toEqual(['cut'])
+    expect(projectChanges({ ...project, cut })).toEqual(['cut'])
     expect(outputSuffix(['cut'])).toBe('-editado')
     expect(outputSuffix(['speed', 'reverse'])).toBe('-editado')
-    expect(projectChanges({ ...project, texts: [newText(1, 2, 10, 'Oi')] }, 10, true)).toEqual(['text'])
-    expect(projectChanges({ ...project, color: { ...NO_COLOR, filter: 'pb' } }, 10, true)).toEqual(['color'])
+    expect(projectChanges({ ...project, texts: [newText(1, 2, 10, 'Oi')] })).toEqual(['text'])
+    expect(projectChanges({ ...project, color: { ...NO_COLOR, filter: 'pb' } })).toEqual(['color'])
   })
 
   it('o som de um vídeo sem som não conta como mudança', () => {
-    const project = startProject(10)
-    expect(projectChanges({ ...project, sound: { ...project.sound, keep: false } }, 10, false)).toEqual([])
-    expect(projectChanges({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) }, 10, false)).toEqual([])
+    const project = startProject([clip(10, { hasAudio: false })])
+    expect(projectChanges({ ...project, sound: { ...project.sound, keep: false } })).toEqual([])
+    expect(projectChanges({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) })).toEqual([])
   })
 
   it('o som novo que substitui deixa de fora os trechos mudos', () => {
-    const project = startProject(10)
+    const project = startProject([clip()])
     const sound = { ...addSilence(project.sound, { start: 1, end: 2 }, 10), music: music() }
-    expect(projectChanges({ ...project, sound }, 10, true)).toEqual(['music'])
-    expect(projectChanges({ ...project, sound: { ...sound, music: music({ replace: false }) } }, 10, true)).toEqual(['music', 'silence'])
+    expect(projectChanges({ ...project, sound })).toEqual(['music'])
+    expect(projectChanges({ ...project, sound: { ...sound, music: music({ replace: false }) } })).toEqual(['music', 'silence'])
     expect(hearsOriginal(sound, true)).toBe(false)
     expect(hearsOriginal({ ...sound, music: music({ replace: false }) }, true)).toBe(true)
   })
@@ -88,7 +99,7 @@ describe('o que mudou e o nome do arquivo', () => {
 
 describe('trechos mudos', () => {
   it('os encostados viram um; devolver o som parte o trecho', () => {
-    let sound = startProject(10).sound
+    let sound = startProject([clip()]).sound
     sound = addSilence(sound, { start: 1, end: 3 }, 10)
     sound = addSilence(sound, { start: 3, end: 4 }, 10)
     expect(sound.silences).toEqual([{ start: 1, end: 4 }])
@@ -114,8 +125,8 @@ describe('partes do vídeo editado', () => {
   })
 
   it('um arquivo só, sem divisão, com os pedaços arrumados', () => {
-    const project = startProject(10)
-    const plans = renderPlans({ ...project, cut: splitAt(project.cut, 4) as Edit }, 10)
+    const project = startProject([clip()])
+    const plans = renderPlans({ ...project, cut: splitAt(project.cut, 4) as Edit })
     expect(plans).toHaveLength(1)
     expect(span(plans[0]?.pieces ?? [])).toEqual([[0, 10, 'normal']])
     expect(plans[0]?.duration).toBe(10)
@@ -123,8 +134,8 @@ describe('partes do vídeo editado', () => {
   })
 
   it('dividir a cada 4 s: três arquivos, cada um com a sua parte e o som novo no lugar certo', () => {
-    const project = startProject(10)
-    const plans = renderPlans({ ...project, split: { mode: 'every', every: 4, points: '' }, sound: { ...project.sound, music: music({ start: 1 }) } }, 10)
+    const project = startProject([clip()])
+    const plans = renderPlans({ ...project, split: { mode: 'every', every: 4, points: '' }, sound: { ...project.sound, music: music({ start: 1 }) } })
     expect(plans.map((plan) => [plan.duration, span(plan.pieces)])).toEqual([
       [4, [[0, 4, 'normal']]],
       [4, [[4, 8, 'normal']]],
@@ -136,8 +147,8 @@ describe('partes do vídeo editado', () => {
   })
 
   it('sem terminar baixando o volume, nenhuma parte baixa', () => {
-    const project = startProject(10)
-    const [plan] = renderPlans({ ...project, sound: { ...project.sound, music: music({ fadeOut: false }) } }, 10)
+    const project = startProject([clip()])
+    const [plan] = renderPlans({ ...project, sound: { ...project.sound, music: music({ fadeOut: false }) } })
     expect(plan?.sound.music?.fadeOutAt).toBeNull()
   })
 
@@ -148,23 +159,23 @@ describe('partes do vídeo editado', () => {
   })
 
   it('com a divisão errada, sai um arquivo só', () => {
-    expect(renderPlans({ ...startProject(10), split: { mode: 'every', every: 30, points: '' } }, 10)).toHaveLength(1)
+    expect(renderPlans({ ...startProject([clip()]), split: { mode: 'every', every: 30, points: '' } })).toHaveLength(1)
   })
 })
 
 describe('textos e cor', () => {
   it('só os textos dos trechos que ficam; o quadro parado leva o texto do momento dele', () => {
     const texts = [newText(1, 1, 10, 'Começo'), { ...newText(2, 6, 10, 'Fim'), end: 7 }]
-    expect(lookOf({ texts, color: NO_COLOR }, [piece(5, 10)])?.texts.map((text) => text.text)).toEqual(['Fim'])
-    expect(lookOf({ texts, color: NO_COLOR }, [piece(8, 10), piece(2, 2, { hold: 2 })])?.texts.map((text) => text.text)).toEqual(['Começo'])
-    expect(lookOf({ texts, color: NO_COLOR }, [piece(8, 10)])).toBeUndefined()
-    expect(lookOf({ texts: [], color: { ...NO_COLOR, filter: 'pb' } }, [piece(0, 10)])).toEqual({ texts: [], color: { ...NO_COLOR, filter: 'pb' } })
+    expect(lookOf(drawn(texts), [piece(5, 10)])?.texts.map((text) => text.text)).toEqual(['Fim'])
+    expect(lookOf(drawn(texts), [piece(8, 10), piece(2, 2, { hold: 2 })])?.texts.map((text) => text.text)).toEqual(['Começo'])
+    expect(lookOf(drawn(texts), [piece(8, 10)])).toBeUndefined()
+    expect(lookOf(drawn([], { ...NO_COLOR, filter: 'pb' }), [piece(0, 10)])).toEqual({ texts: [], color: { ...NO_COLOR, filter: 'pb' } })
   })
 })
 
 describe('como gravar', () => {
   const sound: RenderSound = { keep: true, silences: [], beep: false }
-  const plan = (pieces: Piece[], extra: Partial<RenderPlan> = {}): RenderPlan => ({ pieces, sound, duration: 10, ...extra })
+  const plan = (pieces: Piece[], extra: Partial<RenderPlan> = {}): RenderPlan => ({ pieces, frame: PLAIN_FRAME, sound, duration: 10, ...extra })
 
   it('um trecho na velocidade normal, sem nada desenhado: copia', () => {
     expect(saveMode(plan([piece(2, 8)]), true)).toBe('copy')
@@ -222,5 +233,81 @@ describe('validação no Worker', () => {
     expect(sanitizeSound({ ...sound, music: good }, 10)?.music).toBe(good)
     expect(sanitizeSound({ ...sound, music: { ...good, volume: Number.NaN } }, 10)).toBeNull()
     expect(sanitizeSound({ ...sound, music: { ...good, file: 'x' as never } }, 10)).toBeNull()
+  })
+})
+
+describe('vários vídeos (Unir)', () => {
+  const two = () => addClips(startProject([clip(10)]), [clip(6, { id: 'b', name: 'b.webm', hasAudio: false })])
+
+  it('o vídeo novo entra inteiro no fim; os dois juntos são "-unido"', () => {
+    const project = two()
+    expect(span(project.cut.pieces)).toEqual([
+      [0, 10, 'normal'],
+      [10, 16, 'normal'],
+    ])
+    expect(projectChanges(project)).toEqual(['join'])
+    expect(outputSuffix(projectChanges(project))).toBe('-unido')
+    const [plan] = renderPlans(project)
+    expect(plan?.duration).toBe(16)
+    // Pedaços de vídeos diferentes, mesmo encostados, não viram um.
+    expect(plan?.pieces).toHaveLength(2)
+  })
+
+  it('a ordem dos vídeos muda pelos pedaços; tirar um vídeo tira os pedaços dele', () => {
+    const project = two()
+    const moved = movePiece(project.cut, 2, -1) as Edit
+    expect(span(moved.pieces)).toEqual([
+      [10, 16, 'normal'],
+      [0, 10, 'normal'],
+    ])
+    expect(projectChanges({ ...project, cut: moved })).toEqual(['join'])
+    const without = removeClip(project, 0) as VideoProject
+    expect(span(without.cut.pieces)).toEqual([[10, 16, 'normal']])
+    expect(projectChanges(without)).toEqual(['cut'])
+    expect(removeClip(without, 1)).toBeNull()
+  })
+
+  it('pedaços do mesmo vídeo fora de ordem contam como corte', () => {
+    const project = startProject([clip()])
+    const cut = movePiece(splitAt(project.cut, 4) as Edit, 2, -1) as Edit
+    expect(projectChanges({ ...project, cut })).toEqual(['cut'])
+  })
+
+  it('o Worker recusa pedaço que passa da emenda entre dois vídeos', () => {
+    const plan = { pieces: [piece(8, 12)], sound: { keep: true, silences: [], beep: false } }
+    expect(sanitizePlan(plan, [0, 10, 16])).toBeNull()
+    expect(sanitizePlan({ ...plan, pieces: [piece(10, 16), piece(0, 10)] }, [0, 10, 16])?.pieces).toHaveLength(2)
+  })
+})
+
+describe('enquadramento, imagens, legendas e marca d’água', () => {
+  it('cada mudança dá o nome da ferramenta antiga', () => {
+    const project = startProject([clip()])
+    expect(outputSuffix(projectChanges({ ...project, frame: turnFrame(project.frame, 'rotate-right') }))).toBe('-girado')
+    expect(outputSuffix(projectChanges({ ...project, frame: { ...project.frame, crop: { x: 0, y: 0, width: 0.5, height: 1 } } }))).toBe('-recortado')
+    expect(outputSuffix(projectChanges({ ...project, frame: { ...project.frame, ratio: '9:16' } }))).toBe('-proporcao')
+    expect(outputSuffix(projectChanges({ ...project, mark: MARK_DEFAULTS }))).toBe('-marca')
+    const subtitles = { ...SUBTITLE_DEFAULTS, name: 'fala.srt', cues: [{ start: 1, end: 2, text: 'Oi' }] }
+    expect(outputSuffix(projectChanges({ ...project, subtitles }))).toBe('-legendado')
+  })
+
+  it('legendas e imagens só entram nos trechos que ficam; a marca vale para o vídeo todo', () => {
+    const subtitles = { ...SUBTITLE_DEFAULTS, name: 'fala.srt', cues: [{ start: 1, end: 2, text: 'Oi' }] }
+    const image = { id: 1, file: new Blob(['x']), name: 'logo.png', width: 10, height: 10, scale: 25, opacity: 100, place: 'top-left' as const, range: { start: 7, end: 9 } }
+    const base = { ...drawn([]), subtitles, images: [image] }
+    expect(lookOf(base, [piece(0, 5)])).toMatchObject({ subtitles })
+    expect(lookOf(base, [piece(0, 5)])?.images).toBeUndefined()
+    expect(lookOf(base, [piece(6, 10)])).toMatchObject({ images: [image] })
+    expect(lookOf(base, [piece(6, 10)])?.subtitles).toBeUndefined()
+    // O atraso das legendas conta.
+    expect(lookOf({ ...base, subtitles: { ...subtitles, shift: 5 } }, [piece(6, 10)])?.subtitles).toBeDefined()
+    expect(lookOf({ ...drawn([]), mark: MARK_DEFAULTS }, [piece(3, 4)])).toEqual({ texts: [], mark: MARK_DEFAULTS })
+  })
+
+  it('enquadrar um trecho só refaz a imagem e copia o som', () => {
+    const sound: RenderSound = { keep: true, silences: [], beep: false }
+    const frame = turnFrame(PLAIN_FRAME, 'flip-horizontal')
+    expect(saveMode({ pieces: [piece(0, 10)], frame, sound }, true)).toBe('draw')
+    expect(saveMode({ pieces: [piece(0, 10)], frame: { ...PLAIN_FRAME, fill: 'color' }, sound }, true)).toBe('copy')
   })
 })

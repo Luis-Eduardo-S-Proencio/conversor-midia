@@ -60,17 +60,20 @@ export function orientationMatrix(orientation: Orientation, source: Dimensions):
   return [a + 0, b + 0, c + 0, d + 0, e + 0, f + 0] // "+ 0" troca −0 por 0
 }
 
-const TURN_TEXT = ['', 'girada 90° para a direita', 'girada 180°', 'girada 90° para a esquerda'] as const
+const turnText = (ending: string) => ['', `girad${ending} 90° para a direita`, `girad${ending} 180°`, `girad${ending} 90° para a esquerda`] as const
 
 /**
- * Descrição para a interface: "Girada 90° para a direita". Com espelho e giro de 90°, descreve girar
- * primeiro e espelhar depois, a ordem mais comum: espelhar e girar t equivale a girar −t e espelhar.
+ * Descrição para a interface: "Girada 90° para a direita" (a foto; o vídeo, no masculino: "Girado"). Com espelho e
+ * giro de 90°, descreve girar primeiro e espelhar depois, a ordem mais comum: espelhar e girar t equivale a girar −t
+ * e espelhar.
  */
-export function describeOrientation({ quarterTurns, mirrored }: Orientation): string {
-  if (!mirrored) return quarterTurns === 0 ? 'Na posição original' : capitalize(TURN_TEXT[quarterTurns])
-  if (quarterTurns === 0) return 'Espelhada na horizontal'
-  if (quarterTurns === 2) return 'Espelhada na vertical'
-  return `${capitalize(TURN_TEXT[turns(-quarterTurns)])} e espelhada na horizontal`
+export function describeOrientation({ quarterTurns, mirrored }: Orientation, gender: 'feminine' | 'masculine' = 'feminine'): string {
+  const ending = gender === 'masculine' ? 'o' : 'a'
+  const turned = turnText(ending)
+  if (!mirrored) return quarterTurns === 0 ? 'Na posição original' : capitalize(turned[quarterTurns])
+  if (quarterTurns === 0) return `Espelhad${ending} na horizontal`
+  if (quarterTurns === 2) return `Espelhad${ending} na vertical`
+  return `${capitalize(turned[turns(-quarterTurns)])} e espelhad${ending} na horizontal`
 }
 
 const capitalize = (text: string) => text.charAt(0).toUpperCase() + text.slice(1)

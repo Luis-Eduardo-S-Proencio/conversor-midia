@@ -1,11 +1,12 @@
-import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expect, test, type FileChooser, type Locator, type Page } from '@playwright/test'
 import { makeWav } from './audio.ts'
-import { button, download, expectNoAxeViolations, fileInput } from './image-tool.ts'
+import { button, download, expectNoAxeViolations, fileInput, fixture, pixelAt } from './image-tool.ts'
 import { unzip, type Downloaded } from './kit-tool.ts'
 import {
   OPEN_TIMEOUT,
   UNSUPPORTED_DECODING,
   canDecodeVideo,
+  classify,
   expectVideoFormat,
   frameColors,
   horizontalOverflow,
@@ -17,9 +18,12 @@ import {
 } from './video-tool.ts'
 
 // "segundos.mp4" (tests/fixtures/videos): 320 × 240, 4,01 s, vermelho, verde, azul e amarelo, um por segundo, com um
-// som de 440 Hz. Os tempos são levados à linha pelo teclado (Shift + seta: 1 s; seta: 0,1 s), o mesmo caminho de quem
-// não usa o mouse. O editor reúne Cortar, Dividir, Ao contrário, Congelar, Velocidade, Remover áudio, Adicionar ou
-// trocar áudio e Silenciar trechos: cada função é conferida no arquivo exportado.
+// som de 440 Hz. "quadrantes.mov" (320 × 240, 1 s, sem som): vermelho, verde, azul e amarelo nos quadrantes (em
+// leitura), com título e localização nos metadados; "girado.mp4" foi gravado deitado e aparece em pé (240 × 320),
+// vermelho em cima e azul embaixo. Os tempos são levados à linha pelo teclado (Shift + seta: 1 s; seta: 0,1 s), o
+// mesmo caminho de quem não usa o mouse. O editor reúne Cortar, Dividir, Unir, Ao contrário, Congelar, Velocidade,
+// Remover áudio, Adicionar ou trocar áudio, Silenciar trechos, Marca d'água, Legendas, Recortar, Mudar proporção,
+// Girar e espelhar, Extrair quadros e Criar miniatura: cada função é conferida no arquivo exportado.
 
 test.describe.configure({ timeout: 120_000 })
 
@@ -53,6 +57,13 @@ async function openWithDecoding(page: Page) {
 async function load(page: Page, name = 'segundos.mp4') {
   await fileInput(page).setInputFiles(videoFixture(name))
   await expect(timeline(page)).toBeVisible({ timeout: OPEN_TIMEOUT })
+}
+
+/** Escolhe arquivos por um botão, como uma pessoa (o seletor do sistema é simulado). */
+async function chooseBy(page: Page, trigger: Locator, files: Parameters<FileChooser['setFiles']>[0]) {
+  const chooser = page.waitForEvent('filechooser')
+  await trigger.click()
+  await (await chooser).setFiles(files)
 }
 
 async function openPanel(page: Page, name: string) {
@@ -169,7 +180,28 @@ function soundAt(page: Page, bytes: Uint8Array, ranges: ReadonlyArray<readonly [
   )
 }
 
-const expectTone = (frequency: number, expected: number) => expect(Math.abs(frequency - expected)).toBeLessThan(expected * 0.05)
+/** O filtro de cor que vale para o player: o dele ou o de um dos que o contêm. */
+const filterAbove = (video: HTMLElement) => {
+  for (let element: HTMLElement | null = video; element; element = element.parentElement) {
+    const filter = getComputedStyle(element).filter
+    if (filter !== 'none') return filter
+  }
+  return 'none'
+}
+
+const expectTone =(frequency: number, expected: number) => expect(Math.abs(frequency - expected)).toBeLessThan(expected * 0.05)
+
+/** Duas falas, de 0 a 1 s e de 1 a 2 s do original, com uma etiqueta de itálico (que não aparece). */
+const SRT = { name: 'fala.srt', mimeType: 'application/x-subrip', buffer: Buffer.from('1\n00:00:00,000 --> 00:00:01,000\nOlá, <i>ação</i>\n\n2\n00:00:01,000 --> 00:00:02,000\nSegunda\n') }
+
+/** Cor de um ponto de uma imagem baixada (JPG ou PNG). */
+const imageColor = async (page: Page, bytes: Uint8Array, x: number, y: number) => classify(await pixelAt(page, bytes, x, y))
+
+/** Medidas de um PNG, pelo cabeçalho. */
+const pngSize = (bytes: Uint8Array) => {
+  const view = new DataView(bytes.buffer, bytes.byteOffset)
+  return { width: view.getUint32(16), height: view.getUint32(20) }
+}
 
 test.describe('Editar vídeo: edição', () => {
   test('os endereços das ferramentas reunidas abrem o editor no grupo certo', async ({ page }) => {
@@ -190,6 +222,53 @@ test.describe('Editar vídeo: edição', () => {
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await load(page)
     await expect(panel(page, 'Áudio')).toBeVisible()
+  })
+
+  test('os endereços de Unir, Marca d’água, Legendas, Recortar, Proporção, Girar, Quadros e Miniatura abrem o grupo ou a saída certa', async ({ page }) => {
+    const queries: Record<string, string> = {
+      '/videos/unir': 'painel=edicao',
+      '/videos/marca-dagua': 'painel=texto',
+      '/videos/legendas': 'painel=texto',
+      '/videos/recortar': 'painel=enquadramento',
+      '/videos/girar': 'painel=enquadramento',
+      '/videos/quadros': 'painel=exportar&saida=quadros',
+      '/videos/miniatura': 'painel=exportar&saida=capa',
+      '/videos/proporcao': 'painel=enquadramento&aba=proporcao',
+    }
+    for (const [path, query] of Object.entries(queries)) {
+      await openTool(page, path)
+      await expect(page).toHaveURL(new RegExp(`/videos/editar\\?${query}$`))
+    }
+    test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
+    await load(page)
+    // Proporção abre o Enquadramento já na aba dela.
+    await expect(panel(page, 'Enquadramento').getByRole('tab', { name: 'Proporção' })).toHaveAttribute('aria-selected', 'true')
+    await expect(panel(page, 'Enquadramento').getByRole('radio', { name: 'Original' })).toBeChecked()
+
+    await openTool(page, '/videos/miniatura')
+    await load(page)
+    await expect(exportSheet(page).getByRole('radio', { name: 'Capa' })).toBeChecked()
+  })
+
+  test('arquivo que não abre: a explicação aparece, e o editor não começa', async ({ page }) => {
+    await openWithDecoding(page)
+    await fileInput(page).setInputFiles(videoFixture('cortado.mp4'))
+    await expect(page.getByText('Não foi possível ler o vídeo. O arquivo pode estar corrompido ou incompleto.').first()).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(timeline(page)).toHaveCount(0)
+  })
+
+  test('MKV abre e sai em MKV, sem os metadados do original', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mkv')
+    await openPanel(page, 'Enquadramento')
+    await panel(page, 'Enquadramento').getByRole('button', { name: 'Girar à direita' }).click()
+    // Só a imagem é refeita (o som é copiado): funciona também sem AAC.
+    const result = await exportVideo(page)
+    expect(result.name).toBe('quadrantes-girado.mkv')
+    expectVideoFormat(result.bytes, 'mkv')
+    const probe = await probeVideo(result.bytes)
+    expect(probe).toMatchObject({ videoCodec: 'avc', audioCodec: 'aac', width: 240, height: 320 })
+    expect(probe.tags).not.toHaveProperty('title')
   })
 
   test('dividir, excluir o meio e ver na hora; o arquivo não tem a parte excluída, e nada é enviado', async ({ page, baseURL }) => {
@@ -361,15 +440,16 @@ test.describe('Editar vídeo: edição', () => {
     await load(page)
     await splitAt(page, 2)
     await openPanel(page, 'Edição')
-    const picker = panel(page, 'Edição').locator('input[type="file"]')
-    await picker.setInputFiles(videoFixture('segundos.webm'))
+    const replace = panel(page, 'Edição').getByRole('button', { name: 'Trocar de vídeo', exact: true })
+    await chooseBy(page, replace, videoFixture('segundos.webm'))
     const confirm = page.getByRole('alertdialog', { name: 'Trocar de vídeo?' })
     await expect(confirm).toBeVisible()
     await confirm.getByRole('button', { name: 'Continuar editando' }).click()
     await expect(confirm).toHaveCount(0)
     await expect(piece(page, 2, 2)).toBeAttached()
 
-    await picker.setInputFiles(videoFixture('segundos.webm'))
+    await openPanel(page, 'Edição')
+    await chooseBy(page, replace, videoFixture('segundos.webm'))
     await page.getByRole('alertdialog', { name: 'Trocar de vídeo?' }).getByRole('button', { name: 'Trocar', exact: true }).click()
     await expect(page.getByLabel('Vídeo segundos.webm, como está ficando', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(piece(page, 1, 1)).toBeVisible()
@@ -638,7 +718,7 @@ test.describe('Editar vídeo: textos', () => {
     await end.focus()
     await page.keyboard.press('Shift+ArrowLeft') // 1 s antes
     await expect(end).toHaveAttribute('aria-valuetext', '0:02,00 do vídeo original')
-    await openPanel(page, 'Texto')
+    await openPanel(page, 'Texto e legendas')
     await page.getByRole('tab', { name: 'Ajustes' }).click()
     await expect(page.getByText('De 0:00,00 a 0:02,00 do vídeo original', { exact: true })).toBeVisible()
 
@@ -678,12 +758,12 @@ test.describe('Editar vídeo: efeitos', () => {
     await effects.getByRole('radio', { name: 'P&B', exact: true }).click()
     await expect(effects.getByRole('radio', { name: 'P&B', exact: true })).toHaveAttribute('aria-checked', 'true')
     await expect(effects.getByRole('slider', { name: 'Força do filtro' })).toHaveValue('100')
-    // A prévia: o player ganha o filtro de cor (os textos ficam fora dele).
-    await expect.poll(() => player(page).evaluate((video: HTMLVideoElement) => getComputedStyle(video).filter)).toMatch(/^url\(/)
+    // A prévia: o quadro do player ganha o filtro de cor (os textos ficam fora dele).
+    await expect.poll(() => player(page).evaluate(filterAbove)).toMatch(/^url\(/)
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Filtro')).toHaveText('P&B')
-      await expect(sheet.getByText(/^Com texto, filtro ou ajustes, o vídeo é refeito/)).toBeVisible()
+      await expect(sheet.getByText(/^Com texto, legendas, imagens, marca d’água, filtro ou ajustes, o vídeo é refeito/)).toBeVisible()
     })
     expect(result.name).toBe('segundos-editado.mp4')
     expect((await probeVideo(result.bytes)).duration).toBeCloseTo(4, 1)
@@ -713,6 +793,319 @@ test.describe('Editar vídeo: efeitos', () => {
   })
 })
 
+test.describe('Editar vídeo: unir vídeos', () => {
+  /** Um pedaço pelo vídeo de onde vem (com vários vídeos, o nome dele entra no rótulo). */
+  const pieceOf = (page: Page, index: number, total: number, name: string) => page.getByRole('button', { name: new RegExp(`^Pedaço ${index} de ${total}, de ${name.replace('.', '\\.')}:`) })
+
+  test('dois vídeos de formatos diferentes, um depois do outro: o arquivo tem os dois, no formato e nas medidas do primeiro', async ({ page }) => {
+    await openWithDecoding(page)
+    await fileInput(page).setInputFiles([videoFixture('segundos.mp4'), videoFixture('segundos.webm')])
+    await expect(timeline(page)).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(duration(page)).toHaveText(/^Duração: 0:08,0\d$/)
+    await expect(pieceOf(page, 1, 2, 'segundos.mp4')).toBeVisible()
+    await expect(pieceOf(page, 2, 2, 'segundos.webm')).toBeAttached()
+    await openPanel(page, 'Edição')
+    await expect(panel(page, 'Edição').getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2)
+
+    const result = await exportUnlessBlocked(page, /^Para unir vídeos, o som também é refeito/, async (sheet) => {
+      await expect(summary(sheet, 'Vídeos')).toHaveText('2 vídeos, unidos')
+      await expect(summary(sheet, 'Medidas')).toHaveText('320 × 240')
+    })
+    if (!result) return
+    expect(result.name).toBe('segundos-unido.mp4')
+    expectVideoFormat(result.bytes, 'mp4')
+    const probe = await probeVideo(result.bytes)
+    expect(probe).toMatchObject({ videoCodec: 'avc', audioCodec: 'aac', width: 320, height: 240 })
+    expect(probe.duration).toBeCloseTo(8, 0)
+    // Cada vídeo vai do vermelho ao amarelo: o segundo começa vermelho de novo depois do amarelo do primeiro.
+    expect(await frameColors(page, result.bytes, 3.5, [[160, 120]])).toEqual(['yellow'])
+    expect(await frameColors(page, result.bytes, 4.5, [[160, 120]])).toEqual(['red'])
+    expect(await frameColors(page, result.bytes, 7.5, [[160, 120]])).toEqual(['yellow'])
+  })
+
+  test('adicionar depois entra no fim; mover o pedaço muda a ordem; desfazer volta a ordem e tira o vídeo', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Edição')
+    await chooseBy(page, panel(page, 'Edição').getByRole('button', { name: 'Adicionar vídeos' }), videoFixture('quadrantes.mov'))
+    await expect(duration(page)).toHaveText(/^Duração: 0:05,0\d$/, { timeout: OPEN_TIMEOUT })
+    await expect(pieceOf(page, 2, 2, 'quadrantes.mov')).toBeAttached()
+
+    await closePanel(page)
+    await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    await pieceOf(page, 2, 2, 'quadrantes.mov').click()
+    await openPanel(page, 'Edição')
+    const edit = panel(page, 'Edição')
+    await expect(edit.getByRole('button', { name: 'Mover para a frente' })).toBeDisabled()
+    await edit.getByRole('button', { name: 'Mover para trás' }).click()
+    await expect(pieceOf(page, 1, 2, 'quadrantes.mov')).toBeAttached()
+
+    await closePanel(page)
+    await button(page, 'Desfazer').click()
+    await expect(pieceOf(page, 2, 2, 'quadrantes.mov')).toBeAttached()
+    await button(page, 'Desfazer').click()
+    await expect(piece(page, 1, 1)).toBeVisible()
+    await expect(duration(page)).toHaveText('Duração: 0:04,01')
+  })
+})
+
+test.describe('Editar vídeo: enquadramento', () => {
+  const field = (page: Page, name: string) => panel(page, 'Enquadramento').getByRole('textbox', { name, exact: true })
+
+  test('recortar pelos campos: fica só a área, no mesmo formato, sem metadados e sem enviar nada', async ({ page, baseURL }) => {
+    const requests = trackOutgoingRequests(page, baseURL)
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mov')
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await expect(field(page, 'Largura')).toHaveValue('320')
+    await expect(field(page, 'Altura')).toHaveValue('240')
+    await frame.getByRole('radio', { name: '1:1' }).click()
+    await expect(field(page, 'Margem esquerda')).toHaveValue('40')
+    await expect(field(page, 'Largura')).toHaveValue('240')
+    await frame.getByRole('radio', { name: 'Livre' }).click()
+    await field(page, 'Largura').fill('160')
+    await field(page, 'Altura').fill('120')
+    await field(page, 'Margem esquerda').fill('160')
+    await field(page, 'Margem superior').fill('0')
+    await expect(frame.getByText('160 × 120', { exact: true }).first()).toBeVisible()
+
+    const result = await exportVideo(page, async (sheet) => {
+      await expect(summary(sheet, 'Medidas')).toHaveText('160 × 120')
+    })
+    expect(result.name).toBe('quadrantes-recortado.mov')
+    expectVideoFormat(result.bytes, 'mov')
+    const probe = await probeVideo(result.bytes)
+    expect(probe).toMatchObject({ format: 'QuickTime File Format', videoCodec: 'avc', width: 160, height: 120 })
+    expect(probe.tags).not.toHaveProperty('title')
+    expect(JSON.stringify(probe.tags)).not.toContain('12.3456') // a localização do original não vai junto
+    // Só o quadrante de cima à direita (verde).
+    expect(await frameColors(page, result.bytes, 0.5, [[10, 10], [150, 10], [10, 110], [150, 110]])).toEqual(['green', 'green', 'green', 'green'])
+    expect(requests).toEqual([])
+  })
+
+  test('vídeo girado: a área vale para o quadro como ele aparece; medida ímpar perde 1 px', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page, 'girado.mp4')
+    await openPanel(page, 'Enquadramento')
+    await expect(field(page, 'Largura')).toHaveValue('240')
+    await expect(field(page, 'Altura')).toHaveValue('320')
+    await field(page, 'Altura').fill('161')
+    await expect(panel(page, 'Enquadramento').getByText('240 × 160', { exact: true }).first()).toBeVisible() // com lados pares
+    await expect(panel(page, 'Enquadramento').getByText(/Vídeos saem com largura e altura pares/)).toBeVisible()
+
+    const result = await exportVideo(page)
+    expect(result.name).toBe('girado-recortado.mp4')
+    expect(await probeVideo(result.bytes)).toMatchObject({ videoCodec: 'avc', width: 240, height: 160 })
+    const colors = await frameColors(page, result.bytes, 0.5, [[120, 10], [120, 150], [5, 80], [234, 80]])
+    expect(colors).toEqual(['red', 'red', 'red', 'red']) // só a metade de cima, vermelha
+  })
+
+  test('proporção pronta, "Usar o vídeo inteiro" e o mínimo de 16 px, com o erro ligado ao campo', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mov')
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await frame.getByRole('radio', { name: '16:9' }).click()
+    await expect(field(page, 'Altura')).toHaveValue('180')
+    await frame.getByRole('button', { name: 'Usar o vídeo inteiro' }).click()
+    await expect(field(page, 'Altura')).toHaveValue('240')
+    await expect(frame.getByRole('radio', { name: 'Livre' })).toBeChecked()
+
+    await field(page, 'Largura').fill('8')
+    await expect(frame.getByRole('alert')).toHaveText('Use um valor de 16 a 320 px.')
+    await expect(field(page, 'Largura')).toHaveAttribute('aria-invalid', 'true')
+    // O valor errado não entra no projeto: a área continua a de antes.
+    await expect(field(page, 'Altura')).toHaveValue('240')
+  })
+
+  test('teclado: as setas movem a área sobre o vídeo e os campos acompanham', async ({ page }) => {
+    await openWithDecoding(page)
+    test.skip(!isWide(page), 'no celular e no tablet, a folha do grupo cobre o vídeo: o recorte é pelos campos')
+    await load(page, 'girado.mp4')
+    await openPanel(page, 'Enquadramento')
+    await panel(page, 'Enquadramento').getByRole('radio', { name: '1:1' }).click() // quadrado de 240 no meio
+    await expect(field(page, 'Margem superior')).toHaveValue('40')
+    await page.getByRole('group', { name: /Área de recorte/ }).focus()
+    await page.keyboard.press('ArrowDown')
+    await expect.poll(async () => Number(await field(page, 'Margem superior').inputValue())).toBeGreaterThan(40)
+  })
+
+  test('girar à direita: medidas trocadas e cada canto no lugar certo, com o som como está', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mov')
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await frame.getByRole('button', { name: 'Girar à direita' }).click()
+    await expect(frame.getByText('Girado 90° para a direita.')).toBeVisible()
+    await expect(field(page, 'Largura')).toHaveValue('240')
+
+    const result = await exportVideo(page)
+    expect(result.name).toBe('quadrantes-girado.mov')
+    expect(await probeVideo(result.bytes)).toMatchObject({ width: 240, height: 320 })
+    // Girado no sentido do relógio: o canto de baixo à esquerda (azul) vai para o alto à esquerda.
+    expect(await frameColors(page, result.bytes, 0.5, [[60, 80], [180, 80], [60, 240], [180, 240]])).toEqual(['blue', 'red', 'yellow', 'green'])
+  })
+
+  test('proporção 9:16 com cor em volta: quadro em pé, par, com o vídeo inteiro no meio e o som copiado', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await frame.getByRole('tab', { name: 'Proporção' }).click()
+    await frame.getByRole('radio', { name: '9:16' }).click()
+    await frame.getByRole('radio', { name: 'Cor', exact: true }).click()
+    await expect(frame.getByText('O vídeo inteiro, com a cor em volta.')).toBeVisible()
+
+    const result = await exportVideo(page)
+    expect(result.name).toBe('segundos-proporcao.mp4')
+    const probe = await probeVideo(result.bytes)
+    expect(probe.width / probe.height).toBeCloseTo(9 / 16, 2)
+    expect([probe.width % 2, probe.height % 2]).toEqual([0, 0])
+    expect(probe.audioCodec).toBe('aac')
+    const middle = Math.round(probe.height / 2)
+    expect(await frameColors(page, result.bytes, 0.5, [[probe.width / 2, middle], [probe.width / 2, 10]])).toEqual(['red', 'gray'])
+  })
+})
+
+test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
+  test('imagem no canto (o logo da marca d’água), no vídeo todo, com o som copiado', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Texto e legendas')
+    const group = panel(page, 'Texto e legendas')
+    await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
+    await group.getByLabel('Lugar da imagem').selectOption('top-left')
+
+    const result = await exportVideo(page, async (sheet) => {
+      await expect(summary(sheet, 'Imagens')).toHaveText('1')
+    })
+    expect(result.name).toBe('segundos-editado.mp4')
+    const probe = await probeVideo(result.bytes)
+    expect(probe.audioCodec).toBe('aac')
+    expect(probe.duration).toBeCloseTo(4, 1)
+    // 25% da largura (80 px), a 7 px do canto: o quarto vermelho e o verde do logo, sobre o vídeo.
+    expect(await frameColors(page, result.bytes, 0.5, [[27, 27], [67, 27], [200, 160]])).toEqual(['red', 'green', 'red'])
+    expect(await frameColors(page, result.bytes, 2.5, [[27, 27], [67, 27], [200, 160]])).toEqual(['red', 'green', 'blue'])
+  })
+
+  test('imagem só na parte marcada', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Texto e legendas')
+    await chooseBy(page, panel(page, 'Texto e legendas').getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
+    await splitAt(page, 2)
+    await selectPiece(page, 2, 2)
+    await openPanel(page, 'Texto e legendas')
+    const group = panel(page, 'Texto e legendas')
+    await group.getByLabel('Lugar da imagem').selectOption('top-left')
+    await group.getByRole('radio', { name: 'Na parte marcada' }).click()
+
+    const result = await exportVideo(page)
+    // De 2 s em diante (o pedaço marcado), o logo; antes, só o vídeo.
+    expect(await frameColors(page, result.bytes, 0.5, [[67, 27]])).toEqual(['red'])
+    expect(await frameColors(page, result.bytes, 2.5, [[67, 27]])).toEqual(['green'])
+  })
+
+  test('legendas de um SRT, com tarja, nos tempos do arquivo', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Texto e legendas')
+    const group = panel(page, 'Texto e legendas')
+    await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
+    await expect(group.getByText('2 legendas')).toBeVisible()
+    await group.getByRole('radio', { name: 'Tarja' }).click()
+
+    const result = await exportVideo(page, async (sheet) => {
+      await expect(summary(sheet, 'Legendas')).toHaveText('fala.srt')
+    })
+    expect(result.name).toBe('segundos-legendado.mp4')
+    expect((await probeVideo(result.bytes)).audioCodec).toBe('aac')
+    // A linha de baixo, no meio: a tarja escura (ou a letra branca) enquanto há fala; depois, o vídeo.
+    const line: [number, number] = [160, 216]
+    expect(await frameColors(page, result.bytes, 0.5, [line])).not.toEqual(['red'])
+    expect(await frameColors(page, result.bytes, 1.5, [line])).not.toEqual(['green'])
+    expect(await frameColors(page, result.bytes, 2.5, [line])).toEqual(['blue'])
+  })
+
+  test('marca d’água de texto: sem texto, o erro; com texto, no canto de baixo à direita', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Texto e legendas')
+    const group = panel(page, 'Texto e legendas')
+    await group.getByRole('switch', { name: 'Pôr marca d’água de texto' }).check()
+    const text = group.getByRole('textbox', { name: 'Texto da marca' })
+    await text.fill('')
+    await expect(group.getByText('Escreva o texto da marca.')).toBeVisible()
+    await text.fill('MARCA')
+    await group.getByRole('slider', { name: 'Opacidade da marca' }).fill('100')
+
+    const result = await exportVideo(page, async (sheet) => {
+      await expect(summary(sheet, 'Marca d’água')).toHaveText('MARCA')
+    })
+    expect(result.name).toBe('segundos-marca.mp4')
+    expect((await probeVideo(result.bytes)).audioCodec).toBe('aac')
+    // A marca ocupa 25% da largura (80 px) no canto: alguns pontos ali saem brancos; no canto oposto, só o vídeo.
+    const corner = Array.from({ length: 40 }, (_, index) => [236 + (index % 10) * 8, 200 + Math.floor(index / 10) * 8] as const)
+    const colors = await frameColors(page, result.bytes, 0.5, [...corner, [20, 20]])
+    expect(colors.at(-1)).toBe('red')
+    expect(colors.slice(0, -1).filter((color) => color === 'gray').length).toBeGreaterThan(0)
+  })
+})
+
+test.describe('Editar vídeo: exportar quadros e capa', () => {
+  test('quadros: a quantidade pedida, do vídeo editado, num ZIP de JPG', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await splitAt(page, 1)
+    await selectPiece(page, 1, 2)
+    await button(page, 'Excluir').click()
+    const sheet = await openExport(page)
+    await sheet.getByRole('radio', { name: 'Quadros' }).click()
+    await sheet.getByLabel('Quantidade').fill('3')
+    const result = await finishExport(page, sheet, 'Quadros prontos')
+    expect(result.name).toBe('segundos-quadros.zip')
+    const frames = Object.values(unzip(result.bytes))
+    expect(frames).toHaveLength(3)
+    for (const bytes of frames) expect([bytes[0], bytes[1]]).toEqual([0xff, 0xd8])
+    // O vídeo editado começa no verde (o vermelho saiu).
+    const [first] = frames
+    if (!first) throw new Error('sem quadros')
+    expect(await imageColor(page, first, 160, 120)).toBe('green')
+  })
+
+  test('quadros nos momentos escritos, contados no vídeo editado', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await splitAt(page, 1)
+    await selectPiece(page, 1, 2)
+    await button(page, 'Excluir').click()
+    const sheet = await openExport(page)
+    await sheet.getByRole('radio', { name: 'Quadros' }).click()
+    await sheet.getByLabel('Quais quadros').selectOption('points')
+    await sheet.getByLabel('Momentos').fill('0:00,5 0:02,5')
+    await sheet.getByRole('radio', { name: 'PNG' }).click()
+    const frames = Object.values(unzip((await finishExport(page, sheet, 'Quadros prontos')).bytes))
+    expect(frames).toHaveLength(2)
+    const colors = await Promise.all(frames.map((bytes) => imageColor(page, bytes, 160, 120)))
+    expect(colors.toSorted()).toEqual(['green', 'yellow']) // 1,5 s e 3,5 s do original
+  })
+
+  test('capa no ponto da linha, em PNG, nas medidas do vídeo', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await lineAt(page, 2, 5)
+    const sheet = await openExport(page)
+    await sheet.getByRole('radio', { name: 'Capa' }).click()
+    await expect(sheet.getByRole('textbox', { name: 'Momento' })).toHaveValue('0:02,50')
+    await sheet.getByRole('radio', { name: 'PNG' }).click()
+    const result = await finishExport(page, sheet, 'Capa pronta')
+    expect(result.name).toBe('segundos-miniatura.png')
+    expect(pngSize(result.bytes)).toEqual({ width: 320, height: 240 })
+    expect(await imageColor(page, result.bytes, 160, 120)).toBe('blue')
+  })
+})
+
 test.describe('Editar vídeo: acessibilidade e telas', () => {
   test('cada grupo e a exportação: sem violações de acessibilidade, sem rolagem lateral e com alvos de toque de 44 px', async ({ page }, testInfo) => {
     test.skip(!['desktop', 'tablet', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium, nas três larguras')
@@ -729,16 +1122,33 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
     await splitAt(page, 1)
     await selectPiece(page, 2, 2)
     await check('pedaço marcado, com as alças')
-    for (const name of ['Edição', 'Velocidade', 'Áudio', 'Texto', 'Efeitos']) {
+    for (const name of ['Edição', 'Velocidade', 'Áudio', 'Texto e legendas', 'Efeitos', 'Enquadramento']) {
       await openPanel(page, name)
       const group = panel(page, name)
       if (name === 'Edição') {
         await group.getByRole('switch', { name: 'Ao contrário' }).check()
         await group.getByLabel('Dividir em partes').selectOption('every')
+        await chooseBy(page, group.getByRole('button', { name: 'Adicionar vídeos' }), videoFixture('segundos.webm'))
+        await expect(group.getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2, { timeout: OPEN_TIMEOUT })
       }
       if (name === 'Velocidade') await group.getByRole('radio', { name: 'Pedaço marcado' }).click()
       if (name === 'Áudio') await group.getByRole('button', { name: 'Silenciar a parte marcada' }).click()
+      if (name === 'Texto e legendas') {
+        await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
+        await expect(group.getByRole('slider', { name: 'Tamanho da imagem' })).toBeVisible()
+        await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
+        await expect(group.getByText('2 legendas')).toBeVisible()
+        await group.getByRole('switch', { name: 'Pôr marca d’água de texto' }).check()
+      }
       if (name === 'Efeitos') await group.getByRole('radio', { name: 'Vívido', exact: true }).click()
+      if (name === 'Enquadramento') {
+        await group.getByRole('button', { name: 'Girar à direita' }).click()
+        await group.getByRole('radio', { name: '1:1' }).click()
+        await check('Recorte e giro')
+        await group.getByRole('tab', { name: 'Proporção' }).click()
+        await group.getByRole('radio', { name: '9:16' }).click()
+        await group.getByRole('radio', { name: 'Cor', exact: true }).click()
+      }
       await check(name)
     }
     await closePanel(page)
@@ -747,8 +1157,12 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
     await check('texto aberto')
 
     await closePanel(page)
-    await openExport(page)
+    const sheet = await openExport(page)
     await check('exportar')
+    await sheet.getByRole('radio', { name: 'Quadros' }).click()
+    await check('exportar quadros')
+    await sheet.getByRole('radio', { name: 'Capa' }).click()
+    await check('exportar a capa')
   })
 
   test('celular a 320 px: sem rolagem lateral e alvos de toque de 44 px', async ({ page }, testInfo) => {

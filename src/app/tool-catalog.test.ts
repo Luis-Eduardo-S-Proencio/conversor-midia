@@ -37,7 +37,6 @@ describe('catálogo de ferramentas', () => {
       '/imagens/melhorar': 'Melhorar imagem',
       '/imagens/colagem': 'Criar colagem',
       '/videos/editar': 'Editar vídeo',
-      '/videos/recortar': 'Recortar vídeo',
       '/videos/comprimir': 'Comprimir vídeo',
       '/videos/converter': 'Converter vídeo',
       '/videos/gif': 'Criar GIF',
@@ -51,8 +50,8 @@ describe('catálogo de ferramentas', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
   })
 
-  it('são 42 ferramentas (eram 49 antes do Editar vídeo com Dividir, Velocidade, Ao contrário, Congelar e o som)', () => {
-    expect(ALL_TOOLS).toHaveLength(42)
+  it('são 34 ferramentas (eram 42 antes do Editar vídeo com Unir, Texto e legendas, Enquadramento e Exportar quadros e capa)', () => {
+    expect(ALL_TOOLS).toHaveLength(34)
   })
 
   it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {
@@ -68,14 +67,14 @@ describe('catálogo de ferramentas', () => {
 })
 
 describe('"O que fazer com este arquivo?"', () => {
-  it('um vídeo: o editor é o indicado, e unir fica de fora', () => {
+  it('um vídeo: o editor é o indicado', () => {
     expect(RECOMMENDED_TOOL.video).toBe('video-edit')
-    expect(ids(toolsForOpened('video', 1))).toContain('video-edit')
-    expect(ids(toolsForOpened('video', 1))).not.toContain('video-join')
+    expect(ids(toolsForOpened('video', 1, 'mp4'))).toEqual(['video-edit', 'video-compress', 'video-convert', 'video-gif'])
   })
 
-  it('vários vídeos: só unir; vários sons: o editor (que os junta), converter e comprimir', () => {
-    expect(ids(toolsForOpened('video', 2))).toEqual(['video-join'])
+  it('vários vídeos: só o editor (que os une); vários sons: o editor (que os junta), converter e comprimir', () => {
+    expect(ids(toolsForOpened('video', 2, 'mp4'))).toEqual(['video-edit'])
+    expect(ids(toolsForOpened('video', 2, 'mkv'))).toEqual(['video-edit'])
     expect(ids(toolsForOpened('audio', 2))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
   })
 

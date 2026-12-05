@@ -14,18 +14,20 @@ interface EditorFilesOptions<I> {
   inspect: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>
   /** O navegador tem o que o editor precisa. */
   supported: boolean
+  /** Um arquivo terminou de abrir (pronto ou recusado): o editor aberto pode recebê-lo. */
+  onSettled?: (files: ReadonlyArray<KitFile<I>>) => void
 }
 
 /**
  * Arquivos de um editor: abrir (botão, arrastar, colar ou vindos de outra tela), o que não abriu e o foco ao entrar
  * no editor e ao sair dele. Exportando, nada entra nem sai (`setLocked`).
  */
-export function useEditorFiles<I>({ kind, input, inspect, supported }: EditorFilesOptions<I>) {
+export function useEditorFiles<I>({ kind, input, inspect, supported, onSettled }: EditorFilesOptions<I>) {
   const [announcement, setAnnouncement] = useState('')
   const locked = useRef(false)
   const pickerButton = useRef<HTMLButtonElement>(null)
   const wasEditing = useRef(false)
-  const { files, notice, addFiles, removeFile, clearFiles, clearRejected, readyFiles } = useKitFiles<I>({ input, inspect, announce: setAnnouncement, isLocked: () => locked.current, onListChange: () => {} })
+  const { files, notice, addFiles, removeFile, clearFiles, clearRejected, readyFiles } = useKitFiles<I>({ input, inspect, announce: setAnnouncement, isLocked: () => locked.current, onListChange: () => {}, onSettled })
 
   const setLocked = useCallback((busy: boolean) => {
     locked.current = busy
@@ -46,6 +48,16 @@ export function useEditorFiles<I>({ kind, input, inspect, supported }: EditorFil
     [clearRejected, addFiles],
   )
 
+  /** Começar de novo com outros arquivos: os de agora saem. */
+  const replace = useCallback(
+    (incoming: File[]) => {
+      if (locked.current) return
+      clearFiles()
+      addFiles(incoming)
+    },
+    [clearFiles, addFiles],
+  )
+
   const dragging = usePageFileDrop(add, supported)
   usePasteFiles(add, supported)
   useHandedOffFiles(kind, supported ? addFiles : () => {}, clearFiles)
@@ -59,5 +71,5 @@ export function useEditorFiles<I>({ kind, input, inspect, supported }: EditorFil
     else pickerButton.current?.focus()
   }, [editing])
 
-  return { files, ready, opened, problems, editing, add, removeFile, clearRejected, setLocked, pickerButton, dragging, announcement }
+  return { files, ready, opened, problems, editing, add, replace, removeFile, clearRejected, setLocked, pickerButton, dragging, announcement }
 }

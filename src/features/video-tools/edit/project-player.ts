@@ -1,15 +1,17 @@
 /**
- * Prévia do Editar vídeo: toca o vídeo como ele vai ficar, sem processar nada. O player principal toca o original,
- * pulando as partes excluídas e na velocidade de cada pedaço (o navegador mantém o tom do som); um segundo player
+ * Prévia do Editar vídeo: toca o vídeo como ele vai ficar, sem processar nada. Cada vídeo aberto tem o seu player,
+ * e o do pedaço da vez toca o vídeo dele, pulando as partes excluídas e na velocidade de cada pedaço (o navegador
+ * mantém o tom do som); um segundo player
  * toca os pedaços ao contrário, a partir de uma cópia leve já invertida (feita no Worker; enquanto ela não fica
  * pronta, o principal mostra os quadros de trás para a frente, sem som); o quadro parado fica na tela pelo tempo
  * dele. O som segue o projeto: mudo sem o som do vídeo e nos trechos silenciados (ou com o bip), e o som novo
  * toca junto, no lugar certo, com o volume e o fim baixando.
  */
+import { clipEdges, clipPieces, pieceClip, type VideoClip } from '../../../core/video/clips'
 import type { VideoSound } from '../../../core/video/project'
 import { editedDuration, editedTimeAt, isFreeze, pieceLength, pieceOffsets, sourceAt, sourceTimeAt, type Piece } from '../../../core/video/timeline'
 
-/** Cópia invertida de um trecho do original: o tempo `t` dela mostra o instante `end − t` do original. */
+/** Cópia invertida de um trecho da fila dos vídeos: o tempo `t` dela mostra o instante `end − t` da fila. */
 export interface ReverseProxy {
   start: number
   end: number
@@ -19,16 +21,20 @@ export interface ReverseProxy {
 export interface PlaybackInput {
   pieces: readonly Piece[]
   sound: VideoSound
-  hasAudio: boolean
-  /** Toca o original, inteiro e sem nenhuma mudança. */
+  /** Os vídeos abertos, na ordem da fila: os tempos dos pedaços são dela. */
+  clips: readonly VideoClip[]
+  /** Toca o original (os vídeos inteiros, um depois do outro), sem nenhuma mudança. */
   original: boolean
-  /** Duração do original. */
-  duration: number
   proxies: readonly ReverseProxy[]
 }
 
-/** Qual player está à vista: o principal ou o da cópia invertida. */
-export type PlayerView = 'main' | 'reversed'
+/** Qual player está à vista: o do vídeo da vez (`clip`, a posição na fila) ou o da cópia invertida. */
+export interface PlayerView {
+  clip: number
+  reversed: boolean
+}
+
+export const MAIN_VIEW: PlayerView = { clip: 0, reversed: false }
 
 interface Listener {
   time: (time: number) => void
@@ -71,25 +77,32 @@ function setSource(element: HTMLMediaElement, url: string) {
 }
 
 export class ProjectPlayer {
-  private main: HTMLVideoElement | null = null
+  /** O player de cada vídeo aberto, pelo identificador dele. */
+  private readonly mains = new Map<string, HTMLVideoElement>()
   private reversed: HTMLVideoElement | null = null
   private music: HTMLAudioElement | null = null
   private input: PlaybackInput
+  private edges: number[]
+  /** O original: um pedaço inteiro por vídeo. */
+  private whole: Piece[]
   private readonly listener: Listener
   private time = 0
   private playing = false
   private segment: Segment | null = null
   private frame = 0
   private beep: { context: AudioContext; gain: GainNode } | null = null
-  private view: PlayerView = 'main'
+  private view: PlayerView = MAIN_VIEW
 
   constructor(input: PlaybackInput, listener: Listener) {
     this.input = input
     this.listener = listener
+    this.edges = clipEdges(input.clips)
+    this.whole = clipPieces(this.edges, 0, 1)
   }
 
-  readonly attachMain = (element: HTMLVideoElement | null) => {
-    this.main = element
+  readonly attachMain = (id: string, element: HTMLVideoElement | null) => {
+    if (element) this.mains.set(id, element)
+    else this.mains.delete(id)
   }
 
   readonly attachReversed = (element: HTMLVideoElement | null) => {
@@ -100,16 +113,37 @@ export class ProjectPlayer {
     this.music = element
   }
 
-  /** Duração do que toca agora: o vídeo editado (ou o original, comparando). */
-  private total(input = this.input) {
-    return input.original ? input.duration : editedDuration(input.pieces)
+  /** Os pedaços que tocam: os do vídeo editado (ou o original inteiro, comparando). */
+  private played(): readonly Piece[] {
+    return this.input.original ? this.whole : this.input.pieces
+  }
+
+  /** Duração do que toca agora. */
+  private total() {
+    return editedDuration(this.played())
+  }
+
+  /** O vídeo de um pedaço: a posição na fila e o player dele (se já está na tela). */
+  private clipOf(piece: Piece): { clip: number; element: HTMLVideoElement | undefined; offset: number } {
+    const clip = pieceClip(this.edges, piece)
+    const id = this.input.clips[clip]?.id
+    return { clip, element: id === undefined ? undefined : this.mains.get(id), offset: this.edges[clip] ?? 0 }
+  }
+
+  /** Só o player do vídeo da vez toca. */
+  private pauseOthers(element: HTMLVideoElement | undefined) {
+    for (const other of this.mains.values()) if (other !== element) other.pause()
   }
 
   /** O projeto mudou: parado, o player já mostra o quadro do ponto da linha, como ficou. */
   setInput(input: PlaybackInput) {
     const previous = this.input
     this.input = input
-    const changed = input.pieces !== previous.pieces || input.original !== previous.original || input.proxies !== previous.proxies
+    if (input.clips !== previous.clips) {
+      this.edges = clipEdges(input.clips)
+      this.whole = clipPieces(this.edges, 0, 1)
+    }
+    const changed = input.pieces !== previous.pieces || input.original !== previous.original || input.proxies !== previous.proxies || input.clips !== previous.clips
     if (!changed) return
     if (this.playing) this.pause()
     // Comparando com o original, o ponto continua no mesmo quadro: o tempo passa a ser o do original (e volta).
@@ -119,31 +153,27 @@ export class ProjectPlayer {
     this.display(this.time)
   }
 
-  private show(view: PlayerView) {
-    if (view === this.view) return
-    this.view = view
-    this.listener.view(view)
+  private show(clip: number, reversed: boolean) {
+    if (clip === this.view.clip && reversed === this.view.reversed) return
+    this.view = { clip, reversed }
+    this.listener.view(this.view)
   }
 
   /** Mostra, parado, o quadro de um ponto (do vídeo editado; do original, comparando). */
   private display(time: number) {
-    const { main, reversed } = this
-    if (!main) return
-    const { pieces, original, proxies } = this.input
-    if (original) {
-      this.show('main')
-      seekTo(main, time)
-      return
-    }
+    const { reversed } = this
+    const pieces = this.played()
     const { index, time: source } = sourceTimeAt(pieces, time)
     const piece = pieces[index]
-    const ready = piece?.reverse ? proxyFor(proxies, piece) : undefined
+    if (!piece) return
+    const { clip, element, offset } = this.clipOf(piece)
+    const ready = piece.reverse ? proxyFor(this.input.proxies, piece) : undefined
     if (ready && reversed) {
       setSource(reversed, ready.url)
       seekTo(reversed, ready.end - source)
     }
-    this.show(ready && reversed ? 'reversed' : 'main')
-    seekTo(main, source)
+    this.show(clip, Boolean(ready && reversed))
+    if (element) seekTo(element, source - offset)
   }
 
   readonly seek = (time: number) => {
@@ -154,7 +184,7 @@ export class ProjectPlayer {
   }
 
   readonly play = () => {
-    if (this.playing || !this.main) return
+    if (this.playing || this.mains.size === 0) return
     const total = this.total()
     const from = this.time >= total - SEAM_MARGIN ? 0 : this.time
     this.prepareBeep()
@@ -171,7 +201,7 @@ export class ProjectPlayer {
     const wasPlaying = this.playing
     this.playing = false
     this.segment = null
-    this.main?.pause()
+    this.pauseOthers(undefined)
     this.reversed?.pause()
     this.music?.pause()
     this.setBeep(false)
@@ -191,32 +221,24 @@ export class ProjectPlayer {
 
   /** Começa a tocar o pedaço do ponto `time` do vídeo editado. */
   private enter(time: number) {
-    const { main, reversed } = this
-    if (!main) return
-    const { pieces, original, proxies } = this.input
+    const { reversed } = this
+    const pieces = this.played()
     const now = performance.now()
-    if (original) {
-      reversed?.pause()
-      this.show('main')
-      main.playbackRate = 1
-      seekTo(main, time)
-      main.play().catch(this.stopOnRefusal)
-      this.segment = { index: 0, driver: 'main', startedAt: now, from: time }
-      return
-    }
     const { index, time: source } = sourceTimeAt(pieces, time)
     const piece = pieces[index]
     if (!piece) return
-    const ready = piece.reverse ? proxyFor(proxies, piece) : undefined
-    if (isFreeze(piece) || (piece.reverse && !ready) || (ready && !reversed)) {
-      main.pause()
+    const { clip, element, offset } = this.clipOf(piece)
+    this.pauseOthers(element)
+    const ready = piece.reverse ? proxyFor(this.input.proxies, piece) : undefined
+    if (!element || isFreeze(piece) || (piece.reverse && !ready) || (ready && !reversed)) {
+      element?.pause()
       reversed?.pause()
-      this.show('main')
-      seekTo(main, source)
+      this.show(clip, false)
+      if (element) seekTo(element, source - offset)
       this.segment = { index, driver: 'clock', startedAt: now, from: time }
     } else if (ready && reversed) {
-      main.pause()
-      this.show('reversed')
+      element.pause()
+      this.show(clip, true)
       setSource(reversed, ready.url)
       reversed.playbackRate = piece.speed
       seekTo(reversed, ready.end - source)
@@ -224,10 +246,10 @@ export class ProjectPlayer {
       this.segment = { index, driver: 'proxy', startedAt: now, from: time }
     } else {
       reversed?.pause()
-      this.show('main')
-      main.playbackRate = piece.speed
-      if (Math.abs(main.currentTime - source) > 0.05) main.currentTime = source
-      main.play().catch(this.stopOnRefusal)
+      this.show(clip, false)
+      element.playbackRate = piece.speed
+      if (Math.abs(element.currentTime - (source - offset)) > 0.05) element.currentTime = source - offset
+      element.play().catch(this.stopOnRefusal)
       this.segment = { index, driver: 'main', startedAt: now, from: time }
     }
   }
@@ -242,32 +264,28 @@ export class ProjectPlayer {
 
   private readonly tick = () => {
     if (!this.playing) return
-    const { main, reversed, segment } = this
-    if (!main || !segment) return
-    const { pieces, original, duration, proxies } = this.input
+    const { reversed, segment } = this
+    if (!segment) return
+    const pieces = this.played()
+    const piece = pieces[segment.index]
+    if (!piece) return this.finish(this.total())
+    const { element, offset: start } = this.clipOf(piece)
+    const offset = pieceOffsets(pieces)[segment.index] ?? 0
+    const length = pieceLength(piece)
+    const ready = proxyFor(this.input.proxies, piece)
     let time: number
-    if (original) {
-      time = main.currentTime
-      if (main.ended || time >= duration - 0.01) return this.finish(duration)
-    } else {
-      const piece = pieces[segment.index]
-      if (!piece) return this.finish(this.total())
-      const offset = pieceOffsets(pieces)[segment.index] ?? 0
-      const length = pieceLength(piece)
-      const ready = proxyFor(proxies, piece)
-      if (segment.driver === 'main') time = offset + Math.max(0, main.currentTime - piece.start) / piece.speed
-      else if (segment.driver === 'proxy' && reversed && ready) time = offset + Math.max(0, reversed.currentTime - (ready.end - piece.end)) / piece.speed
-      else {
-        time = segment.from + (performance.now() - segment.startedAt) / 1000
-        // Ao contrário, sem a cópia pronta: o player principal mostra os quadros de trás para a frente.
-        if (piece.reverse && !main.seeking) seekTo(main, sourceAt(piece, time - offset))
-      }
-      const margin = segment.driver === 'clock' ? 0 : SEAM_MARGIN * Math.max(1, piece.speed)
-      if (time >= offset + length - margin) {
-        if (segment.index + 1 >= pieces.length) return this.finish(this.total())
-        time = offset + length
-        this.enter(time)
-      }
+    if (segment.driver === 'main' && element) time = element.ended ? offset + length : offset + Math.max(0, element.currentTime + start - piece.start) / piece.speed
+    else if (segment.driver === 'proxy' && reversed && ready) time = offset + Math.max(0, reversed.currentTime - (ready.end - piece.end)) / piece.speed
+    else {
+      time = segment.from + (performance.now() - segment.startedAt) / 1000
+      // Ao contrário, sem a cópia pronta: o player do vídeo mostra os quadros de trás para a frente.
+      if (piece.reverse && element && !element.seeking) seekTo(element, sourceAt(piece, time - offset) - start)
+    }
+    const margin = segment.driver === 'clock' ? 0 : SEAM_MARGIN * Math.max(1, piece.speed)
+    if (time >= offset + length - margin) {
+      if (segment.index + 1 >= pieces.length) return this.finish(this.total())
+      time = offset + length
+      this.enter(time)
     }
     this.time = time
     this.listener.time(time)
@@ -277,8 +295,13 @@ export class ProjectPlayer {
 
   /** O som do ponto: mudo ou não, o bip e o som novo no lugar e no volume certos. */
   private syncSound(time: number) {
-    const { main, reversed, music, segment } = this
-    const { pieces, sound, hasAudio, original } = this.input
+    const { reversed, music, segment } = this
+    const { sound, clips, original } = this.input
+    const pieces = this.played()
+    const { index, time: source } = sourceTimeAt(pieces, time)
+    const piece = pieces[index]
+    const { clip, element: main } = piece ? this.clipOf(piece) : { clip: 0, element: undefined }
+    for (const other of this.mains.values()) if (other !== main) other.muted = true
     if (original) {
       if (main) {
         main.muted = false
@@ -288,10 +311,8 @@ export class ProjectPlayer {
       this.setBeep(false)
       return
     }
-    const { index, time: source } = sourceTimeAt(pieces, time)
-    const piece = pieces[index]
     const silenced = sound.silences.some((range) => source >= range.start && source < range.end)
-    const ownSound = hasAudio && sound.keep && !sound.music?.replace && piece !== undefined && !isFreeze(piece)
+    const ownSound = (clips[clip]?.hasAudio ?? false) && sound.keep && !sound.music?.replace && piece !== undefined && !isFreeze(piece)
     const mix = sound.music && !sound.music.replace ? Math.min(1, sound.music.originalVolume / 100) : 1
     if (main) {
       main.muted = !(ownSound && !silenced && segment?.driver === 'main')
@@ -321,8 +342,8 @@ export class ProjectPlayer {
 
   /** O bip precisa de um gesto da pessoa para tocar: é preparado ao apertar o play. */
   private prepareBeep() {
-    const { sound, hasAudio } = this.input
-    if (this.beep || !hasAudio || !sound.beep || sound.silences.length === 0 || typeof AudioContext === 'undefined') return
+    const { sound, clips } = this.input
+    if (this.beep || !clips.some((clip) => clip.hasAudio) || !sound.beep || sound.silences.length === 0 || typeof AudioContext === 'undefined') return
     try {
       const context = new AudioContext()
       const oscillator = context.createOscillator()

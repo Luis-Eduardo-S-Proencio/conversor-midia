@@ -6,7 +6,6 @@ import {
   editField,
   parseAspect,
   fieldsOf,
-  nothingCroppedMessage,
   validateCropFields,
   type CropFields,
 } from './crop-fields'
@@ -94,11 +93,6 @@ describe('textos para imagem e para vídeo', () => {
     expect(validateCropFields(fields('0', '0', '100', '15'), landscape, 'video', 16)).toEqual(range('Use um valor de 16 a 300 px.', 'height'))
     expect(validateCropFields(fields('385', '0', '16', '16'), landscape, 'video', 16)).toEqual(range('Use um valor de 0 a 384 px.', 'x'))
     expect(validateCropFields(fields('384', '284', '16', '16'), landscape, 'video', 16)).toEqual({ ok: true, crop: { x: 384, y: 284, width: 16, height: 16 } })
-  })
-
-  it('aviso de nada recortado', () => {
-    expect(nothingCroppedMessage('image')).toBe('Ajuste a área de recorte antes: arraste os cantos sobre a imagem ou digite as medidas.')
-    expect(nothingCroppedMessage('video')).toBe('Ajuste a área de recorte antes: arraste os cantos sobre o vídeo ou digite as medidas.')
   })
 })
 

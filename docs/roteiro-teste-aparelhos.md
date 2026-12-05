@@ -62,10 +62,10 @@ Marque ✔ ou ✘ e anote o que estranhar.
 27. Vídeo longo: exclua uma parte, salve, anote o tempo e toque em "Cancelar" no meio de uma segunda tentativa; a página volta à edição, do jeito que estava.
 28. Só tirar o começo (divida e exclua o primeiro pedaço): salvar termina rápido quando o corte cai num ponto-chave do vídeo, e o resultado continua em pé na galeria, com som.
 
-**Recortar vídeo** (`/videos/recortar`)
+**Recortar vídeo** (hoje no Editar vídeo, grupo Enquadramento; `/videos/recortar` leva para lá)
 
-29. Abra o vídeo curto: a área aparece sobre o vídeo. Arraste os cantos com o dedo; "Reproduzir" e a barra "Momento do vídeo" mostram outras partes do vídeo sob a área.
-30. Escolha 9:16 (ou 16:9, se o vídeo estiver deitado), recorte e baixe: o vídeo sai com só a área escolhida, em pé, com som. Anote o tempo.
+29. Abra o vídeo curto no Editar vídeo e o grupo Enquadramento: no computador, a área aparece sobre o vídeo, e os cantos se arrastam; no celular, a janela do grupo cobre o vídeo, e o recorte é pelos campos e pelas proporções. A barra embaixo leva a outras partes do vídeo.
+30. Escolha 9:16 (ou 16:9, se o vídeo estiver deitado), exporte e baixe: o vídeo sai com só a área escolhida, em pé, com som. Anote o tempo.
 
 **Comprimir vídeo** (`/videos/comprimir`)
 
@@ -109,7 +109,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 
 48. Abra o site: aparece a logo nova (lâminas de câmera brancas num quadrado violeta e rosa). No celular, as abas Início, Imagens e Vídeos ficam embaixo, e os três pontos no canto do cabeçalho abrem "Instalar o app" e "Sobre o Media Tools"; no computador ou no tablet, as abas ficam numa barra à esquerda, e o Sobre, no rodapé. Se o app já estiver instalado na tela inicial, o ícone novo pode demorar a aparecer: o aparelho guarda o antigo por um tempo (desinstalar e instalar de novo resolve).
 49. No Início, toque em "Abrir foto, vídeo ou PDF" e escolha uma foto: aparece "O que fazer com [nome da foto]?" com as ferramentas de imagem. Toque em "Comprimir imagem": a ferramenta já abre com a foto, sem escolher de novo.
-50. Volte ao Início e abra um vídeo: aparecem as 7 ferramentas de vídeo. "Editar vídeo" abre com o vídeo.
+50. Volte ao Início e abra um vídeo: aparecem as 4 ferramentas de vídeo (Editar, Comprimir, Converter e Criar GIF). "Editar vídeo" abre com o vídeo.
 51. No Início, escolha 3 fotos de uma vez: aparece "O que fazer com as 3 imagens?". Em "Converter imagem", as 3 estão na lista.
 52. Numa ferramenta de imagem com fotos abertas, use a fileira de ferramentas do alto (Converter, Comprimir): ao trocar, as fotos continuam abertas. Com várias fotos, toque na miniatura de uma delas: ela aparece grande.
 53. Numa ferramenta de vídeo com um vídeo aberto, troque de ferramenta (por exemplo, Editar, depois GIF, depois Converter): o vídeo continua aberto em cada uma.
@@ -210,14 +210,14 @@ Separe no aparelho, além dos vídeos de cima: se conseguir, um vídeo .mkv (de 
 110. No modo **Resolução** (o endereço antigo `/videos/resolucao` abre aqui), com o vídeo curto gravado em pé: as resoluções iguais ou maiores aparecem desligadas, com a explicação. Escolha 480p e toque em "Mudar resolução": o vídeo sai em pé, sem esticar, com som.
 111. No modo **Avançado** (o endereço antigo `/videos/fps` abre aqui): aparece "Original: … quadros por segundo e … kbit/s". Escolha 15 e toque em "Aplicar": o vídeo dura o mesmo, o som acompanha a imagem, e o arquivo fica menor. Ligue "Escolher a taxa de bits" e escreva 1000: anote o "Cerca de" e o tamanho real.
 112. **Converter vídeo** (`/videos/converter`): em "Saída", escolha "Só o som" (o endereço antigo `/videos/extrair-audio` abre já nela). Com o vídeo curto, M4A vem marcado e termina quase na hora; em MP3, anote o tempo com o vídeo longo. Os dois tocam no aparelho. Na tela vazia, tocar em "MP3" (em "Salvar só o som em") já deixa tudo escolhido para o próximo vídeo.
-113. **MKV**: abra o vídeo .mkv pelo "Abrir" do Início: o "O que fazer com este arquivo?" mostra só Converter vídeo, Comprimir vídeo e Criar GIF. Converta para MP4: o resultado toca no aparelho. Depois converta um vídeo do celular para MKV e anote se o aparelho o abre (no iPhone, em geral só com um app como o VLC: é o aviso da tela).
-114. Abra o mesmo .mkv no Editar vídeo ou no Recortar vídeo: aparece "MKV não é aceito. Use MP4, MOV ou WEBM."
+113. **MKV**: abra o vídeo .mkv pelo "Abrir" do Início: o "O que fazer com este arquivo?" mostra as quatro ferramentas de vídeo (o Editar vídeo, desde a parte 3). Converta para MP4: o resultado toca no aparelho. Depois converta um vídeo do celular para MKV e anote se o aparelho o abre (no iPhone, em geral só com um app como o VLC: é o aviso da tela).
+114. Abra o mesmo .mkv no Editar vídeo: ele abre (até a parte 3, era recusado; ver o item 136).
 
 ### Editar vídeo: Edição, Velocidade e Áudio (fase 5 da reestruturação, parte 2, 04/12/2026)
 
 Dividir vídeo, Mudar velocidade, Ao contrário, Congelar quadro, Remover áudio, Adicionar ou trocar áudio e Silenciar trechos viraram partes do Editar vídeo; os endereços antigos (`/videos/dividir`, `/videos/velocidade`, `/videos/ao-contrario`, `/videos/congelar`, `/videos/remover-audio`, `/videos/trocar-audio`, `/videos/silenciar`) abrem o Editar vídeo no grupo certo. Separe também uma música curta (MP3 ou M4A) no aparelho. Use o vídeo curto da câmera, com som.
 
-115. Abra `/videos/silenciar` no navegador: abre o Editar vídeo, e, depois de escolher o vídeo, o grupo Áudio já vem aberto. No celular, os grupos (Edição, Velocidade, Áudio, Texto, Efeitos) abrem numa janela que sobe de baixo; no computador, ficam em abas ao lado do vídeo.
+115. Abra `/videos/silenciar` no navegador: abre o Editar vídeo, e, depois de escolher o vídeo, o grupo Áudio já vem aberto. No celular, os grupos (Edição, Velocidade, Áudio, Texto e legendas, Efeitos, Enquadramento) abrem numa janela que sobe de baixo; no computador, ficam em abas ao lado do vídeo.
 116. **Ao contrário**: toque no vídeo na barra para marcá-lo, abra o grupo Edição e ligue "Ao contrário". Em poucos segundos, "Tocar" mostra o vídeo de trás para a frente, com o som invertido. Anote quanto tempo levou para a prévia ficar pronta.
 117. **Congelar**: desligue o Ao contrário, ponha a linha branca no meio do vídeo e toque em "Congelar": aparece um pedaço novo (o quadro parado) e o vídeo fica 3 s mais longo. Marque esse pedaço e mude o "Tempo parado" para 5 s. Toque em Tocar: a imagem para ali, em silêncio, e depois segue.
 118. **Velocidade de um pedaço**: divida o vídeo em dois ("Dividir"), marque o segundo pedaço, abra o grupo Velocidade, escolha "Pedaço marcado" e 2×. Toque em Tocar: só o segundo pedaço anda rápido, com o som junto e sem voz fina.
@@ -229,6 +229,22 @@ Dividir vídeo, Mudar velocidade, Ao contrário, Congelar quadro, Remover áudio
 124. **Dividir em arquivos**: no grupo Edição, em "Dividir em partes", escolha "Ao meio" e exporte: vêm dois arquivos num ZIP (no iPhone, o ZIP abre no app Arquivos). Os dois tocam, com som, e juntos têm a duração do vídeo editado.
 125. Com o grupo Edição aberto, toque em "Trocar de vídeo" e em "Continuar editando": a confirmação fecha, e o grupo continua aberto. Use o botão voltar do Android (ou o gesto de voltar): o grupo fecha, e a página continua no editor.
 126. Opcional: com o VoiceOver ou o TalkBack ligado, toque em "T": o campo de texto já fica pronto para escrever, com o teclado aberto.
+
+### Editar vídeo: Unir, Texto e legendas, Enquadramento e Exportar (fase 5 da reestruturação, parte 3, 05/12/2026)
+
+Unir vídeos, Marca d'água no vídeo, Adicionar legendas, Recortar vídeo, Mudar proporção, Girar e espelhar vídeo, Extrair quadros e Criar miniatura viraram partes do Editar vídeo; os endereços antigos (`/videos/unir`, `/videos/marca-dagua`, `/videos/legendas`, `/videos/recortar`, `/videos/proporcao`, `/videos/girar`, `/videos/quadros`, `/videos/miniatura`) abrem o Editar vídeo no grupo ou na exportação certa. Separe também um logo em PNG (ou qualquer foto) e um arquivo de legenda .srt (baixe um de exemplo, ou escreva no Bloco de Notas do computador e mande para o celular).
+
+127. **Unir**: em Editar vídeo, escolha dois vídeos de uma vez na galeria (o curto e o de 1 a 3 minutos): a barra mostra os dois, um depois do outro, e cada pedaço diz de qual vídeo é. Toque em Tocar perto da emenda: o segundo vídeo começa logo depois do primeiro, com o som dele.
+128. Exporte e baixe: um arquivo só, com os dois vídeos, no formato e nas medidas do primeiro. Anote o tempo.
+129. No grupo Edição, toque em "Adicionar vídeos" e escolha um vídeo gravado na outra posição (em pé ou deitado): ele entra no fim, inteiro, com o fundo borrado em volta. Marque o pedaço dele na barra e toque em "Mover para trás": ele passa para antes do outro. Toque em Desfazer duas vezes: a ordem volta, e depois o vídeo sai.
+130. **Enquadramento** (o endereço antigo `/videos/girar` abre aqui): na aba "Recorte e giro", toque em "Direita": o vídeo gira na hora no player. Com o VoiceOver ou o TalkBack ligado, ouve-se "Girado 90° para a direita".
+131. Ainda em "Recorte e giro", escolha 1:1: no celular, a janela do grupo cobre o vídeo, e o recorte é pelos campos e pelas proporções; feche a janela para ver como ficou. No computador, arraste os cantos da área sobre o vídeo.
+132. Na aba "Proporção", escolha 9:16 com um vídeo deitado: o vídeo aparece inteiro, com o fundo borrado em cima e embaixo. Troque "O que sobra" para "Cor" e escolha uma cor. Exporte e baixe: o arquivo sai em pé, com o som. Anote o tempo.
+133. **Texto e legendas**: em "Imagens", toque em "Adicionar imagem" e escolha o logo. Mude o lugar para "Em cima, à esquerda" e o tamanho: o logo muda na hora sobre o vídeo. Marque um pedaço na barra e escolha "Na parte marcada": o logo só aparece nele.
+134. Em "Legendas", toque em "Escolher SRT ou VTT" e escolha o .srt: aparece quantas legendas o arquivo tem, e as falas aparecem no vídeo nos tempos certos ao tocar. Escolha "Tarja" e mude o tamanho. Em "Marca d’água", ligue "Pôr marca d’água de texto" e escreva seu @. Exporte e baixe: logo, legendas e marca estão no vídeo, com o som.
+135. **Exportar quadros e capa**: toque em "Exportar" e, em "O que exportar", escolha "Quadros", com 5 de quantidade: vem um ZIP com 5 imagens (no iPhone, abre no app Arquivos), já com as mudanças do vídeo. Escolha "Capa", ponha a linha num bom momento antes de abrir a janela (ou toque em "Usar o ponto da linha") e escolha "Até 1280 px (YouTube)": vem uma imagem só.
+136. **MKV**: abra o vídeo .mkv no Editar vídeo: ele abre. Gire e exporte: sai um .mkv (no iPhone, em geral só abre com um app como o VLC).
+137. Abra `/videos/recortar` e `/videos/miniatura` no navegador: abrem o Editar vídeo, no Enquadramento e na exportação da capa, depois de escolher o vídeo.
 
 ## 4. Comportamentos já conhecidos
 
@@ -242,7 +258,8 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - BMP e TIFF saem sem compressão (o jeito mais compatível): uma foto de 12 MP vira um arquivo de uns 35 MB.
 - PNG de foto grande leva alguns segundos a mais que os outros formatos: o app comprime mais que o navegador (no computador, cerca de 4 s para uma foto de 12 MP, com um arquivo 38% menor). Logotipos e prints saem rápido e bem menores.
 - Converter, comprimir, redimensionar, girar, espelhar e recortar removem metadados, como localização e data. A exceção é quando a original é mantida. Os vídeos editados e recortados também saem sem metadados.
-- Vídeo recortado ou cortado no modo Exato sai em H.264 (MP4 e MOV) ou VP9 (WEBM), recodificado em alta qualidade: pode ficar maior que o original.
+- Unir vídeos: o arquivo sai no formato e nas medidas do primeiro vídeo, e a imagem e o som são refeitos (demora em vídeos longos). No Firefox, que não gera o som AAC, unir MP4 ou MOV com som fica indisponível, com explicação. Quadros e capa saem do vídeo editado, com todas as mudanças. Legendas, imagens e textos seguem os tempos do vídeo original: excluir uma parte leva junto o que estava nela.
+- Vídeo recortado, girado ou com a proporção mudada (ou cortado no meio de um trecho) sai em H.264 (MP4 e MOV) ou VP9 (WEBM), recodificado em alta qualidade: pode ficar maior que o original.
 - Editar vídeo: com um pedaço só, exportar copia o vídeo sem refazer quando o corte cai num ponto-chave (rápido); senão, e sempre com mais de um pedaço, ao contrário, quadro parado ou outra velocidade, o vídeo é refeito. Tirar o som, silenciar trechos ou pôr um som novo num pedaço só copia a imagem e refaz só o som. Na prévia, pode haver um "soluço" curtinho nas emendas e na troca para o ao contrário; no arquivo salvo, não. Um pedaço só toca ao contrário com até 3 minutos (divida o vídeo antes). No Firefox, que não gera o som AAC, o que refaz o som de um MP4 ou MOV fica indisponível, com explicação; texto e filtro num pedaço só continuam disponíveis (o som é copiado).
 - Comprimir mostra um tamanho estimado: o real pode ficar um pouco acima ou abaixo. Nos modos Nível e Até X MB, se não ficar menor que o original, o app entrega o original; nos modos Resolução e Avançado, sai sempre o vídeo refeito, como nas ferramentas de antes.
 - O limite é de 1 GB por vídeo. Num celular com pouca memória, vídeos bem menores que isso podem falhar com a mensagem de memória. **Anote o tamanho e a duração se acontecer.**
@@ -268,7 +285,7 @@ Acesso: Vercel (https) ou rede local (http)
 Itens com problema: (número do item + o que aconteceu)
 Foto grande: resolução ___ · ___ s até a prévia · ___ s para converter · ___ s para redimensionar a 50%
 Melhorar imagem: foto de ___ MP · ruído ___ s · ampliar 2× ___ s
-Vídeo: duração ___ · tamanho ___ · formato (HEVC/H.264) ___ · ___ s para salvar a edição com uma parte excluída · ___ s para recortar · comprimir (Média): ___ MB → ___ MB em ___ s
+Vídeo: duração ___ · tamanho ___ · formato (HEVC/H.264) ___ · ___ s para salvar a edição com uma parte excluída · ___ s para recortar · ___ s para unir os dois vídeos · comprimir (Média): ___ MB → ___ MB em ___ s
 Converter vídeo, Só o som (vídeo longo): ___ s em M4A · ___ s em MP3
 Comprimir vídeo, modo Resolução (vídeo longo, 480p): ___ s · ___ MB → ___ MB
 Converter vídeo (vídeo longo): ___ s em Compatível (iPhone) · ___ s para WEBM · ___ MB → ___ MB

@@ -9,14 +9,7 @@ import type { Dimensions } from './image/resize'
 /** O que está sendo recortado: muda só o texto das mensagens. */
 export type CropSubject = 'image' | 'video'
 
-const SUBJECT_TEXT: Record<CropSubject, { of: string; over: string }> = {
-  image: { of: 'da imagem', over: 'sobre a imagem' },
-  video: { of: 'do vídeo', over: 'sobre o vídeo' },
-}
-
-/** Aviso de tentativa sem nada recortado (a área ainda é o quadro inteiro). */
-export const nothingCroppedMessage = (subject: CropSubject) =>
-  `Ajuste a área de recorte antes: arraste os cantos ${SUBJECT_TEXT[subject].over} ou digite as medidas.`
+const SUBJECT_OF: Record<CropSubject, string> = { image: 'da imagem', video: 'do vídeo' }
 
 /**
  * Proporções prontas, sempre na orientação escrita (9:16 é em pé, 16:9 é deitada), como nos apps de
@@ -109,7 +102,7 @@ export function validateCropFields(fields: CropFields, size: Dimensions, subject
     const empty = CROP_FIELDS.filter((field) => fields[field] === '')
     return invalid('Preencha margem esquerda, margem superior, largura e altura.', empty, true)
   }
-  const of = SUBJECT_TEXT[subject].of
+  const of = SUBJECT_OF[subject]
   if (x + width > size.width) {
     return invalid(
       `A área passa da borda direita ${of}, que tem ${size.width} px de largura. Diminua a margem esquerda ou a largura.`,

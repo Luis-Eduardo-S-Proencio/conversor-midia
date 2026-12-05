@@ -1,7 +1,7 @@
-import type { CropRect } from '../core/image/crop'
 import type { AudioFormat } from '../core/video/audio'
 import type { TrackAction, VideoMode } from '../core/video/convert'
 import type { VideoFormat } from '../core/video/formats'
+import type { VideoFrame } from '../core/video/frame'
 import type { VideoLook } from '../core/video/look'
 import type { GifFrameRate } from '../core/video/gif'
 import type { VideoErrorCode } from '../core/video/messages'
@@ -19,18 +19,35 @@ export interface InspectJob {
 }
 
 /**
- * Grava o Editar vídeo de uma vez (um arquivo; a divisão em partes pede um por parte): os pedaços na ordem em que
- * tocam, cada um com a própria velocidade, de trás para a frente ou parado num quadro; os textos e a cor; e o som
- * (o do vídeo, sem ele, mudo em trechos, com um som novo). Um trecho só, na velocidade normal e sem nada
- * desenhado, copia a imagem sem refazer; com textos ou cor e o som como está, copia o som (`saveMode` em
- * core/video/project).
+ * Grava o Editar vídeo de uma vez (um arquivo; a divisão em partes pede um por parte), a partir dos vídeos abertos
+ * (`files`, na ordem da fila do original, core/video/clips): os pedaços na ordem em que tocam, cada um com a própria
+ * velocidade, de trás para a frente ou parado num quadro; o que se desenha (textos, cor, imagens, legendas, marca
+ * d'água); o enquadramento; e o som (o do vídeo, sem ele, mudo em trechos, com um som novo). Um trecho só, na
+ * velocidade normal e sem nada desenhado nem enquadrado, copia a imagem sem refazer; com algo desenhado e o som como
+ * está, copia o som (`saveMode` em core/video/project). Sai no formato do primeiro vídeo que toca.
  */
 export interface RenderJob {
   kind: 'render'
-  file: Blob
+  files: Blob[]
   pieces: Piece[]
   look?: VideoLook
+  frame?: VideoFrame
   sound: RenderSound
+}
+
+/**
+ * Imagens (JPG ou PNG) do vídeo editado em momentos dele (`times`, em segundos do vídeo editado), com tudo o que se
+ * desenha e o enquadramento: Extrair quadros e a capa (Criar miniatura). `side` limita o maior lado (0: o do vídeo).
+ */
+export interface FramesJob {
+  kind: 'frames'
+  files: Blob[]
+  pieces: Piece[]
+  look?: VideoLook
+  frame?: VideoFrame
+  times: number[]
+  format: 'jpeg' | 'png'
+  side: number
 }
 
 /**
@@ -43,13 +60,6 @@ export interface ReversePreviewJob {
   file: Blob
   start: number
   end: number
-}
-
-/** Mantém só a área pedida, em pixels do quadro como ele aparece (rotação já aplicada). */
-export interface CropJob {
-  kind: 'crop'
-  file: Blob
-  crop: CropRect
 }
 
 /**
@@ -119,10 +129,10 @@ export interface ThumbnailsJob {
   height: number
 }
 
-export type VideoJob = InspectJob | RenderJob | ReversePreviewJob | CropJob | CompressJob | ExtractAudioJob | ConvertJob | GifJob | ThumbnailsJob
+export type VideoJob = InspectJob | RenderJob | FramesJob | ReversePreviewJob | CompressJob | ExtractAudioJob | ConvertJob | GifJob | ThumbnailsJob
 
-/** Tarefas que geram o arquivo final (todas menos abrir, as miniaturas e a prévia invertida). */
-export type ProcessingJob = Exclude<VideoJob, InspectJob | ThumbnailsJob | ReversePreviewJob>
+/** Tarefas que geram um arquivo de vídeo ou de som (todas menos abrir, as miniaturas, a prévia invertida e os quadros). */
+export type ProcessingJob = Exclude<VideoJob, InspectJob | ThumbnailsJob | ReversePreviewJob | FramesJob>
 
 /* Resultados, um por tipo de tarefa. */
 
@@ -190,16 +200,18 @@ export interface RenderOutput {
   copied: boolean
 }
 
+export interface FramesOutput {
+  kind: 'frames'
+  /** Na ordem pedida; um momento que não pôde ser lido fica de fora. */
+  images: { blob: Blob; time: number }[]
+  /** Medidas das imagens, em pixels. */
+  width: number
+  height: number
+}
+
 export interface ReversePreviewOutput {
   kind: 'reverse-preview'
   blob: Blob
-}
-
-export interface CropOutput {
-  kind: 'crop'
-  blob: Blob
-  width: number
-  height: number
 }
 
 export interface CompressOutput {
@@ -242,8 +254,8 @@ export interface ThumbnailsOutput {
 export type VideoJobOutput =
   | InspectOutput
   | RenderOutput
+  | FramesOutput
   | ReversePreviewOutput
-  | CropOutput
   | CompressOutput
   | ExtractAudioOutput
   | ConvertOutput

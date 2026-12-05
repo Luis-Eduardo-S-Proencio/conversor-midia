@@ -220,7 +220,9 @@ export function freezeAt(edit: Edit, editedTime: number, hold: number = HOLD_LIM
   const frozen = (time: number): Piece => ({ id, start: time, end: time, speed: 1, reverse: false, hold })
   const pieces = [...edit.pieces]
   if (local * piece.speed < MIN_TRIM_SECONDS) {
-    pieces.splice(index, 0, frozen(sourceAt(piece, 0)))
+    // Ao contrário, o primeiro quadro é o do fim do pedaço no original: um pouco antes dele (no fim exato já começa o
+    // quadro seguinte, que pode ser de outro vídeo).
+    pieces.splice(index, 0, frozen(piece.reverse ? Math.max(piece.start, piece.end - 0.001) : piece.start))
     return { edit: { pieces, nextId: id + 1 }, id }
   }
   if ((length - local) * piece.speed < MIN_TRIM_SECONDS) {
@@ -254,15 +256,34 @@ export function sharedSpeed(pieces: readonly Piece[]): number | null {
 
 export const clampHold = (hold: number) => Math.min(HOLD_LIMITS.max, Math.max(HOLD_LIMITS.min, hold))
 
+/** Leva o pedaço marcado uma posição para antes (-1) ou para depois (1); `null` na ponta. */
+export function movePiece(edit: Edit, id: number, direction: -1 | 1): Edit | null {
+  const index = edit.pieces.findIndex((piece) => piece.id === id)
+  const other = index + direction
+  if (index < 0 || other < 0 || other >= edit.pieces.length) return null
+  const pieces = [...edit.pieces]
+  ;[pieces[index], pieces[other]] = [pieces[other] as Piece, pieces[index] as Piece]
+  return { ...edit, pieces }
+}
+
 /**
- * Os pedaços como vão para o arquivo: dentro do vídeo, com os que só foram divididos (encostados, na mesma
- * velocidade e no mesmo sentido) juntos de novo.
+ * Os pedaços como vão para o arquivo: dentro dos vídeos, com os que só foram divididos (encostados, na mesma
+ * velocidade e no mesmo sentido) juntos de novo. `edges` é a duração do vídeo ou, com vários, onde cada um começa
+ * e onde o último termina (core/video/clips): as pontas encostam nas emendas, e pedaços de vídeos diferentes nunca
+ * viram um.
  */
-export function tidyPieces(pieces: readonly Piece[], duration: number): Piece[] {
-  const snap = (time: number) => (time <= TIME_TOLERANCE ? 0 : time >= duration - TIME_TOLERANCE ? duration : Math.min(time, duration))
+export function tidyPieces(pieces: readonly Piece[], edges: number | readonly number[]): Piece[] {
+  const marks = typeof edges === 'number' ? [0, edges] : edges
+  const duration = marks.at(-1) ?? 0
+  const clamp = (time: number) => Math.min(Math.max(0, time), duration)
+  const snap = (time: number) => marks.find((mark) => Math.abs(mark - time) <= TIME_TOLERANCE) ?? clamp(time)
+  // A emenda entre dois vídeos não junta pedaços.
+  const seam = (time: number) => marks.slice(1, -1).some((mark) => Math.abs(mark - time) <= TIME_TOLERANCE)
   const result: Piece[] = []
   for (const piece of pieces) {
-    const current = { ...piece, start: snap(piece.start), end: isFreeze(piece) ? snap(piece.start) : snap(piece.end) }
+    // O quadro parado fica no instante dele: perto de uma emenda, ele é do vídeo de antes ou do de depois.
+    const start = isFreeze(piece) ? clamp(piece.start) : snap(piece.start)
+    const current = { ...piece, start, end: isFreeze(piece) ? start : snap(piece.end) }
     const last = result.at(-1)
     const continues =
       last &&
@@ -270,7 +291,7 @@ export function tidyPieces(pieces: readonly Piece[], duration: number): Piece[] 
       !isFreeze(current) &&
       last.speed === current.speed &&
       last.reverse === current.reverse &&
-      (current.reverse ? Math.abs(last.start - current.end) <= TIME_TOLERANCE : Math.abs(current.start - last.end) <= TIME_TOLERANCE)
+      (current.reverse ? Math.abs(last.start - current.end) <= TIME_TOLERANCE && !seam(last.start) : Math.abs(current.start - last.end) <= TIME_TOLERANCE && !seam(last.end))
     if (continues && last) {
       if (current.reverse) last.start = current.start
       else last.end = current.end

@@ -45,8 +45,8 @@ test.describe('Editor de vídeo', () => {
 
   test('sem vídeo aberto, trocar de ferramenta só muda de tela', async ({ page }) => {
     await open(page, '/videos/comprimir', 'Comprimir vídeo')
-    await (await toolLink(page, 'video', 'Recortar vídeo')).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Recortar vídeo' })).toBeVisible()
+    await (await toolLink(page, 'video', 'Criar GIF')).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Criar GIF' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Selecionar vídeo' })).toBeVisible()
   })
 })

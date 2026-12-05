@@ -1,6 +1,7 @@
-import { Music, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Film, LoaderCircle, Music, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
+import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
 import { Field } from '../../../components/ui/Field'
@@ -22,9 +23,9 @@ import { MUSIC_DEFAULTS, MUSIC_LIMITS, addSilence, removeSilence, slicePieces, t
 import { formatTime } from '../../../core/video/time'
 import { HOLD_LIMITS, canReverse, clampHold, editedDuration, isFreeze, setAllSpeeds, sharedSpeed, type Edit, type Piece } from '../../../core/video/timeline'
 import type { VideoText } from '../../../core/video/text'
-import type { VideoInfo } from '../../../workers/video-protocol'
 import { NumberInput } from '../../kit/OptionFields'
 import { inspectAudio } from '../../media-tools/common'
+import type { ClipFile } from './clip-files'
 import { TextPanel } from './TextPanel'
 
 /** O som novo tem até este tamanho, como no Editar áudio. */
@@ -33,7 +34,7 @@ const MUSIC_MAX_BYTES = 300 * 1024 * 1024
 const seconds = (value: number) => `${value.toLocaleString('pt-BR')} s`
 const rangeLabel = ({ start, end }: TimeRange) => `${formatTime(start)} a ${formatTime(end)}`
 
-function Section({ title, children }: { title: string; children: ReactNode }) {
+export function Section({ title, children }: { title: string; children: ReactNode }) {
   return (
     <section className="grid gap-4 border-t border-border pt-5 first:border-t-0 first:pt-0">
       <h3 className="text-label text-fg">{title}</h3>
@@ -42,7 +43,7 @@ function Section({ title, children }: { title: string; children: ReactNode }) {
   )
 }
 
-const Caption = ({ children }: { children: ReactNode }) => <p className="text-caption font-normal text-fg-subtle">{children}</p>
+export const Caption = ({ children }: { children: ReactNode }) => <p className="text-caption font-normal text-fg-subtle">{children}</p>
 
 /* Edição */
 
@@ -53,22 +54,36 @@ const SPLIT_CHOICES: ReadonlyArray<{ value: SplitEdit['mode']; label: string }> 
   { value: 'half', label: 'Ao meio' },
 ]
 
+/** "320 × 240, H.264, 0:04,00": o que se sabe de um vídeo aberto. */
+const clipSummary = ({ info }: ClipFile) => `${info.width} × ${info.height}, ${codecLabel(info.codec)}, ${formatTime(info.duration)}${info.hasAudio ? '' : ', sem som'}`
+
 interface EditPanelProps {
-  info: VideoInfo
   /** O pedaço que o grupo muda: o marcado ou, com um pedaço só, ele. */
   target?: Piece
-  /** Duração do vídeo editado e do original. */
+  /** Mover o pedaço marcado para trás (-1) ou para a frente (1); `null`: não há para onde. */
+  moves: { back: boolean; forward: boolean } | null
+  onMove: (direction: -1 | 1) => void
+  /** Duração do vídeo editado. */
   total: number
   split: SplitEdit
   splitProblem: string | null
   onPiece: (change: (piece: Piece) => Piece, group?: string) => void
   onSplit: (changes: Partial<SplitEdit>) => void
-  /** Trocar de vídeo (o botão no fim do grupo). */
+  /** Os vídeos que tocam, na ordem em que aparecem. */
+  videos: readonly ClipFile[]
+  /** Os que ainda estão abrindo. */
+  opening: readonly string[]
+  problems: readonly string[]
+  onDismissProblems: () => void
+  onRemoveVideo: (id: string) => void
+  /** Adicionar vídeos e Trocar de vídeo (os botões do fim do grupo). */
+  add: ReactNode
   replace: ReactNode
   disabled: boolean
 }
 
-export function EditPanel({ info, target, total, split, splitProblem, onPiece, onSplit, replace, disabled }: EditPanelProps) {
+export function EditPanel({ target, moves, onMove, total, split, splitProblem, onPiece, onSplit, videos, opening, problems, onDismissProblems, onRemoveVideo, add, replace, disabled }: EditPanelProps) {
+  const many = videos.length > 1
   return (
     <div className="grid gap-5">
       <Section title={target && isFreeze(target) ? 'Quadro parado' : 'Pedaço'}>
@@ -106,6 +121,16 @@ export function EditPanel({ info, target, total, split, splitProblem, onPiece, o
             />
           </>
         )}
+        {moves && (
+          <div className="grid grid-cols-2 gap-2">
+            <Button icon={ArrowLeft} disabled={disabled || !moves.back} onClick={() => onMove(-1)} className="px-2">
+              Mover para trás
+            </Button>
+            <Button icon={ArrowRight} disabled={disabled || !moves.forward} onClick={() => onMove(1)} className="px-2">
+              Mover para a frente
+            </Button>
+          </div>
+        )}
         <Caption>Dividir corta o vídeo no ponto da linha. Congelar para a imagem ali por alguns segundos. O vídeo editado tem {formatTime(total)}.</Caption>
       </Section>
 
@@ -122,9 +147,39 @@ export function EditPanel({ info, target, total, split, splitProblem, onPiece, o
         {splitProblem && <p className="text-sm text-danger">{splitProblem}</p>}
       </Section>
 
-      <Section title="Vídeo aberto">
-        <p className="text-sm text-fg-muted tabular-nums">{`${info.width} × ${info.height}, ${codecLabel(info.codec)}, ${formatTime(info.duration)}${info.hasAudio ? '' : ', sem som'}`}</p>
-        {replace}
+      <Section title={many ? 'Vídeos' : 'Vídeo aberto'}>
+        {problems.length > 0 && (
+          <Alert variant="error" title="Nem tudo foi aberto" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+            <ul className="grid gap-1">
+              {problems.map((problem) => (
+                <li key={problem}>{problem}</li>
+              ))}
+            </ul>
+          </Alert>
+        )}
+        <ul aria-label="Vídeos na edição" className="grid gap-2">
+          {videos.map((video) => (
+            <li key={video.clip.id} className="flex items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+              <Icon icon={Film} size="sm" className="text-fg-subtle" />
+              <span className="grid min-w-0 flex-1 py-1">
+                <span className="truncate text-sm text-fg">{video.clip.name}</span>
+                <span className="text-caption font-normal text-fg-subtle tabular-nums">{clipSummary(video)}</span>
+              </span>
+              {many && <IconButton icon={X} size="sm" label={`Tirar ${video.clip.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onRemoveVideo(video.clip.id)} />}
+            </li>
+          ))}
+          {opening.map((name) => (
+            <li key={name} className="flex items-center gap-2 rounded-md border border-border py-2 pr-2 pl-3 text-sm text-fg-muted">
+              <Icon icon={LoaderCircle} size="sm" className="animate-spin motion-reduce:animate-none" />
+              <span className="min-w-0 flex-1 truncate">{`Abrindo ${name}…`}</span>
+            </li>
+          ))}
+        </ul>
+        <Caption>Vídeos novos entram no fim, cada um inteiro. Para mudar a ordem, marque o pedaço na barra e use Mover para trás ou Mover para a frente. O arquivo sai no formato e nas medidas do primeiro vídeo que toca.</Caption>
+        <div className="flex flex-wrap gap-2">
+          {add}
+          {replace}
+        </div>
       </Section>
     </div>
   )

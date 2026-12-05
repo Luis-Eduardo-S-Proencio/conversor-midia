@@ -29,7 +29,6 @@ import {
   type OutputFormat,
   type VideoCodec,
 } from 'mediabunny'
-import type { CropRect } from '../core/image/crop'
 import type { Dimensions } from '../core/image/resize'
 import { encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
@@ -240,8 +239,6 @@ export async function convert(opened: OpenedVideo, options: ConvertOptions, onPr
 }
 
 export interface TranscodeRequest {
-  /** Recorte pedido, já com medidas pares. */
-  area?: CropRect
   /** Novas medidas (pares) do quadro inteiro, ao comprimir. */
   size?: Dimensions
   /** Taxa do vídeo em bits por segundo; sem ela, qualidade alta, limitada à do original (`qualityBitrate`). */
@@ -253,7 +250,7 @@ export interface TranscodeRequest {
 }
 
 /**
- * Taxa do vídeo refeito quando a ferramenta não pede uma (corte exato, remover partes, recortar): qualidade
+ * Taxa do vídeo refeito quando a ferramenta não pede uma (corte exato, Editar vídeo): qualidade
  * alta para o quadro final, mas nunca acima do que o original tem. Sem isso, o navegador refaria um vídeo
  * já comprimido (ex.: do WhatsApp) com qualidade constante alta, e um trecho sairia maior que o vídeo inteiro.
  */
@@ -273,11 +270,11 @@ export async function qualityBitrate(opened: OpenedVideo, target: Dimensions, fo
  * Opções para recodificar o vídeo. Sem recorte nem medidas novas, medidas ímpares perdem 1 px
  * (H.264 exige pares).
  */
-export async function transcodeOptions(opened: OpenedVideo, { area, size, bitrate, target: format = opened.format, frameRate }: TranscodeRequest = {}): Promise<ConversionVideoOptions> {
+export async function transcodeOptions(opened: OpenedVideo, { size, bitrate, target: format = opened.format, frameRate }: TranscodeRequest = {}): Promise<ConversionVideoOptions> {
   const { video } = opened
   const full = await displaySize(video)
   const even = encodableSize(full)
-  const crop = size ? undefined : (area ?? (even.width === full.width && even.height === full.height ? undefined : { x: 0, y: 0, ...even }))
+  const crop = size ? undefined : (even.width === full.width && even.height === full.height ? undefined : { x: 0, y: 0, ...even })
   const target = size ?? crop ?? full
   if (!(await video.canDecode())) throw new JobError('decode-unsupported')
   const quality = new Quality({ bitrate: bitrate ?? (await qualityBitrate(opened, target, format)) })

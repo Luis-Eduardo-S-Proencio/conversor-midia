@@ -5,8 +5,7 @@ import { Button } from '../../../components/ui/Button'
 import { Slider } from '../../../components/ui/Slider'
 import { Tabs } from '../../../components/ui/Tabs'
 import { ADJUSTMENTS, ADJUSTMENT_LIMIT, NO_ADJUSTMENTS, NO_COLOR, hasColorChange, type ColorEffect } from '../../../core/video/effects'
-import { thumbnailCell } from '../../../core/video/timeline'
-import type { Thumbnails } from './settings'
+import { thumbnailAt, type ThumbnailSet } from './settings'
 
 type PanelTab = 'filters' | 'adjust'
 
@@ -23,9 +22,8 @@ interface EffectsPanelProps {
   color: ColorEffect
   /** `key`: o controle deslizante que mudou (mudanças seguidas no mesmo controle são um passo de desfazer). */
   onChange: (change: (current: ColorEffect) => ColorEffect, key?: string) => void
-  thumbnails?: Thumbnails
-  /** Duração do vídeo original e o ponto da linha nele (para a miniatura dos filtros). */
-  duration: number
+  thumbnails?: ThumbnailSet
+  /** O ponto da linha no original (para a miniatura dos filtros). */
   sourceTime: number
   disabled: boolean
 }
@@ -34,17 +32,18 @@ interface EffectsPanelProps {
  * Os efeitos do vídeo inteiro (o player já mostra cada mudança): filtros prontos com a força e ajustes de cor. A
  * velocidade fica no grupo Velocidade.
  */
-export function EffectsPanel({ color, onChange, thumbnails, duration, sourceTime, disabled }: EffectsPanelProps) {
+export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled }: EffectsPanelProps) {
   const [tab, setTab] = useState<PanelTab>('filters')
   const adjusted = ADJUSTMENTS.some(({ id }) => color.adjust[id] !== 0)
   const active = hasColorChange(color)
 
-  const sample = thumbnails
+  const shown = thumbnails ? thumbnailAt(thumbnails, sourceTime) : null
+  const sample = shown
     ? {
-        backgroundImage: `url(${thumbnails.url})`,
-        backgroundSize: `${thumbnails.count * 100}% 100%`,
-        backgroundPositionX: thumbnails.count > 1 ? `${(thumbnailCell(sourceTime, duration, thumbnails.count) / (thumbnails.count - 1)) * 100}%` : '0',
-        aspectRatio: `${thumbnails.width} / ${thumbnails.height}`,
+        backgroundImage: `url(${shown.sheet.url})`,
+        backgroundSize: `${shown.sheet.count * 100}% 100%`,
+        backgroundPositionX: shown.sheet.count > 1 ? `${(shown.cell / (shown.sheet.count - 1)) * 100}%` : '0',
+        aspectRatio: `${shown.sheet.width} / ${shown.sheet.height}`,
       }
     : { backgroundImage: SAMPLE_GRADIENT, aspectRatio: '16 / 9' }
 

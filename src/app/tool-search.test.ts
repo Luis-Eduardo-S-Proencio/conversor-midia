@@ -53,6 +53,8 @@ describe('pesquisa de ferramentas', () => {
     expect(searchTools('otimizar para sites')[0]).toMatchObject({ to: '/imagens/comprimir?modo=sites', place: 'Comprimir imagem' })
     expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/organizar?modo=unir', place: 'Organizar PDF' })
     expect(searchTools('preencher formulário')[0]).toMatchObject({ to: '/documentos/editar?painel=formulario', place: 'Editar PDF' })
+    expect(searchTools('extrair quadros')[0]).toMatchObject({ to: '/videos/editar?painel=exportar&saida=quadros', place: 'Editar vídeo' })
+    expect(searchTools('mudar proporção')[0]).toMatchObject({ to: '/videos/editar?painel=enquadramento&aba=proporcao', place: 'Editar vídeo' })
   })
 
   it('acentos, maiúsculas e plural não importam', () => {

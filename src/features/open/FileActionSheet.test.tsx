@@ -89,11 +89,12 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(names.some((name) => /^(Mudar resolução|FPS e bitrate|Extrair áudio)/.test(name))).toBe(false)
   })
 
-  it('um MKV: só as ferramentas que o abrem (Converter, Comprimir e Criar GIF)', async () => {
+  it('um MKV: todas as de vídeo o abrem, o editor primeiro', async () => {
     const { router, screenPromise } = renderSheet({ kind: 'video', files: [movie], formatLabel: 'MKV', fileKind: 'mkv' })
     const screen = await screenPromise
     const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
-    expect(names.map((name) => /^(Converter vídeo|Comprimir vídeo|Criar GIF)/.exec(name)?.[0]).sort()).toEqual(['Comprimir vídeo', 'Converter vídeo', 'Criar GIF'])
+    expect(names[0]).toMatch(/^Editar vídeo\s*Recomendado/)
+    expect(names.map((name) => /^(Editar vídeo|Converter vídeo|Comprimir vídeo|Criar GIF)/.exec(name)?.[0]).sort()).toEqual(['Comprimir vídeo', 'Converter vídeo', 'Criar GIF', 'Editar vídeo'])
     await screen.getByRole('link', { name: /^Converter vídeo/ }).click()
     await expect.element(screen.getByRole('heading', { name: 'Ferramenta de vídeo' })).toBeVisible()
     expect(router.state.location.pathname).toBe('/videos/converter')

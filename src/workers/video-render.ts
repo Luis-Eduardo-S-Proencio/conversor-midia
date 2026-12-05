@@ -1,17 +1,20 @@
 /**
  * Gravação do Editar vídeo, no Worker de vídeo: o plano de um arquivo (core/video/project: `RenderPlan`) vira o
- * vídeo, de uma vez. Quatro caminhos (`saveMode`):
+ * vídeo, de uma vez, a partir de um ou mais vídeos (a fila do original, core/video/clips). Quatro caminhos (`saveMode`):
  *
  * - copiar: um trecho só, na velocidade normal, sem nada desenhado e com o som como está (ou sem ele): imagem e
  *   som copiados sem refazer, como o corte exato (a imagem só é refeita quando o começo não cai num quadro-chave);
  * - copiar a imagem: o mesmo, com o som refeito (mudo em trechos ou com um som novo);
- * - desenhar: o mesmo trecho com textos ou cor e o som como está: a imagem é refeita como abaixo, e o som, copiado;
- * - refazer: todo o resto. Cada quadro é desenhado num canvas (com a cor e os textos) e gravado no tempo do vídeo
+ * - desenhar: o mesmo trecho com algo desenhado ou enquadrado e o som como está: a imagem é refeita como abaixo, e o
+ *   som, copiado;
+ * - refazer: todo o resto. Cada quadro é desenhado num canvas (em pé, girado, recortado e encaixado no quadro do
+ *   arquivo, com a cor, as imagens, os textos, as legendas e a marca d'água por cima) e gravado no tempo do vídeo
  *   editado: os pedaços acelerados perdem quadros (até 60 por segundo), os lentos ficam mais tempo na tela, os
  *   invertidos são lidos em janelas, do fim para o começo, e o quadro parado se repete. O som de cada pedaço é lido,
  *   mudo nos trechos pedidos, invertido e esticado (sem mudar o tom) junto com a imagem, e o som novo entra por cima.
  *
- * Tudo no aparelho: o arquivo é lido aos pedaços e o resultado é montado na memória do Worker.
+ * Tudo no aparelho: os arquivos são lidos aos pedaços e o resultado é montado na memória do Worker. O arquivo sai no
+ * formato e nas medidas (com o enquadramento) do primeiro vídeo que toca.
  */
 import {
   AudioSampleSource,
@@ -37,14 +40,18 @@ import { softLimit, type Planes } from '../core/audio/dsp'
 import type { TimeRange } from '../core/audio/ranges'
 import type { Dimensions } from '../core/image/resize'
 import { reencodedAudioBitrate } from '../core/video/audio'
+import { clipEdges, clipsInUse, pieceClip } from '../core/video/clips'
 import { encodableSize } from '../core/video/crop'
 import { applyColorMatrix, colorMatrix } from '../core/video/effects'
 import { VIDEO_FORMATS } from '../core/video/formats'
-import type { VideoLook } from '../core/video/look'
-import { MUSIC_FADE_SECONDS, hasSoundTrack, hearsOriginal, sanitizePlan, saveMode, type RenderMusic, type RenderPlan, type RenderSound } from '../core/video/project'
+import { PLAIN_FRAME, contentBox, frameMatrix, framedSize, leavesRoom, outputSize, type VideoFrame } from '../core/video/frame'
+import { lookFonts, type VideoLook } from '../core/video/look'
+import { cuesAt, drawImage, drawMark, drawSubtitles, imageShownAt, markLayout, type OverlayCanvas } from '../core/video/overlays'
+import { MUSIC_FADE_SECONDS, hasSoundTrack, hearsOriginal, sanitizePlan, saveMode, type PlanRequest, type RenderMusic, type RenderPlan, type RenderSound } from '../core/video/project'
+import { MAX_STILLS } from '../core/video/stills'
 import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas } from '../core/video/text'
 import { createTimeStretcher } from '../core/video/time-stretch'
-import { MAX_REVERSE_SECONDS, editedDuration, isFreeze, pieceLength, pieceOffsets, type Piece } from '../core/video/timeline'
+import { MAX_REVERSE_SECONDS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceTimeAt, type Piece } from '../core/video/timeline'
 import { TIME_TOLERANCE } from '../core/video/trim'
 import { PcmWriter, openAudio, readAllPcm, readPcm, type OpenedAudio } from './media/pcm'
 import { textFontLoader } from './text-font-files'
@@ -68,7 +75,7 @@ import {
   type OpenedVideo,
   type ProgressReporter,
 } from './video-common'
-import type { RenderJob, RenderOutput, ReversePreviewJob, ReversePreviewOutput } from './video-protocol'
+import type { FramesJob, FramesOutput, RenderJob, RenderOutput, ReversePreviewJob, ReversePreviewOutput } from './video-protocol'
 
 /** O som é refeito em 48 kHz, estéreo (o Opus só trabalha nessa taxa). */
 const RATE = 48_000
@@ -97,27 +104,156 @@ const PREVIEW_LONG_SIDE = 640
 const PREVIEW_BITRATE = 1_000_000
 const PREVIEW_AUDIO_BITRATE = 96_000
 
+/* Os vídeos da fila */
+
+/** Um vídeo da fila, aberto. */
+interface Source {
+  opened: OpenedVideo
+  /** Onde ele começa no original (a fila dos vídeos). */
+  start: number
+  duration: number
+  /** Medidas do quadro como ele aparece. */
+  size: Dimensions
+}
+
+interface Sources {
+  list: Source[]
+  /** Onde cada vídeo começa, e o fim da fila. */
+  edges: number[]
+  dispose(): void
+}
+
+/** Vídeos de no máximo num pedido (os do Unir vídeos). */
+const MAX_FILES = 20
+
+/** Abre os vídeos, na ordem da fila, com a duração e as medidas de cada um (as mesmas que o `inspect` deu). */
+async function openSources(files: readonly Blob[]): Promise<Sources> {
+  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES || !files.every((file) => file instanceof Blob)) throw new JobError('unexpected')
+  const list: Source[] = []
+  const dispose = () => {
+    for (const source of list) source.opened.input.dispose()
+  }
+  try {
+    let start = 0
+    for (const file of files) {
+      const opened = await openVideo(file)
+      try {
+        const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
+        list.push({ opened, start, duration, size: await reading(displaySize(opened.video)) })
+        start += duration
+      } catch (error) {
+        opened.input.dispose()
+        throw error
+      }
+    }
+  } catch (error) {
+    dispose()
+    throw error
+  }
+  return { list, edges: clipEdges(list), dispose }
+}
+
+/** O vídeo de um pedaço. */
+const sourceOf = (sources: Sources, piece: Piece): Source => sources.list[pieceClip(sources.edges, piece)] ?? (sources.list[0] as Source)
+
+/** O pedaço em segundos do vídeo dele. */
+const localPiece = (piece: Piece, source: Source): Piece => ({ ...piece, start: Math.max(0, piece.start - source.start), end: Math.max(0, piece.end - source.start) })
+
+/** Os vídeos que tocam nos pedaços, na ordem em que aparecem. */
+const usedSources = (sources: Sources, pieces: readonly Piece[]): Source[] => clipsInUse(sources.edges, pieces).flatMap((index) => sources.list[index] ?? [])
+
 /* Desenho dos quadros */
 
 const loadTextFont = textFontLoader((self as unknown as { fonts?: { add(face: FontFace): unknown } }).fonts)
 
+/** Lado do borrão das sobras: o vídeo minúsculo esticado é um borrão barato, quadro a quadro (como no Mudar proporção). */
+const BLUR_SIDE = 48
+/** O escuro por cima do borrão, para o vídeo se destacar. */
+const BLUR_SHADE = 'rgb(0 0 0 / 0.35)'
+
+/** O que vai por cima, preparado uma vez: as imagens lidas e as fontes carregadas. */
+interface Overlays {
+  bitmaps: Map<number, ImageBitmap>
+  dispose(): void
+}
+
+async function prepareOverlays(look: VideoLook | undefined): Promise<Overlays> {
+  const bitmaps = new Map<number, ImageBitmap>()
+  const dispose = () => {
+    for (const bitmap of bitmaps.values()) bitmap.close()
+  }
+  try {
+    for (const image of look?.images ?? []) bitmaps.set(image.id, await createImageBitmap(image.file))
+    if (look) await Promise.all(lookFonts(look).map((id) => loadTextFont(id)))
+  } catch (error) {
+    dispose()
+    throw toJobError(error, 'unexpected')
+  }
+  return { bitmaps, dispose }
+}
+
+/** Desenha um quadro: a amostra e o tempo dela no original. */
+type Paint = (sample: VideoSample, sourceTime: number) => void
+
 /**
- * Desenha o quadro no canvas do vídeo (em pé e nas medidas dele) e, por cima, a cor (filtro e ajustes) e os
- * textos que aparecem nele, pelo tempo dele no vídeo original.
+ * O desenho de cada quadro no canvas do arquivo (`size`): o vídeo em pé, girado, recortado e encaixado (com o fundo
+ * borrado ou numa cor nas sobras), a cor por cima disso e, sem filtro, as imagens, os textos, as legendas e a marca
+ * d'água do momento. Devolve um desenho por vídeo da fila: cada um tem as próprias medidas.
  */
-function framePainter(context: OffscreenCanvasRenderingContext2D, size: Dimensions, look: VideoLook | undefined) {
+function framePainter(context: OffscreenCanvasRenderingContext2D, size: Dimensions, look: VideoLook | undefined, frame: VideoFrame, overlays: Overlays) {
   const matrix = look?.color ? colorMatrix(look.color) : null
   const texts = look?.texts ?? []
   const target = context as unknown as TextCanvas
+  const overlay = context as unknown as OverlayCanvas & Pick<OffscreenCanvasRenderingContext2D, 'drawImage'>
   const measure = canvasMeasure(target)
-  return (sample: VideoSample, sourceTime: number) => {
-    sample.drawWithFit(context, { fit: 'fill' })
-    if (matrix) {
-      const image = context.getImageData(0, 0, size.width, size.height)
-      applyColorMatrix(image.data, matrix)
-      context.putImageData(image, 0, 0)
+  const mark = look?.mark
+    ? markLayout(look.mark, size, (text, font) => {
+        context.font = font
+        return context.measureText(text).width
+      })
+    : null
+  const small = new OffscreenCanvas(BLUR_SIDE, Math.max(2, Math.round((BLUR_SIDE * size.height) / size.width)))
+  const blur = small.getContext('2d', { alpha: false })
+
+  return (source: Dimensions): Paint => {
+    const content = framedSize(source, frame)
+    const box = contentBox(content, size, frame.fill === 'cover' ? 'cover' : 'contain')
+    const place = frameMatrix(source, frame, box)
+    const room = leavesRoom(box, size)
+    const smallBox = contentBox(content, small, 'cover')
+    const smallPlace = frameMatrix(source, frame, smallBox)
+    return (sample, sourceTime) => {
+      if (room) {
+        if (frame.fill === 'blur' && blur) {
+          blur.setTransform(1, 0, 0, 1, smallBox.x, smallBox.y)
+          blur.transform(...smallPlace)
+          sample.draw(blur, 0, 0, source.width, source.height)
+          context.drawImage(small, 0, 0, size.width, size.height)
+          context.fillStyle = BLUR_SHADE
+        } else context.fillStyle = frame.color
+        context.fillRect(0, 0, size.width, size.height)
+      }
+      context.save()
+      context.beginPath()
+      context.rect(box.x, box.y, box.width, box.height)
+      context.clip()
+      context.translate(box.x, box.y)
+      context.transform(...place)
+      sample.draw(context, 0, 0, source.width, source.height)
+      context.restore()
+      if (matrix) {
+        const image = context.getImageData(0, 0, size.width, size.height)
+        applyColorMatrix(image.data, matrix)
+        context.putImageData(image, 0, 0)
+      }
+      for (const image of look?.images ?? []) {
+        const bitmap = overlays.bitmaps.get(image.id)
+        if (bitmap && imageShownAt(image, sourceTime)) drawImage(overlay, bitmap, image, size)
+      }
+      for (const text of textsAt(texts, sourceTime)) drawText(target, text, layoutText(text, size, measure))
+      if (look?.subtitles) drawSubtitles(overlay, look.subtitles, cuesAt(look.subtitles, sourceTime), size)
+      if (look?.mark && mark) drawMark(overlay, look.mark, mark)
     }
-    for (const text of textsAt(texts, sourceTime)) drawText(target, text, layoutText(text, size, measure))
   }
 }
 
@@ -150,11 +286,12 @@ function frameWriter(source: CanvasSource): FrameWriter {
   }
 }
 
+/** O que os pedaços de um vídeo da fila usam para ler e desenhar os quadros; os tempos são os do vídeo. */
 interface FrameContext {
   sink: VideoSampleSink
   canvas: OffscreenCanvas
   context: OffscreenCanvasRenderingContext2D
-  paint: (sample: VideoSample, sourceTime: number) => void
+  paint: Paint
   writer: FrameWriter
   window: number
   firstTimestamp: number
@@ -233,7 +370,7 @@ const silence = (length: number): Planes => Array.from({ length: CHANNELS }, () 
 
 /**
  * Deixa mudos (ou com o bip) os trechos pedidos de um bloco do original que começa na amostra `at` (contada em
- * 48 kHz desde o zero do original).
+ * 48 kHz desde o zero do original, a fila dos vídeos).
  */
 function muteRanges(planes: Planes, at: number, ranges: readonly TimeRange[], beep: boolean) {
   const length = planes[0]?.length ?? 0
@@ -280,22 +417,23 @@ async function* exactly(blocks: AsyncIterable<Planes> | null, total: number): As
   for (; written < total; written += Math.min(RATE, total - written)) yield silence(Math.min(RATE, total - written))
 }
 
-/** O som do original num pedaço: mudo nos trechos pedidos, invertido e esticado, como a imagem. */
-async function* pieceSound(track: InputAudioTrack, piece: Piece, sound: RenderSound): AsyncGenerator<Planes> {
+/** O som do original num pedaço (no vídeo que começa em `offset`): mudo nos trechos pedidos, invertido e esticado, como a imagem. */
+async function* pieceSound(track: InputAudioTrack, piece: Piece, offset: number, sound: RenderSound): AsyncGenerator<Planes> {
   const stretcher = piece.speed === 1 ? null : createTimeStretcher(CHANNELS, RATE, piece.speed)
   const ranges = sound.silences.filter((range) => range.end > piece.start && range.start < piece.end)
   const prepare = (planes: Planes, at: number): Planes => {
     if (ranges.length > 0) muteRanges(planes, at, ranges, sound.beep)
     return planes
   }
+  const local = { start: Math.max(0, piece.start - offset), end: piece.end - offset }
   const start = Math.round(piece.start * RATE)
   if (piece.reverse) {
-    const planes = prepare(await readAllPcm(track, { start: piece.start, end: piece.end, rate: RATE, channels: CHANNELS }), start)
+    const planes = prepare(await readAllPcm(track, { ...local, rate: RATE, channels: CHANNELS }), start)
     for (const plane of planes) plane.reverse()
     yield stretcher ? stretcher.push(planes) : planes
   } else {
     let at = start
-    for await (const block of readPcm(track, { start: piece.start, end: piece.end, rate: RATE, channels: CHANNELS })) {
+    for await (const block of readPcm(track, { ...local, rate: RATE, channels: CHANNELS })) {
       const planes = prepare(block, at)
       at += planes[0]?.length ?? 0
       yield stretcher ? stretcher.push(planes) : planes
@@ -305,12 +443,14 @@ async function* pieceSound(track: InputAudioTrack, piece: Piece, sound: RenderSo
 }
 
 /** O som do vídeo editado (sem o som novo): pedaço por pedaço, cada um com a duração exata dele na imagem. */
-async function* originalSound(track: InputAudioTrack | null, pieces: readonly Piece[], sound: RenderSound): AsyncGenerator<Planes> {
+async function* originalSound(sources: Sources, pieces: readonly Piece[], sound: RenderSound): AsyncGenerator<Planes> {
   const offsets = pieceOffsets(pieces)
   for (const [index, piece] of pieces.entries()) {
     const offset = offsets[index] ?? 0
     const length = Math.round((offset + pieceLength(piece)) * RATE) - Math.round(offset * RATE)
-    yield* exactly(track && !isFreeze(piece) ? pieceSound(track, piece, sound) : null, length)
+    const source = sourceOf(sources, piece)
+    const track = !isFreeze(piece) && hearsOriginal(sound, source.opened.audio !== null) ? source.opened.audio : null
+    yield* exactly(track ? pieceSound(track, piece, source.start, sound) : null, length)
   }
 }
 
@@ -326,12 +466,11 @@ async function* musicSound(music: OpenedAudio, { start, loop }: Pick<RenderMusic
   while (loop && length > 0.05) yield* readPcm(music.track, { rate: RATE, channels: CHANNELS })
 }
 
-/** Grava o som do arquivo: o do vídeo (como ficou) e, por cima, o som novo, com o volume e o fim baixando. */
-async function writeSound(writer: PcmWriter, opened: OpenedVideo, plan: Pick<RenderPlan, 'pieces' | 'sound'>, music: OpenedAudio | null) {
+/** Grava o som do arquivo: o dos vídeos (como ficou) e, por cima, o som novo, com o volume e o fim baixando. */
+async function writeSound(writer: PcmWriter, sources: Sources, plan: Pick<RenderPlan, 'pieces' | 'sound'>, music: OpenedAudio | null) {
   const total = Math.round(editedDuration(plan.pieces) * RATE)
   const { sound } = plan
-  const track = hearsOriginal(sound, opened.audio !== null) ? opened.audio : null
-  const base = exactly(originalSound(track, plan.pieces, sound), total)
+  const base = exactly(originalSound(sources, plan.pieces, sound), total)
   const added = sound.music
   if (!music || !added) {
     for await (const planes of base) await writer.write(planes)
@@ -378,9 +517,11 @@ async function soundCodec(opened: OpenedVideo): Promise<AudioCodec> {
   return codec
 }
 
-/** O som do vídeo precisa ser lido (ele toca no resultado e é refeito). */
-async function checkSoundDecode(opened: OpenedVideo, sound: RenderSound) {
-  if (opened.audio && hearsOriginal(sound, true) && !(await opened.audio.canDecode())) throw new JobError('decode-unsupported')
+/** O som dos vídeos precisa ser lido (ele toca no resultado e é refeito). */
+async function checkSoundDecode(sources: readonly Source[], sound: RenderSound) {
+  for (const { opened } of sources) {
+    if (opened.audio && hearsOriginal(sound, true) && !(await opened.audio.canDecode())) throw new JobError('decode-unsupported')
+  }
 }
 
 const soundQuality = async (opened: OpenedVideo) => new Quality({ bitrate: reencodedAudioBitrate(opened.audio ? await reading(audioBitrate(opened.audio)) : null) })
@@ -430,20 +571,23 @@ async function muxWithSound(source: OpenedVideo, writeAudio: (writer: PcmWriter)
 }
 
 /**
- * Um trecho com a imagem copiada e o som refeito. `null` quando o começo não cai num quadro-chave: aí a imagem
- * também é refeita, pelo caminho comum.
+ * Um trecho de um vídeo com a imagem copiada e o som refeito. `null` quando o começo não cai num quadro-chave: aí a
+ * imagem também é refeita, pelo caminho comum.
  */
-async function copyVideoWithSound(opened: OpenedVideo, plan: Pick<RenderPlan, 'pieces' | 'sound'>, duration: number, onProgress: ProgressReporter): Promise<RenderOutput | null> {
-  const [piece] = plan.pieces
-  if (!piece) throw new JobError('unexpected')
+async function copyVideoWithSound(sources: Sources, plan: Pick<RenderPlan, 'pieces' | 'sound'>, onProgress: ProgressReporter): Promise<RenderOutput | null> {
+  const [only] = plan.pieces
+  if (!only) throw new JobError('unexpected')
+  const source = sourceOf(sources, only)
+  const { opened } = source
+  const piece = localPiece(only, source)
   const keyStart = await reading(copyableStart(opened.video, piece.start))
   if (keyStart === null) return null
-  await checkSoundDecode(opened, plan.sound)
+  await checkSoundDecode([source], plan.sound)
   const codec = await soundCodec(opened)
   const quality = await soundQuality(opened)
   const music = await openMusic(plan.sound)
   const report = throttled(onProgress)
-  const whole = piece.start <= TIME_TOLERANCE && piece.end >= duration - TIME_TOLERANCE
+  const whole = piece.start <= TIME_TOLERANCE && piece.end >= source.duration - TIME_TOLERANCE
   let trimmed: OpenedVideo | null = null
   try {
     // Fora do vídeo inteiro, primeiro o trecho da imagem é copiado sozinho; depois ele ganha o som novo.
@@ -451,7 +595,7 @@ async function copyVideoWithSound(opened: OpenedVideo, plan: Pick<RenderPlan, 'p
       const blob = await convert(opened, { trim: { start: keyStart, end: piece.end }, video: {}, audio: { discard: true } }, (value) => report(value / 2))
       trimmed = await openVideo(blob)
     }
-    const writeAudio = (writer: PcmWriter) => writeSound(writer, opened, plan, music)
+    const writeAudio = (writer: PcmWriter) => writeSound(writer, sources, plan, music)
     const blob = await muxWithSound(trimmed ?? opened, writeAudio, codec, quality, (value) => report(whole ? value : 0.5 + value / 2))
     return { kind: 'render', blob, copied: true }
   } finally {
@@ -469,16 +613,22 @@ interface EncodeSettings {
   container: { format: OutputFormat; mimeType: string }
 }
 
+type EncodePlan = Pick<RenderPlan, 'pieces' | 'look' | 'frame' | 'sound'>
+
 /** Refaz o vídeo: cada quadro desenhado no tempo do vídeo editado, e o som ao lado. */
-async function encode(opened: OpenedVideo, plan: Pick<RenderPlan, 'pieces' | 'look' | 'sound'>, settings: EncodeSettings, onProgress: ProgressReporter): Promise<Blob> {
+async function encode(sources: Sources, plan: EncodePlan, settings: EncodeSettings, onProgress: ProgressReporter): Promise<Blob> {
   const { size } = settings
   const total = editedDuration(plan.pieces)
-  if (plan.look) await Promise.all([...new Set(plan.look.texts.map((text) => text.font ?? 'inter'))].map((id) => loadTextFont(id)))
   const canvas = new OffscreenCanvas(size.width, size.height)
   // Com cor, todo quadro é lido de volta: o navegador guarda o canvas na memória comum, não na da placa de vídeo.
   const context = canvas.getContext('2d', { alpha: false, willReadFrequently: Boolean(plan.look?.color && colorMatrix(plan.look.color)) })
   if (!context) throw new JobError('memory')
-  const music = await openMusic(plan.sound)
+  context.imageSmoothingQuality = 'high'
+  const overlays = await prepareOverlays(plan.look)
+  const music = await openMusic(plan.sound).catch((error: unknown) => {
+    overlays.dispose()
+    throw error
+  })
   try {
     const output = new Output({ format: settings.container.format, target: new BufferTarget() })
     const videoSource = new CanvasSource(canvas, { codec: settings.videoCodec, quality: settings.videoQuality })
@@ -486,34 +636,49 @@ async function encode(opened: OpenedVideo, plan: Pick<RenderPlan, 'pieces' | 'lo
     const audioSource = settings.audio && settings.audio !== 'copy' ? new AudioSampleSource({ codec: settings.audio.codec, quality: settings.audio.quality }) : null
     if (audioSource) output.addAudioTrack(audioSource)
     const [only] = plan.pieces
-    const copied = settings.audio === 'copy' && opened.audio && only ? await soundCopier(opened.audio, only) : null
+    const lead = only && sourceOf(sources, only)
+    const copied = settings.audio === 'copy' && only && lead?.opened.audio ? await soundCopier(lead.opened.audio, localPiece(only, lead)) : null
     if (copied) output.addAudioTrack(copied.source)
     await output.start()
     const report = throttled(onProgress)
-    const frameContext: FrameContext = {
-      sink: new VideoSampleSink(opened.video),
-      canvas,
-      context,
-      paint: framePainter(context, size, plan.look),
-      writer: frameWriter(videoSource),
-      window: plan.pieces.some((piece) => piece.reverse) ? await reverseWindow(opened, size) : REVERSE_WINDOW.max,
-      firstTimestamp: await opened.video.getFirstTimestamp(),
+    const painter = framePainter(context, size, plan.look, plan.frame, overlays)
+    const writer = frameWriter(videoSource)
+    const contexts = new Map<Source, FrameContext>()
+    const contextFor = async (source: Source): Promise<FrameContext> => {
+      const known = contexts.get(source)
+      if (known) return known
+      const paint = painter(source.size)
+      const reversed = plan.pieces.some((piece) => piece.reverse && sourceOf(sources, piece) === source)
+      const created: FrameContext = {
+        sink: new VideoSampleSink(source.opened.video),
+        canvas,
+        context,
+        paint: (sample, local) => paint(sample, local + source.start),
+        writer,
+        window: reversed ? await reverseWindow(source.opened, size) : REVERSE_WINDOW.max,
+        firstTimestamp: await source.opened.video.getFirstTimestamp(),
+      }
+      contexts.set(source, created)
+      return created
     }
     const frames = async () => {
       const offsets = pieceOffsets(plan.pieces)
       const progress = (time: number) => report(time / Math.max(0.1, total))
       for (const [index, piece] of plan.pieces.entries()) {
         const offset = offsets[index] ?? 0
-        if (isFreeze(piece)) await frozenFrames(frameContext, piece, offset, progress)
-        else if (piece.reverse) await reversedFrames(frameContext, piece, offset, progress)
-        else await forwardFrames(frameContext, piece, offset, progress)
+        const source = sourceOf(sources, piece)
+        const frameContext = await contextFor(source)
+        const local = localPiece(piece, source)
+        if (isFreeze(piece)) await frozenFrames(frameContext, local, offset, progress)
+        else if (piece.reverse) await reversedFrames(frameContext, local, offset, progress)
+        else await forwardFrames(frameContext, local, offset, progress)
       }
       videoSource.close()
     }
     const sound = async () => {
       if (copied) await copied.copy()
       if (!audioSource) return
-      await writeSound(new PcmWriter(audioSource, RATE), opened, plan, music)
+      await writeSound(new PcmWriter(audioSource, RATE), sources, plan, music)
       audioSource.close()
     }
     await Promise.all([frames(), sound()])
@@ -523,6 +688,7 @@ async function encode(opened: OpenedVideo, plan: Pick<RenderPlan, 'pieces' | 'lo
     return new Blob([buffer], { type: settings.container.mimeType })
   } finally {
     music?.input.dispose()
+    overlays.dispose()
   }
 }
 
@@ -549,43 +715,132 @@ async function soundCopier(audio: InputAudioTrack, piece: Piece): Promise<{ sour
   return { source, copy }
 }
 
-/** Medidas, codecs e taxas do vídeo refeito: as medidas do original (pares) e a qualidade dele. */
-async function encodeSettings(opened: OpenedVideo, sound: RenderSound, copySound = false): Promise<EncodeSettings> {
-  if (!(await reading(opened.video.canDecode()))) throw new JobError('decode-unsupported')
-  const size = encodableSize(await reading(displaySize(opened.video)))
-  const videoQuality = new Quality({ bitrate: await reading(qualityBitrate(opened, size, opened.format)) })
-  const videoCodec = await getFirstEncodableVideoCodec(TRANSCODE_CODECS[opened.format], { ...size, quality: videoQuality })
+/** Todos os vídeos dos pedaços precisam ter os quadros lidos. */
+async function checkVideoDecode(used: readonly Source[]) {
+  for (const { opened } of used) if (!(await reading(opened.video.canDecode()))) throw new JobError('decode-unsupported')
+}
+
+/**
+ * Medidas, codecs e taxas do vídeo refeito: no formato do primeiro vídeo que toca, nas medidas dele com o
+ * enquadramento, e com a qualidade do melhor dos vídeos (nunca acima do que eles têm).
+ */
+async function encodeSettings(used: readonly Source[], plan: EncodePlan, copySound = false): Promise<EncodeSettings> {
+  const [lead] = used
+  if (!lead) throw new JobError('unexpected')
+  await checkVideoDecode(used)
+  const { format } = lead.opened
+  const size = outputSize(lead.size, plan.frame)
+  const bitrates = await Promise.all(used.map((source) => reading(qualityBitrate(source.opened, size, format))))
+  const videoQuality = new Quality({ bitrate: Math.max(...bitrates) })
+  const videoCodec = await getFirstEncodableVideoCodec(TRANSCODE_CODECS[format], { ...size, quality: videoQuality })
   if (!videoCodec) throw new JobError('encode-unsupported')
+  const { sound } = plan
   let audio: EncodeSettings['audio'] = null
-  if (copySound) audio = opened.audio && sound.keep ? 'copy' : null
-  else if (hasSoundTrack(sound, opened.audio !== null)) {
-    await checkSoundDecode(opened, sound)
-    audio = { codec: await soundCodec(opened), quality: await soundQuality(opened) }
+  if (copySound) audio = lead.opened.audio && sound.keep ? 'copy' : null
+  else if (hasSoundTrack(sound, used.some((source) => source.opened.audio !== null))) {
+    await checkSoundDecode(used, sound)
+    audio = { codec: await soundCodec(lead.opened), quality: await soundQuality(lead.opened) }
   }
-  const container = { format: outputFormatFor(opened.format), mimeType: VIDEO_FORMATS[opened.format].mimeType }
+  const container = { format: outputFormatFor(format), mimeType: VIDEO_FORMATS[format].mimeType }
   return { size, videoCodec, videoQuality, audio, container }
 }
 
 export async function render(job: RenderJob, onProgress: ProgressReporter): Promise<RenderOutput> {
-  const opened = await openVideo(job.file)
+  const sources = await openSources(job.files)
   try {
-    const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
-    // O pedido vem de outra thread: pedaço, som ou texto fora do lugar é recusado.
-    const plan = sanitizePlan(job, duration)
+    // O pedido vem de outra thread: pedaço, som, quadro ou desenho fora do lugar é recusado.
+    const plan = sanitizePlan(job, sources.edges)
     if (!plan) throw new JobError('unexpected')
-    const mode = saveMode(plan, opened.audio !== null)
+    const used = usedSources(sources, plan.pieces)
+    const mode = saveMode(plan, used.some((source) => source.opened.audio !== null))
     const [only] = plan.pieces
-    if (mode === 'copy' && only) return await copyClip(opened, only, plan.sound, onProgress)
+    const [lead] = used
+    if (mode === 'copy' && only && lead) return await copyClip(lead.opened, localPiece(only, lead), plan.sound, onProgress)
     if (mode === 'copy-video') {
-      const copied = await copyVideoWithSound(opened, plan, duration, onProgress)
+      const copied = await copyVideoWithSound(sources, plan, onProgress)
       if (copied) return copied
     }
-    const blob = await encode(opened, plan, await encodeSettings(opened, plan.sound, mode === 'draw'), onProgress)
+    const blob = await encode(sources, plan, await encodeSettings(used, plan, mode === 'draw'), onProgress)
     return { kind: 'render', blob, copied: false }
   } catch (error) {
     throw toJobError(error, 'unexpected')
   } finally {
-    opened.input.dispose()
+    sources.dispose()
+  }
+}
+
+/* Quadros e capa */
+
+const FRAME_FORMATS = ['jpeg', 'png']
+const JPEG_QUALITY = 0.92
+
+/**
+ * Imagens do vídeo editado nos momentos pedidos (em segundos dele), com tudo o que a pessoa mudou: o enquadramento,
+ * a cor, as imagens, os textos, as legendas e a marca d'água.
+ */
+export async function frames(job: FramesJob, onProgress: ProgressReporter): Promise<FramesOutput> {
+  const valid =
+    FRAME_FORMATS.includes(job.format) &&
+    Number.isInteger(job.side) &&
+    job.side >= 0 &&
+    job.side <= 8192 &&
+    Array.isArray(job.times) &&
+    job.times.length >= 1 &&
+    job.times.length <= MAX_STILLS &&
+    job.times.every((time) => typeof time === 'number' && Number.isFinite(time) && time >= 0)
+  if (!valid) throw new JobError('unexpected')
+  const sources = await openSources(job.files)
+  try {
+    const request: PlanRequest = { pieces: job.pieces, sound: { keep: false, silences: [], beep: false }, ...(job.look && { look: job.look }), ...(job.frame && { frame: job.frame }) }
+    const plan = sanitizePlan(request, sources.edges)
+    if (!plan) throw new JobError('unexpected')
+    const total = editedDuration(plan.pieces)
+    if (job.times.some((time) => time > total + TIME_TOLERANCE)) throw new JobError('unexpected')
+    const used = usedSources(sources, plan.pieces)
+    const [lead] = used
+    if (!lead) throw new JobError('unexpected')
+    await checkVideoDecode(used)
+    const full = outputSize(lead.size, plan.frame)
+    const scale = job.side > 0 ? Math.min(1, job.side / Math.max(full.width, full.height)) : 1
+    const size = { width: Math.max(1, Math.round(full.width * scale)), height: Math.max(1, Math.round(full.height * scale)) }
+    const canvas = new OffscreenCanvas(size.width, size.height)
+    const context = canvas.getContext('2d', { alpha: false, willReadFrequently: Boolean(plan.look?.color && colorMatrix(plan.look.color)) })
+    if (!context) throw new JobError('memory')
+    context.imageSmoothingQuality = 'high'
+    const overlays = await prepareOverlays(plan.look)
+    try {
+      const painter = framePainter(context, size, plan.look, plan.frame, overlays)
+      const readers = new Map<Source, { sink: VideoSampleSink; paint: Paint; first: number }>()
+      const report = throttled(onProgress)
+      const images: FramesOutput['images'] = []
+      for (const [index, time] of job.times.entries()) {
+        const { index: at, time: sourceTime } = sourceTimeAt(plan.pieces, Math.min(time, total))
+        const piece = plan.pieces[at]
+        if (!piece) continue
+        const source = sourceOf(sources, piece)
+        let reader = readers.get(source)
+        if (!reader) {
+          reader = { sink: new VideoSampleSink(source.opened.video), paint: painter(source.size), first: await source.opened.video.getFirstTimestamp() }
+          readers.set(source, reader)
+        }
+        const local = Math.max(0, sourceTime - source.start)
+        const sample = (await reading(reader.sink.getSample(local))) ?? (await reading(reader.sink.getSample(reader.first)))
+        if (sample) {
+          reader.paint(sample, sourceTime)
+          sample.close()
+          images.push({ blob: await canvas.convertToBlob({ type: `image/${job.format}`, quality: JPEG_QUALITY }), time })
+        }
+        report((index + 1) / job.times.length)
+      }
+      if (images.length === 0) throw new JobError('unexpected')
+      return { kind: 'frames', images, width: size.width, height: size.height }
+    } finally {
+      overlays.dispose()
+    }
+  } catch (error) {
+    throw toJobError(error, 'unexpected')
+  } finally {
+    sources.dispose()
   }
 }
 
@@ -613,25 +868,26 @@ async function previewSettings(size: Dimensions, withSound: boolean): Promise<En
 }
 
 export async function reversePreview(job: ReversePreviewJob, onProgress: ProgressReporter): Promise<ReversePreviewOutput> {
-  const opened = await openVideo(job.file)
+  const sources = await openSources([job.file])
   try {
-    const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
+    const [source] = sources.list
+    if (!source) throw new JobError('unexpected')
+    const { opened, duration } = source
     const end = Math.min(job.end, duration)
     // O limite vale para o trecho pedido, mesmo que ele passe do fim do vídeo.
     const valid = Number.isFinite(job.start) && job.start >= 0 && end - job.start >= 0.01 && job.end - job.start <= MAX_REVERSE_SECONDS + TIME_TOLERANCE
     if (!valid) throw new JobError('unexpected')
     if (!(await reading(opened.video.canDecode()))) throw new JobError('decode-unsupported')
-    const full = await reading(displaySize(opened.video))
-    const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(full.width, full.height))
-    const size = encodableSize({ width: Math.max(2, Math.round(full.width * scale)), height: Math.max(2, Math.round(full.height * scale)) })
+    const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(source.size.width, source.size.height))
+    const size = encodableSize({ width: Math.max(2, Math.round(source.size.width * scale)), height: Math.max(2, Math.round(source.size.height * scale)) })
     const withSound = opened.audio !== null && (await reading(opened.audio.canDecode()))
     const sound: RenderSound = { keep: withSound, silences: [], beep: false }
     const pieces: Piece[] = [{ id: 1, start: job.start, end, speed: 1, reverse: true }]
-    const blob = await encode(opened, { pieces, sound }, await previewSettings(size, withSound), onProgress)
+    const blob = await encode(sources, { pieces, sound, frame: PLAIN_FRAME }, await previewSettings(size, withSound), onProgress)
     return { kind: 'reverse-preview', blob }
   } catch (error) {
     throw toJobError(error, 'unexpected')
   } finally {
-    opened.input.dispose()
+    sources.dispose()
   }
 }

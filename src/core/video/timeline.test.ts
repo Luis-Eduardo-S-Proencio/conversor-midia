@@ -9,6 +9,7 @@ import {
   freezeAt,
   initialEdit,
   isWholeVideo,
+  movePiece,
   moveSelectionEdge,
   pieceOffsets,
   removeSelection,
@@ -275,6 +276,37 @@ describe('arrumar para gravar', () => {
     const reversed = splitAt(updatePiece(initialEdit(10), 1, (piece) => ({ ...piece, reverse: true })), 3) as Edit
     expect(tidyPieces(reversed.pieces, 10).map(({ start, end }) => [start, end])).toEqual([[0, 10]])
     expect(isWholeVideo(reversed.pieces, 10)).toBe(false)
+  })
+
+  it('com vários vídeos, a emenda não junta pedaços; as pontas encostam nela', () => {
+    const pieces: Piece[] = [
+      { id: 1, start: 0, end: 9.998, speed: 1, reverse: false },
+      { id: 2, start: 10.002, end: 16, speed: 1, reverse: false },
+    ]
+    expect(tidyPieces(pieces, [0, 10, 16]).map(({ start, end }) => [start, end])).toEqual([
+      [0, 10],
+      [10, 16],
+    ])
+    // O quadro parado perto da emenda continua no vídeo dele.
+    const frozen: Piece = { id: 3, start: 9.999, end: 9.999, speed: 1, reverse: false, hold: 2 }
+    expect(tidyPieces([frozen, ...pieces], [0, 10, 16])[0]?.start).toBe(9.999)
+  })
+
+  it('congelar o começo de um pedaço invertido pega o último quadro dele, não o do vídeo seguinte', () => {
+    const edit: Edit = { pieces: [{ id: 1, start: 0, end: 10, speed: 1, reverse: true }, { id: 2, start: 10, end: 16, speed: 1, reverse: false }], nextId: 3 }
+    expect(freezeAt(edit, 0)?.edit.pieces[0]?.start).toBeCloseTo(9.999, 5)
+  })
+
+  it('mover um pedaço para antes ou depois; na ponta, não', () => {
+    const edit = fourPieces()
+    expect(ranges(movePiece(edit, edit.pieces[1]?.id ?? -1, -1) as Edit)).toEqual([
+      [2, 5],
+      [0, 2],
+      [5, 8],
+      [8, 10],
+    ])
+    expect(movePiece(edit, edit.pieces[0]?.id ?? -1, -1)).toBeNull()
+    expect(movePiece(edit, edit.pieces[3]?.id ?? -1, 1)).toBeNull()
   })
 
   it('cortes contam: sobra um trecho só', () => {

@@ -249,13 +249,6 @@ test.describe('Converter vídeo: MKV', () => {
     expect(probe.tags).not.toHaveProperty('title')
     expect(Buffer.from(result.bytes).toString('latin1')).not.toContain('Viagem de teste')
   })
-
-  test('as ferramentas que não abrem MKV (Recortar vídeo) o recusam com a explicação', async ({ page }) => {
-    await page.goto('/videos/recortar')
-    await expect(page.getByRole('heading', { level: 1, name: 'Recortar vídeo' })).toBeVisible()
-    await fileInput(page).setInputFiles(videoFixture('quadrantes.mkv'))
-    await expect(page.getByText('MKV não é aceito. Use MP4, MOV ou WEBM.', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
-  })
 })
 
 test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {

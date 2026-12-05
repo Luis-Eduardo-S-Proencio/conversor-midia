@@ -13,12 +13,6 @@ const tasks = {
   openPreview: audioEdit.openPreview,
   readPreview: audioEdit.readPreview,
   inspectVideo: video.inspectVideo,
-  aspect: video.aspect,
-  rotate: video.rotate,
-  watermark: video.watermark,
-  subtitles: video.subtitles,
-  joinVideos: video.joinVideos,
-  frames: video.frames,
 }
 
 export type MediaTasks = typeof tasks

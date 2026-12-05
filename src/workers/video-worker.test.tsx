@@ -14,6 +14,8 @@ import segundosWebmUrl from '../../tests/fixtures/videos/segundos.webm?url'
 import soAudioUrl from '../../tests/fixtures/videos/so-audio.mp4?url'
 import somPcmUrl from '../../tests/fixtures/videos/som-pcm.mov?url'
 import textoUrl from '../../tests/fixtures/videos/texto.mp4?url'
+import { PLAIN_FRAME, turnFrame, type VideoFrame } from '../core/video/frame'
+import { MARK_DEFAULTS, SUBTITLE_DEFAULTS } from '../core/video/overlays'
 import type { RenderSound } from '../core/video/project'
 import type { VideoText } from '../core/video/text'
 import type { Piece } from '../core/video/timeline'
@@ -21,7 +23,7 @@ import { audioPackets, measureTone, readAudio } from '../test/audio-reader'
 import { decodeGif } from '../test/format-readers'
 import { classify, fixtureBlob, readVideo, videoPackets } from '../test/video-reader'
 import { VideoJobError, createVideoWorkerClient, isAbortError } from './video-client'
-import type { ConvertJob, ExtractAudioJob, GifJob, RenderJob } from './video-protocol'
+import type { ConvertJob, ExtractAudioJob, FramesJob, GifJob, RenderJob } from './video-protocol'
 
 // Worker real, no Chromium: confere formato, codec, duração, medidas, cores dos quadros e faixas do resultado.
 // Vídeos de teste (tests/fixtures/videos): "segundos" troca de cor a cada segundo (vermelho, verde, azul,
@@ -89,7 +91,8 @@ describe('Worker de vídeo: abrir', () => {
 const clip = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 /** O som do vídeo como está. */
 const SOUND: RenderSound = { keep: true, silences: [], beep: false }
-const renderJob = (file: Blob, pieces: Piece[], extra: Partial<RenderJob> = {}): RenderJob => ({ kind: 'render', file, pieces, sound: SOUND, ...extra })
+/** O pedido de gravar: um vídeo ou vários (a fila do original). */
+const renderJob = (file: Blob | Blob[], pieces: Piece[], extra: Partial<RenderJob> = {}): RenderJob => ({ kind: 'render', files: Array.isArray(file) ? file : [file], pieces, sound: SOUND, ...extra })
 
 describe('Worker de vídeo: gravar um trecho (Editar vídeo)', () => {
   it('começando no meio de um grupo de quadros: refaz a imagem e começa no quadro pedido, com som', SLOW, async () => {
@@ -470,15 +473,18 @@ describe('Worker de vídeo: comprimir', () => {
   })
 })
 
-describe('Worker de vídeo: recortar', () => {
-  it('MOV: mantém só o quadrante pedido, no mesmo formato e sem metadados (título, localização)', SLOW, async () => {
+describe('Worker de vídeo: enquadrar (Recortar, Girar e espelhar, Mudar proporção)', () => {
+  /** A área em pixels de um quadro de `width` × `height`, como fração (é como o editor a guarda). */
+  const area = (x: number, y: number, width: number, height: number, frame = { width: 320, height: 240 }) => ({ x: x / frame.width, y: y / frame.height, width: width / frame.width, height: height / frame.height })
+  const framed = (extra: Partial<VideoFrame>): VideoFrame => ({ ...PLAIN_FRAME, ...extra })
+
+  it('recortar MOV: mantém só o quadrante pedido, no mesmo formato e sem metadados (título, localização)', SLOW, async () => {
     const file = await fixtureBlob(quadrantesUrl)
     const original = await readVideo(file)
     expect(original.tags).toMatchObject({ title: 'Viagem de teste', raw: { '©xyz': '+12.3456-045.6789/' } })
     original.dispose()
 
-    const result = await client.run({ kind: 'crop', file, crop: { x: 160, y: 0, width: 160, height: 120 } })
-    expect(result).toMatchObject({ width: 160, height: 120 })
+    const result = await client.run(renderJob(file, [clip(0, 1)], { frame: framed({ crop: area(160, 0, 160, 120) }) }))
     expect(result.blob.type).toBe('video/quicktime')
     const video = await readVideo(result.blob)
     try {
@@ -500,9 +506,8 @@ describe('Worker de vídeo: recortar', () => {
     }
   })
 
-  it('largura e altura ímpares perdem 1 px: o vídeo sai em H.264, que exige medidas pares', SLOW, async () => {
-    const result = await client.run({ kind: 'crop', file: await fixtureBlob(quadrantesUrl), crop: { x: 161, y: 0, width: 159, height: 121 } })
-    expect(result).toMatchObject({ width: 158, height: 120 })
+  it('recortar com largura e altura ímpares: perdem 1 px, porque o H.264 exige medidas pares', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(quadrantesUrl), [clip(0, 1)], { frame: framed({ crop: area(161, 0, 159, 121) }) }))
     const video = await readVideo(result.blob)
     try {
       expect(video).toMatchObject({ videoCodec: 'avc', width: 158, height: 120 })
@@ -512,8 +517,8 @@ describe('Worker de vídeo: recortar', () => {
     }
   })
 
-  it('vídeo girado: a área vale para o quadro como ele aparece', SLOW, async () => {
-    const result = await client.run({ kind: 'crop', file: await fixtureBlob(giradoUrl), crop: { x: 0, y: 0, width: 240, height: 160 } })
+  it('recortar vídeo girado: a área vale para o quadro como ele aparece', SLOW, async () => {
+    const result = await client.run(renderJob(await fixtureBlob(giradoUrl), [clip(0, 1)], { frame: framed({ crop: area(0, 0, 240, 160, { width: 240, height: 320 }) }) }))
     const video = await readVideo(result.blob)
     try {
       expect(video).toMatchObject({ width: 240, height: 160 })
@@ -524,8 +529,9 @@ describe('Worker de vídeo: recortar', () => {
     }
   })
 
-  it('WEBM com som: o som é mantido e a duração não muda', SLOW, async () => {
-    const result = await client.run({ kind: 'crop', file: await fixtureBlob(segundosWebmUrl), crop: { x: 80, y: 60, width: 160, height: 120 } })
+  it('recortar WEBM com som: o som é copiado e a duração não muda', SLOW, async () => {
+    const file = await fixtureBlob(segundosWebmUrl)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { frame: framed({ crop: area(80, 60, 160, 120) }) }))
     const video = await readVideo(result.blob)
     try {
       expect(video).toMatchObject({ format: 'WebM', videoCodec: 'vp9', audioCodec: 'opus', width: 160, height: 120 })
@@ -536,28 +542,91 @@ describe('Worker de vídeo: recortar', () => {
     }
   })
 
-  it('área fora do vídeo ou menor que o mínimo é recusada', async () => {
+  it('girar 90° para a direita: medidas trocadas e o canto de baixo à esquerda vai para cima à esquerda', SLOW, async () => {
     const file = await fixtureBlob(quadrantesUrl)
-    await expect(client.run({ kind: 'crop', file, crop: { x: 200, y: 0, width: 160, height: 120 } })).rejects.toEqual(new VideoJobError('unexpected'))
-    await expect(client.run({ kind: 'crop', file, crop: { x: 0, y: 0, width: 8, height: 8 } })).rejects.toEqual(new VideoJobError('unexpected'))
+    const original = await readVideo(file)
+    const corner = await original.colorAt(0.5, 40, 200)
+    original.dispose()
+    const result = await client.run(renderJob(file, [clip(0, 1)], { frame: turnFrame(PLAIN_FRAME, 'rotate-right') }))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ width: 240, height: 320 })
+      expect(await video.colorAt(0.5, 40, 40)).toBe(corner)
+    } finally {
+      video.dispose()
+    }
   })
 
-  it('cancelar no meio encerra a recodificação, e a próxima tarefa funciona', SLOW, async () => {
+  it('espelhar na horizontal: esquerda e direita trocam de lugar', SLOW, async () => {
+    const file = await fixtureBlob(quadrantesUrl)
+    const original = await readVideo(file)
+    const right = await original.colorAt(0.5, 280, 40)
+    original.dispose()
+    const result = await client.run(renderJob(file, [clip(0, 1)], { frame: turnFrame(PLAIN_FRAME, 'flip-horizontal') }))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ width: 320, height: 240 })
+      expect(await video.colorAt(0.5, 40, 40)).toBe(right)
+    } finally {
+      video.dispose()
+    }
+  })
+
+  it('proporção 9:16 com fundo borrado: quadro em pé e par, o vídeo inteiro no meio, o som copiado', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { frame: framed({ ratio: '9:16' }) }))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ width: 320, height: 568, audioCodec: 'aac' })
+      expect(await video.colorAt(0.5, 160, 284)).toBe('red')
+      // Nas sobras, o borrão do próprio vídeo (vermelho, um pouco escurecido), não uma faixa preta.
+      expect(await video.colorAt(0.5, 160, 30)).toBe('red')
+      expect(await video.colorAt(1.5, 160, 30)).toBe('green')
+    } finally {
+      video.dispose()
+    }
+    const [original, copied] = await Promise.all([audioPackets(file), audioPackets(result.blob)])
+    expect(copied).toEqual(original.slice(0, copied.length))
+  })
+
+  it('proporção 1:1 com cor ou cortando as sobras', SLOW, async () => {
+    const file = await fixtureBlob(segundosMp4Url)
+    const colored = await readVideo((await client.run(renderJob(file, [clip(0, 1)], { frame: framed({ ratio: '1:1', fill: 'color', color: '#0000ff' }) }))).blob)
+    try {
+      expect(colored).toMatchObject({ width: 320, height: 320 })
+      expect(await colored.colorAt(0.5, 160, 10)).toBe('blue')
+      expect(await colored.colorAt(0.5, 160, 160)).toBe('red')
+    } finally {
+      colored.dispose()
+    }
+    const cover = await readVideo((await client.run(renderJob(file, [clip(0, 1)], { frame: framed({ ratio: '1:1', fill: 'cover' }) }))).blob)
+    try {
+      expect(cover).toMatchObject({ width: 240, height: 240 })
+      expect(await cover.colorAt(0.5, 120, 5)).toBe('red')
+    } finally {
+      cover.dispose()
+    }
+  })
+
+  it('quadro fora do lugar é recusado', async () => {
+    const file = await fixtureBlob(quadrantesUrl)
+    await expect(client.run(renderJob(file, [clip(0, 1)], { frame: framed({ crop: { x: 0.7, y: 0, width: 0.5, height: 0.5 } }) }))).rejects.toEqual(new VideoJobError('unexpected'))
+    await expect(client.run(renderJob(file, [clip(0, 1)], { frame: framed({ ratio: '2:1' as never }) }))).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+
+  it('cancelar no meio encerra a gravação, e a próxima tarefa funciona', SLOW, async () => {
     const controller = new AbortController()
     let reported = false
-    const job = client.run(
-      { kind: 'crop', file: await fixtureBlob(longoUrl), crop: { x: 0, y: 0, width: 320, height: 180 } },
-      {
-        signal: controller.signal,
-        onProgress: (value) => {
-          // Cancela no primeiro progresso real, com a recodificação já em andamento.
-          if (value > 0 && !reported) {
-            reported = true
-            controller.abort()
-          }
-        },
+    const job = client.run(renderJob(await fixtureBlob(longoUrl), [clip(0, 30)], { frame: framed({ crop: area(0, 0, 320, 180) }) }), {
+      signal: controller.signal,
+      onProgress: (value) => {
+        // Cancela no primeiro progresso real, com a gravação já em andamento.
+        if (value > 0 && !reported) {
+          reported = true
+          controller.abort()
+        }
       },
-    )
+    })
     await expect(job).rejects.toSatisfy(isAbortError)
     expect(reported).toBe(true)
     const { info } = await client.run({ kind: 'inspect', file: await fixtureBlob(segundosMp4Url) })
@@ -565,7 +634,163 @@ describe('Worker de vídeo: recortar', () => {
   })
 })
 
-// Refeito sem taxa pedida (corte exato, remover partes, recortar): qualidade alta, mas nunca acima da do
+describe('Worker de vídeo: unir vídeos', () => {
+  /** Duração de cada vídeo, como o editor a recebe ao abri-lo. */
+  const durationOf = async (file: Blob) => (await client.run({ kind: 'inspect', file })).info.duration
+
+  it('MP4 e WEBM: um depois do outro, no formato e nas medidas do primeiro, com o som dos dois', SLOW, async () => {
+    const mp4 = await fixtureBlob(segundosMp4Url)
+    const webm = await fixtureBlob(segundosWebmUrl)
+    const [first, second] = [await durationOf(mp4), await durationOf(webm)]
+    const job = renderJob([mp4, webm], [clip(0, first), clip(first, first + second, { id: 2 })])
+    if (!(await canEncodeAac())) {
+      await expect(client.run(job)).rejects.toEqual(new VideoJobError('audio-encode-unsupported'))
+      return
+    }
+    const result = await client.run(job)
+    expect(result.blob.type).toBe('video/mp4')
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'MP4', videoCodec: 'avc', audioCodec: 'aac', width: 320, height: 240 })
+      expect(video.duration).toBeCloseTo(first + second, 1)
+      expect(await video.colorAt(first - 0.5, 160, 120)).toBe('yellow') // fim do primeiro
+      expect(await video.colorAt(first + 0.5, 160, 120)).toBe('red') // começo do segundo
+      expect(await video.colorAt(first + 2.5, 160, 120)).toBe('blue')
+    } finally {
+      video.dispose()
+    }
+  })
+
+  it('a ordem é a dos pedaços; o vídeo de outra proporção fica inteiro, com as sobras borradas', SLOW, async () => {
+    // O girado abriu primeiro, mas o WEBM toca antes: o arquivo sai como ele (WEBM, 320 × 240).
+    const girado = await fixtureBlob(giradoUrl)
+    const first = await durationOf(girado)
+    const result = await client.run(renderJob([girado, await fixtureBlob(segundosWebmUrl)], [clip(first + 1, first + 2, { id: 2 }), clip(0, 1)]))
+    const video = await readVideo(result.blob)
+    try {
+      expect(video).toMatchObject({ format: 'WebM', width: 320, height: 240 })
+      expect(video.duration).toBeCloseTo(2, 0)
+      // O girado (240 × 320, vermelho em cima e azul embaixo) cabe em 180 × 240 no meio.
+      expect(await video.colorAt(0.5, 160, 120)).toBe('green') // o segundo segundo do WEBM
+      expect(await video.colorAt(1.5, 160, 40)).toBe('red')
+      expect(await video.colorAt(1.5, 160, 200)).toBe('blue')
+    } finally {
+      video.dispose()
+    }
+  })
+
+  it('pedaço que passa da emenda é recusado', async () => {
+    const webm = await fixtureBlob(segundosWebmUrl)
+    const first = await durationOf(webm)
+    const job = renderJob([webm, webm], [clip(first - 1, first + 1)])
+    await expect(client.run(job)).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+})
+
+describe('Worker de vídeo: imagens, legendas e marca d’água', () => {
+  /** Uma imagem de uma cor só, em PNG. */
+  async function solidPng(color: string, width = 40, height = 20): Promise<Blob> {
+    const canvas = new OffscreenCanvas(width, height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('sem canvas')
+    context.fillStyle = color
+    context.fillRect(0, 0, width, height)
+    return canvas.convertToBlob({ type: 'image/png' })
+  }
+
+  /** Quantos pontos de uma área da imagem são da cor pedida. */
+  async function countColor(blob: Blob, color: string, [left, top, right, bottom]: [number, number, number, number]) {
+    const bitmap = await createImageBitmap(blob)
+    const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+    const context = canvas.getContext('2d')
+    if (!context) throw new Error('sem canvas')
+    context.drawImage(bitmap, 0, 0)
+    const data = context.getImageData(left, top, right - left, bottom - top).data
+    let count = 0
+    for (let index = 0; index < data.length; index += 4) if (classify([data[index] ?? 0, data[index + 1] ?? 0, data[index + 2] ?? 0]) === color) count += 1
+    bitmap.close()
+    return count
+  }
+
+  const framesJob = (files: Blob[], pieces: Piece[], extra: Partial<FramesJob> = {}): FramesJob => ({ kind: 'frames', files, pieces, times: [0.5], format: 'png', side: 0, ...extra })
+
+  it('o logo (imagem) no canto pedido, no vídeo todo; o som é copiado', SLOW, async () => {
+    const image = { id: 1, file: await solidPng('#0000ff'), name: 'logo.png', width: 40, height: 20, scale: 25, opacity: 100, place: 'top-left' as const, range: null }
+    const file = await fixtureBlob(segundosMp4Url)
+    const result = await client.run(renderJob(file, [clip(0, 4)], { look: { texts: [], images: [image] } }))
+    const video = await readVideo(result.blob)
+    try {
+      // 25% de 320 = 80 × 40, com margem de 3% do lado menor (7 px).
+      expect(await video.colorAt(0.5, 47, 27)).toBe('blue')
+      expect(await video.colorAt(3.5, 47, 27)).toBe('blue')
+      expect(await video.colorAt(0.5, 160, 120)).toBe('red')
+      expect(video.audioCodec).toBe('aac')
+    } finally {
+      video.dispose()
+    }
+  })
+
+  it('imagem só num trecho do original', SLOW, async () => {
+    const image = { id: 1, file: await solidPng('#0000ff'), name: 'logo.png', width: 40, height: 20, scale: 25, opacity: 100, place: 'top-left' as const, range: { start: 2, end: 3 } }
+    const { images } = await client.run(framesJob([await fixtureBlob(segundosMp4Url)], [clip(0, 4)], { times: [0.5, 2.5], look: { texts: [], images: [image] } }))
+    expect(await countColor(images[0]?.blob as Blob, 'blue', [10, 10, 80, 40])).toBe(0)
+    expect(await countColor(images[1]?.blob as Blob, 'gray', [10, 10, 80, 40])).toBe(0)
+    expect(await countColor(images[1]?.blob as Blob, 'blue', [10, 10, 80, 40])).toBeGreaterThan(1000)
+  })
+
+  it('legendas: a do momento, embaixo, com tarja; nada fora do tempo dela', SLOW, async () => {
+    const subtitles = { ...SUBTITLE_DEFAULTS, name: 'fala.srt', color: '#32d74b', background: 'box' as const, size: 10, cues: [{ start: 0, end: 1, text: 'Olá, tudo bem?' }] }
+    const { images } = await client.run(framesJob([await fixtureBlob(segundosMp4Url)], [clip(0, 4)], { times: [0.5, 1.5], look: { texts: [], subtitles } }))
+    expect(await countColor(images[0]?.blob as Blob, 'green', [0, 160, 320, 240])).toBeGreaterThan(50)
+    expect(await countColor(images[0]?.blob as Blob, 'green', [0, 0, 320, 120])).toBe(0)
+    expect(await countColor(images[1]?.blob as Blob, 'gray', [0, 160, 320, 240])).toBe(0) // sem tarja depois
+  })
+
+  it('marca d’água de texto, no canto de baixo à direita', SLOW, async () => {
+    const mark = { ...MARK_DEFAULTS, color: '#32d74b', opacity: 100, scale: 40 }
+    const { images } = await client.run(framesJob([await fixtureBlob(segundosMp4Url)], [clip(0, 4)], { times: [2.5], look: { texts: [], mark } }))
+    expect(await countColor(images[0]?.blob as Blob, 'green', [160, 180, 320, 240])).toBeGreaterThan(50)
+    expect(await countColor(images[0]?.blob as Blob, 'green', [0, 0, 160, 120])).toBe(0)
+  })
+})
+
+describe('Worker de vídeo: quadros e capa do vídeo editado', () => {
+  it('quadros nos momentos do vídeo editado, nas medidas dele, em JPG', SLOW, async () => {
+    const result = await client.run({ kind: 'frames', files: [await fixtureBlob(segundosMp4Url)], pieces: [clip(2, 4), clip(0, 1)], times: [0.5, 1.5, 2.5], format: 'jpeg', side: 0 })
+    expect(result).toMatchObject({ width: 320, height: 240 })
+    expect(result.images.map((image) => image.time)).toEqual([0.5, 1.5, 2.5])
+    const bytes = new Uint8Array(await (result.images[0] as { blob: Blob }).blob.arrayBuffer())
+    expect([bytes[0], bytes[1]]).toEqual([0xff, 0xd8])
+    const colors = []
+    for (const image of result.images) {
+      const bitmap = await createImageBitmap(image.blob)
+      const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
+      const context = canvas.getContext('2d') as OffscreenCanvasRenderingContext2D
+      context.drawImage(bitmap, 0, 0)
+      colors.push(classify(Array.from(context.getImageData(160, 120, 1, 1).data)))
+      bitmap.close()
+    }
+    expect(colors).toEqual(['blue', 'yellow', 'red'])
+  })
+
+  it('a capa em PNG, com o tamanho limitado e o enquadramento', SLOW, async () => {
+    const files = [await fixtureBlob(segundosMp4Url)]
+    const small = await client.run({ kind: 'frames', files, pieces: [clip(0, 4)], times: [1], format: 'png', side: 160 })
+    expect(small).toMatchObject({ width: 160, height: 120 })
+    const bytes = new Uint8Array(await (small.images[0] as { blob: Blob }).blob.arrayBuffer())
+    expect([bytes[1], bytes[2], bytes[3]]).toEqual([0x50, 0x4e, 0x47])
+    const turned = await client.run({ kind: 'frames', files, pieces: [clip(0, 4)], times: [1], format: 'png', side: 0, frame: turnFrame(PLAIN_FRAME, 'rotate-left') })
+    expect(turned).toMatchObject({ width: 240, height: 320 })
+  })
+
+  it('momento depois do fim ou quadros demais são recusados', async () => {
+    const files = [await fixtureBlob(segundosMp4Url)]
+    await expect(client.run({ kind: 'frames', files, pieces: [clip(0, 2)], times: [3], format: 'png', side: 0 })).rejects.toEqual(new VideoJobError('unexpected'))
+    await expect(client.run({ kind: 'frames', files, pieces: [clip(0, 2)], times: Array.from({ length: 301 }, () => 1), format: 'png', side: 0 })).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+})
+
+// Refeito sem taxa pedida (corte exato, remover partes, enquadrar): qualidade alta, mas nunca acima da do
 // original. "ja-comprimido.mp4" (640 × 360, 1 s, com textura) já está numa taxa baixa, como um vídeo do WhatsApp:
 // sem o limite, o navegador o refazia em qualidade constante alta e um pedaço saía maior que o vídeo inteiro.
 describe('Worker de vídeo: vídeo refeito não fica mais pesado que o original', () => {
@@ -584,7 +809,7 @@ describe('Worker de vídeo: vídeo refeito não fica mais pesado que o original'
 
   it('recortar metade do quadro: sai bem menor que o original', SLOW, async () => {
     const file = await fixtureBlob(jaComprimidoUrl)
-    const result = await client.run({ kind: 'crop', file, crop: { x: 0, y: 0, width: 320, height: 360 } })
+    const result = await client.run(renderJob(file, [clip(0, 1)], { frame: { ...PLAIN_FRAME, crop: { x: 0, y: 0, width: 0.5, height: 1 } } }))
     expect(result.blob.size).toBeLessThan(file.size * 0.8)
   })
 

@@ -6,7 +6,6 @@ import { ToastProvider } from '../ui/Toast'
 import { AppHeader } from './AppHeader'
 import { installPlatform, isAppleMobile } from './install-app'
 import { LegacyRedirect } from './LegacyRedirect'
-import { activeTabIndex } from './nav-items'
 import { TopAppBar } from './TopAppBar'
 
 function ToolScreen() {
@@ -96,18 +95,6 @@ describe('endereço antigo', () => {
     await expect.element(screen.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
     await screen.getByRole('button', { name: 'Voltar' }).click()
     await expect.element(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
-  })
-})
-
-describe('abas', () => {
-  it('a aba ativa acompanha as telas de dentro de Imagens e Vídeos; o Sobre não é aba', () => {
-    expect(activeTabIndex('/')).toBe(0)
-    expect(activeTabIndex('/imagens')).toBe(1)
-    expect(activeTabIndex('/imagens/converter')).toBe(1)
-    expect(activeTabIndex('/videos/gif')).toBe(2)
-    expect(activeTabIndex('/sobre')).toBe(-1)
-    expect(activeTabIndex('/endereco-que-nao-existe')).toBe(-1)
-    expect(activeTabIndex('/imagens-falsas')).toBe(-1)
   })
 })
 

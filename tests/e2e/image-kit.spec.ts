@@ -64,45 +64,6 @@ test('favicon: todos os tamanhos, e o ICO abre', async ({ page }) => {
   expect(await sizeOf(page, files['apple-touch-icon.png'] as Uint8Array)).toEqual([180, 180])
 })
 
-test('metadados: mostra o lugar e tira tudo sem mexer nos pixels', async ({ page }) => {
-  // EXIF com câmera e GPS posto numa foto de verdade.
-  const photo = await readFile(fixture('foto.jpg'))
-  const tiff = Buffer.alloc(200)
-  tiff.write('MM\0*', 0, 'latin1')
-  tiff.writeUInt32BE(8, 4)
-  tiff.writeUInt16BE(2, 8)
-  const entry = (at: number, tag: number, type: number, count: number, value: number) => {
-    tiff.writeUInt16BE(tag, at)
-    tiff.writeUInt16BE(type, at + 2)
-    tiff.writeUInt32BE(count, at + 4)
-    tiff.writeUInt32BE(value, at + 8)
-  }
-  entry(10, 0x0110, 2, 10, 120)
-  tiff.write('CameraXYZ\0', 120, 'latin1')
-  entry(22, 0x8825, 4, 1, 40)
-  tiff.writeUInt16BE(4, 40)
-  entry(42, 1, 2, 2, 0)
-  tiff.write('S\0', 50, 'latin1')
-  entry(54, 2, 5, 3, 132)
-  entry(66, 3, 2, 2, 0)
-  tiff.write('W\0', 74, 'latin1')
-  entry(78, 4, 5, 3, 156)
-  for (const [index, value] of [23, 33, 0, 46, 38, 0].entries()) {
-    tiff.writeUInt32BE(value, 132 + index * 8)
-    tiff.writeUInt32BE(1, 136 + index * 8)
-  }
-  const segment = Buffer.concat([Buffer.from([0xff, 0xe1]), Buffer.alloc(2), Buffer.from('Exif\0\0', 'latin1'), tiff])
-  segment.writeUInt16BE(segment.length - 2, 2)
-  await openTool(page, '/imagens/metadados', 'Metadados da foto')
-  await chooseFiles(page, [{ name: 'viagem.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([photo.subarray(0, 2), segment, photo.subarray(2)]) }])
-  await expect(page.getByText('CameraXYZ')).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText(/Latitude -23,55000, longitude -46,63333/)).toBeVisible()
-  const { bytes } = await process(page, 'Remover metadados')
-  expect(Buffer.from(bytes).toString('latin1')).not.toContain('CameraXYZ')
-  expect(Buffer.from(bytes).toString('latin1')).not.toContain('Exif')
-  expect(await pixelAt(page, bytes, 10, 10)).toEqual(await pixelAt(page, new Uint8Array(photo), 10, 10))
-})
-
 test('comparar: diz quanto mudou', async ({ page }) => {
   await openTool(page, '/imagens/comparar', 'Comparar imagens')
   const a = await makeImage(page)

@@ -15,8 +15,6 @@ export interface VideoLook {
   mark?: VideoMark
 }
 
-export const EMPTY_LOOK: VideoLook = { texts: [] }
-
 /** Há algo a desenhar nos quadros (o vídeo precisa ser refeito). */
 export const hasLook = (look: VideoLook | undefined): look is VideoLook =>
   Boolean(look && (look.texts.length > 0 || (look.color && colorMatrix(look.color)) || (look.images?.length ?? 0) > 0 || look.subtitles || look.mark))

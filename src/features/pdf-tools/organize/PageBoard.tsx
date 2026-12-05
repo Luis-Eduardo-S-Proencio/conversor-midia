@@ -1,5 +1,5 @@
 import { ChevronLeft, ChevronRight, Copy, FilePlus2, GripVertical, RotateCcw, RotateCw, Trash2 } from 'lucide-react'
-import { useRef, useState, type PointerEvent } from 'react'
+import { useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
 import { Icon } from '../../../components/ui/Icon'
@@ -29,6 +29,23 @@ interface PageBoardProps {
 
 const THUMBNAIL = 320
 const A4 = { width: 595, height: 842 }
+
+const FRAME = 'relative grid aspect-square place-items-center overflow-hidden rounded-md bg-bg p-2'
+
+interface PageFrameProps {
+  /** Marcar a página tocando nela; `null` onde as páginas não se marcam. */
+  select: { name: string; selected: boolean; disabled: boolean; onToggle: () => void } | null
+  children: ReactNode
+}
+
+function PageFrame({ select, children }: PageFrameProps) {
+  if (!select) return <div className={FRAME}>{children}</div>
+  return (
+    <button type="button" disabled={select.disabled} aria-pressed={select.selected} aria-label={`Página ${select.name}`} onClick={select.onToggle} className={FRAME}>
+      {children}
+    </button>
+  )
+}
 
 /**
  * Páginas de um ou mais PDFs em miniaturas. Arrastar pela alça (mouse ou dedo) muda a ordem; os botões fazem o
@@ -114,18 +131,12 @@ export function PageBoard({ files, items, onChange, busy, can, selection = 'keep
                 dragged === item.id && 'opacity-60 ring-2 ring-accent',
               )}
             >
-              <button
-                type="button"
-                disabled={busy || !can.select}
-                aria-pressed={can.select ? item.selected : undefined}
-                aria-label={can.select ? `Página ${name}` : undefined}
-                onClick={() => toggle(item.id)}
-                className="relative grid aspect-square place-items-center overflow-hidden rounded-md bg-bg p-2"
-              >
+              {/* Onde não se marca página (organizar, dividir), a miniatura é só a imagem: um botão sem ação não ajuda o leitor de tela. */}
+              <PageFrame select={can.select ? { name, selected: item.selected, disabled: busy, onToggle: () => toggle(item.id) } : null}>
                 <div className={cx('grid place-items-center transition-transform duration-(--dur-2)', leaving && 'opacity-40')} style={{ rotate: `${item.rotation}deg`, width: turned ? `${Math.min(1, 1 / Math.max(ratio, 1 / ratio)) * 100}%` : ratio >= 1 ? '100%' : `${ratio * 100}%` }}>
                   <LazyPage ratio={ratio} url={blank ? undefined : urlOf(item.fileId, item.page)} alt="" broken={!blank && isBroken(item.fileId, item.page)} onVisible={() => !blank && request(item.fileId, item.page)} className="w-full rounded-sm" />
                 </div>
-              </button>
+              </PageFrame>
               <div className="flex min-h-9 items-center justify-between gap-1">
                 <span className="flex min-w-0 items-center gap-1 text-caption text-fg-muted tabular-nums">
                   {can.reorder && (

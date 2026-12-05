@@ -127,13 +127,6 @@ export function denoise({ width, height, data }: Pixels, strength: number): void
   }
 }
 
-export interface Region {
-  x: number
-  y: number
-  width: number
-  height: number
-}
-
 export type HideMode = 'pixelate' | 'blur' | 'solid'
 
 /** Mosaico: cada bloco vira a média dele, e o que havia não volta. */

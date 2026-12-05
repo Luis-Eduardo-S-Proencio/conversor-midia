@@ -50,8 +50,9 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('audio', 'Mais ferramentas')).toEqual(['video-audio'])
     expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-metadata', 'image-compare', 'images-to-pdf', 'pdf-to-image']))
     expect(inSection('document', 'Mais ferramentas').toSorted()).toEqual(['pdf-metadata', 'pdf-repair'])
-    expect(inSection('utility', 'Principais')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-compare', 'pdf-repair']))
-    expect(inSection('utility', 'Metadados').toSorted()).toEqual(['image-metadata', 'pdf-metadata'])
+    // Os utilitários ficaram só com as 11 do plano, sem funções de outras páginas.
+    expect(titles(pageSections('utility'))).toEqual(['Principais'])
+    expect(inSection('utility', 'Principais')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units', 'util-file-info', 'util-zip', 'image-colors', 'image-favicon', 'util-metadata', 'image-compare', 'pdf-repair'])
   })
 
   it('quando as funções entram nos editores, a página fica só com as principais', () => {

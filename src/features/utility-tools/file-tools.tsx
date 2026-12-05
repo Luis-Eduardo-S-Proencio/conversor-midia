@@ -10,13 +10,14 @@ import { FILE_KINDS, detectFileKind, type FileKind } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { mediaKindOf } from '../../core/media-kind'
 import { QUANTITIES, convertUnit, formatUnit, parseNumber } from '../../core/util/units'
+import { UserError, isAbort } from '../../core/user-error'
 import { formatTime } from '../../core/video/time'
 import { runImageTool } from '../../workers/image-tools-client'
 import { runMedia } from '../../workers/media-tools-client'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import { runUtil } from '../../workers/util-client'
 import type { ExtractedFile } from '../../workers/util.worker'
-import type { InputSpec, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
+import type { FieldSpec, InputSpec, Inspected, KitFile, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
 
 /* Arquivos (informações, ZIP) e unidades. */
 
@@ -122,58 +123,118 @@ export const fileInfo: ToolDefinition<object, FileFacts> = {
   },
 }
 
-/* Compactar */
+/*
+ * ZIP: juntar arquivos num ZIP (Compactar) ou tirar o que há dentro de um (Extrair, `?modo=extrair`, o endereço do
+ * Extrair ZIP de antes). Um ZIP aberto sozinho passa para o Extrair; chegando outros arquivos, volta ao Compactar.
+ */
+
+type ZipMode = 'compactar' | 'extrair'
 
 interface ZipOptions {
+  mode: ZipMode
+  /** O Extrair foi escolhido sozinho, ao abrir um ZIP: outros arquivos que chegam voltam ao Compactar. */
+  switched: boolean
   name: string
   level: 'deflate' | 'store'
 }
 
-export const zip: ToolDefinition<ZipOptions, unknown> = {
-  id: 'util-zip',
-  lead: 'Junte vários arquivos, de qualquer tipo, num ZIP.',
-  input: { ...ANY_INPUT, max: 200 },
-  defaults: { name: 'arquivos', level: 'deflate' },
-  fields: [
-    { type: 'text', key: 'name', label: 'Nome do ZIP', maxLength: 100 },
-    {
-      type: 'segmented',
-      key: 'level',
-      label: 'Compressão',
-      options: [
-        { value: 'deflate', label: 'Comprimir' },
-        { value: 'store', label: 'Só juntar' },
-      ],
-      hint: 'Fotos, vídeos e PDFs já são comprimidos: o ZIP quase não os diminui.',
-    },
-  ],
-  action: 'Criar ZIP',
-  busyLabel: 'Compactando',
-  doneLabel: 'ZIP pronto',
-  downloadLabel: 'Baixar ZIP',
-  async run({ files, options, signal, onProgress }): Promise<RunResult> {
-    const taken = new Set<string>()
-    const entries = files.map(({ file }) => {
-      let path = file.name
-      for (let copy = 2; taken.has(path.toLowerCase()); copy += 1) path = file.name.replace(/(\.[^.]*)?$/, (extension) => ` (${copy})${extension}`)
-      taken.add(path.toLowerCase())
-      return { path, data: file as Blob }
-    })
-    const blob = await runUtil('zip', { entries, ...(options.level === 'store' && { level: 'store' as const }) }, { signal, onProgress })
-    return { files: [{ name: `${options.name.trim().replace(/[<>:"/\\|?*]/g, '_') || 'arquivos'}.zip`, blob }], beforeBytes: files.reduce((sum, item) => sum + item.file.size, 0) }
+/** O que há dentro do ZIP, ou por que ele não abre (o Compactar guarda o arquivo como está, mesmo assim). */
+type ZipContents = { files: ExtractedFile[]; skipped: number } | { problem: string }
+
+/** Os que dá para abrir: o ZIP e os documentos do Office, que são ZIPs por dentro. */
+const ZIP_KINDS: readonly FileKind[] = ['zip', 'docx', 'xlsx', 'pptx']
+const UNZIP_BYTES = 500 * 1024 * 1024
+
+async function readZip(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<ZipContents | null>> {
+  if (!ZIP_KINDS.includes(kind)) return { info: null }
+  if (file.size > UNZIP_BYTES) return { info: { problem: `O ZIP tem mais de ${formatBytes(UNZIP_BYTES)}, o limite para extrair.` } }
+  try {
+    const contents = await runUtil('unzip', { file }, { signal })
+    return { info: contents, meta: [{ label: 'Conteúdo', value: contents.files.length === 1 ? '1 arquivo' : `${contents.files.length} arquivos` }] }
+  } catch (error) {
+    if (isAbort(error) || signal.aborted) throw error
+    if (!(error instanceof UserError) && import.meta.env.DEV) console.error(error)
+    return { info: { problem: error instanceof UserError ? error.message : 'Não foi possível abrir o ZIP.' } }
+  }
+}
+
+const extracting = (options: ZipOptions) => options.mode === 'extrair'
+const compacting = (options: ZipOptions) => options.mode === 'compactar'
+
+const ZIP_FIELDS: readonly FieldSpec<ZipOptions>[] = [
+  {
+    type: 'segmented',
+    key: 'mode',
+    label: 'O que fazer',
+    options: [
+      { value: 'compactar', label: 'Compactar' },
+      { value: 'extrair', label: 'Extrair' },
+    ],
   },
+  { type: 'text', key: 'name', label: 'Nome do ZIP', maxLength: 100, when: compacting },
+  {
+    type: 'segmented',
+    key: 'level',
+    label: 'Compressão',
+    options: [
+      { value: 'deflate', label: 'Comprimir' },
+      { value: 'store', label: 'Só juntar' },
+    ],
+    hint: 'Fotos, vídeos e PDFs já são comprimidos: o ZIP quase não os diminui.',
+    when: compacting,
+  },
+]
+
+const ZIP_TEXTS: Record<ZipMode, { lead: string; caveat: string; action: string; busy: string; done: string; download: string }> = {
+  compactar: { lead: 'Junte vários arquivos, de qualquer tipo, num ZIP. Ou abra um ZIP para tirar o que há dentro.', caveat: '', action: 'Criar ZIP', busy: 'Compactando', done: 'ZIP pronto', download: 'Baixar ZIP' },
+  extrair: { lead: 'Abra um ZIP, veja o que há dentro e baixe só o que precisar. Nada é executado.', caveat: 'ZIP com senha não é aberto. RAR e 7z também não.', action: 'Extrair tudo', busy: 'Extraindo', done: 'Arquivos extraídos', download: 'Baixar' },
 }
 
-/* Extrair */
+const contentsOf = (item: KitFile<ZipContents | null> | undefined) => (item?.info && 'files' in item.info ? item.info : null)
 
-interface UnzipInfo {
-  files: ExtractedFile[]
-  skipped: number
+function zipProblem(options: ZipOptions, files: ReadonlyArray<KitFile<ZipContents | null>>): string | null {
+  if (options.mode === 'compactar') return null
+  const [item] = files
+  if (files.length > 1) return 'Extraia um ZIP por vez: deixe só ele aberto, ou escolha Compactar.'
+  if (!item || !ZIP_KINDS.includes(item.kind)) return 'Este arquivo não é um ZIP. Para guardá-lo num ZIP, escolha Compactar.'
+  if (item.info && 'problem' in item.info) return item.info.problem
+  return contentsOf(item)?.files.length === 0 ? 'Não há arquivos neste ZIP.' : null
 }
 
-function UnzipWorkspace({ files: [item] }: WorkspaceProps<object, UnzipInfo>) {
-  if (!item?.info) return null
-  const { files } = item.info
+async function compact(files: ReadonlyArray<KitFile<ZipContents | null>>, options: ZipOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {
+  const taken = new Set<string>()
+  const entries = files.map(({ file }) => {
+    let path = file.name
+    for (let copy = 2; taken.has(path.toLowerCase()); copy += 1) path = file.name.replace(/(\.[^.]*)?$/, (extension) => ` (${copy})${extension}`)
+    taken.add(path.toLowerCase())
+    return { path, data: file as Blob }
+  })
+  const blob = await runUtil('zip', { entries, ...(options.level === 'store' && { level: 'store' as const }) }, { signal, onProgress })
+  return { files: [{ name: `${options.name.trim().replace(/[<>:"/\\|?*]/g, '_') || 'arquivos'}.zip`, blob }], beforeBytes: files.reduce((sum, item) => sum + item.file.size, 0) }
+}
+
+/** Tipo certo para o download: pelo conteúdo, nunca como página que o navegador abriria. */
+async function typed(blob: Blob): Promise<Blob> {
+  const kind = await detectFileKind(blob)
+  const accept = FILE_KINDS[kind].accept.split(',').find((item) => item.includes('/'))
+  return new Blob([blob], { type: accept && kind !== 'svg' ? accept : 'application/octet-stream' })
+}
+
+async function extract(item: KitFile<ZipContents | null> | undefined): Promise<RunResult> {
+  const contents = contentsOf(item)
+  const extracted = contents?.files ?? []
+  return {
+    files: await Promise.all(extracted.map(async ({ path, blob }) => ({ name: path.split('/').at(-1) ?? path, blob: await typed(blob) }))),
+    zipName: 'extraidos.zip',
+    notes: contents && contents.skipped > 0 ? [`${contents.skipped === 1 ? '1 item ficou de fora' : `${contents.skipped} itens ficaram de fora`}, por usar compressão ou nome que não é seguro abrir.`] : [],
+  }
+}
+
+/** O que há dentro do ZIP aberto, com o baixar de cada um. Só no Extrair. */
+function ZipWorkspace({ files: [item, ...others], options }: WorkspaceProps<ZipOptions, ZipContents | null>) {
+  const contents = contentsOf(item)
+  if (options.mode !== 'extrair' || others.length > 0 || !contents) return null
+  const { files } = contents
   return (
     <ul aria-label="Arquivos dentro do ZIP" className="grid max-h-[60dvh] gap-px overflow-y-auto rounded-lg border border-border bg-border">
       {files.map(({ path, blob }) => {
@@ -195,35 +256,35 @@ function UnzipWorkspace({ files: [item] }: WorkspaceProps<object, UnzipInfo>) {
   )
 }
 
-/** Tipo certo para o download: pelo conteúdo, nunca como página que o navegador abriria. */
-async function typed(blob: Blob): Promise<Blob> {
-  const kind = await detectFileKind(blob)
-  const accept = FILE_KINDS[kind].accept.split(',').find((item) => item.includes('/'))
-  return new Blob([blob], { type: accept && kind !== 'svg' ? accept : 'application/octet-stream' })
-}
+const parseMode = (value: string | null): ZipMode | undefined => (value === 'extrair' || value === 'compactar' ? value : undefined)
 
-export const unzip: ToolDefinition<object, UnzipInfo> = {
-  id: 'util-unzip',
-  lead: 'Abra um ZIP, veja o que há dentro e baixe só o que precisar. Nada é executado.',
-  input: { kinds: ['zip', 'docx', 'xlsx', 'pptx'], maxBytes: 500 * 1024 * 1024, noun: { one: 'ZIP', many: 'ZIPs' } },
-  async inspect(file, _kind, signal) {
-    const info = await runUtil('unzip', { file }, { signal })
-    return { info, meta: [{ label: 'Conteúdo', value: info.files.length === 1 ? '1 arquivo' : `${info.files.length} arquivos` }] }
+export const zip: ToolDefinition<ZipOptions, ZipContents | null> = {
+  id: 'util-zip',
+  lead: ({ mode }) => ZIP_TEXTS[mode].lead,
+  input: { ...ANY_INPUT, max: 200, hint: `Para extrair, um ZIP de até ${formatBytes(UNZIP_BYTES)}` },
+  inspect: readZip,
+  Workspace: ZipWorkspace,
+  defaults: { mode: 'compactar', switched: false, name: 'arquivos', level: 'deflate' },
+  fromAddress: (params) => {
+    const mode = parseMode(params.get('modo'))
+    return mode ? { mode } : {}
   },
-  Workspace: UnzipWorkspace,
-  defaults: {},
-  caveat: 'ZIP com senha não é aberto. RAR e 7z também não.',
-  validate: (_options, [item]) => ((item?.info?.files.length ?? 0) === 0 ? 'Não há arquivos neste ZIP.' : null),
-  action: 'Extrair tudo',
-  busyLabel: 'Extraindo',
-  doneLabel: 'Arquivos extraídos',
-  async run({ files: [item] }): Promise<RunResult> {
-    const extracted = item?.info?.files ?? []
-    return {
-      files: await Promise.all(extracted.map(async ({ path, blob }) => ({ name: path.split('/').at(-1) ?? path, blob: await typed(blob) }))),
-      zipName: 'extraidos.zip',
-      notes: item?.info && item.info.skipped > 0 ? [`${item.info.skipped === 1 ? '1 item ficou de fora' : `${item.info.skipped} itens ficaram de fora`}, por usar compressão ou nome que não é seguro abrir.`] : [],
-    }
+  // Quem abre só um ZIP quer ver o que há dentro; quem junta outros arquivos a ele, compactar.
+  onFiles(files, options) {
+    const [item] = files
+    if (files.length === 1 && item?.kind === 'zip' && compacting(options)) return { mode: 'extrair', switched: true }
+    if (files.length > 1 && extracting(options) && options.switched) return { mode: 'compactar', switched: false }
+    return null
+  },
+  fields: ZIP_FIELDS,
+  validate: zipProblem,
+  caveat: ({ mode }) => ZIP_TEXTS[mode].caveat,
+  action: ({ mode }) => ZIP_TEXTS[mode].action,
+  busyLabel: ({ mode }) => ZIP_TEXTS[mode].busy,
+  doneLabel: ({ mode }) => ZIP_TEXTS[mode].done,
+  downloadLabel: ({ mode }) => ZIP_TEXTS[mode].download,
+  async run({ files, options, signal, onProgress }): Promise<RunResult> {
+    return options.mode === 'extrair' ? extract(files[0]) : compact(files, options, signal, onProgress)
   },
 }
 

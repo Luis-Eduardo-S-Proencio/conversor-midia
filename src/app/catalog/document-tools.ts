@@ -26,7 +26,6 @@ import {
   SquareSplitHorizontal,
   Stamp,
   Table,
-  Tags,
   TextSelect,
   Wrench,
 } from 'lucide-react'
@@ -115,7 +114,6 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     keywords: 'colocar senha criptografar bloquear impressao permissao seguranca travar',
     features: [{ id: 'pdf-unlock', title: 'Desbloquear PDF', description: 'Tire a senha que você sabe', query: 'modo=desbloquear', icon: LockOpen, keywords: 'remover tirar senha desproteger destravar liberar' }],
   },
-  { id: 'pdf-metadata', title: 'Metadados do PDF', description: 'Veja e remova autor e datas', icon: Tags, media: 'document', to: at('metadados'), single: true, keywords: 'remover metadados autor titulo data informacoes privacidade limpar pdf' },
 
   {
     id: 'pdf-ocr',

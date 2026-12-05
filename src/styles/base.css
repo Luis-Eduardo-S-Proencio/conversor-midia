@@ -7,8 +7,9 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     background-color: var(--color-bg);
-    /* Âncoras e foco não ficam escondidos sob o cabeçalho fixo */
+    /* Âncoras e foco não ficam escondidos sob o cabeçalho fixo nem sob a barra de ação do celular (ActionBar) */
     scroll-padding-top: calc(var(--header-h) + env(safe-area-inset-top) + 8px);
+    scroll-padding-bottom: calc(var(--action-bar-h, 0px) + 8px);
   }
 
   body {

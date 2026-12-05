@@ -159,6 +159,15 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
   const [frameTab, setFrameTab] = useState<FrameTab>(() => (params.get('aba') === 'proporcao' ? 'ratio' : 'crop'))
   const [aspect, setAspect] = useState<AspectChoice>(startAspect ?? 'free')
   const [spoken, setSpoken] = useState('')
+  /** Tempo falado ao leitor de tela depois de mover a linha pelas setas (quando a pessoa para de apertar). */
+  const speakTimer = useRef(0)
+  useEffect(() => () => window.clearTimeout(speakTimer.current), [])
+  // O aviso de uma ação vale mais que o tempo ainda por falar: sem cancelar, Congelar logo depois das setas era
+  // anunciado e, um instante depois, trocado pelo tempo.
+  const say = useCallback((message: string) => {
+    window.clearTimeout(speakTimer.current)
+    setSpoken(message)
+  }, [])
   const [unplayable, setUnplayable] = useState<ReadonlySet<string>>(new Set())
   const [replacing, setReplacing] = useState<File[] | null>(null)
   const [target, setTarget] = useState<ExportTarget>(() => TARGET_QUERIES[params.get('saida') ?? ''] ?? 'video')
@@ -186,10 +195,10 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
         if (fresh.length === 0) return
         for (const { clip } of fresh) known.current.add(clip.id)
         change((present) => addClips(present, fresh.map(({ clip }) => clip)))
-        setSpoken(fresh.length === 1 ? `${fresh[0]?.clip.name} entrou no fim do vídeo.` : `${fresh.length} vídeos entraram no fim do vídeo.`)
+        say(fresh.length === 1 ? `${fresh[0]?.clip.name} entrou no fim do vídeo.` : `${fresh.length} vídeos entraram no fim do vídeo.`)
       },
     }),
-    [change],
+    [change, say],
   )
 
   const selection = liveSelection(pieces, marked)
@@ -233,10 +242,6 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
     if (footer.current) setZoom(initialZoom(duration, footer.current.clientWidth))
   }, [duration])
 
-  /** Tempo falado ao leitor de tela depois de mover a linha pelas setas (quando a pessoa para de apertar). */
-  const speakTimer = useRef(0)
-  useEffect(() => () => window.clearTimeout(speakTimer.current), [])
-
   function scrub(at: number, keyboard = false) {
     player.seek(at)
     if (!keyboard) return
@@ -251,7 +256,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
   function changeCut(next: Edit, message: string) {
     change((present) => ({ ...present, cut: next }))
     setMarked(undefined)
-    setSpoken(message)
+    say(message)
   }
 
   function split() {
@@ -284,7 +289,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
     change((present) => ({ ...present, cut: next }))
     const index = next.pieces.findIndex((piece) => piece.id === selectedPiece.id)
     player.seek(pieceOffsets(next.pieces)[index] ?? 0)
-    setSpoken(`Pedaço movido para a posição ${index + 1} de ${next.pieces.length}.`)
+    say(`Pedaço movido para a posição ${index + 1} de ${next.pieces.length}.`)
   }
 
   /** Tocar num pedaço marca ele inteiro; tocar de novo no marcado desmarca. */
@@ -319,7 +324,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
     if (!next) return
     change(next)
     setMarked(undefined)
-    setSpoken(`${clips[index]?.name ?? 'O vídeo'} saiu da edição. Desfazer o traz de volta.`)
+    say(`${clips[index]?.name ?? 'O vídeo'} saiu da edição. Desfazer o traz de volta.`)
   }
 
   /* Textos */
@@ -336,7 +341,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
 
   function addText() {
     if (texts.length >= TEXT_LIMITS.maxTexts) {
-      setSpoken(`O limite é de ${TEXT_LIMITS.maxTexts} textos por vídeo.`)
+      say(`O limite é de ${TEXT_LIMITS.maxTexts} textos por vídeo.`)
       return
     }
     player.pause()
@@ -346,7 +351,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
     setTextId(text.id)
     setMarked(undefined)
     setPanelRequest({ panel: 'texto', force: true })
-    setSpoken(`Texto novo, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Escreva no campo Texto.`)
+    say(`Texto novo, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Escreva no campo Texto.`)
   }
 
   const changeText = useCallback(
@@ -360,13 +365,13 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
     const copy = { ...source, id: project.nextTextId, y: Math.min(0.95, source.y + 0.1) }
     change((present) => ({ ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }), textGroup(copy.id))
     setTextId(copy.id)
-    setSpoken('Texto duplicado.')
+    say('Texto duplicado.')
   }
 
   function removeText(id: number) {
     change((present) => ({ ...present, texts: present.texts.filter((text) => text.id !== id) }))
     setTextId(undefined)
-    setSpoken('Texto excluído.')
+    say('Texto excluído.')
   }
 
   function closeText() {
@@ -378,7 +383,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
 
   const addImage = (image: Omit<VideoImage, 'id'>) => {
     change((present) => ({ ...present, images: [...present.images, { ...image, id: present.nextImageId }], nextImageId: present.nextImageId + 1 }))
-    setSpoken(`${image.name} entrou no vídeo.`)
+    say(`${image.name} entrou no vídeo.`)
   }
   const changeImage = (id: number, update: (image: VideoImage) => VideoImage, group?: string) => change((present) => ({ ...present, images: present.images.map((image) => (image.id === id ? update(image) : image)) }), group)
   const removeImage = (id: number) => change((present) => ({ ...present, images: present.images.filter((image) => image.id !== id) }))

@@ -18,7 +18,6 @@ export const PUBLIC_ROUTES = [
   { path: '/imagens/remover-fundo', heading: 'Remover fundo' },
   { path: '/imagens/cores', heading: 'Extrair cores' },
   { path: '/imagens/favicon', heading: 'Criar favicon' },
-  { path: '/imagens/metadados', heading: 'Metadados da foto' },
   { path: '/imagens/comparar', heading: 'Comparar imagens' },
   { path: '/videos/editar', heading: 'Editar vídeo' },
   { path: '/videos/comprimir', heading: 'Comprimir vídeo' },
@@ -31,7 +30,6 @@ export const PUBLIC_ROUTES = [
   { path: '/documentos/comprimir', heading: 'Comprimir PDF' },
   { path: '/documentos/reparar', heading: 'Reparar PDF' },
   { path: '/documentos/proteger', heading: 'Proteger PDF' },
-  { path: '/documentos/metadados', heading: 'Metadados do PDF' },
   { path: '/documentos/ocr', heading: 'OCR e extrair conteúdo' },
   { path: '/audio/editar', heading: 'Editar áudio' },
   { path: '/audio/converter', heading: 'Converter áudio' },
@@ -42,8 +40,8 @@ export const PUBLIC_ROUTES = [
   { path: '/utilitarios/senhas', heading: 'Gerador de senhas' },
   { path: '/utilitarios/unidades', heading: 'Conversor de unidades' },
   { path: '/utilitarios/informacoes', heading: 'Informações do arquivo' },
-  { path: '/utilitarios/compactar', heading: 'Compactar em ZIP' },
-  { path: '/utilitarios/extrair', heading: 'Extrair ZIP' },
+  { path: '/utilitarios/compactar', heading: 'Compactar e extrair ZIP' },
+  { path: '/utilitarios/metadados', heading: 'Metadados' },
   { path: '/endereco-que-nao-existe', heading: 'Página não encontrada' },
 ] as const
 

@@ -105,6 +105,7 @@ describe('endereços antigos', () => {
       '/imagens/otimizar-web': '/imagens/comprimir?modo=sites',
       '/imagens/ampliar': '/imagens/melhorar?modo=ampliar',
       '/imagens/nitidez': '/imagens/melhorar?modo=nitidez',
+      '/imagens/metadados': '/utilitarios/metadados?tipo=imagem',
       '/videos/cortar': '/videos/editar?painel=edicao',
       '/videos/dividir': '/videos/editar?painel=edicao',
       '/videos/ao-contrario': '/videos/editar?painel=edicao',
@@ -153,6 +154,8 @@ describe('endereços antigos', () => {
       '/documentos/extrair-texto': '/documentos/ocr?modo=texto',
       '/documentos/extrair-imagens': '/documentos/ocr?modo=imagens',
       '/documentos/extrair-tabelas': '/documentos/ocr?modo=tabelas',
+      '/documentos/metadados': '/utilitarios/metadados?tipo=pdf',
+      '/utilitarios/extrair': '/utilitarios/compactar?modo=extrair',
     })
   })
 

@@ -50,11 +50,9 @@ const LOADERS: Record<string, LoadPage> = {
   'pdf-sign': page(() => import('../features/pdf-tools/edit/PdfEditPage'), 'PdfSignPage'),
   'pdf-compress': kitNamed(() => import('../features/pdf-tools/file-tools'), 'compress'),
   'pdf-repair': kitNamed(() => import('../features/pdf-tools/file-tools'), 'repair'),
-  'pdf-metadata': kitNamed(() => import('../features/pdf-tools/file-tools'), 'metadata'),
   'image-background': kitNamed(() => import('../features/image-tools/kit/edit-tools'), 'background'),
   'image-colors': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'colors'),
   'image-favicon': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'favicon'),
-  'image-metadata': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'metadata'),
   'image-compare': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'compare'),
   'audio-edit': page(() => import('../features/media-tools/audio-edit/AudioEditPage'), 'AudioEditPage'),
   'audio-convert': kitNamed(() => import('../features/media-tools/audio-tools'), 'convert'),
@@ -65,7 +63,7 @@ const LOADERS: Record<string, LoadPage> = {
   'util-password': kitNamed(() => import('../features/utility-tools/generate-tools'), 'password'),
   'util-file-info': kitNamed(() => import('../features/utility-tools/file-tools'), 'fileInfo'),
   'util-zip': kitNamed(() => import('../features/utility-tools/file-tools'), 'zip'),
-  'util-unzip': kitNamed(() => import('../features/utility-tools/file-tools'), 'unzip'),
+  'util-metadata': kitNamed(() => import('../features/utility-tools/metadata-tools'), 'metadata'),
   'util-units': kitNamed(() => import('../features/utility-tools/file-tools'), 'units'),
 }
 

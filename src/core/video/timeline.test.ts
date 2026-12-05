@@ -7,8 +7,6 @@ import {
   editedSpans,
   editedTimeAt,
   freezeAt,
-  initialEdit,
-  isWholeVideo,
   movePiece,
   moveSelectionEdge,
   pieceOffsets,
@@ -27,6 +25,9 @@ import {
   type Piece,
   type Selection,
 } from './timeline'
+
+/** O vídeo inteiro, num pedaço só. */
+const initialEdit = (duration: number): Edit => ({ pieces: [{ id: 1, start: 0, end: duration, speed: 1, reverse: false }], nextId: 2 })
 
 /** Vídeo de 10 s dividido em 2, 5 e 8 s: pedaços 0–2, 2–5, 5–8 e 8–10. */
 function fourPieces(): Edit {
@@ -263,19 +264,16 @@ describe('congelar', () => {
 })
 
 describe('arrumar para gravar', () => {
-  it('pedaços só divididos voltam a ser um; o vídeo inteiro conta como sem mudança', () => {
+  it('pedaços só divididos voltam a ser um', () => {
     expect(ranges({ pieces: tidyPieces(fourPieces().pieces, 10), nextId: 0 })).toEqual([[0, 10]])
-    expect(isWholeVideo(fourPieces().pieces, 10)).toBe(true)
   })
 
   it('velocidades ou sentidos diferentes não se juntam', () => {
     const edit = splitAt(initialEdit(10), 4) as Edit
     const faster = updatePiece(edit, edit.pieces[1]?.id ?? -1, (piece) => ({ ...piece, speed: 2 }))
     expect(tidyPieces(faster.pieces, 10)).toHaveLength(2)
-    expect(isWholeVideo(faster.pieces, 10)).toBe(false)
     const reversed = splitAt(updatePiece(initialEdit(10), 1, (piece) => ({ ...piece, reverse: true })), 3) as Edit
     expect(tidyPieces(reversed.pieces, 10).map(({ start, end }) => [start, end])).toEqual([[0, 10]])
-    expect(isWholeVideo(reversed.pieces, 10)).toBe(false)
   })
 
   it('com vários vídeos, a emenda não junta pedaços; as pontas encostam nela', () => {
@@ -312,7 +310,6 @@ describe('arrumar para gravar', () => {
   it('cortes contam: sobra um trecho só', () => {
     const edit = removeSelection(fourPieces(), whole(fourPieces(), 0)) as Edit
     expect(tidyPieces(edit.pieces, 10).map(({ start, end }) => [start, end])).toEqual([[2, 10]])
-    expect(isWholeVideo(edit.pieces, 10)).toBe(false)
   })
 })
 

@@ -8,7 +8,7 @@
  */
 import { splitPoints, splitProblem, type SplitEdit } from '../audio/edit'
 import { addRange, takeRange, tidyRanges, type TimeRange } from '../audio/ranges'
-import { appendClipPieces, clipEdges, clipsEdit, clipsInUse, pieceClip, piecesWithinClips, removeClipPieces, sourceDuration, type VideoClip } from './clips'
+import { appendClipPieces, clipEdges, clipsEdit, clipsInUse, pieceClip, piecesWithinClips, removeClipPieces, type VideoClip } from './clips'
 import { NO_COLOR, SPEEDS, colorMatrix, type ColorEffect } from './effects'
 import { PLAIN_FRAME, changesFrame, frameChanges, sanitizeFrame, type VideoFrame } from './frame'
 import { sanitizeLook, type VideoLook } from './look'
@@ -99,12 +99,6 @@ export const startProject = (clips: readonly VideoClip[]): VideoProject => ({
 
 /** Onde cada vídeo começa no original, e o fim. */
 export const projectEdges = (project: Pick<VideoProject, 'clips'>) => clipEdges(project.clips)
-
-/** Duração do original: os vídeos abertos, um depois do outro. */
-export const projectDuration = (project: Pick<VideoProject, 'clips'>) => sourceDuration(project.clips)
-
-/** Algum vídeo aberto tem som. */
-export const projectHasAudio = (project: Pick<VideoProject, 'clips'>) => project.clips.some((clip) => clip.hasAudio)
 
 /** Vídeos novos entram no fim, cada um inteiro. */
 export function addClips(project: VideoProject, clips: readonly VideoClip[]): VideoProject {

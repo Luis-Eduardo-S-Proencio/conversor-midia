@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { concat, jpegBytes, pngBytes, webpLossy } from '../test/image-bytes'
 import { ebmlBytes, ftypBytes } from '../test/video-bytes'
-import { detectMedia, detectMediaKind, planOpening } from './media-kind'
+import { kindFromBytes } from './file-kind'
+import { describeMedia, mediaKindOf, planOpening } from './media-kind'
+
+/** O caminho de quem abre um arquivo: o tipo pelo conteúdo (nunca pela extensão) e, dele, o grupo de ferramentas. */
+const detectMediaKind = (bytes: Uint8Array) => mediaKindOf(kindFromBytes(bytes))
+const detectMedia = (bytes: Uint8Array) => describeMedia(kindFromBytes(bytes))
 
 describe('detectMediaKind', () => {
   it.each([

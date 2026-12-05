@@ -75,5 +75,3 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
 
   return { files, ready, options, phase, progress, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
 }
-
-export type KitTool<O extends object, I> = ReturnType<typeof useKitTool<O, I>>

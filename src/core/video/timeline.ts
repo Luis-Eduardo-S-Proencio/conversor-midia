@@ -30,8 +30,6 @@ export const HOLD_LIMITS = { min: 0.5, max: 15, step: 0.5, initial: 2 } as const
 export const MAX_REVERSE_SECONDS = 180
 
 /** O vídeo inteiro, num pedaço só, na velocidade normal. */
-export const initialEdit = (duration: number): Edit => ({ pieces: [{ id: 1, start: 0, end: duration, speed: 1, reverse: false }], nextId: 2 })
-
 export const isFreeze = (piece: Piece): boolean => piece.hold !== undefined
 
 /** Quanto o pedaço dura no vídeo editado. */
@@ -298,13 +296,6 @@ export function tidyPieces(pieces: readonly Piece[], edges: number | readonly nu
     } else result.push(current)
   }
   return result
-}
-
-/** O vídeo como era: um pedaço só, inteiro, na velocidade normal e no sentido normal. */
-export function isWholeVideo(pieces: readonly Piece[], duration: number): boolean {
-  const tidy = tidyPieces(pieces, duration)
-  const [only] = tidy
-  return tidy.length === 1 && only !== undefined && !isFreeze(only) && only.speed === 1 && !only.reverse && only.start === 0 && only.end === duration
 }
 
 /* Miniaturas da barra */

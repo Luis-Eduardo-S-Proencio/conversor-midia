@@ -87,8 +87,8 @@ export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'im
 
 /** Uma função como item de lista: o nome dela e o link que abre a ferramenta já nela. */
 export function featureEntry(tool: ToolEntry, feature: ToolFeature): ToolEntry {
-  const { id, title, description, query, keywords, icon = tool.icon, receives } = feature
-  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(keywords && { keywords }), ...(receives && { receives }) }
+  const { id, title, description, query, keywords, icon = tool.icon, receives, single } = feature
+  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }) }
 }
 
 const FEATURES = new Map(ALL_TOOLS.flatMap((tool) => (tool.features ?? []).map((feature) => [feature.id, featureEntry(tool, feature)] as const)))

@@ -1,4 +1,4 @@
-import { AppWindow, ArrowLeftRight, Columns2, Crop, Eraser, EyeOff, Focus, Frame, Globe, Info, LayoutDashboard, Maximize2, Minimize2, Palette, PencilRuler, RotateCw, Scaling, Share2, SlidersHorizontal, Stamp, Type } from 'lucide-react'
+import { AppWindow, ArrowLeftRight, Columns2, Crop, Eraser, EyeOff, Focus, Frame, Globe, LayoutDashboard, Maximize2, Minimize2, Palette, PencilRuler, RotateCw, Scaling, Share2, SlidersHorizontal, Stamp, Type } from 'lucide-react'
 import type { ToolEntry } from './types'
 
 export const IMAGE_TOOLS: readonly ToolEntry[] = [
@@ -51,6 +51,5 @@ export const IMAGE_TOOLS: readonly ToolEntry[] = [
   { id: 'image-background', title: 'Remover fundo', description: 'Fundo liso vira transparente', icon: Eraser, media: 'image', to: '/imagens/remover-fundo', keywords: 'tirar fundo apagar fundo transparente recortar objeto fundo branco png', single: true },
   { id: 'image-colors', title: 'Extrair cores', description: 'Paleta em HEX e RGB', icon: Palette, media: 'image', to: '/imagens/cores', keywords: 'paleta de cores hex rgb conta gotas identificar cor codigo', single: true },
   { id: 'image-favicon', title: 'Criar favicon', description: 'Ícones para site e app', icon: AppWindow, media: 'image', to: '/imagens/favicon', keywords: 'icone site ico favicon pwa apple touch', single: true },
-  { id: 'image-metadata', title: 'Metadados da foto', description: 'Veja e remova EXIF e GPS', icon: Info, media: 'image', to: '/imagens/metadados', keywords: 'exif gps localizacao data camera remover apagar metadados privacidade informacoes foto' },
   { id: 'image-compare', title: 'Comparar imagens', description: 'Duas fotos lado a lado', icon: Columns2, media: 'image', to: '/imagens/comparar', keywords: 'diferenca entre duas imagens antes e depois comparador', minFiles: 2 },
 ]

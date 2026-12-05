@@ -407,21 +407,6 @@ test.describe('Proteger e otimizar', () => {
     await expect(page.getByText('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear').first()).toBeVisible({ timeout: 30_000 })
   })
 
-  test('metadados: mostra e remove', async ({ page }) => {
-    const source = await PDFDocument.create()
-    source.addPage([300, 300])
-    source.setAuthor('Maria Teste')
-    source.setTitle('Documento interno')
-    await openTool(page, '/documentos/metadados', 'Metadados do PDF')
-    await chooseFiles(page, [{ name: 'autor.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await expect(page.getByText('Maria Teste')).toBeVisible({ timeout: 30_000 })
-    const { bytes } = await process(page, 'Salvar PDF')
-    const doc = await loadPdf(bytes)
-    expect(doc.getAuthor()).toBeUndefined()
-    expect(doc.getTitle()).toBeUndefined()
-    expect(Buffer.from(bytes).toString('latin1')).not.toContain('Maria')
-  })
-
   test('comprimir: fotos de dentro diminuem, o texto continua', async ({ page }) => {
     await openTool(page, '/documentos/comprimir', 'Comprimir PDF')
     const photo = await page.evaluate(async () => {

@@ -12,7 +12,7 @@ for (const page_ of [
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
   { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Mais ferramentas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
-  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Principais', 'Metadados', 'Mais ferramentas'], file: undefined, tool: 'Gerador de senhas' },
+  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Principais'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {
   test.describe(page_.heading, () => {
     const { file, open } = page_

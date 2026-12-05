@@ -4,14 +4,12 @@ import {
   IDENTITY,
   NO_ADJUSTMENTS,
   NO_COLOR,
-  SPEEDS,
   applyColorMatrix,
   colorMatrix,
   compose,
   contrast,
   filterMatrix,
   sanitizeColor,
-  sanitizeSpeed,
   saturate,
   speedLabel,
   svgMatrixValues,
@@ -110,13 +108,6 @@ describe('validação no Worker', () => {
   it('cor que não muda nada é descartada', () => {
     expect(sanitizeColor(NO_COLOR)).toBeUndefined()
     expect(sanitizeColor(undefined)).toBeUndefined()
-  })
-
-  it('só as velocidades oferecidas', () => {
-    for (const speed of SPEEDS) expect(sanitizeSpeed(speed)).toBe(speed)
-    expect(sanitizeSpeed(7)).toBe(1)
-    expect(sanitizeSpeed('2')).toBe(1)
-    expect(sanitizeSpeed(undefined)).toBe(1)
   })
 
   it('velocidade escrita como na interface', () => {

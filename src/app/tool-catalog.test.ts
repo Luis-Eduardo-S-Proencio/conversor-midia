@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest'
+import { HOMES } from './catalog/homes'
 import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, openedKinds, toolById, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
 import { PUBLIC_ROUTES } from '../../tests/e2e/routes'
 import { TOOL_IDS } from './tool-routes'
@@ -50,8 +51,9 @@ describe('catálogo de ferramentas', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
   })
 
-  it('são 34 ferramentas (eram 42 antes do Editar vídeo com Unir, Texto e legendas, Enquadramento e Exportar quadros e capa)', () => {
-    expect(ALL_TOOLS).toHaveLength(34)
+  it('são as 32 do plano (eram 89): o ZIP e o Metadados fecharam a reestruturação', () => {
+    expect(ALL_TOOLS).toHaveLength(32)
+    expect(ids(ALL_TOOLS).toSorted()).toEqual(HOMES.map((home) => home.id).toSorted())
   })
 
   it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {
@@ -63,6 +65,11 @@ describe('catálogo de ferramentas', () => {
   it('o Converter PDF recebe documentos e imagens', () => {
     expect(openedKinds(toolById('pdf-convert')).toSorted()).toEqual(['document', 'image'])
     expect(openedKinds(toolById('pdf-protect'))).toEqual(['document'])
+  })
+
+  it('o Metadados recebe fotos e PDFs, e o ZIP, qualquer arquivo', () => {
+    expect(openedKinds(toolById('util-metadata')).toSorted()).toEqual(['document', 'image'])
+    expect(openedKinds(toolById('util-zip'))).toEqual(['document'])
   })
 })
 
@@ -100,5 +107,12 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 1, 'pptx'))).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
+  })
+
+  it('Metadados: com o nome da foto ou do PDF; um PDF por vez, e nada para documento do Office', () => {
+    expect(toolsForOpened('image', 3).find((tool) => tool.id === 'image-metadata')).toMatchObject({ title: 'Metadados da foto', to: '/utilitarios/metadados?tipo=imagem' })
+    expect(toolsForOpened('document', 1, 'pdf').find((tool) => tool.id === 'pdf-metadata')).toMatchObject({ title: 'Metadados do PDF', to: '/utilitarios/metadados?tipo=pdf' })
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).not.toContain('pdf-metadata')
+    expect(ids(toolsForOpened('document', 1, 'docx'))).not.toContain('pdf-metadata')
   })
 })

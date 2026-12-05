@@ -1,7 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import type { MetaItem } from '../../components/ui/MetaChips'
-import type { Category } from '../../app/tool-catalog'
 import type { FileKind } from '../../core/file-kind'
 import type { DoneResult } from './useRun'
 
@@ -161,9 +160,3 @@ export interface ToolDefinition<O extends object, I = unknown> {
 // A lista de ferramentas não conhece os tipos das opções de cada uma.
 // oxlint-disable-next-line typescript/no-explicit-any
 export type AnyTool = ToolDefinition<any, any>
-
-export interface ToolPageMeta {
-  title: string
-  category: Category
-  backTo: string
-}

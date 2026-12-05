@@ -51,6 +51,8 @@ export interface ToolFeature {
   alsoIn?: readonly Category[]
   /** Abre arquivos de outra categoria: é oferecida para eles com o próprio nome (Imagens para PDF, para fotos). */
   receives?: MediaKind
+  /** Trabalha com um arquivo por vez, como `single` da ferramenta (Metadados do PDF, oferecido para um PDF só). */
+  single?: boolean
 }
 
 export interface CategoryInfo {

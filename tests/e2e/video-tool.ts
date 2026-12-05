@@ -243,7 +243,8 @@ export const smallTouchTargets = (page: Page) =>
     [...document.querySelectorAll<HTMLElement>('a, button, input, [role="radio"]')]
       .filter((element) => !element.closest('p') && element.getClientRects().length > 0)
       // O rótulo em volta também é alvo (o interruptor do Toggle tem 28 px, mas a linha inteira, com o rótulo, tem 44).
-      .map((element) => ({ text: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '', height: (element.closest('label') ?? element).getBoundingClientRect().height }))
+      // Em centésimos: numa folha que ainda desliza, a conta da posição dá 43,99994 a um botão de 44 px.
+      .map((element) => ({ text: element.getAttribute('aria-label') ?? element.textContent?.trim() ?? '', height: Math.round((element.closest('label') ?? element).getBoundingClientRect().height * 100) / 100 }))
       .filter(({ height }) => height > 1 && height < 44),
   )
 

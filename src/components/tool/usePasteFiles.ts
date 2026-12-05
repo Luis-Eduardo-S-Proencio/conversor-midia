@@ -34,26 +34,3 @@ export function usePasteFiles(onFiles: (files: File[]) => void, enabled: boolean
 export function pasteShortcut(platform = navigator.platform, userAgent = navigator.userAgent): string {
   return /Mac|iPhone|iPad/.test(platform) || /Macintosh/.test(userAgent) ? '⌘V' : 'Ctrl+V'
 }
-
-/**
- * Botão "Colar": lê a imagem da área de transferência pelo navegador (ele pode pedir permissão).
- * Devolve os arquivos, ou `null` quando o navegador não deixa ler (aí vale o Ctrl+V).
- */
-export async function readClipboardFiles(): Promise<File[] | null> {
-  if (!navigator.clipboard?.read) return null
-  try {
-    const items = await navigator.clipboard.read()
-    const files: File[] = []
-    for (const item of items) {
-      const type = item.types.find((candidate) => candidate.startsWith('image/'))
-      if (!type) continue
-      const blob = await item.getType(type)
-      const extension = type.split('/')[1]?.replace('jpeg', 'jpg') ?? 'png'
-      files.push(new File([blob], `imagem-colada.${extension}`, { type }))
-    }
-    return files
-  } catch {
-    // Permissão negada ou nada colável: quem chamou orienta a usar o atalho do teclado.
-    return null
-  }
-}

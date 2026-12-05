@@ -1,6 +1,6 @@
 # Roteiro de teste em aparelhos reais
 
-Os testes automáticos rodam no Chromium, no Firefox e no WebKit do Windows, com o celular **simulado**. Ficam de fora o Safari de verdade, o seletor de fotos, a galeria, a memória de um celular, o toque real e os vídeos gravados pela câmera (HEVC no iPhone). Este roteiro cobre esses pontos em cerca de 65 minutos por aparelho. Faça em pelo menos um iPhone (Safari) e um Android (Chrome).
+Os testes automáticos rodam no Chromium, no Firefox e no WebKit do Windows, com o celular **simulado**. Ficam de fora o Safari de verdade, o seletor de fotos, a galeria, a memória de um celular, o toque real e os vídeos gravados pela câmera (HEVC no iPhone). Este roteiro cobre esses pontos em cerca de 70 minutos por aparelho. Faça em pelo menos um iPhone (Safari) e um Android (Chrome).
 
 ## 1. Abrir o site no celular
 
@@ -246,6 +246,17 @@ Unir vídeos, Marca d'água no vídeo, Adicionar legendas, Recortar vídeo, Muda
 136. **MKV**: abra o vídeo .mkv no Editar vídeo: ele abre. Gire e exporte: sai um .mkv (no iPhone, em geral só abre com um app como o VLC).
 137. Abra `/videos/recortar` e `/videos/miniatura` no navegador: abrem o Editar vídeo, no Enquadramento e na exportação da capa, depois de escolher o vídeo.
 
+### Utilitários e teclado (fase 6 da reestruturação, 05/12/2026)
+
+Compactar ZIP e Extrair ZIP viraram **Compactar e extrair ZIP**; Metadados da foto e Metadados do PDF viraram **Metadados**, que reconhece o arquivo aberto. Os endereços antigos (`/utilitarios/extrair`, `/imagens/metadados`, `/documentos/metadados`) abrem a ferramenta nova.
+
+138. **Compactar e extrair ZIP** (`/utilitarios/compactar`): escolha 3 fotos e um PDF, toque em "Criar ZIP" e baixe. Abra o ZIP no aparelho (no iPhone, pelo app Arquivos): os 4 estão lá.
+139. Toque em "Processar outro arquivo" e escolha só o ZIP que você baixou: "O que fazer" passa sozinho para "Extrair", e a lista mostra o que há dentro. Baixe uma foto pela lista e depois toque em "Extrair tudo".
+140. **Metadados** (`/utilitarios/metadados`): escolha uma foto da câmera tirada com a localização ligada. Aparece "Esta foto diz onde foi tirada", com a latitude e a longitude, e também a data e a câmera. Toque em "Remover metadados" e baixe: na galeria, a foto baixada não mostra mais o lugar nem a câmera.
+141. Com a foto ainda aberta, toque em "Adicionar" e escolha um PDF: a ferramenta pede para abrir só fotos ou só um PDF. Tire a foto da lista (a lixeira ao lado dela): aparecem o autor, o programa e as datas do PDF. Em "O que fazer", escolha "Corrigir", escreva um título e salve: o PDF baixado abre normalmente.
+142. Opcional, com um teclado Bluetooth ligado ao celular: em Organizar PDF, abra um PDF de várias páginas e avance com Tab pelos botões das miniaturas. O botão com o foco nunca fica escondido atrás da barra de baixo (a do botão principal): a página rola o bastante para ele aparecer.
+143. Opcional, com o VoiceOver ou o TalkBack ligado: em Organizar PDF, no modo "Extrair páginas", toque numa miniatura: ouve-se "Página 1" e se ela está marcada. No modo "Dividir", a miniatura é só a imagem e não é anunciada como botão.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -268,6 +279,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Efeitos no Editar vídeo: com filtro ou ajustes, o vídeo é sempre refeito, e cada quadro passa pela conta das cores (mais lento que só o texto em vídeos grandes, como 4K). Em outra velocidade, o vídeo e o som são refeitos; no Firefox, que não gera o som AAC, mudar a velocidade de MP4 e MOV fica indisponível, com explicação. Acelerado, o vídeo não passa de 60 quadros por segundo; a 0,25×, um vídeo de 30 quadros por segundo fica com 7,5 (anda aos pulinhos, como em qualquer câmera lenta sem quadros inventados). No Safari, a prévia das cores usa um filtro que versões antigas podem não mostrar no vídeo: **anote se o vídeo não mudar de cor na prévia** (o arquivo salvo sai certo do mesmo jeito).
 - Texto no Editar vídeo: com texto, a imagem é sempre refeita (mais lenta que só cortar); num pedaço só, sem mexer no som, o som é copiado. No Safari, o texto do arquivo salvo pode sair numa fonte um pouco diferente da prévia (lá, a fonte do app não carrega na parte que salva o vídeo). **Anote se acontecer.**
 - Criar colagem: o arquivo sai em JPG, com até 2048 px no lado maior (menos, se as fotos forem pequenas). Sobre a prévia, arrastar move a foto e não rola a página: para rolar, toque fora da colagem.
+- Metadados: em JPG, PNG e WEBP os pixels não são tocados; HEIC, AVIF, GIF, BMP e TIFF são regravados em JPG ou PNG. Alguns aparelhos tiram a localização da foto antes de entregá-la ao site: aí o Metadados não mostra o lugar, e não é erro do app. **Anote se acontecer** (item 140).
 - Sem internet: o app precisa ter sido aberto uma vez com internet. Versão nova do site só chega com internet: ela é baixada numa abertura e aparece na seguinte. No iPhone, pelo Safari sem instalar, o sistema pode apagar a cópia guardada depois de algumas semanas sem uso; instalado na Tela de Início, não. Pelo endereço http da rede local, não funciona (o navegador só permite em https).
 - PDF para Word: o PDF guarda letras em posições, não parágrafos nem tabelas; o app deduz a estrutura. Textos comuns saem bem; revistas, folhetos e formulários complicados precisam de ajuste no Word. Se o aparelho não tem a fonte do PDF, o Word usa uma parecida, e as quebras de linha mudam um pouco. Ao abrir um arquivo baixado, o Word pode mostrar a faixa "Modo de exibição protegido": é só tocar em "Habilitar edição". PDF com senha é recusado, com explicação; PDF escaneado (sem texto) abre, mas a conversão para Word fica indisponível, com a explicação (o caminho é o OCR). A prévia mostra só o começo, sem cabeçalho, rodapé nem colunas lado a lado.
 - Criar GIF: o GIF não tem som e usa no máximo 256 cores (degradês podem aparecer em faixas). Com fundo parado ele fica leve; com a câmera em movimento, pesa vários MB (no computador, cerca de 2 MB para 5 s em 480 px).

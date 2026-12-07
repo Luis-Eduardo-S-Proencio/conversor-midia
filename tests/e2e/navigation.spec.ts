@@ -118,7 +118,7 @@ test.describe('navegação', () => {
     await expect(page.getByRole('link', { name: 'licença LGPL', exact: true })).toHaveAttribute('href', '/licencas/lame-lgpl.txt')
     // Todo texto de licença citado existe e é texto mesmo (não a página do site).
     const texts = await page.getByRole('main').locator('a[href^="/licencas/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
-    expect(texts).toHaveLength(6)
+    expect(texts).toHaveLength(7)
     for (const href of texts) expect((await page.request.get(href)).headers()['content-type'], href).toContain('text/plain')
     await expectNoAxeViolations(page)
   })
@@ -151,14 +151,14 @@ test.describe('navegação', () => {
 
   test('tela nova abre no topo, e o voltar devolve à tela anterior na mesma posição', async ({ page }) => {
     await page.goto('/')
-    const gif = page.getByRole('main').getByRole('link', { name: /^Converter áudio/ })
+    const tool = page.getByRole('main').getByRole('link', { name: /^Comprimir vídeo/ })
     // Inteiro na tela antes de medir: assim o clique não precisa rolar a página.
-    await gif.evaluate((element) => element.scrollIntoView({ block: 'center' }))
+    await tool.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const before = await scrollY(page)
     test.skip(before === 0, 'nesta largura o início cabe inteiro na tela')
 
-    await gif.click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Converter áudio' })).toBeVisible()
+    await tool.click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
     expect(await scrollY(page)).toBe(0)
 
     await page.getByRole('button', { name: 'Voltar' }).click()

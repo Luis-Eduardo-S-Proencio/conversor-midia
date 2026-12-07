@@ -38,15 +38,18 @@ export function useWakeLock(active: boolean): void {
 
 /**
  * "cerca de 30 s" que faltam, pelo ritmo do progresso (0 a 1) desde que o processamento começou;
- * `undefined` no começo, quando ainda não dá para estimar.
+ * `undefined` no começo, quando ainda não dá para estimar. Uma etapa nova (`stage`, com outro ritmo: baixar e depois
+ * processar) recomeça o relógio.
  */
-export function useRemainingTime(progress: number | undefined, active: boolean): string | undefined {
+export function useRemainingTime(progress: number | undefined, active: boolean, stage = ''): string | undefined {
   const [wasActive, setWasActive] = useState(active)
+  const [wasStage, setWasStage] = useState(stage)
   const [elapsed, setElapsed] = useState(0)
 
-  // Começou a processar: o relógio recomeça (ajuste de estado durante a renderização, sem efeito).
-  if (active !== wasActive) {
+  // Começou a processar ou mudou de etapa: o relógio recomeça (ajuste de estado durante a renderização, sem efeito).
+  if (active !== wasActive || stage !== wasStage) {
     setWasActive(active)
+    setWasStage(stage)
     if (active) setElapsed(0)
   }
 
@@ -56,7 +59,7 @@ export function useRemainingTime(progress: number | undefined, active: boolean):
     // Atualiza a estimativa mesmo quando o progresso demora a mudar (ex.: um arquivo grande no lote).
     const timer = window.setInterval(() => setElapsed(performance.now() - start), 1000)
     return () => window.clearInterval(timer)
-  }, [active])
+  }, [active, stage])
 
   if (!active || progress === undefined) return undefined
   const seconds = remainingSeconds(progress, elapsed)

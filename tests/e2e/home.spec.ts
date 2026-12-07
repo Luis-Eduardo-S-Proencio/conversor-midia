@@ -37,8 +37,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog.getByText('JPG', { exact: true })).toBeVisible()
     await expect(dialog.getByText(/^\d+ × \d+$/)).toBeVisible() // medidas lidas da miniatura
     const tools = dialog.getByRole('link')
-    for (const name of ['Converter imagem', 'Comprimir imagem', 'Recortar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
-    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Converter', 'Editar', 'Comprimir', 'Melhorar', 'Ferramentas adicionais'])
+    for (const name of ['Converter imagem', 'Comprimir imagem', 'Editar imagem', 'Melhorar imagem', 'Remover fundo', 'Imagens para PDF']) await expect(tools.filter({ hasText: name })).toHaveCount(1)
+    await expect(dialog.getByRole('heading', { level: 3 })).toHaveText(['Principais', 'Mais ferramentas'])
 
     await tools.filter({ hasText: 'Converter imagem' }).click()
     await expect(page).toHaveURL(/\/imagens\/converter$/)
@@ -59,8 +59,8 @@ test.describe('Início: abrir foto ou vídeo', () => {
     const dialog = sheet(page, MANY_FILES)
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('2 imagens')).toBeVisible()
-    await expect(dialog.getByRole('link', { name: /Recortar imagem/ })).toHaveCount(0)
-    await expect(dialog.getByText('Para recortar, abra uma imagem de cada vez.')).toBeVisible()
+    await expect(dialog.getByRole('link', { name: /Remover fundo/ })).toHaveCount(0)
+    await expect(dialog.getByRole('link', { name: /^Editar imagem/ })).toBeVisible()
 
     await dialog.getByRole('link', { name: /^Comprimir imagem/ }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
@@ -75,8 +75,10 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('MP4', { exact: true })).toBeVisible()
     const tools = dialog.getByRole('link')
-    expect(await tools.count()).toBeGreaterThan(15)
+    // As 4 de vídeo (dividir, unir, enquadrar, legendas e as outras estão dentro do Editar vídeo) e a transcrição.
+    await expect(tools).toHaveCount(5)
     await expect(tools.first()).toHaveText(/^Editar vídeo\s*Recomendado/)
+    await expect(tools.last()).toHaveText(/^Transcrever vídeo/)
 
     await tools.first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
@@ -86,7 +88,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('voltar ao início não reabre o arquivo na próxima ferramenta', async ({ page }) => {
     await page.goto('/')
     await fileInput(page).setInputFiles(fixture('foto.jpg'))
-    await sheet(page).getByRole('link', { name: /^Girar e espelhar/ }).click()
+    await sheet(page).getByRole('link', { name: /^Converter imagem/ }).click()
     await expect(page.getByText('foto.jpg', { exact: true }).first()).toBeVisible()
 
     await page.goto('/imagens/comprimir')
@@ -158,7 +160,7 @@ test.describe('Início: ferramentas', () => {
     await page.goto('/')
     const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
     await expect(categories).toHaveText([/^Imagens/, /^Vídeos/, /^PDF e documentos/, /^Áudio/, /^Utilitários/])
-    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(9)
+    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(6)
     await expect(page.getByRole('region', { name: 'Usadas recentemente' })).toHaveCount(0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
@@ -183,30 +185,43 @@ test.describe('Início: ferramentas', () => {
       ['transformar PDF em Word', 'PDF para Word'],
       ['diminuir foto', 'Comprimir imagem'],
       ['juntar dois vídeos', 'Unir vídeos'],
-      ['reconhecer texto de imagem', 'OCR: PDF pesquisável'],
+      ['reconhecer texto de imagem', 'OCR e extrair conteúdo'],
       ['comprimir vídeo para WhatsApp', 'Comprimir vídeo'],
     ] as const) {
       await search.fill(query)
       await expect(first, query).toContainText(tool)
     }
     await expectNoAxeViolations(page)
+    // Uma função dentro de uma ferramenta: aparece com o nome dela e onde fica.
+    await search.fill('cortar vídeo')
+    await expect(first).toContainText('Cortar vídeo')
     await search.fill('zzzzqq')
     await expect(page.getByRole('option')).toHaveCount(0)
     await search.fill('unir pdf')
     await expect(first).toContainText('Unir PDF')
+    await expect(first).toContainText('Organizar PDF')
     await search.press('Enter')
-    await expect(page).toHaveURL(/\/documentos\/unir$/)
+    await expect(page).toHaveURL(/\/documentos\/organizar\?modo=unir$/)
+  })
+
+  test('escolher uma função na pesquisa abre a ferramenta no lugar certo', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('combobox').fill('cortar vídeo')
+    await page.getByRole('option', { name: /^Cortar vídeo/ }).click()
+    await expect(page).toHaveURL(/\/videos\/editar\?painel=edicao$/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
   })
 })
 
 // Endereços com a ferramenta já ajustada continuam valendo (links salvos ou compartilhados).
 test.describe('ferramenta já ajustada pelo endereço', () => {
-  test('?destino=whatsapp abre o Comprimir vídeo ajustado para até 64 MB', async ({ page }) => {
+  test('?destino=whatsapp abre o Comprimir vídeo em "Até X MB", ajustado para até 64 MB', async ({ page }) => {
     await page.goto('/videos/comprimir?destino=whatsapp')
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
     test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
-    await expect(page.getByText('Ajustado para WhatsApp')).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radio', { name: 'Até X MB' })).toBeChecked({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radiogroup', { name: 'Para enviar por' }).getByRole('radio', { name: 'WhatsApp' })).toBeChecked()
     await expect(page.getByText('64 MB', { exact: true })).toBeVisible()
   })
 
@@ -217,19 +232,22 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
     await expect(page.getByRole('radio', { name: 'PDF' })).toBeChecked()
   })
 
-  test('?formato=mp3 abre o Extrair áudio com MP3 escolhido', async ({ page }) => {
+  test('?formato=mp3 no endereço do Extrair áudio abre o Converter vídeo em "Só o som", com MP3 escolhido', async ({ page }) => {
     await page.goto('/videos/extrair-audio?formato=mp3')
-    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+    await expect(page).toHaveURL(/\/videos\/converter\?formato=mp3&saida=som$/)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
+    await expect(page.getByRole('radio', { name: 'Só o som' })).toBeChecked({ timeout: OPEN_TIMEOUT })
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     await expect(mp3).toBeVisible({ timeout: OPEN_TIMEOUT })
     test.skip(await mp3.isDisabled(), 'este navegador não gera MP3')
     await expect(mp3).toBeChecked()
   })
 
-  test('?proporcao=9:16 abre o Recortar vídeo em 9:16, mesmo com o vídeo deitado', async ({ page }) => {
+  test('?proporcao=9:16 no endereço do Recortar vídeo abre o Enquadramento do Editar vídeo em 9:16, mesmo com o vídeo deitado', async ({ page }) => {
     await page.goto('/videos/recortar?proporcao=9:16')
-    await expect(page.getByRole('heading', { level: 1, name: 'Recortar vídeo' })).toBeVisible()
+    await expect(page).toHaveURL(/\/videos\/editar\?.*painel=enquadramento/)
+    await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
     test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
     await fileInput(page).setInputFiles(videoFixture('quadrantes.mov'))
     await expect(page.getByRole('radio', { name: '9:16' })).toBeChecked({ timeout: OPEN_TIMEOUT })

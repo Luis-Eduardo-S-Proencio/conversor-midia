@@ -1,4 +1,3 @@
-import type { AspectChoice } from '../core/crop-fields'
 import type { SizeTarget } from '../core/video/compress'
 
 /**
@@ -54,23 +53,4 @@ export const SIZE_DESTINATION_IDS = Object.keys(SIZE_DESTINATIONS) as SizeDestin
 /** Destino pedido no endereço (ex.: "?destino=whatsapp", vindo de um atalho); `undefined` se não houver. */
 export function parseSizeDestination(text: string | null): SizeDestinationId | undefined {
   return SIZE_DESTINATION_IDS.find((id) => id === text)
-}
-
-export type FrameDestinationId = 'instagram-feed' | 'stories' | 'tiktok' | 'youtube'
-
-export interface FrameDestination {
-  id: FrameDestinationId
-  label: string
-  aspect: AspectChoice
-  /** Medidas recomendadas pela plataforma (largura × altura). */
-  width: number
-  height: number
-}
-
-/** Destinos que pedem uma proporção de quadro (recorte e, no editor, a proporção com fundo). */
-export const FRAME_DESTINATIONS: Record<FrameDestinationId, FrameDestination> = {
-  'instagram-feed': { id: 'instagram-feed', label: 'Instagram Feed', aspect: '4:5', width: 1080, height: 1350 },
-  stories: { id: 'stories', label: 'Stories e Reels', aspect: '9:16', width: 1080, height: 1920 },
-  tiktok: { id: 'tiktok', label: 'TikTok', aspect: '9:16', width: 1080, height: 1920 },
-  youtube: { id: 'youtube', label: 'YouTube', aspect: '16:9', width: 1920, height: 1080 },
 }

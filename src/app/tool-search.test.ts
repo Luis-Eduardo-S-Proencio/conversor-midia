@@ -22,11 +22,39 @@ describe('pesquisa de ferramentas', () => {
     ['descompactar zip', 'util-unzip'],
     ['câmera lenta', 'video-speed'],
     ['esconder rosto', 'image-hide'],
+    ['editar imagem', 'image-edit'],
+    ['editar foto', 'image-edit'],
+    ['recortar foto', 'image-crop'],
+    ['girar foto', 'image-rotate-flip'],
+    ['escrever na foto', 'image-text'],
+    ['marca dagua na foto', 'image-watermark'],
+    ['tamanho para instagram', 'image-social'],
     ['foto em pdf', 'images-to-pdf'],
     ['vídeo ao contrário', 'video-reverse'],
     ['comprmir pdf', 'pdf-compress'],
+    ['cortar vídeo', 'video-cut'],
+    ['tirar parte do vídeo', 'video-cut'],
+    ['editar vídeo', 'video-edit'],
+    ['recortar vídeo', 'video-crop'],
+    ['melhorar foto', 'image-improve'],
+    ['nitidez', 'image-sharpen'],
+    ['foto granulada', 'image-denoise'],
+    ['aumentar resolução da foto', 'image-upscale'],
+    ['imagem para site', 'image-web'],
+    ['tiff para jpg', 'image-convert'],
   ])('"%s" acha %s primeiro', (query, id) => {
     expect(first(query), top(query).join(', ')).toBe(id)
+  })
+
+  it('a função abre a ferramenta no lugar certo e diz em qual fica', () => {
+    const [hit] = searchTools('cortar vídeo')
+    expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
+    expect(searchTools('redimensionar imagem')[0]).toMatchObject({ to: '/imagens/editar?painel=recorte', place: 'Editar imagem' })
+    expect(searchTools('otimizar para sites')[0]).toMatchObject({ to: '/imagens/comprimir?modo=sites', place: 'Comprimir imagem' })
+    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/organizar?modo=unir', place: 'Organizar PDF' })
+    expect(searchTools('preencher formulário')[0]).toMatchObject({ to: '/documentos/editar?painel=formulario', place: 'Editar PDF' })
+    expect(searchTools('extrair quadros')[0]).toMatchObject({ to: '/videos/editar?painel=exportar&saida=quadros', place: 'Editar vídeo' })
+    expect(searchTools('mudar proporção')[0]).toMatchObject({ to: '/videos/editar?painel=enquadramento&aba=proporcao', place: 'Editar vídeo' })
   })
 
   it('acentos, maiúsculas e plural não importam', () => {

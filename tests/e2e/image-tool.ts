@@ -97,7 +97,19 @@ export function expectImage(bytes: Uint8Array, format: 'jpeg' | 'png' | 'webp', 
   expect(readImageHeader(bytes, format, bytes.length)).toMatchObject({ status: 'ok', header: { width, height } })
 }
 
+/**
+ * Espera as animações e transições em andamento (até 2 s): no meio delas, uma folha ainda subindo e meio transparente
+ * dá ao axe um contraste que ninguém vê com a tela parada. Visto com a máquina carregada, no E2E completo.
+ */
+async function settleAnimations(page: Page) {
+  await page.evaluate(async () => {
+    const running = document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().iterations !== Infinity)
+    await Promise.race([Promise.all(running.map((animation) => animation.finished.catch(() => undefined))), new Promise((resolve) => setTimeout(resolve, 2000))])
+  })
+}
+
 export async function expectNoAxeViolations(page: Page) {
+  await settleAnimations(page)
   const results = await new AxeBuilder({ page }).withTags(WCAG_TAGS).analyze()
   expect(results.violations.map((violation) => `${violation.id}: ${violation.nodes.map((node) => node.target.join(' ')).join(' | ')}`)).toEqual([])
 }

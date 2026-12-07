@@ -33,6 +33,7 @@ describe('abrir', () => {
   it('diz quantas páginas há e mostra a primeira', async () => {
     const { info } = await runDocumentJob({ kind: 'inspect', file: file([writeBody(A4(), 100), writeBody(A4(), 100)]) })
     expect(info.pages).toBe(2)
+    expect(info.hasText).toBe(true)
     if (!info.firstPage) throw new Error('sem a primeira página')
     const bitmap = await createImageBitmap(info.firstPage)
     expect(bitmap.height / bitmap.width).toBeCloseTo(842 / 595, 2)
@@ -50,11 +51,12 @@ describe('abrir', () => {
     expect(at(0.9, 0.9)).toEqual([255, 255, 255])
   })
 
-  it('PDF com senha, corrompido e sem texto: cada um com o seu motivo', async () => {
+  it('PDF com senha e corrompido: cada um com o seu motivo; sem texto abre, e a conversão para Word recusa', async () => {
     expect(await error(runDocumentJob({ kind: 'inspect', file: file([writeBody(A4(), 100)], { locked: true }) }))).toBe('password')
     expect(await error(runDocumentJob({ kind: 'inspect', file: new Blob(['%PDF-1.7\nisto não é um PDF de verdade']) }))).toBe('read-failed')
     const scanned = A4().image(flatImage(4, 4, [120, 120, 120]), 0, 0, 595, 842)
-    expect(await error(runDocumentJob({ kind: 'inspect', file: file([scanned]) }))).toBe('no-text')
+    // O Converter PDF leva o escaneado ao PowerPoint e a imagens: abrir não recusa, só avisa que não há texto.
+    expect((await runDocumentJob({ kind: 'inspect', file: file([scanned]) })).info.hasText).toBe(false)
     expect(await error(runDocumentJob({ kind: 'pdf-to-word', file: file([scanned]) }))).toBe('no-text')
   })
 

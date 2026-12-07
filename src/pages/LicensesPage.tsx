@@ -85,6 +85,18 @@ export function LicensesPage() {
             </li>
             <li className="px-4 py-4">
               <p>
+                A fala é transcrita pelo modelo Whisper, da OpenAI (MIT), na versão do onnx-community (Apache 2.0). O detector de fala é o Silero
+                VAD (MIT). Quem fala é separado pelo pyannote segmentation 3.0 (MIT) e pelo WeSpeaker ResNet34, treinado na VoxCeleb e publicado
+                pelo pyannote (CC BY 4.0). Tudo é executado no aparelho pelo Transformers.js, do Hugging Face (Apache 2.0, com o Jinja, MIT), e
+                pelo ONNX Runtime, da Microsoft (MIT):{' '}
+                <a href="/licencas/transcricao.txt" className={LINK}>
+                  textos das licenças
+                </a>
+                .
+              </p>
+            </li>
+            <li className="px-4 py-4">
+              <p>
                 As fontes Carlito, Arimo, Tinos e Cousine, usadas nos documentos, seguem a licença OFL; as fontes padrão do PDF são da Foxit e do
                 projeto Liberation:{' '}
                 <a href="/licencas/fontes.txt" className={LINK}>

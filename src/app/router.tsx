@@ -1,4 +1,4 @@
-import { Navigate, createBrowserRouter } from 'react-router'
+import { createBrowserRouter } from 'react-router'
 import { AppShell } from '../components/layout/AppShell'
 import type { RouteHandle } from '../components/layout/route-handle'
 import { CategoryPage } from '../pages/CategoryPage'
@@ -12,6 +12,7 @@ import { toolRoutes } from './tool-routes'
 // Como o shell trata cada tela (ver route-handle.ts). Sem handle, a tela é uma página interna comum.
 const ROOT = { layout: 'root' } satisfies RouteHandle
 const TOOL = { layout: 'tool' } satisfies RouteHandle
+const EDITOR = { layout: 'editor' } satisfies RouteHandle
 
 export const router = createBrowserRouter([
   {
@@ -23,8 +24,6 @@ export const router = createBrowserRouter([
       { index: true, handle: ROOT, element: <HomePage /> },
       ...CATEGORIES.map((category) => ({ path: category.to.slice(1), handle: ROOT, element: <CategoryPage key={category.id} category={category.id} /> })),
       ...toolRoutes,
-      // Endereço antigo do "Cortar trecho", que virou o "Editar vídeo": links salvos continuam funcionando.
-      { path: 'videos/cortar', element: <Navigate to="/videos/editar" replace /> },
       {
         // Sob demanda: a página lista formatos e limites lidos do núcleo, que de outro modo
         // entrariam no pacote inicial junto com o código das ferramentas de onde eles vêm.
@@ -64,6 +63,15 @@ export const router = createBrowserRouter([
         lazy: async () => {
           const { DesignPage } = await import('../pages/DesignPage')
           return { Component: DesignPage }
+        },
+      },
+      {
+        // O casco dos editores com um conteúdo de exemplo, na vitrine.
+        path: '_design/editor',
+        handle: EDITOR,
+        lazy: async () => {
+          const { EditorDemoPage } = await import('../pages/EditorDemoPage')
+          return { Component: EditorDemoPage }
         },
       },
       { path: '*', element: <NotFoundPage /> },

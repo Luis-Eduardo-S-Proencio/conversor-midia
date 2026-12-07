@@ -1,24 +1,29 @@
-import { ChevronLeft, ChevronRight, Type } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Rewind, Snowflake, Type } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { cx } from '../../../components/ui/cx'
+import type { TimeRange } from '../../../core/audio/ranges'
+import { speedLabel } from '../../../core/video/effects'
 import { formatDuration, formatTime } from '../../../core/video/time'
 import { laneRows, textEdgeLimits, type VideoText } from '../../../core/video/text'
 import {
   editedDuration,
+  editedSpans,
   editedTimeAt,
+  isFreeze,
+  offsetIn,
+  pieceLength,
   pieceOffsets,
   selectionLimits,
+  sourceAt,
   sourceTimeAt,
-  thumbnailCell,
   visibleTiles,
   type Edge,
   type Edit,
   type Piece,
   type Selection,
 } from '../../../core/video/timeline'
-import { STRIP_HEIGHT, keyStep, rulerStep } from './settings'
-import type { Thumbnails } from './useEditTool'
+import { STRIP_HEIGHT, firstSheet, keyStep, rulerStep, thumbnailAt, type ThumbnailSet } from './settings'
 
 /** Largura visível das alças das pontas (o mínimo da WCAG 2.2); a área de toque se estende além dela. */
 const HANDLE_WIDTH = 24
@@ -42,13 +47,23 @@ const TAP_FOCUS_WINDOW = 800
 /** Rolagem até este tempo (ms) depois de um foco por toque é a do navegador mostrando o pedaço. */
 const TAP_SCROLL_WINDOW = 200
 
+/** "Pedaço 2 de 3: de 0:01,00 a 0:02,00 do vídeo original, a 2×, ao contrário" (com vários vídeos, o nome do vídeo dele). */
+function pieceLabel(piece: Piece, index: number, count: number, video?: string): string {
+  const name = `Pedaço ${index + 1} de ${count}${video ? `, de ${video}` : ''}`
+  if (isFreeze(piece)) return `${name}: quadro parado de ${formatTime(piece.start)} do vídeo original, por ${String(piece.hold).replace('.', ',')} s`
+  const extras = [piece.speed !== 1 ? `a ${speedLabel(piece.speed)}` : '', piece.reverse ? 'ao contrário' : ''].filter(Boolean)
+  return [`${name}: de ${formatTime(piece.start)} a ${formatTime(piece.end)} do vídeo original`, ...extras].join(', ')
+}
+
 interface EditTimelineProps {
   edit: Edit
   /** Duração do vídeo original, em segundos. */
   duration: number
   /** A parte marcada para sair (dentro de um pedaço). */
   selection?: Selection
-  thumbnails?: Thumbnails
+  thumbnails?: ThumbnailSet
+  /** O nome do vídeo de um pedaço, quando há mais de um vídeo. */
+  videoOf?: (piece: Piece) => string | undefined
   pixelsPerSecond: number
   /** Ponto atual no vídeo editado (a linha do meio). */
   time: number
@@ -59,6 +74,12 @@ interface EditTimelineProps {
   disabled?: boolean
   /** Explica como usar a barra (leitores de tela). */
   hintId: string
+  /** "Linha do tempo do vídeo editado". */
+  label: string
+  /** Trechos mudos, em tempo do original: uma faixa embaixo das miniaturas. */
+  silences?: readonly TimeRange[]
+  /** Onde o vídeo editado se divide em arquivos. */
+  splits?: readonly number[]
   /** Textos sobre o vídeo, como blocos numa faixa embaixo da barra. */
   texts: readonly VideoText[]
   selectedTextId?: number
@@ -76,6 +97,7 @@ export function EditTimeline({
   duration,
   selection,
   thumbnails,
+  videoOf,
   pixelsPerSecond,
   time,
   onScrub,
@@ -83,6 +105,9 @@ export function EditTimeline({
   onSelectionEdge,
   disabled = false,
   hintId,
+  label,
+  silences = [],
+  splits = [],
   texts,
   selectedTextId,
   onSelectText,
@@ -182,20 +207,29 @@ export function EditTimeline({
     if (current.moved) element.scrollLeft = current.scrollLeft - dx
   }
 
-  const tileWidth = thumbnails ? Math.max(8, Math.round((STRIP_HEIGHT * thumbnails.width) / thumbnails.height)) : 0
+  // As miniaturas têm a largura das do primeiro vídeo pronto; as de um vídeo de outra proporção ficam centradas nela.
+  const sample = firstSheet(thumbnails)
+  const tileWidth = sample ? Math.max(8, Math.round((STRIP_HEIGHT * sample.width) / sample.height)) : 0
   const viewStart = scrollLeft - pad - width
   const viewEnd = scrollLeft - pad + 2 * width
-  const tiles = thumbnails ? visibleTiles(pieces, pixelsPerSecond, tileWidth, viewStart, viewEnd) : []
+  const tiles = sample ? visibleTiles(pieces, pixelsPerSecond, tileWidth, viewStart, viewEnd) : []
   const step = rulerStep(pixelsPerSecond)
   const firstTick = Math.max(0, Math.floor(viewStart / pixelsPerSecond / step) * step)
   const ticks: number[] = []
   for (let tick = firstTick; tick <= total && tick * pixelsPerSecond <= viewEnd; tick += step) ticks.push(tick)
   const selectedIndex = selection ? pieces.findIndex((piece) => piece.id === selection.id) : -1
+  const selectedPiece = pieces[selectedIndex]
   // Blocos dos textos no vídeo editado, em ordem; texto que cai todo numa parte excluída não aparece.
   const spans = texts
-    .map((text) => ({ text, start: editedTimeAt(pieces, text.start), end: editedTimeAt(pieces, text.end) }))
+    .flatMap((text) => {
+      const shown = editedSpans(pieces, text)
+      const first = shown[0]
+      const last = shown.at(-1)
+      return first && last ? [{ text, start: first.start, end: last.end }] : []
+    })
     .filter((span) => span.end - span.start > 0.01)
     .sort((a, b) => a.start - b.start)
+  const muted = silences.flatMap((range) => editedSpans(pieces, range))
   const rows = laneRows(spans)
   const laneHeight = spans.length > 0 ? (Math.max(...rows) + 1) * LANE_ROW + 4 : 0
 
@@ -206,7 +240,7 @@ export function EditTimeline({
       <div
         ref={scroller}
         role="group"
-        aria-label="Linha do tempo do vídeo editado"
+        aria-label={label}
         aria-describedby={hintId}
         tabIndex={0}
         onScroll={handleScroll}
@@ -225,14 +259,15 @@ export function EditTimeline({
         <div className="relative" style={{ width: total * pixelsPerSecond + width, height: LANE_TOP + laneHeight }}>
           {pieces.map((piece, index) => {
             const left = pad + (offsets[index] ?? 0) * pixelsPerSecond
-            const pieceWidth = (piece.end - piece.start) * pixelsPerSecond
+            const pieceWidth = pieceLength(piece) * pixelsPerSecond
             const isSelected = piece.id === selection?.id
+            const marked = isSelected && selection ? markedPart(piece, selection) : null
             return (
               <button
                 key={piece.id}
                 type="button"
                 aria-pressed={isSelected}
-                aria-label={`Pedaço ${index + 1} de ${pieces.length}: de ${formatTime(piece.start)} a ${formatTime(piece.end)} do vídeo original`}
+                aria-label={pieceLabel(piece, index, pieces.length, videoOf?.(piece))}
                 disabled={disabled}
                 onClick={() => {
                   // Fim de um arraste com o mouse: não é um toque no pedaço.
@@ -248,27 +283,33 @@ export function EditTimeline({
                 {thumbnails &&
                   tiles
                     .filter((tile) => tile.piece === index)
-                    .map((tile) => (
-                      <span
-                        key={tile.left}
-                        aria-hidden="true"
-                        className="pointer-events-none absolute top-0 bg-no-repeat"
-                        style={{
-                          left: tile.left,
-                          width: tileWidth,
-                          height: STRIP_HEIGHT,
-                          backgroundImage: `url(${thumbnails.url})`,
-                          backgroundSize: `${tileWidth * thumbnails.count}px ${STRIP_HEIGHT}px`,
-                          backgroundPosition: `${-thumbnailCell(tile.source, duration, thumbnails.count) * tileWidth}px 0`,
-                        }}
-                      />
-                    ))}
-                {/* A parte marcada, por cima das miniaturas: moldura e um véu violeta. */}
-                {isSelected && selection && (
+                    .map((tile) => {
+                      const shown = thumbnailAt(thumbnails, tile.source)
+                      if (!shown) return null
+                      const { sheet, cell } = shown
+                      return (
+                        <span
+                          key={tile.left}
+                          aria-hidden="true"
+                          className="pointer-events-none absolute top-0 bg-no-repeat"
+                          style={{
+                            left: tile.left,
+                            width: tileWidth,
+                            height: STRIP_HEIGHT,
+                            backgroundImage: `url(${sheet.url})`,
+                            backgroundSize: `${tileWidth * sheet.count}px ${(tileWidth * sheet.height) / sheet.width}px`,
+                            backgroundPosition: `${-cell * tileWidth}px center`,
+                          }}
+                        />
+                      )
+                    })}
+                <PieceBadge piece={piece} />
+                {/* A parte marcada, por cima das miniaturas: moldura e um véu no acento. */}
+                {marked && (
                   <span
                     aria-hidden="true"
                     className="pointer-events-none absolute inset-y-0 border-y-[3px] border-accent bg-accent/30"
-                    style={{ left: (selection.start - piece.start) * pixelsPerSecond, width: (selection.end - selection.start) * pixelsPerSecond }}
+                    style={{ left: marked.from * pixelsPerSecond, width: Math.max(2, (marked.to - marked.from) * pixelsPerSecond) }}
                   />
                 )}
               </button>
@@ -276,31 +317,58 @@ export function EditTimeline({
           })}
 
           {selection &&
-            selectedIndex >= 0 &&
-            (['start', 'end'] as const).map((edge) => {
-              const piece = pieces[selectedIndex]
-              if (!piece) return null
+            selectedPiece &&
+            !isFreeze(selectedPiece) &&
+            (['left', 'right'] as const).map((side) => {
+              const piece = selectedPiece
               const offset = offsets[selectedIndex] ?? 0
-              const x = pad + (offset + selection[edge] - piece.start) * pixelsPerSecond
+              // Ao contrário, a ponta da esquerda (a primeira a tocar) é o fim da parte no original.
+              const edge: Edge = (side === 'left') !== piece.reverse ? 'start' : 'end'
+              const at = (source: number) => offset + offsetIn(piece, source)
+              const limits = selectionLimits(edit, selection, edge)
+              const [min, max] = [at(limits.min), at(limits.max)].toSorted((a, b) => a - b) as [number, number]
+              const value = at(selection[edge])
+              const x = pad + value * pixelsPerSecond
               return (
                 <EdgeHandle
-                  key={edge}
-                  edge={edge}
-                  label={`${edge === 'start' ? 'Começo' : 'Fim'} da parte marcada`}
-                  value={selection[edge]}
-                  limits={selectionLimits(edit, selection, edge)}
-                  left={edge === 'start' ? x - HANDLE_WIDTH : x}
+                  key={side}
+                  side={side}
+                  label={`${side === 'left' ? 'Começo' : 'Fim'} da parte marcada`}
+                  value={value}
+                  valueText={`${formatTime(selection[edge])} do vídeo original`}
+                  limits={{ min, max }}
+                  left={side === 'left' ? x - HANDLE_WIDTH : x}
                   pixelsPerSecond={pixelsPerSecond}
-                  onChange={(value) => onSelectionEdge(edge, value)}
+                  onChange={(edited) => onSelectionEdge(edge, sourceAt(piece, edited - offset))}
                   disabled={disabled}
                 />
               )
             })}
 
+          {muted.map((range) => (
+            <span
+              key={range.start}
+              aria-hidden="true"
+              className="pointer-events-none absolute z-10 rounded-full bg-warning"
+              style={{ left: pad + range.start * pixelsPerSecond, width: Math.max(2, (range.end - range.start) * pixelsPerSecond), top: STRIP_HEIGHT - 6, height: 4 }}
+            />
+          ))}
+
+          {splits.map((point) => (
+            <span
+              key={point}
+              aria-hidden="true"
+              className="pointer-events-none absolute top-0 z-10 w-0.5 -translate-x-1/2 bg-warning"
+              style={{ left: pad + point * pixelsPerSecond, height: STRIP_HEIGHT }}
+            />
+          ))}
+
           {spans.map((span, index) => {
             const { text } = span
             const selected = text.id === selectedTextId
-            const label = text.text.trim() || 'sem texto'
+            const written = text.text.trim() || 'sem texto'
+            // Cada ponta onde o tempo dela aparece no vídeo editado, sem sair do bloco.
+            const handleAt = (edge: Edge) => Math.min(span.end, Math.max(span.start, editedTimeAt(pieces, text[edge])))
             const left = pad + span.start * pixelsPerSecond
             const blockWidth = Math.max(LANE_BLOCK, (span.end - span.start) * pixelsPerSecond)
             const top = LANE_TOP + (rows[index] ?? 0) * LANE_ROW
@@ -310,7 +378,7 @@ export function EditTimeline({
                   type="button"
                   aria-pressed={selected}
                   // O nome começa pelo que está escrito no bloco (WCAG 2.5.3); o tempo vem depois.
-                  aria-label={`${label}, texto de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original`}
+                  aria-label={`${written}, texto de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original`}
                   disabled={disabled}
                   onClick={() => {
                     if (swallowClick.current) {
@@ -326,7 +394,7 @@ export function EditTimeline({
                   style={{ left, top, width: blockWidth, height: LANE_BLOCK }}
                 >
                   <Icon icon={Type} size="sm" />
-                  <span className="min-w-0 truncate">{label}</span>
+                  <span className="min-w-0 truncate">{written}</span>
                 </button>
                 {selected &&
                   (['start', 'end'] as const).map((edge) => (
@@ -334,8 +402,8 @@ export function EditTimeline({
                       key={edge}
                       edge={edge}
                       text={text}
-                      editedValue={span[edge]}
-                      left={pad + span[edge] * pixelsPerSecond - HANDLE_WIDTH / 2}
+                      editedValue={handleAt(edge)}
+                      left={pad + handleAt(edge) * pixelsPerSecond - HANDLE_WIDTH / 2}
                       top={top}
                       pieces={pieces}
                       total={total}
@@ -369,6 +437,25 @@ export function EditTimeline({
         style={{ height: STRIP_HEIGHT }}
       />
     </div>
+  )
+}
+
+/** A parte marcada dentro do pedaço, em segundos do vídeo editado a partir do começo dele. Quadro parado: ele todo. */
+function markedPart(piece: Piece, selection: Selection): { from: number; to: number } {
+  if (isFreeze(piece)) return { from: 0, to: pieceLength(piece) }
+  const [from, to] = [offsetIn(piece, selection.start), offsetIn(piece, selection.end)].toSorted((a, b) => a - b) as [number, number]
+  return { from, to }
+}
+
+/** O que o pedaço tem de diferente, à vista no canto dele: velocidade, ao contrário, quadro parado. */
+function PieceBadge({ piece }: { piece: Piece }) {
+  const frozen = isFreeze(piece)
+  if (!frozen && piece.speed === 1 && !piece.reverse) return null
+  return (
+    <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 z-10 flex items-center gap-0.5 rounded-sm bg-bg/80 px-1 text-[11px] leading-4 font-medium tabular-nums text-fg">
+      {frozen ? <Icon icon={Snowflake} size="sm" className="size-3" /> : piece.reverse && <Icon icon={Rewind} size="sm" className="size-3" />}
+      {!frozen && piece.speed !== 1 && speedLabel(piece.speed)}
+    </span>
   )
 }
 
@@ -443,10 +530,12 @@ function TextEdgeHandle({ edge, text, editedValue, left, top, pieces, total, dur
 }
 
 interface EdgeHandleProps {
-  edge: Edge
+  side: 'left' | 'right'
   label: string
-  /** Tempo da ponta no vídeo original. */
+  /** Onde a ponta está no vídeo editado. */
   value: number
+  /** O tempo do original, que é o que o leitor de tela fala. */
+  valueText: string
   limits: { min: number; max: number }
   left: number
   pixelsPerSecond: number
@@ -454,8 +543,11 @@ interface EdgeHandleProps {
   disabled: boolean
 }
 
-/** Alça de uma ponta da parte marcada: arrastar ou usar as setas (0,1 s; com Shift, 1 s). Um controle deslizante para o leitor de tela. */
-function EdgeHandle({ edge, label, value, limits, left, pixelsPerSecond, onChange, disabled }: EdgeHandleProps) {
+/**
+ * Alça de uma ponta da parte marcada: arrastar ou usar as setas (0,1 s do vídeo editado; com Shift, 1 s). Um
+ * controle deslizante para o leitor de tela, que fala o tempo do original.
+ */
+function EdgeHandle({ side, label, value, valueText, limits, left, pixelsPerSecond, onChange, disabled }: EdgeHandleProps) {
   const start = useRef<{ x: number; value: number } | null>(null)
   const clamp = (next: number) => Math.min(limits.max, Math.max(limits.min, next))
 
@@ -475,7 +567,7 @@ function EdgeHandle({ edge, label, value, limits, left, pixelsPerSecond, onChang
       aria-valuemin={limits.min}
       aria-valuemax={limits.max}
       aria-valuenow={value}
-      aria-valuetext={`${formatTime(value)} do vídeo original`}
+      aria-valuetext={valueText}
       aria-disabled={disabled || undefined}
       onKeyDown={handleKeyDown}
       onPointerDown={(event) => {
@@ -496,12 +588,12 @@ function EdgeHandle({ edge, label, value, limits, left, pixelsPerSecond, onChang
       className={cx(
         // A faixa invisível (before) aumenta a área de toque para os lados, sem aumentar a alça na tela.
         "absolute top-0 z-20 grid cursor-ew-resize touch-none place-items-center bg-accent text-on-accent before:absolute before:inset-y-0 before:-inset-x-2.5 before:content-['']",
-        edge === 'start' ? 'rounded-l-md' : 'rounded-r-md',
+        side === 'left' ? 'rounded-l-md' : 'rounded-r-md',
         disabled && 'opacity-50',
       )}
       style={{ left, width: HANDLE_WIDTH, height: STRIP_HEIGHT }}
     >
-      <Icon icon={edge === 'start' ? ChevronLeft : ChevronRight} size="sm" />
+      <Icon icon={side === 'left' ? ChevronLeft : ChevronRight} size="sm" />
     </span>
   )
 }

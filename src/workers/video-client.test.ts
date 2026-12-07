@@ -1,6 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
 import { VideoJobError, createVideoWorkerClient, isAbortError } from './video-client'
-import type { VideoWorkerRequest, VideoWorkerResponse } from './video-protocol'
+import type { RenderJob, VideoWorkerRequest, VideoWorkerResponse } from './video-protocol'
 
 type Listener = (event: { data?: unknown; preventDefault?: () => void }) => void
 
@@ -38,9 +38,9 @@ function setup() {
 }
 
 const file = new Blob(['x'])
-const trimJob = { kind: 'trim', file, start: 1, end: 2, mode: 'exact' } as const
+const trimJob: RenderJob = { kind: 'render', files: [file], pieces: [{ id: 1, start: 1, end: 2, speed: 1, reverse: false }], sound: { keep: true, silences: [], beep: false } }
 const trimmed = new Blob(['trecho'])
-const done = (id: number): VideoWorkerResponse => ({ id, type: 'done', output: { kind: 'trim', blob: trimmed, copied: false } })
+const done = (id: number): VideoWorkerResponse => ({ id, type: 'done', output: { kind: 'render', blob: trimmed, copied: false } })
 const settled = () => new Promise((resolve) => setTimeout(resolve, 0))
 
 describe('createVideoWorkerClient', () => {
@@ -53,10 +53,10 @@ describe('createVideoWorkerClient', () => {
     expect(worker.posted).toHaveLength(1)
 
     worker.reply(done(worker.posted[0]!.id))
-    await expect(first).resolves.toEqual({ kind: 'trim', blob: trimmed, copied: false })
+    await expect(first).resolves.toEqual({ kind: 'render', blob: trimmed, copied: false })
     expect(worker.posted).toHaveLength(2)
     worker.reply(done(worker.posted[1]!.id))
-    await expect(second).resolves.toMatchObject({ kind: 'trim' })
+    await expect(second).resolves.toMatchObject({ kind: 'render' })
   })
 
   it('repassa o progresso da tarefa em andamento', async () => {
@@ -91,7 +91,7 @@ describe('createVideoWorkerClient', () => {
     expect(workers[0]!.terminated).toBe(true)
     expect(workers).toHaveLength(2)
     workers[1]!.reply(done(workers[1]!.posted[0]!.id))
-    await expect(second).resolves.toMatchObject({ kind: 'trim' })
+    await expect(second).resolves.toMatchObject({ kind: 'render' })
   })
 
   it('cancelar uma tarefa na fila só a remove', async () => {
@@ -103,7 +103,7 @@ describe('createVideoWorkerClient', () => {
     await expect(second).rejects.toSatisfy(isAbortError)
     expect(workers[0]!.terminated).toBe(false)
     workers[0]!.reply(done(workers[0]!.posted[0]!.id))
-    await expect(first).resolves.toMatchObject({ kind: 'trim' })
+    await expect(first).resolves.toMatchObject({ kind: 'render' })
     await settled()
     expect(workers[0]!.posted).toHaveLength(1)
   })
@@ -116,7 +116,7 @@ describe('createVideoWorkerClient', () => {
     await expect(first).rejects.toEqual(new VideoJobError('worker-failed'))
     expect(workers).toHaveLength(2)
     workers[1]!.reply(done(workers[1]!.posted[0]!.id))
-    await expect(second).resolves.toMatchObject({ kind: 'trim' })
+    await expect(second).resolves.toMatchObject({ kind: 'render' })
   })
 
   it('rejeita sem enviar quando o sinal já está cancelado', async () => {

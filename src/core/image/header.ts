@@ -168,3 +168,27 @@ function readWebp(bytes: Uint8Array, fileSize: number): HeaderResult {
   }
   return INVALID
 }
+
+/* GIF: animado é o que tem mais de um quadro. */
+
+/** Percorre os blocos até achar o segundo quadro; um arquivo estranho conta como parado (a decodificação decide o resto). */
+export function isAnimatedGif(bytes: Uint8Array): boolean {
+  const tableBytes = (flags: number) => ((flags & 0x80) === 0 ? 0 : 3 << ((flags & 7) + 1))
+  const afterSubBlocks = (start: number) => {
+    let at = start
+    while (at < bytes.length && (bytes[at] ?? 0) !== 0) at += 1 + (bytes[at] ?? 0)
+    return at + 1
+  }
+  if (readAscii(bytes, 0, 3) !== 'GIF') return false
+  let frames = 0
+  for (let at = 13 + tableBytes(bytes[10] ?? 0); at < bytes.length; ) {
+    const block = bytes[at]
+    if (block === 0x21) at = afterSubBlocks(at + 2)
+    else if (block === 0x2c) {
+      frames += 1
+      if (frames > 1) return true
+      at = afterSubBlocks(at + 10 + tableBytes(bytes[at + 9] ?? 0) + 1)
+    } else return false
+  }
+  return false
+}

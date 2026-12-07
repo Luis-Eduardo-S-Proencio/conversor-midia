@@ -1,4 +1,4 @@
-/** Contas sobre os pixels (RGBA): cor, nitidez, pixelar, desfocar e fundo. Sem canvas nem DOM. */
+/** Contas sobre os pixels (RGBA): nitidez, ruído, pixelar, desfocar e fundo. Sem canvas nem DOM. */
 
 export interface Pixels {
   width: number
@@ -6,78 +6,40 @@ export interface Pixels {
   data: Uint8ClampedArray
 }
 
-export interface ColorSettings {
-  /** De -100 a 100; 0 não muda. */
-  brightness: number
-  contrast: number
-  saturation: number
-  temperature: number
-  /** De 0 a 100. */
-  grayscale: number
-  sepia: number
-}
-
-export const NEUTRAL_COLOR: ColorSettings = { brightness: 0, contrast: 0, saturation: 0, temperature: 0, grayscale: 0, sepia: 0 }
-
-/** Ajustes de cor numa conta só, com tabelas para o que é por canal. */
-export function adjustColor({ data }: Pixels, settings: ColorSettings): void {
-  const { brightness, contrast, saturation, temperature, grayscale, sepia } = settings
-  const factor = contrast >= 0 ? 1 + (contrast / 100) * 1.5 : 1 + contrast / 100
-  const lift = (brightness / 100) * 128
-  const table = new Uint8ClampedArray(256)
-  for (let value = 0; value < 256; value += 1) table[value] = (value + lift - 128) * factor + 128
-  const warm = (temperature / 100) * 40
-  const red = new Uint8ClampedArray(256)
-  const blue = new Uint8ClampedArray(256)
-  for (let value = 0; value < 256; value += 1) {
-    red[value] = (table[value] ?? 0) + warm
-    blue[value] = (table[value] ?? 0) - warm
-  }
-  const vivid = 1 + saturation / 100
-  const gray = grayscale / 100
-  const old = sepia / 100
-  for (let index = 0; index < data.length; index += 4) {
-    let r = red[data[index] ?? 0] ?? 0
-    let g = table[data[index + 1] ?? 0] ?? 0
-    let b = blue[data[index + 2] ?? 0] ?? 0
-    if (vivid !== 1 || gray > 0) {
-      const luma = 0.2126 * r + 0.7152 * g + 0.0722 * b
-      const amount = vivid * (1 - gray)
-      r = luma + (r - luma) * amount
-      g = luma + (g - luma) * amount
-      b = luma + (b - luma) * amount
-    }
-    if (old > 0) {
-      const sr = 0.393 * r + 0.769 * g + 0.189 * b
-      const sg = 0.349 * r + 0.686 * g + 0.168 * b
-      const sb = 0.272 * r + 0.534 * g + 0.131 * b
-      r += (sr - r) * old
-      g += (sg - g) * old
-      b += (sb - b) * old
-    }
-    data[index] = r
-    data[index + 1] = g
-    data[index + 2] = b
-  }
-}
-
-/** Média por caixas, em duas passadas (horizontal e vertical): borra sem pesar com o raio. */
+/** Média por caixas, em duas passadas (horizontal e vertical): borra sem pesar com o raio. Na borda, o último pixel se repete. */
 function boxBlur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const side = Math.max(1, Math.round(radius))
-  const pass = (input: Float32Array, lines: number, length: number, step: number, jump: number): Float32Array => {
-    const out = new Float32Array(input.length)
-    for (let line = 0; line < lines; line += 1) {
-      const start = line * jump
-      let sum = 0
-      for (let at = -side; at <= side; at += 1) sum += input[start + Math.min(length - 1, Math.max(0, at)) * step] ?? 0
-      for (let at = 0; at < length; at += 1) {
-        out[start + at * step] = sum / (2 * side + 1)
-        sum += (input[start + Math.min(length - 1, at + side + 1) * step] ?? 0) - (input[start + Math.max(0, at - side) * step] ?? 0)
-      }
+  const total = 2 * side + 1
+  const rows = new Float32Array(source.length)
+  for (let y = 0; y < height; y += 1) {
+    const start = y * width
+    const last = start + width - 1
+    let sum = (source[start] ?? 0) * side
+    for (let x = 0; x <= side; x += 1) sum += source[Math.min(last, start + x)] ?? 0
+    for (let at = start; at <= last; at += 1) {
+      rows[at] = sum / total
+      sum += (source[Math.min(last, at + side + 1)] ?? 0) - (source[Math.max(start, at - side)] ?? 0)
     }
-    return out
   }
-  return pass(pass(source, height, width, 1, width), width, height, width, 1)
+  // Na vertical, todas as colunas andam juntas, linha a linha: uma coluna por vez pularia de um lado ao outro da memória.
+  const out = new Float32Array(source.length)
+  const sums = new Float64Array(width)
+  const row = (y: number) => Math.min(height - 1, Math.max(0, y)) * width
+  for (let y = -side; y <= side; y += 1) {
+    const from = row(y)
+    for (let x = 0; x < width; x += 1) sums[x] = (sums[x] ?? 0) + (rows[from + x] ?? 0)
+  }
+  for (let y = 0; y < height; y += 1) {
+    const to = y * width
+    const entering = row(y + side + 1)
+    const leaving = row(y - side)
+    for (let x = 0; x < width; x += 1) {
+      const sum = sums[x] ?? 0
+      out[to + x] = sum / total
+      sums[x] = sum + (rows[entering + x] ?? 0) - (rows[leaving + x] ?? 0)
+    }
+  }
+  return out
 }
 
 /** Máscara de nitidez na luminosidade: realça contornos sem mudar as cores. */
@@ -96,11 +58,73 @@ export function sharpen({ width, height, data }: Pixels, amount: number, radius:
   }
 }
 
-export interface Region {
-  x: number
-  y: number
-  width: number
-  height: number
+/** Quantos pixels em volta a nitidez olha. */
+export const sharpenReach = (radius: number): number => 2 * Math.max(1, Math.round(radius))
+
+/**
+ * Tira de um plano o que varia pouco em volta (ruído) e mantém o que varia muito (contornos): onde a variação é a do
+ * ruído, vale a média; acima dela, o pixel é mantido na proporção do que passa. A média dos pesos evita manchas.
+ */
+function smoothPlane(plane: Float32Array, width: number, height: number, radius: number, sigma: number): Float32Array {
+  const mean = boxBlur(plane, width, height, radius)
+  const powers = new Float32Array(plane.length)
+  for (let at = 0; at < plane.length; at += 1) powers[at] = (plane[at] ?? 0) ** 2
+  const squares = boxBlur(powers, width, height, radius)
+  const noise = NOISE_MARGIN * sigma * sigma
+  // `squares` e `mean` viram o peso e o resto, no lugar: menos memória por faixa.
+  for (let at = 0; at < plane.length; at += 1) {
+    const average = mean[at] ?? 0
+    const variance = (squares[at] ?? 0) - average * average
+    const keep = variance <= noise ? 0 : (variance - noise) / variance
+    squares[at] = keep
+    mean[at] = average * (1 - keep)
+  }
+  const keep = boxBlur(squares, width, height, radius)
+  const rest = boxBlur(mean, width, height, radius)
+  for (let at = 0; at < plane.length; at += 1) keep[at] = (keep[at] ?? 0) * (plane[at] ?? 0) + (rest[at] ?? 0)
+  return keep
+}
+
+/** A variação medida em poucos pixels oscila: com esta folga, o ruído todo fica abaixo do limite. */
+const NOISE_MARGIN = 1.5
+/** Desvio do ruído (de 0 a 255) que a força máxima tira. */
+const MAX_SIGMA = 24
+const LUMA_RADIUS = 2
+/** O ruído de cor são manchas, maiores que o grão da luminosidade, e o olho quase não vê detalhe só de cor. */
+const CHROMA_RADIUS = 5
+const CHROMA_SIGMA = 1.5
+
+/** Quantos pixels em volta a redução de ruído olha. */
+export const DENOISE_REACH = 2 * CHROMA_RADIUS
+
+/** Reduz o ruído (grão e manchas de cor) sem apagar os contornos. `strength` de 0 a 1. */
+export function denoise({ width, height, data }: Pixels, strength: number): void {
+  const total = width * height
+  const sigma = MAX_SIGMA * Math.min(1, Math.max(0, strength)) ** 1.5
+  if (sigma === 0) return
+  const luma = new Float32Array(total)
+  const blue = new Float32Array(total)
+  const red = new Float32Array(total)
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    const r = data[pixel * 4] ?? 0
+    const g = data[pixel * 4 + 1] ?? 0
+    const b = data[pixel * 4 + 2] ?? 0
+    const y = 0.299 * r + 0.587 * g + 0.114 * b
+    luma[pixel] = y
+    blue[pixel] = 0.564 * (b - y)
+    red[pixel] = 0.713 * (r - y)
+  }
+  const y = smoothPlane(luma, width, height, LUMA_RADIUS, sigma)
+  const cb = smoothPlane(blue, width, height, CHROMA_RADIUS, sigma * CHROMA_SIGMA)
+  const cr = smoothPlane(red, width, height, CHROMA_RADIUS, sigma * CHROMA_SIGMA)
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    const light = y[pixel] ?? 0
+    const r = light + (cr[pixel] ?? 0) / 0.713
+    const b = light + (cb[pixel] ?? 0) / 0.564
+    data[pixel * 4] = r
+    data[pixel * 4 + 1] = (light - 0.299 * r - 0.114 * b) / 0.587
+    data[pixel * 4 + 2] = b
+  }
 }
 
 export type HideMode = 'pixelate' | 'blur' | 'solid'
@@ -128,13 +152,29 @@ export function pixelate({ width, height, data }: Pixels, block: number): void {
   }
 }
 
+/** Desfoque suave. Com transparência, cada cor pesa pelo quanto aparece: o contorno não escurece. */
 export function blurPixels({ width, height, data }: Pixels, radius: number): void {
-  for (let channel = 0; channel < 4; channel += 1) {
-    let plane = new Float32Array(width * height)
-    for (let pixel = 0; pixel < plane.length; pixel += 1) plane[pixel] = data[pixel * 4 + channel] ?? 0
-    for (let pass = 0; pass < 3; pass += 1) plane = boxBlur(plane, width, height, radius) as Float32Array<ArrayBuffer>
-    for (let pixel = 0; pixel < plane.length; pixel += 1) data[pixel * 4 + channel] = plane[pixel] ?? 0
+  const total = width * height
+  const soften = (plane: Float32Array): Float32Array => {
+    let current = plane
+    for (let pass = 0; pass < 3; pass += 1) current = boxBlur(current, width, height, radius)
+    return current
   }
+  const alpha = new Float32Array(total)
+  let opaque = true
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    const value = data[pixel * 4 + 3] ?? 0
+    alpha[pixel] = value / 255
+    if (value < 255) opaque = false
+  }
+  const softAlpha = opaque ? null : soften(alpha)
+  for (let channel = 0; channel < 3; channel += 1) {
+    const plane = new Float32Array(total)
+    for (let pixel = 0; pixel < total; pixel += 1) plane[pixel] = (data[pixel * 4 + channel] ?? 0) * (alpha[pixel] ?? 0)
+    const soft = soften(plane)
+    for (let pixel = 0; pixel < total; pixel += 1) data[pixel * 4 + channel] = (soft[pixel] ?? 0) / (softAlpha ? Math.max(softAlpha[pixel] ?? 0, 1 / 255) : 1)
+  }
+  if (softAlpha) for (let pixel = 0; pixel < total; pixel += 1) data[pixel * 4 + 3] = (softAlpha[pixel] ?? 0) * 255
 }
 
 /** Distância entre cores, pesando o que o olho mais nota (de 0 a cerca de 765). */

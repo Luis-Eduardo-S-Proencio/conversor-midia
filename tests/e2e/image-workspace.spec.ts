@@ -35,7 +35,7 @@ test.describe('Editor de imagens', () => {
   })
 
   test('várias imagens: a miniatura escolhe qual aparece grande', async ({ page }) => {
-    await openImageTool(page, '/imagens/redimensionar', 'Redimensionar imagem')
+    await openImageTool(page, '/imagens/comprimir', 'Comprimir imagem')
     await fileInput(page).setInputFiles([fixture('foto.jpg'), fixture('quadrantes.png')])
     await expect(page.getByRole('img', { name: 'Pré-visualização de foto.jpg' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Mostrar foto.jpg' })).toHaveAttribute('aria-pressed', 'true')
@@ -46,26 +46,32 @@ test.describe('Editor de imagens', () => {
     await expect(page.getByRole('button', { name: 'Mostrar quadrantes.png' })).toHaveAttribute('aria-pressed', 'true')
   })
 
-  test('de uma imagem por vez para o lote e de volta: o Recortar fica com a primeira', async ({ page }) => {
-    await openImageTool(page, '/imagens/girar', 'Girar e espelhar')
+  test('do lote para o editor e de volta: as imagens vão juntas', async ({ page }, testInfo) => {
+    await openImageTool(page, '/imagens/converter', 'Converter imagem')
     await fileInput(page).setInputFiles([fixture('foto.jpg'), fixture('quadrantes.png')])
     await expect(listed(page, 'quadrantes.png')).toBeVisible()
 
-    await (await toolLink(page, 'image', 'Recortar imagem')).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Recortar imagem' })).toBeVisible()
-    await expect(listed(page, 'foto.jpg')).toBeVisible()
-    await expect(page.getByText('quadrantes.png', { exact: true })).toHaveCount(0)
+    await (await toolLink(page, 'image', 'Editar imagem')).click()
+    // Só no editor há "Fotos abertas": a tela de onde se vem também tem miniaturas com os mesmos nomes.
+    const strip = page.getByRole('group', { name: 'Fotos abertas' })
+    await expect(strip.getByRole('button', { name: 'Mostrar foto.jpg' })).toBeVisible()
+    await expect(strip.getByRole('button', { name: 'Mostrar quadrantes.png' })).toBeVisible()
+    // No celular, a barra do editor não tem lugar para "Outras ferramentas".
+    if (testInfo.project.name === 'mobile') return
+    await (await toolLink(page, 'image', 'Comprimir imagem')).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
+    await expect(listed(page, 'quadrantes.png')).toBeVisible()
   })
 
   test('a troca toma o lugar do painel no histórico: voltar leva à tela de antes', async ({ page }) => {
     await page.goto('/imagens')
-    await page.getByRole('main').getByRole('link', { name: /^Girar e espelhar/ }).click()
-    await expect(page.getByRole('heading', { level: 1, name: 'Girar e espelhar' })).toBeVisible()
+    await page.getByRole('main').getByRole('link', { name: /^Comprimir imagem/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
     await (await toolLink(page, 'image', 'Converter imagem')).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Converter imagem' })).toBeVisible()
 
     await page.goBack()
-    await expect(page.getByRole('heading', { level: 1, name: 'Girar e espelhar' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 })

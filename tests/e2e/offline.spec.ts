@@ -1,4 +1,4 @@
-import { cp, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises'
+import { cp, mkdtemp, readFile, readdir, rm, writeFile } from 'node:fs/promises'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 import { fileURLToPath } from 'node:url'
@@ -122,14 +122,15 @@ test.describe('Sem internet', () => {
     await cacheApp(page)
     await goOffline(site, page)
 
-    await page.goto('/documentos/pdf-para-word')
-    await expect(page.getByRole('heading', { level: 1, name: 'PDF para Word' })).toBeVisible()
+    await page.goto('/documentos/converter?para=word')
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter PDF' })).toBeVisible()
     const buffer = Buffer.from(buildPdf([new PdfPage(595, 842).text('Sem internet', 72, 100)]))
     await fileInput(page).setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer })
-    await expect(button(page, 'Converter')).toBeEnabled({ timeout: OPEN_TIMEOUT })
-    await button(page, 'Converter').click()
+    const start = page.getByRole('button', { name: 'Converter para Word', exact: true }).filter({ visible: true }).first()
+    await expect(start).toBeEnabled({ timeout: OPEN_TIMEOUT })
+    await start.click()
     await expect(page.getByRole('heading', { name: 'Documento convertido' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
-    expect((await download(page, button(page, 'Baixar Word'))).name).toBe('nota.docx')
+    expect((await download(page, page.getByRole('button', { name: 'Baixar Word', exact: true }).filter({ visible: true }).first())).name).toBe('nota.docx')
   })
 
   test('extrai o som em MP3 (Worker de vídeo e codificador em WebAssembly)', async ({ page, site }, testInfo) => {
@@ -138,8 +139,9 @@ test.describe('Sem internet', () => {
     await cacheApp(page)
     await goOffline(site, page)
 
-    await page.goto('/videos/extrair-audio')
-    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
+    // Converter vídeo na saída "Só o som" (era o Extrair áudio).
+    await page.goto('/videos/converter?saida=som')
+    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     await expect(mp3).toBeVisible({ timeout: OPEN_TIMEOUT })
@@ -178,6 +180,9 @@ async function publishRelease(dir: string, release: number): Promise<void> {
 const versionCaches = (page: Page) =>
   page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith('media-tools-')).sort())
 
+const cachedIn = (page: Page, cache: string | undefined, url: string) =>
+  page.evaluate(async ([name, path]) => (name ? (await (await caches.open(name)).match(path)) !== undefined : false), [cache, url] as const)
+
 /** A versão nova está ativa e assumiu a página, sem outra instalando ou esperando. */
 const updateSettled = (page: Page) =>
   page.evaluate(async () => {
@@ -191,7 +196,7 @@ const updateSettled = (page: Page) =>
   })
 
 test.describe('Versão nova', () => {
-  test('assume sozinha, abre na próxima vez e mantém guardada só a anterior', async ({ page }, testInfo) => {
+  test('assume sozinha, abre na próxima vez, mantém guardada só a anterior e os motores já usados', async ({ page }, testInfo) => {
     test.skip(!['desktop', 'firefox', 'webkit'].includes(testInfo.project.name), 'não depende da largura')
     const dir = await mkdtemp(join(tmpdir(), 'media-tools-sw-'))
     let site: Site | undefined
@@ -206,6 +211,12 @@ test.describe('Versão nova', () => {
       })
       const names = [await cacheNameIn(dir)]
       await expect.poll(() => versionCaches(page)).toEqual(names)
+      // Um motor pesado (fora da instalação), usado uma vez: fica guardado no primeiro uso.
+      const engine = `/assets/${(await readdir(join(dir, 'assets'))).find((name) => name.startsWith('transformers.web'))}`
+      await page.evaluate(async (path) => {
+        await (await fetch(path)).arrayBuffer()
+      }, engine)
+      await expect.poll(() => cachedIn(page, names[0], engine)).toBe(true)
 
       for (const release of [2, 3]) {
         await site.stop()
@@ -219,6 +230,8 @@ test.describe('Versão nova', () => {
         })
         // Ficam a versão nova e a anterior (abas antigas ainda podem pedir arquivos dela); as outras saem.
         await expect.poll(() => versionCaches(page)).toEqual(names.slice(-2).sort())
+        // O motor passa para o cache da versão nova sem ser pedido de novo: depois de duas versões, continua guardado.
+        await expect.poll(() => cachedIn(page, names.at(-1), engine)).toBe(true)
         // Abrir de novo só depois de a versão nova terminar de assumir (no Firefox, antes disso a
         // página ainda pode vir da anterior; na vida real, a próxima abertura é bem depois).
         await expect.poll(() => updateSettled(page)).toBe(true)

@@ -5,7 +5,6 @@ import {
   applyStep,
   describeOrientation,
   isUpright,
-  orientationCss,
   orientationMatrix,
   orientedDimensions,
   type Orientation,
@@ -98,13 +97,6 @@ describe('orientação', () => {
     }
   })
 
-  it('a prévia gira com CSS na mesma ordem do arquivo: primeiro espelha, depois gira', () => {
-    expect(orientationCss(UPRIGHT)).toBe('')
-    expect(orientationCss({ quarterTurns: 1, mirrored: false })).toBe('rotate(90deg)')
-    expect(orientationCss({ quarterTurns: 0, mirrored: true })).toBe('scaleX(-1)')
-    expect(orientationCss({ quarterTurns: 3, mirrored: true })).toBe('rotate(270deg) scaleX(-1)')
-  })
-
   it('descreve cada orientação em português', () => {
     const texts = {
       '0,false': 'Na posição original',
@@ -130,5 +122,9 @@ describe('orientação', () => {
   it('espelhar na vertical é o mesmo que espelhar na horizontal e girar 180°', () => {
     expect(applyStep(UPRIGHT, 'flip-vertical')).toEqual({ quarterTurns: 2, mirrored: true })
     expect(describeOrientation(applyStep(UPRIGHT, 'flip-vertical'))).toBe('Espelhada na vertical')
+  })
+
+  it('o vídeo, no masculino', () => {
+    expect(describeOrientation({ quarterTurns: 1, mirrored: true }, 'masculine')).toBe('Girado 90° para a esquerda e espelhado na horizontal')
   })
 })

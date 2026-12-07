@@ -40,6 +40,13 @@ const SECTIONS: readonly LegalSection[] = [
           gravação fica na memória da página, como os outros arquivos, e não é enviada. As senhas que você digita para
           proteger ou desbloquear um PDF também são usadas só no seu aparelho e não são guardadas.
         </p>
+        <p>
+          A ferramenta Transcrever áudio também trabalha só no seu aparelho: a gravação é ouvida por modelos de
+          reconhecimento de fala que rodam no próprio navegador (inclusive os que separam quem fala, quando você pede), e{' '}
+          <Strong>nem o áudio nem o texto são enviados</Strong> a nenhum servidor. Na primeira vez, o navegador baixa esses
+          modelos do próprio Media Tools, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
+          armazenamento).
+        </p>
       </>
     ),
   },
@@ -91,11 +98,15 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Cookies e armazenamento',
     content: (
       <p>
-        O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador fica só a lista das ferramentas que
-        você abriu e quantas vezes, para mostrar no Início as usadas recentemente; ela não sai do seu aparelho e não diz
-        nada sobre os arquivos.
+        O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só a lista das ferramentas que
+        você abriu e quantas vezes, para mostrar no Início as usadas recentemente, e, até você fechar a aba, as opções
+        escolhidas nos editores, como formato e qualidade; nada disso sai do seu aparelho nem diz algo sobre os arquivos.
         Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes,
-        ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Tudo isso some se
+        ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Se você usar o
+        Transcrever áudio, o navegador guarda também os modelos de transcrição (cerca de 92 MB; mais cerca de 8 MB se
+        você pedir para separar quem fala, e mais cerca de 240 MB se escolher a precisão alta), baixados do próprio site
+        depois da sua confirmação, para não baixá-los de novo; eles não contêm nada seu. Os nomes e palavras que você
+        escrever para ajudar a transcrição não são guardados. Tudo isso some se
         você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
         rastrear a sua visita. Se você instalar o app, o sistema também guarda o atalho, como faz com qualquer app.
       </p>

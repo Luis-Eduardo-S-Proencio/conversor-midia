@@ -1,15 +1,12 @@
-import { Copy, MapPin, Pipette } from 'lucide-react'
+import { Copy, Pipette } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { CompareSlider } from '../../../components/tool/CompareSlider'
-import { Alert } from '../../../components/ui/Alert'
 import { IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { useToast } from '../../../components/ui/toast-context'
-import { formatDimensions } from '../../../core/format'
 import type { PaletteColor } from '../../../core/image/filters'
 import { runImageTool } from '../../../workers/image-tools-client'
-import type { PhotoMetadata } from '../../../core/image/exif'
 import type { RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
 import { imageBase, imageInput, inspectImage, type ImageInfo } from './common'
 import { useImagePreview } from './useImagePreview'
@@ -223,75 +220,6 @@ export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
       files: [...icons, { name: 'site.webmanifest', blob: new Blob([JSON.stringify(manifest, null, 2)], { type: 'application/manifest+json' }) }, { name: 'codigo-html.txt', blob: new Blob([html], { type: 'text/plain' }) }],
       zipName: 'favicon.zip',
     }
-  },
-}
-
-/* Metadados */
-
-type MetadataInfo = PhotoMetadata & ImageInfo
-
-const coordinate = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 5, maximumFractionDigits: 5 })
-
-function MetadataWorkspace({ files }: WorkspaceProps<object, MetadataInfo>) {
-  return (
-    <div className="grid gap-4">
-      {files.map(({ id, file, info }) => {
-        if (!info) return null
-        const empty = info.entries.length === 0 && !info.position && info.blocks.length === 0
-        return (
-          <section key={id} aria-label={file.name} className="grid gap-3 rounded-lg border border-border bg-surface-1 p-4">
-            <h3 className="text-sm font-semibold break-all text-fg">{file.name}</h3>
-            {info.position && (
-              <Alert variant="warning" title="Esta foto diz onde foi tirada" live={false}>
-                <span className="flex items-center gap-1.5 tabular-nums">
-                  <Icon icon={MapPin} size="sm" />
-                  {`Latitude ${coordinate(info.position.latitude)}, longitude ${coordinate(info.position.longitude)}`}
-                </span>
-              </Alert>
-            )}
-            {empty ? (
-              <p className="text-sm text-fg-muted">Nenhum metadado encontrado nesta imagem.</p>
-            ) : (
-              <dl className="grid gap-2">
-                {[...info.entries, ...info.blocks.map((block) => ({ label: 'Também há', value: block, sensitive: false }))].map((entry, index) => (
-                  <div key={`${entry.label}-${index}`} className="grid gap-0.5 sm:grid-cols-[13rem_minmax(0,1fr)]">
-                    <dt className="text-sm text-fg-subtle">{entry.label}</dt>
-                    <dd className="text-sm break-words text-fg">{entry.value}</dd>
-                  </div>
-                ))}
-              </dl>
-            )}
-          </section>
-        )
-      })}
-    </div>
-  )
-}
-
-export const metadata: ToolDefinition<object, MetadataInfo> = {
-  id: 'image-metadata',
-  lead: 'Veja o que a foto conta (lugar, data, câmera) e remova tudo, sem perder qualidade.',
-  input: imageInput(20),
-  async inspect(file, _kind, signal) {
-    const info = await runImageTool('metadata', { file }, { signal })
-    return { info, meta: [{ label: 'Medidas', value: formatDimensions(info.width, info.height) }] }
-  },
-  Workspace: MetadataWorkspace,
-  defaults: {},
-  caveat: 'Em JPG, PNG e WEBP os pixels não são tocados. HEIC, AVIF, GIF e BMP são regravados em JPG ou PNG.',
-  action: 'Remover metadados',
-  busyLabel: 'Removendo',
-  doneLabel: 'Metadados removidos',
-  async run({ files, signal, onProgress }): Promise<RunResult> {
-    const outputs: RunResult['files'] = []
-    let reencoded = 0
-    for (const [index, item] of files.entries()) {
-      const result = await runImageTool('strip', { file: item.file }, { signal })
-      if (result.reencoded) reencoded += 1
-      outputs.push({ name: `${imageBase(item.file)}-limpa.${result.extension}`, blob: result.blob })
-      onProgress((index + 1) / files.length)
-    }
-    return { files: outputs, zipName: 'imagens-sem-metadados.zip', notes: reencoded > 0 ? [`${reencoded === 1 ? '1 imagem foi regravada' : `${reencoded} imagens foram regravadas`}, porque o formato não permite só tirar os dados.`] : [] }
   },
 }
 

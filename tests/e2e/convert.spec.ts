@@ -3,6 +3,7 @@ import { expect, test, type Locator, type Page } from '@playwright/test'
 import { unzipSync } from 'fflate'
 import { readIco, readPdf, readTiff } from '../../src/test/format-readers'
 import { pngBytes } from '../../src/test/image-bytes'
+import { buildTiff } from '../../src/test/tiff-builder'
 import {
   button,
   download,
@@ -58,7 +59,7 @@ test.describe('Converter imagem', () => {
     ])
 
     await expect(page.getByText('O arquivo está vazio.')).toBeVisible()
-    await expect(page.getByText('Formato não suportado. Use JPG, PNG, WEBP, HEIC, AVIF, GIF ou BMP.')).toBeVisible()
+    await expect(page.getByText('Formato não suportado. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')).toBeVisible()
     // Quem usa leitor de tela também fica sabendo das recusas.
     await expect(page.getByRole('status')).toHaveText(
       '4 arquivos prontos para converter. 2 arquivos recusados; os motivos estão na lista.',
@@ -75,6 +76,38 @@ test.describe('Converter imagem', () => {
     expectImage(files['foto.png']!, 'png', 64, 48)
     expectImage(files['quadrantes.png']!, 'png', 64, 64)
     expectImage(files['transparente.png']!, 'png', 48, 48)
+  })
+
+  test('TIFF gravado por outro programa abre com a transparência, avisa das páginas e vira PNG, pixel a pixel', async ({ page }) => {
+    await openTool(page)
+    await fileInput(page).setInputFiles(fixture('quadrantes.tif'))
+    await expect(page.getByText(/^TIFF · 64 × 64/)).toBeVisible()
+    await expect(page.getByText(/só a primeira será usada/)).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Fundo das áreas transparentes' })).toBeVisible()
+    await page.getByRole('radio', { name: 'PNG' }).click()
+    await button(page, 'Converter').click()
+    const result = await download(page, button(page, 'Baixar imagem'))
+    expect(result.name).toBe('quadrantes.png')
+    expectImage(result.bytes, 'png', 64, 64)
+    expect(await pixelAt(page, result.bytes, 16, 16)).toEqual([255, 0, 0, 255])
+    expect(await pixelAt(page, result.bytes, 48, 16)).toEqual([0, 255, 0, 255])
+    expect((await pixelAt(page, result.bytes, 48, 48))[3]).toBe(0)
+  })
+
+  test('TIFF que o site não lê é recusado com a explicação', async ({ page, browserName }) => {
+    test.skip(browserName === 'webkit', 'o Safari lê por conta própria')
+    await openTool(page)
+    const cmyk = buildTiff({ width: 8, height: 8, channels: 4, photometric: 5, sample: () => 9 })
+    await fileInput(page).setInputFiles({ name: 'grafica.tif', mimeType: 'image/tiff', buffer: Buffer.from(cmyk) })
+    await expect(page.getByText(/usa cores ou compressão que o site não lê/)).toBeVisible()
+    await expect(button(page, 'Converter')).toBeDisabled()
+  })
+
+  test('HEIC: o formato sugerido é JPG, o mais compatível', async ({ page }) => {
+    await openTool(page)
+    await fileInput(page).setInputFiles(fixture('quadrantes.heic'))
+    await expect(page.getByText(/^HEIC · 64 × 64/)).toBeVisible({ timeout: 60_000 })
+    await expect(page.getByRole('radio', { name: 'JPG' })).toBeChecked()
   })
 
   test('estados da ferramenta sem violações automáticas de acessibilidade', async ({ page }, testInfo) => {

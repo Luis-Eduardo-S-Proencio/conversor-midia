@@ -16,16 +16,23 @@ test.skip(({ browserName }) => browserName !== 'chromium')
 test.skip(({ viewport }) => viewport?.width !== 1280, 'não depende da largura')
 
 /** Ferramentas com tela própria, já cobertas pelos testes delas. */
-const OWN_PAGE = /^\/(imagens\/(converter|comprimir|redimensionar|girar|recortar|colagem)|videos\/(editar|recortar|comprimir|extrair-audio|resolucao|converter|gif)|documentos\/pdf-para-word)$/
+const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(editar|recortar|comprimir|converter|gif)|documentos\/(editar|assinar)|audio\/editar)$/
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
-const TOOLS = PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path))
+/** O Converter PDF abre PDF, documentos do Office e fotos: cada origem, estragada, também (eram ferramentas separadas). */
+const CONVERTER_SOURCES = [
+  { path: '/documentos/converter?de=word', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=excel', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=powerpoint', heading: 'Converter PDF' },
+  { path: '/documentos/converter?de=imagens', heading: 'Converter PDF' },
+]
+const TOOLS = [...PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path)), ...CONVERTER_SOURCES]
 
 function sourceFor(path: string): string {
-  if (path === '/documentos/word-para-pdf') return documentFixture('relatorio.docx')
-  if (path === '/documentos/excel-para-pdf') return documentFixture('vendas.xlsx')
-  if (path === '/documentos/powerpoint-para-pdf') return documentFixture('slides.pptx')
-  if (path.startsWith('/imagens') || path === '/documentos/imagens-para-pdf') return fixture('foto.jpg')
+  if (path === '/documentos/converter?de=word') return documentFixture('relatorio.docx')
+  if (path === '/documentos/converter?de=excel') return documentFixture('vendas.xlsx')
+  if (path === '/documentos/converter?de=powerpoint') return documentFixture('slides.pptx')
+  if (path.startsWith('/imagens') || path === '/documentos/converter?de=imagens') return fixture('foto.jpg')
   if (path.startsWith('/documentos') || path.startsWith('/utilitarios')) return documentFixture('relatorio.pdf')
   return videoFixture('segundos.mp4')
 }
@@ -48,7 +55,12 @@ async function settle(page: Page) {
   const start = panel.locator('div.hidden.gap-2 button').first()
   if ((await start.count()) === 0 || !(await start.isEnabled())) return
   await start.click()
-  await expect(page.getByRole('alert').or(page.getByRole('region', { name: 'Baixar o resultado' })).first()).toBeVisible({ timeout: 90_000 })
+  const ended = page.getByRole('alert').or(page.getByRole('region', { name: 'Baixar o resultado' }))
+  // Ferramenta que pergunta antes de começar (Transcrever áudio: baixar o modelo) recebe o sim, o último botão da janela.
+  const question = page.getByRole('alertdialog')
+  await expect(ended.or(question).first()).toBeVisible({ timeout: 90_000 })
+  if (await question.isVisible()) await question.getByRole('button').last().click()
+  await expect(ended.first()).toBeVisible({ timeout: 90_000 })
 }
 
 for (const { path, heading } of TOOLS) {
@@ -67,23 +79,28 @@ for (const { path, heading } of TOOLS) {
 test.describe('arquivos grandes', () => {
   test('500 páginas: unir, e uma a mais é recusada com o limite', async ({ page }) => {
     const pages = Array.from({ length: 500 }, (_, index) => `P${index + 1}`)
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openTool(page, '/documentos/organizar?modo=unir', 'Organizar PDF')
     await page.locator('input[type="file"]').first().setInputFiles([await makePdf(pages, 'a.pdf'), await makePdf(['X'], 'b.pdf')])
     const merged = await process(page, 'Unir PDFs')
     expect((await loadPdf(merged.bytes)).getPageCount()).toBe(501)
 
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openTool(page, '/documentos/organizar?modo=girar', 'Organizar PDF')
     await page.locator('input[type="file"]').first().setInputFiles(await makePdf([...pages, 'X'], 'grande.pdf'))
     await expect(page.getByText(/500 páginas/).filter({ visible: true }).last()).toBeVisible({ timeout: 60_000 })
     expect(errorsOf(page)).toEqual([])
   })
 
-  test('300 páginas: numerar e comprimir', async ({ page }) => {
+  test('300 páginas: numerar no editor e comprimir', async ({ page }) => {
     const file = await makePdf(Array.from({ length: 300 }, (_, index) => `Texto ${index + 1}`), 'longo.pdf')
-    await openTool(page, '/documentos/numerar', 'Numerar páginas')
+    await openTool(page, '/documentos/editar?painel=todas-as-paginas', 'Editar PDF')
     await page.locator('input[type="file"]').first().setInputFiles(file)
-    const numbered = await process(page, /^Numerar/)
-    expect((await pdfText(numbered.bytes))[299]).toContain('300')
+    await page.getByRole('tabpanel', { name: 'Em todas as páginas' }).getByRole('switch', { name: 'Numerar as páginas' }).check({ timeout: 60_000 })
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: 'Exportar' })
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('heading', { name: 'PDF pronto' })).toBeVisible({ timeout: 90_000 })
+    const [numbered] = await Promise.all([page.waitForEvent('download'), sheet.getByRole('button', { name: 'Baixar', exact: true }).click()])
+    expect((await pdfText(new Uint8Array(await readFile(await numbered.path()))))[299]).toContain('300')
 
     await openTool(page, '/documentos/comprimir', 'Comprimir PDF')
     await page.locator('input[type="file"]').first().setInputFiles(file)
@@ -91,7 +108,7 @@ test.describe('arquivos grandes', () => {
     expect(errorsOf(page)).toEqual([])
   })
 
-  test('imagem de 48 megapixels: nitidez e remover fundo terminam', async ({ page }) => {
+  test('imagem de 48 megapixels: remover fundo termina', async ({ page }) => {
     await page.goto('/')
     const data = await page.evaluate(async () => {
       const canvas = new OffscreenCanvas(8000, 6000)
@@ -105,15 +122,10 @@ test.describe('arquivos grandes', () => {
       return Array.from(new Uint8Array(await blob.arrayBuffer()))
     })
     const payload = { name: 'grande.jpg', mimeType: 'image/jpeg', buffer: Buffer.from(data) }
-    for (const [path, heading] of [
-      ['/imagens/nitidez', 'Melhorar nitidez'],
-      ['/imagens/remover-fundo', 'Remover fundo'],
-    ] as const) {
-      await openTool(page, path, heading)
-      await page.locator('input[type="file"]').first().setInputFiles(payload)
-      await settle(page)
-      await expect(page.getByRole('region', { name: 'Baixar o resultado' })).toBeVisible()
-      expect(errorsOf(page)).toEqual([])
-    }
+    await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
+    await page.locator('input[type="file"]').first().setInputFiles(payload)
+    await settle(page)
+    await expect(page.getByRole('region', { name: 'Baixar o resultado' })).toBeVisible()
+    expect(errorsOf(page)).toEqual([])
   })
 })

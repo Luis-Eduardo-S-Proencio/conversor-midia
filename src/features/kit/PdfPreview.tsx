@@ -2,18 +2,27 @@ import { useEffect, useRef, type ReactNode } from 'react'
 import { cx } from '../../components/ui/cx'
 import { usePdfPages } from './usePdfPages'
 
+/** No lugar do desenho de uma página que não pôde ser mostrada. */
+export function BrokenPage() {
+  return (
+    <span className="absolute inset-0 grid place-items-center p-3 text-center text-sm text-bg">Não deu para mostrar esta página.</span>
+  )
+}
+
 interface LazyPageProps {
   /** Largura dividida pela altura. */
   ratio: number
   url: string | undefined
   alt: string
+  /** Não pôde ser desenhada. */
+  broken?: boolean
   onVisible: () => void
   className?: string
   children?: ReactNode
 }
 
 /** Uma página: o espaço dela já com a proporção certa, e o desenho quando chega perto da tela. */
-export function LazyPage({ ratio, url, alt, onVisible, className, children }: LazyPageProps) {
+export function LazyPage({ ratio, url, alt, broken = false, onVisible, className, children }: LazyPageProps) {
   const box = useRef<HTMLDivElement>(null)
   const notify = useRef(onVisible)
   useEffect(() => {
@@ -34,6 +43,7 @@ export function LazyPage({ ratio, url, alt, onVisible, className, children }: La
   return (
     <div ref={box} className={cx('relative overflow-hidden bg-paper', className)} style={{ aspectRatio: ratio }}>
       {url ? <img src={url} alt={alt} decoding="async" draggable={false} className="size-full object-contain" /> : <span className="sr-only">{alt}</span>}
+      {broken && <BrokenPage />}
       {children}
     </div>
   )
@@ -43,7 +53,7 @@ const SIDE = 1100
 
 /** PDF na tela, com todas as páginas, numa área que rola. */
 export function PdfPreview({ file, name }: { file: Blob; name: string }) {
-  const { pages, urls, request, failed } = usePdfPages(file, SIDE)
+  const { pages, urls, request, broken, failed } = usePdfPages(file, SIDE)
   if (failed) {
     return (
       <div className="grid min-h-48 place-items-center rounded-lg border border-border bg-bg p-6 text-center text-sm text-fg-muted">
@@ -60,6 +70,7 @@ export function PdfPreview({ file, name }: { file: Blob; name: string }) {
           ratio={page.width / page.height}
           url={urls.get(index + 1)}
           alt={`Página ${index + 1} de ${pages.length}`}
+          broken={broken.has(index + 1)}
           onVisible={() => request(index + 1)}
           className="w-full max-w-2xl shrink-0 rounded-sm"
         />

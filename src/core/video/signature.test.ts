@@ -11,12 +11,12 @@ describe('detectVideoType', () => {
     ['M4V', ftypBytes('M4V '), 'mp4'],
     ['MOV do iPhone', ftypBytes('qt  '), 'mov'],
     ['WebM', ebmlBytes('webm'), 'webm'],
+    ['MKV', ebmlBytes('matroska'), 'mkv'],
   ] as const)('reconhece %s pela assinatura', (_, bytes, format) => {
     expect(detectVideoType(bytes)).toEqual({ kind: 'supported', format })
   })
 
   it.each([
-    ['MKV', ebmlBytes('matroska')],
     ['3GP', ftypBytes('3gp4')],
     ['3GP', ftypBytes('3g2a')],
     ['AVI', concat('RIFF', [0, 0, 0, 0], 'AVI LIST')],

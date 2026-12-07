@@ -1,79 +1,148 @@
-import { ArrowLeftRight } from 'lucide-react'
+import { ArrowLeftRight, Music } from 'lucide-react'
+import type { ReactNode } from 'react'
+import { ToolShortcuts } from '../../../components/tool/ToolShortcuts'
 import { Alert } from '../../../components/ui/Alert'
+import { SegmentedControl } from '../../../components/ui/SegmentedControl'
+import { formatBytes } from '../../../core/format'
+import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE } from '../../../core/video/audio'
 import { VIDEO_FORMATS } from '../../../core/video/formats'
 import { SourcePlayer } from '../shared/SourcePlayer'
 import { VideoToolPage } from '../shared/VideoToolPage'
+import { AudioOptions } from './AudioOptions'
 import { ConvertOptions } from './ConvertOptions'
-import { CONVERT_LABELS, audioActionLabel, noTargetExplanation, videoActionLabel } from './settings'
+import { AUDIO_OUTPUT_LABELS, CONVERT_LABELS, OUTPUT_DESCRIPTIONS, OUTPUT_OPTIONS, audioActionLabel, noTargetExplanation, videoActionLabel } from './settings'
 import { useConvertTool } from './useConvertTool'
+
+const AUDIO_SHORTCUTS = [
+  { value: 'mp3', label: 'MP3' },
+  { value: 'm4a', label: 'M4A' },
+] as const
+
+function Detail({ term, children }: { term: string; children: ReactNode }) {
+  return (
+    <div className="flex items-baseline justify-between gap-3">
+      <dt className="text-fg-muted">{term}</dt>
+      <dd className="text-right text-fg tabular-nums">{children}</dd>
+    </div>
+  )
+}
 
 export function ConvertPage() {
   const convert = useConvertTool()
-  const { tool, choices, plan, unavailablePlans } = convert
+  const { tool, output, plan, audioChoice } = convert
   const { state } = tool
   const { info } = state
   const busy = state.phase === 'processing'
+  const audioOutput = output === 'audio'
 
-  const blocker =
-    info && !plan
-      ? { title: 'Conversão indisponível neste navegador', text: noTargetExplanation(unavailablePlans, info.codec) }
-      : undefined
-  const audio = plan && audioActionLabel(plan, convert.audioBitrate)
+  const blocker = !info
+    ? undefined
+    : audioOutput
+      ? !info.hasAudio
+        ? { title: 'Este vídeo não tem som', text: 'Não há som para extrair. Escolha outro vídeo, com som.' }
+        : !audioChoice?.available
+          ? {
+              title: 'Extração indisponível neste navegador',
+              text: 'O som deste vídeo precisa ser refeito, e este navegador não consegue lê-lo. Tente no Chrome, no Edge ou no Safari.',
+            }
+          : undefined
+      : !plan
+        ? { title: 'Conversão indisponível neste navegador', text: noTargetExplanation(convert.unavailablePlans, info.codec) }
+        : undefined
+
+  function outputOptions() {
+    if (!info) return null
+    if (blocker) {
+      return (
+        <Alert variant="error" title={blocker.title}>
+          {blocker.text}
+        </Alert>
+      )
+    }
+    if (audioOutput) {
+      return (
+        audioChoice && (
+          <AudioOptions
+            choices={convert.audioOptions}
+            choice={audioChoice}
+            onFormatChange={convert.changeAudioFormat}
+            canDecodeAudio={info.canDecodeAudio}
+            extraTracks={info.extraTracks}
+            disabled={busy}
+          />
+        )
+      )
+    }
+    return (
+      plan && (
+        <ConvertOptions
+          choices={convert.choices}
+          plan={plan}
+          onTargetChange={convert.changeTarget}
+          modeChoices={convert.modeChoices}
+          mode={convert.mode}
+          onModeChange={convert.changeMode}
+          unavailablePlans={convert.unavailablePlans}
+          codec={info.codec}
+          audioBitrate={convert.audioBitrate}
+          extraTracks={info.extraTracks}
+          disabled={busy}
+        />
+      )
+    )
+  }
+
+  function resultDetails() {
+    if (audioOutput) {
+      return (
+        audioChoice &&
+        state.result && (
+          <dl className="grid gap-2 text-sm">
+            <Detail term="Tamanho">{formatBytes(state.result.size)}</Detail>
+            <Detail term="Formato">{AUDIO_FORMATS[audioChoice.format].label}</Detail>
+            <Detail term="Som">{audioChoice.copy ? 'Copiado, sem perder qualidade' : `Refeito a ${REENCODED_AUDIO_BITRATE / 1000} kbit/s`}</Detail>
+          </dl>
+        )
+      )
+    }
+    if (!plan) return null
+    const audio = audioActionLabel(plan, convert.audioBitrate)
+    return (
+      <dl className="grid gap-2 text-sm">
+        <Detail term="Formato">{VIDEO_FORMATS[plan.target].label}</Detail>
+        <Detail term="Vídeo">{videoActionLabel(plan)}</Detail>
+        {audio && <Detail term="Som">{audio}</Detail>}
+      </dl>
+    )
+  }
 
   return (
     <VideoToolPage
       title="Converter vídeo"
-      description="Troque o formato entre MP4, MOV e WEBM. Quando dá, só copia: rápido e sem perder qualidade."
-      labels={CONVERT_LABELS}
-      actionIcon={ArrowLeftRight}
+      description={OUTPUT_DESCRIPTIONS[output]}
+      labels={audioOutput ? AUDIO_OUTPUT_LABELS : CONVERT_LABELS}
+      actionIcon={audioOutput ? Music : ArrowLeftRight}
       tool={tool}
-      canStart={plan?.blocked === null}
+      canStart={convert.canStart && !blocker}
       onStart={convert.apply}
+      shortcuts={
+        <ToolShortcuts
+          label="Salvar só o som em"
+          options={AUDIO_SHORTCUTS}
+          value={audioOutput && (convert.pickedAudio === 'mp3' || convert.pickedAudio === 'm4a') ? convert.pickedAudio : undefined}
+          onChange={convert.pickAudioShortcut}
+        />
+      }
       preview={state.sourceUrl && <SourcePlayer key={state.fileId} src={state.sourceUrl} name={state.file?.name ?? ''} />}
       options={
-        blocker ? (
-          <Alert variant="error" title={blocker.title}>
-            {blocker.text}
-          </Alert>
-        ) : (
-          info &&
-          plan && (
-            <ConvertOptions
-              choices={choices}
-              plan={plan}
-              onTargetChange={convert.changeTarget}
-              modeChoices={convert.modeChoices}
-              mode={convert.mode}
-              onModeChange={convert.changeMode}
-              unavailablePlans={unavailablePlans}
-              codec={info.codec}
-              audioBitrate={convert.audioBitrate}
-              extraTracks={info.extraTracks}
-              disabled={busy}
-            />
-          )
+        info && (
+          <div className="grid gap-6">
+            <SegmentedControl label="Saída" options={OUTPUT_OPTIONS} value={output} onChange={convert.changeOutput} disabled={busy} />
+            {outputOptions()}
+          </div>
         )
       }
-      resultDetails={
-        plan && (
-          <dl className="grid gap-2 text-sm">
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-fg-muted">Formato</dt>
-              <dd className="text-fg tabular-nums">{VIDEO_FORMATS[plan.target].label}</dd>
-            </div>
-            <div className="flex items-baseline justify-between gap-3">
-              <dt className="text-fg-muted">Vídeo</dt>
-              <dd className="text-right text-fg">{videoActionLabel(plan)}</dd>
-            </div>
-            {audio && (
-              <div className="flex items-baseline justify-between gap-3">
-                <dt className="text-fg-muted">Som</dt>
-                <dd className="text-right text-fg">{audio}</dd>
-              </div>
-            )}
-          </dl>
-        )
-      }
+      resultDetails={resultDetails()}
     />
   )
 }

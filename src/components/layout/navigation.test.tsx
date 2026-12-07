@@ -5,7 +5,7 @@ import { render } from 'vitest-browser-react'
 import { ToastProvider } from '../ui/Toast'
 import { AppHeader } from './AppHeader'
 import { installPlatform, isAppleMobile } from './install-app'
-import { activeTabIndex } from './nav-items'
+import { LegacyRedirect } from './LegacyRedirect'
 import { TopAppBar } from './TopAppBar'
 
 function ToolScreen() {
@@ -65,15 +65,36 @@ describe('TopAppBar', () => {
   })
 })
 
-describe('abas', () => {
-  it('a aba ativa acompanha as telas de dentro de Imagens e Vídeos; o Sobre não é aba', () => {
-    expect(activeTabIndex('/')).toBe(0)
-    expect(activeTabIndex('/imagens')).toBe(1)
-    expect(activeTabIndex('/imagens/converter')).toBe(1)
-    expect(activeTabIndex('/videos/gif')).toBe(2)
-    expect(activeTabIndex('/sobre')).toBe(-1)
-    expect(activeTabIndex('/endereco-que-nao-existe')).toBe(-1)
-    expect(activeTabIndex('/imagens-falsas')).toBe(-1)
+describe('endereço antigo', () => {
+  function renderLegacy(initialEntries: string[]) {
+    const router = createMemoryRouter(
+      [
+        { path: '/', element: <Home /> },
+        { path: '/videos', element: <h1>Vídeos</h1> },
+        { path: '/videos/comprimir', element: <ToolScreen /> },
+        { path: '/videos/antigo', element: <LegacyRedirect to="/videos/comprimir?painel=texto" /> },
+      ],
+      { initialEntries },
+    )
+    return { router, screenPromise: render(<RouterProvider router={router} />) }
+  }
+
+  it('aberto direto: chega na função, com o que o endereço trazia, e o voltar leva ao pai, não para fora do site', async () => {
+    const { router, screenPromise } = renderLegacy(['/videos/antigo?destino=whatsapp#opcoes'])
+    const screen = await screenPromise
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
+    expect(router.state.location).toMatchObject({ pathname: '/videos/comprimir', search: '?destino=whatsapp&painel=texto', hash: '#opcoes' })
+    await screen.getByRole('button', { name: 'Voltar' }).click()
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Vídeos' })).toBeVisible()
+  })
+
+  it('aberto de dentro do app: não deixa passo extra, e o voltar leva para onde a pessoa estava', async () => {
+    const { router, screenPromise } = renderLegacy(['/'])
+    const screen = await screenPromise
+    await router.navigate('/videos/antigo')
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Comprimir vídeo' })).toBeVisible()
+    await screen.getByRole('button', { name: 'Voltar' }).click()
+    await expect.element(screen.getByRole('heading', { level: 1, name: 'Início' })).toBeVisible()
   })
 })
 

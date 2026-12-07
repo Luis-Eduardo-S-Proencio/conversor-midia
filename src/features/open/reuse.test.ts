@@ -7,6 +7,7 @@ describe('canReuse', () => {
     expect(canReuse('image', ['praia.jpg', 'documento.pdf'])).toBe(false)
     expect(canReuse('image', ['icone.ico'])).toBe(false)
     expect(canReuse('video', ['ferias-comprimido.mp4'])).toBe(true)
+    expect(canReuse('video', ['ferias.mkv'])).toBe(true)
     expect(canReuse('video', ['ferias-audio.mp3'])).toBe(false)
     expect(canReuse('image', [])).toBe(false)
   })

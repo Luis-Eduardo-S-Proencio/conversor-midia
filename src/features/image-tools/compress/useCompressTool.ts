@@ -1,33 +1,35 @@
 import { useCallback, useState } from 'react'
+import { useSearchParams } from 'react-router'
 import { processingErrorMessage } from '../../../core/image/messages'
 import { BatchItemError } from '../shared/batch-process'
 import { useImageBatch } from '../shared/useImageBatch'
 import { compressFile } from './compress-file'
-import { COMPRESSION_LEVELS, COMPRESS_LABELS, DEFAULT_LEVEL, type CompressionLevel } from './settings'
+import { COMPRESS_LABELS, DEFAULT_COMPRESS, parseCompressMode, type CompressSettings } from './settings'
 
-/** Comprimir imagem: um nível para todo o lote; nunca entrega arquivo maior que o original. */
+/** Comprimir imagem: as mesmas opções para todo o lote. */
 export function useCompressTool() {
   const batch = useImageBatch(COMPRESS_LABELS)
   const { webpSupported, invalidateResults, run } = batch
-  const [level, setLevel] = useState<CompressionLevel>(DEFAULT_LEVEL)
+  // Otimizar para sites, que era outra ferramenta, abre com ?modo=sites.
+  const [searchParams] = useSearchParams()
+  const [settings, setSettings] = useState<CompressSettings>(() => ({ ...DEFAULT_COMPRESS, mode: parseCompressMode(searchParams.get('modo')) }))
+  const canEncodeWebp = webpSupported !== false
 
-  const changeLevel = useCallback(
-    (next: CompressionLevel) => {
-      setLevel(next)
+  const updateSettings = useCallback(
+    (changes: Partial<CompressSettings>) => {
+      setSettings((current) => ({ ...current, ...changes }))
       invalidateResults()
     },
     [invalidateResults],
   )
 
   const compress = useCallback(() => {
-    const { quality } = COMPRESSION_LEVELS[level]
-    const canEncodeWebp = webpSupported !== false
     void run(async (file, item, { client, signal }) => {
-      // Itens prontos sempre têm o cabeçalho lido; a guarda só protege contra estado inesperado.
+      // Itens prontos sempre têm as medidas lidas; a guarda só protege contra estado inesperado.
       if (!item.image) throw new BatchItemError(processingErrorMessage('unexpected'))
-      return compressFile({ file, image: item.image, quality, canEncodeWebp, client, signal })
+      return compressFile({ file, image: item.image, settings, canEncodeWebp, client, signal })
     })
-  }, [level, webpSupported, run])
+  }, [settings, canEncodeWebp, run])
 
-  return { batch, level, changeLevel, compress }
+  return { batch, settings, canEncodeWebp, updateSettings, compress }
 }

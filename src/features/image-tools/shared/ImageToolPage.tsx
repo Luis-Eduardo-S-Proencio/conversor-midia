@@ -11,7 +11,6 @@ import { useRemainingTime, useWakeLock } from '../../../components/tool/processi
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
-import type { Orientation } from '../../../core/image/orientation'
 import { supportsImageWorker } from '../../../workers/image-client'
 import { canReuse } from '../../open/reuse'
 import { useOpenFilesSource } from '../../shared/file-handoff'
@@ -21,7 +20,6 @@ import { BatchResult } from './BatchResult'
 import type { BatchItem } from './batch-state'
 import { ACCEPTED_LABEL, ACCEPTED_TYPES, type BatchLabels } from './constants'
 import type { ImageBatch } from './useImageBatch'
-
 
 interface ImageToolPageProps {
   title: string
@@ -35,19 +33,14 @@ interface ImageToolPageProps {
   zipName: string
   /** Cor que o resultado terá onde a imagem é transparente, mostrada na prévia do arquivo único. */
   backdrop?: string
-  /** Giro e espelhamento escolhidos, mostrados na prévia e nas miniaturas. */
-  orientation?: Orientation
-  /** Uma imagem por vez (use junto com `useImageBatch(labels, { singleImage: true })`). */
-  singleImage?: boolean
-  /** Prévia própria da ferramenta para o arquivo único (ex.: a área de recorte). */
+  /** Prévia própria da ferramenta para a imagem mostrada (ex.: antes e depois em tamanho real). */
   renderPreview?: (item: BatchItem) => ReactNode
   /** Atalhos da própria ferramenta, embaixo da área de abrir (ex.: formatos do Converter). */
   shortcuts?: ReactNode
-  /**
-   * O resultado tem a mesma moldura do original, e a comparação oferece "Antes e depois" com divisória.
-   * Desligue quando o enquadramento muda (girar, recortar).
-   */
-  overlayCompare?: boolean
+  /** O que falta nas opções para começar. */
+  problem?: string
+  /** O tamanho do arquivo não é o assunto da ferramenta: o resultado não o compara com o de antes. */
+  hideSizes?: boolean
 }
 
 /**
@@ -64,11 +57,10 @@ export function ImageToolPage({
   onStart,
   zipName,
   backdrop,
-  orientation,
-  singleImage = false,
   renderPreview,
   shortcuts,
-  overlayCompare = true,
+  problem,
+  hideSizes = false,
 }: ImageToolPageProps) {
   const { items, summary } = batch
   const optionsHeadingId = useId()
@@ -137,6 +129,7 @@ export function ImageToolPage({
       labels={labels}
       icon={actionIcon}
       size={size}
+      problem={problem}
       onStart={onStart}
       onCancel={batch.cancel}
       onReset={handleReset}
@@ -169,10 +162,9 @@ export function ImageToolPage({
               buttonRef={pickerButton}
               accept={ACCEPTED_TYPES}
               onFiles={batch.addFiles}
-              multiple={!singleImage}
-              buttonLabel={singleImage ? 'Selecionar imagem' : 'Selecionar imagens'}
-              dragLabel={singleImage ? 'Arraste uma imagem para cá' : 'Arraste imagens para cá'}
-              hint={singleImage ? `${ACCEPTED_LABEL}, até 50 MB` : `${ACCEPTED_LABEL}, até 50 MB cada e até 20 de uma vez`}
+              buttonLabel="Selecionar imagens"
+              dragLabel="Arraste imagens para cá"
+              hint={`${ACCEPTED_LABEL}, até 50 MB cada e até 20 de uma vez`}
               className="lg:min-h-80"
             />
             {shortcuts}
@@ -186,12 +178,9 @@ export function ImageToolPage({
                 notice={batch.notice}
                 headingRef={filesHeading}
                 backdrop={backdrop}
-                orientation={orientation}
-                singleImage={singleImage}
                 renderPreview={renderPreview}
                 progressVerb={labels.progress}
                 compareRef={compareRef}
-                overlayCompare={overlayCompare}
                 onAdd={batch.addFiles}
                 onRemove={handleRemove}
                 onClear={handleReset}
@@ -205,7 +194,7 @@ export function ImageToolPage({
             >
               {summary.hasResults ? (
                 <>
-                  <BatchResult items={items} labels={labels} headingRef={resultHeading} />
+                  <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} />
                   {singleResult && (
                     <Button icon={Eye} onClick={showResult}>
                       Ver como ficou
@@ -237,7 +226,7 @@ export function ImageToolPage({
       <p role="status" className="sr-only">
         {batch.announcement}
       </p>
-      <PageDropOverlay active={dragging} label={singleImage ? 'Solte a imagem para abrir' : 'Solte as imagens para abrir'} />
+      <PageDropOverlay active={dragging} label="Solte as imagens para abrir" />
       <LeaveGuard
         active={busy}
         title="Parar o processamento?"

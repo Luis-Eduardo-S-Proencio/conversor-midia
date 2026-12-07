@@ -1,8 +1,9 @@
 /** Formulários (AcroForm): ler os campos, preencher e, se pedido, transformar em texto fixo. */
-import { PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFTextField, type PDFField } from '@cantoo/pdf-lib'
+import { PDFCheckBox, PDFDropdown, PDFOptionList, PDFRadioGroup, PDFTextField, type PDFDocument, type PDFField } from '@cantoo/pdf-lib'
+import type { FormEdit } from '../../core/pdf/edit'
 import { toWinAnsi } from '../../core/pdf/elements'
 import { UserError } from '../../core/user-error'
-import { loadPdf, savePdf } from './load'
+import { loadPdf } from './load'
 
 export interface FormField {
   name: string
@@ -33,8 +34,8 @@ export async function readForm({ file }: { file: Blob }): Promise<FormField[]> {
   return doc.getForm().getFields().flatMap((field) => describe(field) ?? [])
 }
 
-export async function fillForm({ file, values, flatten }: { file: Blob; values: Record<string, string>; flatten: boolean }): Promise<{ blob: Blob; replaced: number; failed: number }> {
-  const doc = await loadPdf(file)
+/** Preenche os campos de um PDF já aberto e, se pedido, os transforma em texto fixo. */
+export function fillFields(doc: PDFDocument, { values, flatten }: FormEdit): { replaced: number; failed: number } {
   const form = doc.getForm()
   if (form.hasXFA()) form.deleteXFA()
   let replaced = 0
@@ -64,7 +65,7 @@ export async function fillForm({ file, values, flatten }: { file: Blob; values: 
     if (flatten) form.flatten()
   } catch (error) {
     if (import.meta.env.DEV) console.warn(error)
-    if (flatten) throw new UserError('Este formulário não pode virar texto fixo. Desligue essa opção e tente de novo.')
+    if (flatten) throw new UserError('Este formulário não pode virar texto fixo. Desligue "Travar as respostas" e tente de novo.')
   }
-  return { blob: await savePdf(doc), replaced, failed }
+  return { replaced, failed }
 }

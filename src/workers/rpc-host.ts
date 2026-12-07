@@ -25,8 +25,14 @@ export type RpcResponse = { rpc: number; type: 'progress'; value: number } | { r
 /** Intervalo entre avisos de progresso: um por passo atropelaria a interface. */
 const PROGRESS_INTERVAL_MS = 100
 
+/** Imagens prontas num objeto de resposta mudam de dono em vez de serem copiadas. (Bytes e listas não são percorridos.) */
+function bitmapsIn(output: unknown): ImageBitmap[] {
+  if (typeof ImageBitmap === 'undefined' || typeof output !== 'object' || output === null || Object.getPrototypeOf(output) !== Object.prototype) return []
+  return Object.values(output).filter((value) => value instanceof ImageBitmap)
+}
+
 export function serveTasks(handlers: TaskHandlers): void {
-  const respond = (response: RpcResponse) => postMessage(response)
+  const respond = (response: RpcResponse, transfer: Transferable[] = []) => postMessage(response, { transfer })
   addEventListener('message', ({ data }: MessageEvent<RpcRequest>) => {
     if (typeof data?.rpc !== 'number') return
     const { rpc, name, input } = data
@@ -42,7 +48,7 @@ export function serveTasks(handlers: TaskHandlers): void {
     }
     const run = handler ? handler(input, context) : Promise.reject(new Error(`Tarefa desconhecida: ${name}`))
     run.then(
-      (output) => respond({ rpc, type: 'done', output }),
+      (output) => respond({ rpc, type: 'done', output }, bitmapsIn(output)),
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
         respond({ rpc, type: 'error', message: userMessage(error) })

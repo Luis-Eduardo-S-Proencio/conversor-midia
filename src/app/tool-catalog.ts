@@ -3,12 +3,12 @@ import type { MediaKind } from '../core/media-kind'
 import { AUDIO_TOOLS } from './catalog/audio-tools'
 import { DOCUMENT_TOOLS } from './catalog/document-tools'
 import { IMAGE_TOOLS } from './catalog/image-tools'
-import type { Category, CategoryInfo, ToolEntry, ToolGroup } from './catalog/types'
+import type { Category, CategoryInfo, ToolEntry, ToolFeature } from './catalog/types'
 import { UTILITY_TOOLS } from './catalog/utility-tools'
 import { VIDEO_TOOLS } from './catalog/video-tools'
 
 export { AUDIO_TOOLS, DOCUMENT_TOOLS, IMAGE_TOOLS, UTILITY_TOOLS, VIDEO_TOOLS }
-export type { Category, CategoryInfo, ToolEntry, ToolGroup }
+export type { Category, CategoryInfo, ToolEntry, ToolFeature }
 
 export const CATEGORIES: readonly CategoryInfo[] = [
   {
@@ -16,14 +16,8 @@ export const CATEGORIES: readonly CategoryInfo[] = [
     to: '/imagens',
     title: 'Imagens',
     short: 'Imagens',
-    description: 'Converta, edite, comprima e melhore fotos.',
-    groups: [
-      { id: 'convert', title: 'Converter' },
-      { id: 'edit', title: 'Editar' },
-      { id: 'compress', title: 'Comprimir' },
-      { id: 'improve', title: 'Melhorar' },
-      { id: 'extra', title: 'Ferramentas adicionais' },
-    ],
+    description: 'Edite, converta, comprima e melhore fotos.',
+    summary: 'Editar, converter, melhorar',
   },
   {
     id: 'video',
@@ -31,40 +25,23 @@ export const CATEGORIES: readonly CategoryInfo[] = [
     title: 'Vídeos',
     short: 'Vídeos',
     description: 'Edite, converta e deixe vídeos mais leves.',
-    groups: [
-      { id: 'edit', title: 'Editar' },
-      { id: 'convert', title: 'Converter' },
-      { id: 'compress', title: 'Comprimir' },
-      { id: 'sound', title: 'Áudio e legendas' },
-    ],
+    summary: 'Editar, comprimir, criar GIF',
   },
   {
     id: 'document',
     to: '/documentos',
     title: 'PDF e documentos',
     short: 'PDF',
-    description: 'Converta, organize, edite e proteja documentos.',
-    groups: [
-      { id: 'convert', title: 'Converter' },
-      { id: 'organize', title: 'Organizar' },
-      { id: 'edit', title: 'Editar' },
-      { id: 'optimize', title: 'Otimizar' },
-      { id: 'protect', title: 'Proteger' },
-      { id: 'ocr', title: 'OCR e extração' },
-    ],
+    description: 'Edite, converta, organize e proteja documentos.',
+    summary: 'Editar, converter, organizar',
   },
   {
     id: 'audio',
     to: '/audio',
     title: 'Áudio',
     short: 'Áudio',
-    description: 'Converta, corte, junte e limpe sons.',
-    groups: [
-      { id: 'convert', title: 'Converter' },
-      { id: 'edit', title: 'Editar' },
-      { id: 'compress', title: 'Comprimir' },
-      { id: 'record', title: 'Gravar' },
-    ],
+    description: 'Edite, converta, comprima e grave sons.',
+    summary: 'Editar, converter, gravar',
   },
   {
     id: 'utility',
@@ -72,11 +49,7 @@ export const CATEGORIES: readonly CategoryInfo[] = [
     title: 'Utilitários',
     short: 'Utilitários',
     description: 'Ferramentas rápidas para o dia a dia.',
-    groups: [
-      { id: 'generate', title: 'Gerar' },
-      { id: 'view', title: 'Consultar e comparar' },
-      { id: 'files', title: 'Arquivos ZIP' },
-    ],
+    summary: 'QR Code, senhas, ZIP',
   },
 ]
 
@@ -109,31 +82,44 @@ export function toolsFor(media: Category): readonly ToolEntry[] {
   return TOOLS_BY_CATEGORY[media]
 }
 
-/** Ferramentas de um grupo da página da categoria, com as que aparecem em mais de uma. */
-export function toolsInGroup(category: Category, group: string): readonly ToolEntry[] {
-  return ALL_TOOLS.filter((tool) => (tool.media === category && tool.group === group) || tool.alsoIn?.some((place) => place.category === category && place.group === group))
+/** Ferramenta indicada primeiro ao abrir um arquivo deste tipo ("O que fazer com este arquivo?"). */
+export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'image-edit', video: 'video-edit', audio: 'audio-edit' }
+
+/** Uma função como item de lista: o nome dela e o link que abre a ferramenta já nela. */
+export function featureEntry(tool: ToolEntry, feature: ToolFeature): ToolEntry {
+  const { id, title, description, query, keywords, icon = tool.icon, receives, single } = feature
+  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }) }
 }
 
-/** Ferramenta indicada primeiro ao abrir um arquivo deste tipo ("O que fazer com este arquivo?"). */
-export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { video: 'video-edit' }
+const FEATURES = new Map(ALL_TOOLS.flatMap((tool) => (tool.features ?? []).map((feature) => [feature.id, featureEntry(tool, feature)] as const)))
 
-/** As mais pedidas, em destaque no Início. */
-export const FEATURED_TOOLS: readonly ToolEntry[] = ['document-pdf-to-word', 'pdf-merge', 'pdf-compress', 'image-compress', 'image-convert', 'video-compress', 'images-to-pdf', 'video-edit', 'audio-convert'].map(toolById)
+/** As funções que se mostram em outra categoria ou abrem os arquivos dela, como itens próprios. */
+export const featureEntries = (want: (feature: ToolFeature) => boolean): ToolEntry[] =>
+  ALL_TOOLS.flatMap((tool) => (tool.features ?? []).filter(want).map((feature) => featureEntry(tool, feature)))
+
+/** As mais pedidas, em destaque no Início (algumas são funções de uma ferramenta, com o próprio nome). */
+export const FEATURED_TOOLS: readonly ToolEntry[] = ['video-edit', 'image-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-organize', 'pdf-compress', 'images-to-pdf', 'audio-convert'].map(
+  (id) => FEATURES.get(id) ?? toolById(id),
+)
 
 /** Tipo de arquivo que a ferramenta abre. Os utilitários recebem qualquer um, como documento. */
 export function openedKind({ media, receives }: ToolEntry): MediaKind {
   return receives ?? (media === 'utility' ? 'document' : media)
 }
 
-/** Vídeos e sons são abertos um de cada vez, menos nas ferramentas de juntar. */
-const isSingle = (tool: ToolEntry) => tool.single === true || ((tool.media === 'video' || tool.media === 'audio') && tool.minFiles === undefined)
+/** Todos os tipos que ela abre: o dela e o das funções que abrem outro (Converter PDF: documentos e imagens). */
+export const openedKinds = (tool: ToolEntry): MediaKind[] => [...new Set([openedKind(tool), ...(tool.features ?? []).flatMap((feature) => feature.receives ?? [])])]
+
+/** Vídeos são abertos um de cada vez, menos no Editar vídeo (que os une). As de som aceitam vários (o editor os junta). */
+const isSingle = (tool: ToolEntry) => tool.single ?? (tool.media === 'video' && tool.minFiles === undefined)
 
 /**
  * Ferramentas oferecidas para um arquivo aberto ("O que fazer com este arquivo?"): com vários, só as que
- * trabalham com vários; com um, fica de fora o que precisa de mais (ex.: unir).
+ * trabalham com vários; com um, fica de fora o que precisa de mais (ex.: unir). Os documentos do Office e o
+ * MKV só vão para as ferramentas que dizem abri-los (`opens`).
  */
 export function toolsForOpened(kind: MediaKind, count: number, fileKind?: FileKind): readonly ToolEntry[] {
-  const office = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx'
-  const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind)]
-  return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !office) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
+  const uncommon = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx' || fileKind === 'mkv'
+  const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind), ...featureEntries((feature) => feature.receives === kind)]
+  return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !uncommon) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
 }

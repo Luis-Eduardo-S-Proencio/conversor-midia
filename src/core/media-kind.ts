@@ -1,26 +1,20 @@
-import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, VIDEO_KINDS, kindFromBytes, type FileKind } from './file-kind'
+import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, VIDEO_KINDS, type FileKind } from './file-kind'
 
 /** O que o Media Tools sabe abrir: imagem, vídeo, documento (PDF e Office) ou som. */
 export type MediaKind = 'image' | 'video' | 'document' | 'audio'
 
-/** Bytes do começo do arquivo que bastam para reconhecer imagem, vídeo, som ou PDF. */
-export const MEDIA_SIGNATURE_BYTES = 4096
-
 const DOCUMENT_KINDS: readonly FileKind[] = ['pdf', 'docx', 'xlsx', 'pptx']
+
+/** Vídeo que só algumas ferramentas abrem (Converter, Comprimir e Criar GIF): o catálogo diz quais (`opens`). */
+const SOME_VIDEO_KINDS: readonly FileKind[] = ['mkv']
 
 /** A que grupo de ferramentas pertence um arquivo; `null` quando nenhuma o abre. */
 export function mediaKindOf(kind: FileKind): MediaKind | null {
   if (IMAGE_KINDS.includes(kind)) return 'image'
-  if (VIDEO_KINDS.includes(kind)) return 'video'
+  if (VIDEO_KINDS.includes(kind) || SOME_VIDEO_KINDS.includes(kind)) return 'video'
   if (AUDIO_KINDS.includes(kind)) return 'audio'
   return DOCUMENT_KINDS.includes(kind) ? 'document' : null
 }
-
-/**
- * Arquivo que alguma ferramenta abre, pelo conteúdo (nunca pela extensão nem pelo tipo informado);
- * `null` para todo o resto. Só encaminha o arquivo: a ferramenta escolhida faz a validação completa.
- */
-export const detectMediaKind = (bytes: Uint8Array): MediaKind | null => mediaKindOf(kindFromBytes(bytes))
 
 export interface DetectedMedia {
   kind: MediaKind
@@ -33,9 +27,6 @@ export function describeMedia(fileKind: FileKind): DetectedMedia | null {
   const kind = mediaKindOf(fileKind)
   return kind && { kind, fileKind, formatLabel: FILE_KINDS[fileKind].label }
 }
-
-/** Tipo e formato pelo conteúdo, com o nome do formato para mostrar. */
-export const detectMedia = (bytes: Uint8Array): DetectedMedia | null => describeMedia(kindFromBytes(bytes))
 
 export interface ChosenMedia {
   name: string

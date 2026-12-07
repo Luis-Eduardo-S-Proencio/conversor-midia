@@ -7,9 +7,9 @@ import { Icon } from '../../components/ui/Icon'
 import { useToast } from '../../components/ui/toast-context'
 import { formatBytes } from '../../core/format'
 import { PdfPreview } from './PdfPreview'
-import type { KitResult } from './useKitTool'
+import type { DoneResult } from './useRun'
 
-type ResultFile = KitResult['files'][number]
+type ResultFile = DoneResult['files'][number]
 
 /** Texto do resultado, para ler e copiar. */
 export function ResultText({ text }: { text: string }) {
@@ -55,7 +55,7 @@ function FilePreview({ file }: { file: ResultFile }) {
 const canPreview = (file: ResultFile) => /^(image|video|audio)\//.test(file.blob.type) || file.blob.type === 'application/pdf'
 
 /** O resultado: a prévia do arquivo e, com vários, a lista para escolher qual ver e baixar um a um. */
-export function ResultView({ result }: { result: KitResult }) {
+export function ResultView({ result }: { result: DoneResult }) {
   const [chosen, setChosen] = useState(0)
   const file = result.files[Math.min(chosen, result.files.length - 1)]
   return (

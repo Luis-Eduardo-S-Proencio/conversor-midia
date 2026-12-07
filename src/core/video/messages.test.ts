@@ -9,6 +9,12 @@ describe('videoRejectionMessage', () => {
     expect(videoRejectionMessage({ code: 'unsupported-format' })).toBe('Formato não suportado. Use MP4, MOV ou WEBM.')
   })
 
+  it('nas ferramentas que abrem MKV, a lista diz isso', () => {
+    expect(videoRejectionMessage({ code: 'unsupported-format', formatName: 'AVI' }, 'MP4, MOV, WEBM ou MKV')).toBe('AVI não é aceito. Use MP4, MOV, WEBM ou MKV.')
+    expect(videoErrorMessage('no-video', 'MP4, MOV, WEBM ou MKV')).toBe('Não há vídeo neste arquivo. Escolha um vídeo MP4, MOV, WEBM ou MKV.')
+    expect(videoErrorMessage('no-video')).toBe('Não há vídeo neste arquivo. Escolha um vídeo MP4, MOV ou WEBM.')
+  })
+
   it('diz o que o arquivo é quando não é vídeo', () => {
     expect(videoRejectionMessage({ code: 'unsupported-format', formatName: 'JPG', category: 'image' })).toBe(
       'Este arquivo é uma imagem (JPG). Escolha um vídeo MP4, MOV ou WEBM.',

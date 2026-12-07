@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import type { ComponentType, ReactNode } from 'react'
 import type { MetaItem } from '../../components/ui/MetaChips'
-import type { Category } from '../../app/tool-catalog'
 import type { FileKind } from '../../core/file-kind'
+import type { DoneResult } from './useRun'
 
 /* Uma ferramenta do kit: o que ela abre, as opções e como processa. A tela (KitToolPage) cuida do resto. */
 
@@ -21,6 +21,10 @@ export interface InputSpec {
   anyFile?: boolean
   /** Complemento da dica de formatos. */
   hint?: string
+  /** Dica inteira no lugar da gerada, quando os limites mudam com o tipo de arquivo. */
+  summary?: string
+  /** Limite que muda com o que já está aberto (um PDF, ou várias imagens). Sem isso, vale `max`. */
+  maxFor?: (open: readonly FileKind[]) => number
 }
 
 /** Um arquivo aberto. `info` é o que a inspeção da ferramenta devolveu. */
@@ -61,13 +65,26 @@ export interface RunResult {
   text?: string
   /** Explicação no lugar da prévia, quando ela não é possível. */
   message?: string
+  /** O que a prévia própria da ferramenta precisa (`ResultPreview`), além dos arquivos. */
+  extra?: unknown
+  /** Libera o que a prévia própria usa (URLs temporárias), quando o resultado é descartado. */
+  release?: () => void
 }
 
 export interface RunContext<O, I> {
   files: ReadonlyArray<KitFile<I>>
   options: O
   signal: AbortSignal
-  onProgress: (value: number) => void
+  /** De 0 a 1. Com `stage`, o progresso é o da etapa nomeada ("Baixando o modelo"), e a estimativa de tempo recomeça nela. */
+  onProgress: (value: number, stage?: string) => void
+}
+
+/** Pergunta feita antes de processar (ex.: baixar o modelo, com o tamanho). */
+export interface ConfirmRequest {
+  title: string
+  description: string
+  confirmLabel: string
+  cancelLabel: string
 }
 
 type Key<O> = Extract<keyof O, string>
@@ -85,7 +102,7 @@ export interface Choice {
 
 export type FieldSpec<O> = FieldBase<O> &
   (
-    | { type: 'segmented'; key: Key<O>; label: string; options: readonly Choice[]; columns?: 3 | 4 }
+    | { type: 'segmented'; key: Key<O>; label: string; options: readonly Choice[]; columns?: 2 | 3 | 4 }
     | { type: 'select'; key: Key<O>; label: string; options: readonly Choice[] }
     | { type: 'slider'; key: Key<O>; label: string; min: number; max: number; step?: number; format?: (value: number) => string }
     | { type: 'number'; key: Key<O>; label: string; min?: number; max?: number; step?: number; unit?: string }
@@ -103,31 +120,50 @@ export interface WorkspaceProps<O, I> {
   busy: boolean
 }
 
+/** Texto fixo ou que muda com as opções e os arquivos abertos (ex.: o nome da ação em cada modo). */
+export type Label<O, I = unknown> = string | ((options: O, files: ReadonlyArray<KitFile<I>>) => string)
+
+export const labelOf = <O, I>(label: Label<O, I>, options: O, files: ReadonlyArray<KitFile<I>> = []): string => (typeof label === 'function' ? label(options, files) : label)
+
+export interface ResultPreviewProps<O, I> {
+  result: DoneResult
+  files: ReadonlyArray<KitFile<I>>
+  options: O
+}
+
 export interface ToolDefinition<O extends object, I = unknown> {
   /** Identificador no catálogo: dá o título, o endereço e a categoria. */
   id: string
-  lead: string
+  lead: Label<O, I>
   input?: InputSpec
   defaults: O
+  /** Opções pedidas no endereço ("?modo=unir", de uma ferramenta que entrou nesta), lidas uma vez ao abrir. */
+  fromAddress?: (params: URLSearchParams) => Partial<O>
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>
   /** Área de trabalho no lugar da prévia simples (ex.: organizar páginas). */
   Workspace?: ComponentType<WorkspaceProps<O, I>>
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */
-  hideFileList?: boolean
+  hideFileList?: boolean | ((files: ReadonlyArray<KitFile<I>>) => boolean)
   /** O que falta para começar; `null` quando está tudo certo. */
   validate?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   run: (context: RunContext<O, I>) => Promise<RunResult>
-  action: string
+  /** O que perguntar antes de processar; `null` quando não há o que perguntar. Não deve falhar: na dúvida, pergunte. */
+  confirm?: (options: O, files: ReadonlyArray<KitFile<I>>) => Promise<ConfirmRequest | null>
+  /** Prévia própria do resultado, no lugar da padrão (ex.: o começo do documento do Word). */
+  ResultPreview?: ComponentType<ResultPreviewProps<O, I>>
+  action: Label<O, I>
   actionIcon?: LucideIcon
-  busyLabel: string
-  doneLabel: string
-  downloadLabel?: string
+  busyLabel: Label<O, I>
+  doneLabel: Label<O, I>
+  downloadLabel?: Label<O, I>
   /** "Processar outro arquivo". */
-  againLabel?: string
-  /** Aviso sobre limites da ferramenta, junto das opções. */
-  caveat?: string
+  againLabel?: Label<O, I>
+  /** Aviso sobre limites da ferramenta, junto das opções; vazio, nenhum. */
+  caveat?: Label<O, I>
+  /** O navegador tem o que a ferramenta precisa. Padrão: Worker com canvas (`OffscreenCanvas`). */
+  supported?: () => boolean
   /** Ajusta as opções quando um arquivo novo abre (ex.: duração do vídeo). */
   onFiles?: (files: ReadonlyArray<KitFile<I>>, options: O) => Partial<O> | null
 }
@@ -135,9 +171,3 @@ export interface ToolDefinition<O extends object, I = unknown> {
 // A lista de ferramentas não conhece os tipos das opções de cada uma.
 // oxlint-disable-next-line typescript/no-explicit-any
 export type AnyTool = ToolDefinition<any, any>
-
-export interface ToolPageMeta {
-  title: string
-  category: Category
-  backTo: string
-}

@@ -1,4 +1,4 @@
-import type { ImageFormat } from '../../../core/image/formats'
+import type { SourceFormat } from '../../../core/image/formats'
 import { IMAGE_LIMITS, type InspectedImage } from '../../../core/image/inspect'
 import { batchLimitMessage } from '../../../core/image/messages'
 
@@ -141,7 +141,7 @@ export interface BatchSummary {
   /** O processamento terminou e há resultados para baixar. */
   hasResults: boolean
   hasTransparency: boolean
-  formats: ImageFormat[]
+  formats: SourceFormat[]
 }
 
 export function summarizeBatch(items: readonly BatchItem[]): BatchSummary {

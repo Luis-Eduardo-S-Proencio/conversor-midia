@@ -1,4 +1,17 @@
-import { ALL_TOOLS, categoryInfo, type ToolEntry } from './tool-catalog'
+import type { LucideIcon } from 'lucide-react'
+import { featurePath } from './tool-addresses'
+import { ALL_TOOLS, categoryInfo } from './tool-catalog'
+
+/** Um resultado da pesquisa: uma ferramenta ou uma função dentro de uma. */
+export interface SearchHit {
+  id: string
+  title: string
+  description: string
+  icon: LucideIcon
+  to: string
+  /** Onde fica: a categoria da ferramenta ou a ferramenta da função. */
+  place: string
+}
 
 /** Sem acento, sem pontuação e em minúsculas: "Vídeo" e "video" são a mesma busca. */
 export function normalizeText(text: string): string {
@@ -85,17 +98,27 @@ function queryStem(word: string): string {
 
 export const searchTerms = (query: string): string[] => words(query).filter((word) => !STOP_WORDS.has(word)).map(queryStem)
 
-interface IndexedTool {
-  tool: ToolEntry
+interface IndexedHit {
+  hit: SearchHit
+  keywords: string
   title: string[]
   rest: string[]
 }
 
-const index: readonly IndexedTool[] = ALL_TOOLS.map((tool) => ({
-  tool,
-  title: words(tool.title).map(stem),
-  rest: [...words(tool.description), ...words(tool.keywords ?? ''), ...words(categoryInfo(tool.media).title)].map(stem),
-}))
+function indexed(hit: SearchHit, keywords: string, about: string): IndexedHit {
+  return { hit, keywords, title: words(hit.title).map(stem), rest: words([hit.description, keywords, about].join(' ')).map(stem) }
+}
+
+const index: readonly IndexedHit[] = ALL_TOOLS.flatMap((tool) => {
+  const { id, title, description, icon, to, keywords = '' } = tool
+  const category = categoryInfo(tool.media).title
+  return [
+    indexed({ id, title, description, icon, to, place: category }, keywords, category),
+    ...(tool.features ?? []).map((feature) =>
+      indexed({ id: feature.id, title: feature.title, description: feature.description, icon: feature.icon ?? icon, to: featurePath(tool, feature), place: title }, feature.keywords ?? '', category),
+    ),
+  ]
+})
 
 const vocabulary = new Set(index.flatMap((entry) => [...entry.title, ...entry.rest]))
 
@@ -108,7 +131,7 @@ function inOrder(terms: readonly string[], title: readonly string[]): boolean {
 const TITLE_WEIGHT = 6
 const KEYWORD_WEIGHT = 3
 
-function termScore(term: string, { title, rest }: IndexedTool): number {
+function termScore(term: string, { title, rest }: IndexedHit): number {
   if (title.includes(term)) return TITLE_WEIGHT
   if (rest.includes(term)) return KEYWORD_WEIGHT
   if (term.length >= 2) {
@@ -122,8 +145,8 @@ function termScore(term: string, { title, rest }: IndexedTool): number {
   return 0
 }
 
-/** Ferramentas que atendem à busca, as melhores primeiro; todas as palavras importantes contam. */
-export function searchTools(query: string, limit = 12): ToolEntry[] {
+/** Ferramentas e funções que atendem à busca, as melhores primeiro; todas as palavras importantes contam. */
+export function searchTools(query: string, limit = 12): SearchHit[] {
   const terms = [...new Set(searchTerms(query))]
   if (terms.length === 0) return []
   const phrase = normalizeText(query)
@@ -138,12 +161,15 @@ export function searchTools(query: string, limit = 12): ToolEntry[] {
     // Metade das palavras, no mínimo: "diminuir tamanho da foto" não deve trazer tudo o que cita "foto".
     if (matched === 0 || matched / terms.length < 0.6) return []
     if (terms.length > 1 && inOrder(terms, entry.title)) score += KEYWORD_WEIGHT
-    if (normalizeText(entry.tool.title).includes(phrase)) score += TITLE_WEIGHT
-    if (normalizeText(entry.tool.keywords ?? '').includes(phrase)) score += KEYWORD_WEIGHT
-    return [{ tool: entry.tool, score: (score * matched) / terms.length - entry.title.length * 0.01, order }]
+    const title = normalizeText(entry.hit.title)
+    if (title.includes(phrase)) score += TITLE_WEIGHT
+    // O nome exato ganha de quem só o contém ("cortar vídeo" está dentro de "recortar vídeo").
+    if (title === phrase) score += KEYWORD_WEIGHT
+    if (normalizeText(entry.keywords).includes(phrase)) score += KEYWORD_WEIGHT
+    return [{ hit: entry.hit, score: (score * matched) / terms.length - entry.title.length * 0.01, order }]
   })
   return scored
     .toSorted((a, b) => b.score - a.score || a.order - b.order)
     .slice(0, limit)
-    .map((item) => item.tool)
+    .map((item) => item.hit)
 }

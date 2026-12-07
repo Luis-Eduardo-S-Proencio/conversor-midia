@@ -27,10 +27,6 @@ export interface DocumentRunOptions {
 export type WorkerFactory = () => Worker
 
 /** Recurso mínimo para ler PDF fora da thread principal. */
-export function supportsDocumentWorker(): boolean {
-  return typeof Worker !== 'undefined'
-}
-
 export function createDocumentWorker(): Worker {
   return new Worker(new URL('./document.worker.ts', import.meta.url), { type: 'module' })
 }

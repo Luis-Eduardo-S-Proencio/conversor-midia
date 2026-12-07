@@ -196,16 +196,6 @@ export const SPEEDS = [0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4] as const
 /** "0,25×", "2×". */
 export const speedLabel = (speed: number) => `${String(speed).replace('.', ',')}×`
 
-/* Tudo junto */
-
-export interface VideoEffects {
-  color: ColorEffect
-  /** 1 = velocidade normal; 2 = duas vezes mais rápido (o vídeo dura a metade). */
-  speed: number
-}
-
-export const NO_EFFECTS: VideoEffects = { color: NO_COLOR, speed: 1 }
-
 export const hasColorChange = (color: ColorEffect | undefined) => Boolean(color && colorMatrix(color))
 
 /** Força e ajustes fora do lugar voltam ao limite; filtro desconhecido não vale. O Worker não confia no que recebe. */
@@ -227,4 +217,3 @@ export function sanitizeColor(color: ColorEffect | undefined): ColorEffect | und
 }
 
 /** Só as velocidades oferecidas; qualquer outra coisa é a normal. */
-export const sanitizeSpeed = (speed: unknown): number => (SPEEDS as readonly unknown[]).includes(speed) ? (speed as number) : 1

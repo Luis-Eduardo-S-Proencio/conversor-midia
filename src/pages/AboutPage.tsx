@@ -99,11 +99,11 @@ const FAQ: readonly AccordionItem[] = [
   },
   {
     id: 'fundo',
-    title: 'Remover fundo e Ampliar usam inteligência artificial?',
+    title: 'Remover fundo e Melhorar imagem usam inteligência artificial?',
     content: (
       <p>
-        Não. Remover fundo funciona com fundos de cor parecida, como parede lisa ou fundo branco, e Ampliar aumenta e realça os detalhes
-        que já existem, sem criar novos.
+        Não. Remover fundo funciona com fundos de cor parecida, como parede lisa ou fundo branco, e Melhorar imagem amplia, realça e
+        limpa o que já existe na foto, sem criar detalhes novos.
       </p>
     ),
   },

@@ -9,10 +9,11 @@ interface BatchResultProps {
   items: readonly BatchItem[]
   labels: BatchLabels
   headingRef: RefObject<HTMLHeadingElement | null>
+  hideSizes: boolean
 }
 
 /** Resumo depois do processamento: quantas deram certo e a variação total de tamanho. */
-export function BatchResult({ items, labels, headingRef }: BatchResultProps) {
+export function BatchResult({ items, labels, headingRef, hideSizes }: BatchResultProps) {
   const done = items.filter((item) => item.status === 'done' && item.output)
   const failed = items.filter((item) => item.status === 'failed').length
   const before = done.reduce((total, item) => total + item.size, 0)
@@ -29,7 +30,7 @@ export function BatchResult({ items, labels, headingRef }: BatchResultProps) {
           {failed === 1 ? '1 arquivo não pôde ser processado.' : `${failed} arquivos não puderam ser processados.`}
         </p>
       )}
-      {before > 0 && <ResultSummary beforeBytes={before} afterBytes={after} />}
+      {!hideSizes && before > 0 && <ResultSummary beforeBytes={before} afterBytes={after} />}
     </div>
   )
 }

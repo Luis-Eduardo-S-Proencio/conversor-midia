@@ -57,12 +57,12 @@ export const FILE_KINDS: Record<FileKind, KindInfo> = {
   bmp: { label: 'BMP', accept: 'image/bmp' },
   avif: { label: 'AVIF', accept: 'image/avif' },
   heic: { label: 'HEIC', accept: 'image/heic,image/heif,.heic,.heif' },
-  tiff: { label: 'TIFF', accept: 'image/tiff' },
+  tiff: { label: 'TIFF', accept: 'image/tiff,.tif,.tiff' },
   svg: { label: 'SVG', accept: '.svg' },
   mp4: { label: 'MP4', accept: 'video/mp4' },
   mov: { label: 'MOV', accept: 'video/quicktime,.mov' },
   webm: { label: 'WEBM', accept: 'video/webm' },
-  mkv: { label: 'MKV', accept: '.mkv' },
+  mkv: { label: 'MKV', accept: 'video/x-matroska,.mkv' },
   avi: { label: 'AVI', accept: '.avi' },
   mp3: { label: 'MP3', accept: 'audio/mpeg,.mp3' },
   wav: { label: 'WAV', accept: 'audio/wav,.wav' },
@@ -132,7 +132,7 @@ export async function detectFileKind(file: Blob): Promise<FileKind> {
   return kindFromBytes(bytes, new TextDecoder('latin1').decode(tail))
 }
 
-export const IMAGE_KINDS: readonly FileKind[] = ['jpeg', 'png', 'webp', 'heic', 'avif', 'gif', 'bmp']
+export const IMAGE_KINDS: readonly FileKind[] = ['jpeg', 'png', 'webp', 'heic', 'avif', 'gif', 'bmp', 'tiff']
 export const VIDEO_KINDS: readonly FileKind[] = ['mp4', 'mov', 'webm']
 export const AUDIO_KINDS: readonly FileKind[] = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac']
 

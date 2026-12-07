@@ -1,7 +1,12 @@
 import { describe, expect, it } from 'vitest'
 import { concat, jpegBytes, pngBytes, webpLossy } from '../test/image-bytes'
 import { ebmlBytes, ftypBytes } from '../test/video-bytes'
-import { detectMedia, detectMediaKind, planOpening } from './media-kind'
+import { kindFromBytes } from './file-kind'
+import { describeMedia, mediaKindOf, planOpening } from './media-kind'
+
+/** O caminho de quem abre um arquivo: o tipo pelo conteúdo (nunca pela extensão) e, dele, o grupo de ferramentas. */
+const detectMediaKind = (bytes: Uint8Array) => mediaKindOf(kindFromBytes(bytes))
+const detectMedia = (bytes: Uint8Array) => describeMedia(kindFromBytes(bytes))
 
 describe('detectMediaKind', () => {
   it.each([
@@ -47,7 +52,6 @@ describe('detectMediaKind', () => {
   })
 
   it.each([
-    ['MKV', ebmlBytes('matroska')],
     ['ZIP comum', concat('PK', [3, 4], 'foto.jpg')],
     ['texto', concat('olá, isto não é mídia')],
     ['vazio', new Uint8Array()],
@@ -65,6 +69,7 @@ describe('detectMedia', () => {
     ['MP4', ftypBytes('isom'), 'video'],
     ['MOV', ftypBytes('qt  '), 'video'],
     ['WEBM', ebmlBytes('webm'), 'video'],
+    ['MKV', ebmlBytes('matroska'), 'video'],
   ])('dá o tipo e o nome do formato de %s, pelo conteúdo', (label, bytes, kind) => {
     expect(detectMedia(bytes)).toMatchObject({ kind, formatLabel: label })
   })

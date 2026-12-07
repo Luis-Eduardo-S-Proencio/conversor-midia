@@ -1,6 +1,7 @@
 import { Forward } from 'lucide-react'
 import { useState } from 'react'
 import { Button } from '../../components/ui/Button'
+import { detectFileKind } from '../../core/file-kind'
 import type { MediaKind } from '../../core/media-kind'
 import { FileActionSheet } from './FileActionSheet'
 import type { OpenedMedia } from './useOpenMedia'
@@ -19,16 +20,18 @@ interface ReuseResultButtonProps {
 export function ReuseResultButton({ kind, getFiles, size }: ReuseResultButtonProps) {
   const [opened, setOpened] = useState<OpenedMedia | null>(null)
 
-  function open() {
+  async function open() {
     const files = getFiles()
     const [first] = files
     if (!first) return
-    setOpened({ kind, files, formatLabel: first.name.split('.').pop()?.toUpperCase().replace('JPEG', 'JPG') ?? '' })
+    // O tipo pelo conteúdo decide as ferramentas: um MKV, por exemplo, só vai para as que o abrem.
+    const fileKind = await detectFileKind(first)
+    setOpened({ kind, files, formatLabel: first.name.split('.').pop()?.toUpperCase().replace('JPEG', 'JPG') ?? '', fileKind })
   }
 
   return (
     <>
-      <Button size={size} block icon={Forward} onClick={open}>
+      <Button size={size} block icon={Forward} onClick={() => void open()}>
         Usar em outra ferramenta
       </Button>
       <FileActionSheet opened={opened} onClose={() => setOpened(null)} />

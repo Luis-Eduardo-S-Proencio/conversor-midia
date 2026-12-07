@@ -11,24 +11,23 @@ const PROCESS_TIMEOUT = 30_000
 
 test.describe('Ver como ficou', () => {
   test('imagem única: o resultado aparece no lugar da prévia; dá para ver o original e voltar', async ({ page }) => {
-    await openImageTool(page, '/imagens/girar', 'Girar e espelhar')
-    await fileInput(page).setInputFiles(fixture('foto.jpg')) // 64 × 48, deitada
-    await button(page, 'Girar à direita').click()
-    await button(page, 'Ajustar').click()
-    await expect(page.getByRole('heading', { name: 'Imagem ajustada' })).toBeFocused()
+    await openImageTool(page, '/imagens/converter', 'Converter imagem')
+    await fileInput(page).setInputFiles(fixture('foto.jpg')) // 64 × 48
+    await page.getByRole('radio', { name: 'PNG' }).click()
+    await button(page, 'Converter').click()
+    await expect(page.getByRole('heading', { name: 'Imagem convertida' })).toBeFocused()
 
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
-    // É o arquivo gerado, já em pé, e não a prévia girada por CSS.
-    await expect.poll(() => naturalSize(page, 'Como ficou: foto.jpg')).toEqual([48, 64])
+    await expect.poll(() => naturalSize(page, 'Como ficou: foto.png')).toEqual([64, 48])
     await page.getByRole('radio', { name: 'Original' }).click()
     await expect.poll(() => naturalSize(page, 'Pré-visualização de foto.jpg')).toEqual([64, 48])
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.jpg' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toHaveCount(0)
 
     // "Ver como ficou", no painel do resultado, volta ao resultado e leva o foco até a escolha.
     await button(page, 'Ver como ficou').click()
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeFocused()
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.jpg' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toBeVisible()
 
     // Mudar as opções descarta o resultado: a comparação some e a prévia volta a ser a de antes de processar.
     await button(page, 'Alterar opções').click()
@@ -64,32 +63,32 @@ test.describe('Ver como ficou', () => {
     await expect(button(page, 'Baixar imagem')).toBeVisible()
   })
 
-  test('vídeo: depois de editar, o player mostra o resultado; dá para ver o original e voltar', async ({ page }) => {
+  test('vídeo: depois de exportar, o player mostra o resultado; no editor, o Original mostra o vídeo sem a edição', async ({ page }) => {
     await page.goto('/videos/editar')
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4')) // 4 s
     // Marca do 1 s até o fim pela alça do começo e exclui: fica de 0 a 1 s.
-    const timeline = page.getByRole('group', { name: /^Linha do tempo do vídeo editado/ })
+    const timeline = page.getByRole('group', { name: 'Linha do tempo do vídeo editado' })
     await expect(timeline).toBeVisible({ timeout: OPEN_TIMEOUT })
     await timeline.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await page.getByRole('button', { name: /^Pedaço 1 de 1/ }).click()
     await page.getByRole('slider', { name: 'Começo da parte marcada' }).focus()
     await page.keyboard.press('Shift+ArrowRight')
     await button(page, 'Excluir').click()
-    await button(page, 'Salvar vídeo').click()
-    await expect(page.getByRole('heading', { name: 'Vídeo editado' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    const sheet = page.getByRole('dialog', { name: 'Exportar' })
+    await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(sheet.getByRole('heading', { name: 'Vídeo pronto' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
 
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
-    const result = page.getByLabel('Como ficou: segundos-editado.mp4')
+    const result = sheet.getByLabel('Como ficou: segundos-editado.mp4')
     // O player toca o arquivo gerado: 1 s, e não os 4 s do original.
     await expect.poll(() => result.evaluate((video: HTMLVideoElement) => video.duration)).toBeCloseTo(1, 1)
 
-    await page.getByRole('radio', { name: 'Original' }).click()
-    await expect(page.getByLabel('Vídeo segundos.mp4, como está ficando')).toBeVisible()
+    await sheet.getByRole('button', { name: 'Fechar', exact: true }).click()
+    await button(page, 'Original').click()
+    await expect(page.getByLabel('Vídeo segundos.mp4, original')).toBeVisible()
     await expect(result).toHaveCount(0)
-
-    await button(page, 'Ver como ficou').click()
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeFocused()
-    await expect(page.getByLabel('Como ficou: segundos-editado.mp4')).toBeVisible()
+    await button(page, 'Original').click()
+    await expect(page.getByLabel('Vídeo segundos.mp4, como está ficando')).toBeVisible()
   })
 })

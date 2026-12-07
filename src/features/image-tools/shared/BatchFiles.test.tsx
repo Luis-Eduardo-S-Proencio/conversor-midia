@@ -13,7 +13,6 @@ const renderFiles = (items: BatchItem[]) =>
       busy={items.some((item) => item.status === 'processing')}
       headingRef={createRef()}
       progressVerb="Comprimindo"
-      overlayCompare
       onAdd={() => {}}
       onRemove={() => {}}
       onClear={() => {}}
@@ -35,27 +34,42 @@ describe('BatchFiles', () => {
     await expect.element(screen.getByRole('button', { name: 'Adicionar' })).toBeVisible()
   })
 
-  it('uma imagem por vez: o botão troca a imagem, e a ferramenta pode mostrar a própria prévia', async () => {
-    const item: BatchItem = { id: 'a', name: 'foto.jpg', size: 1000, status: 'ready', image, previewUrl: 'blob:prévia' }
-    const screen = await render(
+  it('a ferramenta pode ter a própria prévia, da imagem mostrada, enquanto não processa', async () => {
+    const files = (items: BatchItem[]) => (
       <BatchFiles
-        items={[item]}
+        items={items}
         busy={false}
-        singleImage
-        renderPreview={(previewed) => <p>Área de recorte de {previewed.name}</p>}
+        renderPreview={(previewed) => <p>Antes e depois de {previewed.name}</p>}
         headingRef={createRef()}
-        progressVerb="Recortando"
-        overlayCompare
+        progressVerb="Comprimindo"
         onAdd={() => {}}
         onRemove={() => {}}
         onClear={() => {}}
         onDownload={() => {}}
-      />,
+      />
     )
-    await expect.element(screen.getByRole('button', { name: 'Trocar imagem' })).toBeVisible()
-    expect(screen.getByRole('button', { name: 'Adicionar' }).elements()).toHaveLength(0)
-    await expect.element(screen.getByText('Área de recorte de foto.jpg')).toBeVisible()
+    const item = (id: string, status: BatchItem['status']): BatchItem => ({ id, name: `${id}.jpg`, size: 1000, status, image, previewUrl: `blob:${id}`, thumbnailUrl: `blob:${id}-mini` })
+    const screen = await render(files([item('a', 'ready')]))
+    await expect.element(screen.getByText('Antes e depois de a.jpg')).toBeVisible()
     expect(screen.getByRole('img', { name: /Pré-visualização/ }).elements()).toHaveLength(0)
+
+    await screen.rerender(files([item('a', 'ready'), item('b', 'ready')]))
+    await screen.getByRole('button', { name: 'Mostrar b.jpg' }).click()
+    await expect.element(screen.getByText('Antes e depois de b.jpg')).toBeVisible()
+
+    // Processando, a própria prévia (que usa a memória de uma foto inteira) dá lugar à comum.
+    await screen.rerender(files([item('a', 'processing')]))
+    await expect.element(screen.getByRole('img', { name: 'Pré-visualização de a.jpg' })).toBeInTheDocument()
+    expect(screen.getByText(/Antes e depois/).elements()).toHaveLength(0)
+  })
+
+  it('o formato é o do arquivo aberto, e o TIFF de várias páginas avisa que só a primeira vale', async () => {
+    const screen = await renderFiles([
+      { id: 'a', name: 'foto.heic', size: 1000, status: 'ready', image: { ...image, format: 'heic' } },
+      { id: 'b', name: 'scan.tif', size: 1000, status: 'ready', image: { ...image, format: 'tiff', pages: 3 } },
+    ])
+    await expect.element(screen.getByText(/^HEIC · 64 × 48/)).toBeVisible()
+    await expect.element(screen.getByText(/só a primeira será usada/)).toBeVisible()
   })
 
   it('várias imagens: a primeira aparece grande, e tocar noutra miniatura a leva para a prévia', async () => {

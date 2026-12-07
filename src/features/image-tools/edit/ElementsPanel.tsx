@@ -1,0 +1,262 @@
+import { ArrowUpRight, Circle, Pencil, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { Button } from '../../../components/ui/Button'
+import { ColorField } from '../../../components/ui/ColorField'
+import { Field } from '../../../components/ui/Field'
+import { SegmentedControl } from '../../../components/ui/SegmentedControl'
+import { Select } from '../../../components/ui/Select'
+import { Slider } from '../../../components/ui/Slider'
+import { Tabs } from '../../../components/ui/Tabs'
+import { TextArea } from '../../../components/ui/TextArea'
+import { Toggle } from '../../../components/ui/Toggle'
+import { lengthForContent, shareOfContent, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox } from '../../../core/image/photo-elements'
+import { TEXT_FONTS, type TextFontId } from '../../../core/video/text'
+import { OptionFields } from '../../kit/OptionFields'
+import type { FieldSpec } from '../../kit/types'
+import { nextId } from './edit-state'
+import type { PanelContext } from './panel-context'
+import type { Pen } from './PhotoStage'
+import { PickList } from '../../../components/tool/PickList'
+import { PlaceFields } from './PlaceFields'
+
+const FONTS = TEXT_FONTS.map((font) => ({ value: font.id, label: font.name }))
+const percent = (value: number) => `${value}%`
+const degrees = (value: number) => `${value}°`
+
+const ALIGN: ReadonlyArray<{ value: TextElement['align']; label: string }> = [
+  { value: 'left', label: 'Esquerda' },
+  { value: 'center', label: 'Centro' },
+  { value: 'right', label: 'Direita' },
+]
+
+interface FieldsProps<E extends PhotoElement> {
+  item: E
+  plan: FramePlan
+  onChange: (next: E, group?: string) => void
+}
+
+function OpacityField<E extends PhotoElement>({ item, onChange }: Pick<FieldsProps<E>, 'item' | 'onChange'>) {
+  return <Slider label="Opacidade" min={10} value={Math.round(item.opacity * 100)} formatValue={percent} onChange={(value) => onChange({ ...item, opacity: value / 100 }, 'opacidade')} />
+}
+
+/** Espessura do traço, de 0,2% a 8% do lado menor. */
+function ThicknessField({ plan, thickness, onChange }: { plan: FramePlan; thickness: number; onChange: (thickness: number) => void }) {
+  return <Slider label="Espessura" min={1} max={40} value={Math.max(1, Math.round(shareOfContent(plan, thickness) * 500))} onChange={(value) => onChange(lengthForContent(plan, value / 500))} />
+}
+
+function TextFields({ item, plan, onChange, focusKey }: FieldsProps<TextElement> & { focusKey: string | null }) {
+  const area = useRef<HTMLTextAreaElement>(null)
+  // Texto novo: já pronto para escrever. No celular, não: o teclado subiria por cima da folha.
+  useEffect(() => {
+    if (focusKey !== item.id || !matchMedia('(pointer: fine)').matches) return
+    area.current?.focus()
+    area.current?.select()
+  }, [focusKey, item.id])
+  return (
+    <>
+      <Field label="Texto">{(control) => <TextArea {...control} ref={area} rows={2} value={item.text} maxLength={300} onChange={(event) => onChange({ ...item, text: event.currentTarget.value }, 'texto')} />}</Field>
+      <Field label="Letra">{(control) => <Select {...control} options={FONTS} value={item.font} onChange={(font) => onChange({ ...item, font: font as TextFontId })} />}</Field>
+      <Slider label="Tamanho" min={TEXT_SHARE.min * 100} max={TEXT_SHARE.max * 100} value={Math.round(shareOfContent(plan, item.size) * 100)} formatValue={percent} onChange={(value) => onChange({ ...item, size: lengthForContent(plan, value / 100) }, 'tamanho')} />
+      <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
+      <Toggle label="Negrito" checked={item.bold} onChange={(bold) => onChange({ ...item, bold })} />
+      <SegmentedControl label="Alinhamento" options={ALIGN} value={item.align} columns={3} onChange={(align) => onChange({ ...item, align })} />
+      <Toggle label="Contorno" checked={item.outline !== null} onChange={(on) => onChange({ ...item, outline: on ? '#000000' : null })} />
+      {item.outline !== null && <ColorField label="Cor do contorno" value={item.outline} onChange={(outline) => onChange({ ...item, outline }, 'contorno')} />}
+      <Toggle label="Fundo" checked={item.background !== null} onChange={(on) => onChange({ ...item, background: on ? '#000000' : null })} />
+      {item.background !== null && <ColorField label="Cor do fundo" value={item.background} onChange={(background) => onChange({ ...item, background }, 'fundo')} />}
+      <Slider label="Inclinação" min={-180} max={180} resetTo={0} value={item.rotation} formatValue={degrees} onChange={(rotation) => onChange({ ...item, rotation }, 'inclinacao')} />
+    </>
+  )
+}
+
+function ShapeFields({ item, plan, onChange }: FieldsProps<ShapeElement>) {
+  return (
+    <>
+      <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
+      <Toggle label="Pintar por dentro" checked={item.filled} onChange={(filled) => onChange({ ...item, filled })} />
+      {!item.filled && <ThicknessField plan={plan} thickness={item.thickness} onChange={(thickness) => onChange({ ...item, thickness }, 'espessura')} />}
+      <Slider label="Inclinação" min={-180} max={180} resetTo={0} value={item.rotation} formatValue={degrees} onChange={(rotation) => onChange({ ...item, rotation }, 'inclinacao')} />
+    </>
+  )
+}
+
+function LineFields({ item, plan, onChange }: FieldsProps<LineElement>) {
+  const box = elementBox(plan, item)
+  const longest = Math.hypot(plan.output.width, plan.output.height)
+  return (
+    <>
+      <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
+      <ThicknessField plan={plan} thickness={item.thickness} onChange={(thickness) => onChange({ ...item, thickness }, 'espessura')} />
+      <Slider label="Comprimento" min={1} value={Math.round((box.width / longest) * 100)} formatValue={percent} onChange={(value) => onChange(lineFromBox(plan, item, { ...box, width: (value / 100) * longest }), 'comprimento')} />
+      <Slider label="Direção" min={-180} max={180} value={Math.round(box.rotation)} formatValue={degrees} onChange={(rotation) => onChange(lineFromBox(plan, item, { ...box, rotation }), 'direcao')} />
+    </>
+  )
+}
+
+const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
+  { type: 'toggle', key: 'on', label: 'Pôr marca d’água' },
+  {
+    type: 'segmented',
+    key: 'mark',
+    label: 'Marca',
+    options: [
+      { value: 'text', label: 'Texto' },
+      { value: 'image', label: 'Logo' },
+    ],
+    when: ({ on }) => on,
+  },
+  { type: 'text', key: 'text', label: 'Texto da marca', maxLength: 80, when: ({ on, mark }) => on && mark === 'text' },
+  { type: 'select', key: 'font', label: 'Letra', options: FONTS, when: ({ on, mark }) => on && mark === 'text' },
+  { type: 'color', key: 'color', label: 'Cor', when: ({ on, mark }) => on && mark === 'text' },
+  { type: 'file', key: 'image', label: 'Logo', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher logo', hint: 'PNG com fundo transparente fica melhor.', when: ({ on, mark }) => on && mark === 'image' },
+  { type: 'slider', key: 'scale', label: 'Tamanho', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
+  { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
+  { type: 'slider', key: 'rotation', label: 'Inclinação', min: -90, max: 90, step: 5, format: degrees, when: ({ on }) => on },
+  {
+    type: 'segmented',
+    key: 'layout',
+    label: 'Repetição',
+    options: [
+      { value: 'single', label: 'Uma vez' },
+      { value: 'tile', label: 'Foto toda' },
+    ],
+    when: ({ on }) => on,
+  },
+  {
+    type: 'select',
+    key: 'place',
+    label: 'Lugar',
+    options: [
+      { value: 'bottom-right', label: 'Embaixo, à direita' },
+      { value: 'bottom-left', label: 'Embaixo, à esquerda' },
+      { value: 'bottom-center', label: 'Embaixo, no centro' },
+      { value: 'middle-center', label: 'No centro' },
+      { value: 'top-right', label: 'Em cima, à direita' },
+      { value: 'top-left', label: 'Em cima, à esquerda' },
+      { value: 'top-center', label: 'Em cima, no centro' },
+    ],
+    when: ({ on, layout }) => on && layout === 'single',
+  },
+]
+
+type ElementsTab = 'elements' | 'watermark'
+
+interface ElementsPanelProps extends PanelContext {
+  selectedId: string | null
+  onSelect: (id: string | null) => void
+  onAdd: (element: PhotoElement) => void
+  onUpdate: (element: PhotoElement, group?: string) => void
+  onRemove: (id: string) => void
+  drawing: boolean
+  onDrawing: (drawing: boolean) => void
+  pen: Pen
+  onPen: (pen: Pen) => void
+  /** "Aplicar em": só a marca d'água vale para todas. */
+  scope: ReactNode
+}
+
+export function ElementsPanel(props: ElementsPanelProps) {
+  const [tab, setTab] = useState<ElementsTab>('elements')
+  const { edit, changeShared, scope } = props
+  return (
+    <Tabs<ElementsTab>
+      label="Texto e elementos"
+      value={tab}
+      onChange={setTab}
+      items={[
+        { value: 'elements', label: 'Elementos', content: <ElementsTabContent {...props} /> },
+        {
+          value: 'watermark',
+          label: 'Marca d’água',
+          content: (
+            <div className="grid gap-5">
+              {scope}
+              <OptionFields fields={WATERMARK_FIELDS} options={edit.watermark} disabled={false} onChange={(changes) => changeShared({ watermark: { ...edit.watermark, ...changes } }, `watermark-${Object.keys(changes).join()}`)} />
+            </div>
+          ),
+        },
+      ]}
+    />
+  )
+}
+
+function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate, onRemove, drawing, onDrawing, pen, onPen, scope }: ElementsPanelProps) {
+  const [focusKey, setFocusKey] = useState<string | null>(null)
+  const settings = useRef<HTMLElement>(null)
+  const { elements } = edit
+  const selected = elements.find((element) => element.id === selectedId)
+
+  function add(element: PhotoElement) {
+    onDrawing(false)
+    onAdd(element)
+    setFocusKey(element.id)
+  }
+
+  // Os ajustes do que acabou de entrar ficam à vista: na folha do celular, estariam abaixo da dobra.
+  useEffect(() => {
+    if (focusKey !== null) settings.current?.scrollIntoView({ block: 'start' })
+  }, [focusKey])
+
+  const tools: ReadonlyArray<{ label: string; icon: LucideIcon; create: (id: string) => PhotoElement }> = [
+    { label: 'Texto', icon: Type, create: (id) => newText(plan, id, elements.filter(({ kind }) => kind === 'text').length) },
+    { label: 'Retângulo', icon: Square, create: (id) => newShape(plan, id, 'rect', pen.color) },
+    { label: 'Elipse', icon: Circle, create: (id) => newShape(plan, id, 'ellipse', pen.color) },
+    { label: 'Linha', icon: Slash, create: (id) => newLine(plan, id, 'line', pen.color) },
+    { label: 'Seta', icon: ArrowUpRight, create: (id) => newLine(plan, id, 'arrow', pen.color) },
+  ]
+
+  return (
+    <div className="grid gap-5">
+      <div role="group" aria-label="Adicionar" className="grid grid-cols-2 gap-2">
+        {tools.map(({ label, icon, create }) => (
+          <Button key={label} icon={icon} aria-label={`Adicionar ${label.toLowerCase()}`} onClick={() => add(create(nextId()))} className="px-2">
+            {label}
+          </Button>
+        ))}
+        <Button icon={Pencil} aria-pressed={drawing} onClick={() => onDrawing(!drawing)} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
+          Desenhar
+        </Button>
+      </div>
+
+      {drawing && (
+        <section aria-label="Caneta" className="grid gap-4">
+          <p className="text-caption font-normal text-fg-subtle">
+            <span className="lg:hidden">Feche este painel e arraste sobre a foto para desenhar.</span>
+            <span className="max-lg:hidden">Arraste sobre a foto para desenhar.</span>
+          </p>
+          <ColorField label="Cor da caneta" value={pen.color} onChange={(color) => onPen({ ...pen, color })} />
+          <ThicknessField plan={plan} thickness={pen.thickness} onChange={(thickness) => onPen({ ...pen, thickness })} />
+          <Slider label="Opacidade" min={10} value={Math.round(pen.opacity * 100)} formatValue={percent} onChange={(value) => onPen({ ...pen, opacity: value / 100 })} />
+        </section>
+      )}
+
+      <PickList label="Elementos da foto" items={elements.map((element) => ({ id: element.id, name: elementName(element, elements) }))} selectedId={selectedId} onSelect={onSelect} onRemove={onRemove} />
+
+      {selected && (
+        <section ref={settings} aria-label={selected.kind === 'text' ? 'Ajustes do texto' : 'Ajustes do elemento'} className="grid scroll-mt-2 gap-4">
+          {selected.kind === 'text' && <TextFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} focusKey={focusKey} />}
+          {(selected.kind === 'rect' || selected.kind === 'ellipse') && <ShapeFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} />}
+          {(selected.kind === 'line' || selected.kind === 'arrow') && <LineFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} />}
+          {selected.kind === 'draw' && (
+            <>
+              <ColorField label="Cor" value={selected.color} onChange={(color) => onUpdate({ ...selected, color }, 'cor')} />
+              <ThicknessField plan={plan} thickness={selected.thickness} onChange={(thickness) => onUpdate({ ...selected, thickness }, 'espessura')} />
+            </>
+          )}
+          <OpacityField item={selected} onChange={(next, group) => onUpdate(next, group)} />
+          <PlaceFields
+            plan={plan}
+            box={elementBox(plan, selected)}
+            onMove={(to, group) => onUpdate(moveElementTo(plan, selected, to), group)}
+            onResize={selected.kind === 'rect' || selected.kind === 'ellipse' ? (box, group) => onUpdate(shapeFromBox(plan, selected, box), group) : undefined}
+          />
+          <Button variant="danger" icon={Trash2} onClick={() => onRemove(selected.id)} className="justify-self-start">
+            {selected.kind === 'text' ? 'Excluir texto' : 'Excluir elemento'}
+          </Button>
+        </section>
+      )}
+      {scope && <p className="text-xs text-fg-subtle">Os elementos valem só para esta foto; a marca d’água pode valer para todas.</p>}
+    </div>
+  )
+}

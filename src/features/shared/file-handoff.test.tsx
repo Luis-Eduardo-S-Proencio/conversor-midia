@@ -5,7 +5,7 @@ import type { MediaKind } from '../../core/media-kind'
 import { clearHandOff, handOffFiles, handOffOpenFiles, peekHandOff, useHandedOffFiles, useOpenFilesSource } from './file-handoff'
 
 /** Ferramenta de mentira: mostra os nomes recebidos e anota cada recebimento e cada desfazer. */
-function Receiver({ kind, log }: { kind: MediaKind; log: string[] }) {
+function Receiver({ kind, log }: { kind: MediaKind | readonly MediaKind[]; log: string[] }) {
   const [names, setNames] = useState<string[]>([])
   useHandedOffFiles(
     kind,
@@ -54,6 +54,16 @@ describe('entrega de arquivos entre telas', () => {
 
     await expect.element(screen.getByText('nada recebido')).toBeVisible()
     expect(peekHandOff('video')).toEqual(video)
+  })
+
+  it('quem abre mais de um tipo (Converter PDF: documentos e imagens) recebe o que vier', async () => {
+    const photos = [new File(['a'], 'praia.jpg')]
+    handOffFiles('image', photos)
+
+    const screen = await render(<Receiver kind={['document', 'image']} log={[]} />)
+
+    await expect.element(screen.getByText('praia.jpg')).toBeVisible()
+    await expect.poll(() => peekHandOff('image')).toBeNull()
   })
 
   it('a entrega guarda uma cópia da lista e some quando não há arquivos', () => {

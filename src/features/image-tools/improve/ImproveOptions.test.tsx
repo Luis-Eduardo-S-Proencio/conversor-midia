@@ -1,0 +1,51 @@
+import { describe, expect, it, vi } from 'vitest'
+import { render } from 'vitest-browser-react'
+import { ImproveOptions } from './ImproveOptions'
+import { improveDefaults, type ImproveOptionValues } from './settings'
+
+const options = (values: ImproveOptionValues, changes: Partial<Parameters<typeof ImproveOptions>[0]> = {}) => (
+  <ImproveOptions values={values} onChange={() => {}} images={[{ width: 800, height: 600 }]} webpSupported {...changes} />
+)
+
+describe('ImproveOptions', () => {
+  it('nitidez, ruído e tamanho podem ser usados juntos; o detalhe de cada um só aparece ligado', async () => {
+    const screen = await render(options(improveDefaults('sharpen')))
+    await expect.element(screen.getByRole('slider', { name: 'Nitidez' })).toHaveValue('100')
+    await expect.element(screen.getByRole('slider', { name: 'Largura do contorno' })).toBeVisible()
+    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveAttribute('aria-valuetext', 'Não')
+    await expect.element(screen.getByRole('radio', { name: 'Original' })).toBeChecked()
+    expect(screen.getByRole('slider', { name: 'Realce da ampliação' }).elements()).toHaveLength(0)
+
+    await screen.rerender(options({ ...improveDefaults('upscale'), denoise: 40 }))
+    await expect.element(screen.getByRole('radio', { name: '2×' })).toBeChecked()
+    await expect.element(screen.getByRole('slider', { name: 'Realce da ampliação' })).toHaveValue('40')
+    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveValue('40')
+    expect(screen.getByRole('slider', { name: 'Largura do contorno' }).elements()).toHaveLength(0)
+  })
+
+  it('informa o que foi escolhido', async () => {
+    const onChange = vi.fn()
+    const screen = await render(options(improveDefaults('sharpen'), { onChange }))
+    await screen.getByRole('radio', { name: '1,5×' }).click()
+    expect(onChange).toHaveBeenLastCalledWith({ factor: '1.5' })
+    await screen.getByLabelText('Salvar em').selectOptions('png')
+    expect(onChange).toHaveBeenLastCalledWith({ format: 'png' })
+  })
+
+  it('diz que é por cálculo, sem inteligência artificial, e que os metadados saem', async () => {
+    const screen = await render(options(improveDefaults('upscale')))
+    await expect.element(screen.getByText(/sem inteligência artificial/)).toBeVisible()
+    await expect.element(screen.getByText(/metadados são removidos/)).toBeVisible()
+  })
+
+  it('avisa quando só algumas passam do limite', async () => {
+    const values = { ...improveDefaults('upscale'), factor: '4' as const }
+    const [small, large] = [{ width: 800, height: 600 }, { width: 5000, height: 4000 }]
+    const screen = await render(options(values, { images: [small, large] }))
+    await expect.element(screen.getByText(/1 das imagens passaria de 100 megapixels/)).toBeVisible()
+    await screen.rerender(options(values, { images: [small, large, large] }))
+    await expect.element(screen.getByText(/2 das imagens passariam de 100 megapixels/)).toBeVisible()
+    await screen.rerender(options(values, { images: [small] }))
+    expect(screen.getByText(/megapixels/).elements()).toHaveLength(0)
+  })
+})

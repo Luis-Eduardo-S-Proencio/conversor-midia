@@ -1,11 +1,11 @@
 import { readFile } from 'node:fs/promises'
-import { PDFDocument, PDFName, PDFDict, PDFArray } from '@cantoo/pdf-lib'
-import { expect, test } from '@playwright/test'
+import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib'
+import { expect, test, type Page } from '@playwright/test'
 import { fixture } from './image-tool.ts'
-import { action, chooseFiles, documentFixture, errorsOf, expectPdf, loadPdf, makePdf, openTool, pdfText, process, unzip, zipText, type Payload } from './kit-tool.ts'
+import { action, chooseFiles, documentFixture, errorsOf, expectPdf, loadPdf, makePdf, openTool, pdfText, process, unzip, zipText } from './kit-tool.ts'
 
 // As ferramentas de PDF, cada uma com o arquivo de verdade: escolher, processar, baixar e conferir o resultado
-// com leitores independentes (pdf.js, pdf-lib e o XML do Office).
+// com leitores independentes (pdf.js, pdf-lib e o XML do Office). O Editar PDF fica em pdf-edit.spec.ts.
 
 test.describe.configure({ timeout: 150_000 })
 
@@ -13,35 +13,49 @@ test.afterEach(({ page }) => {
   expect(errorsOf(page)).toEqual([])
 })
 
+/** O Organizar PDF já no modo pedido (os endereços de Unir, Dividir, Extrair, Excluir e Girar levam a eles). */
+const openOrganize = (page: Page, mode?: string) => openTool(page, mode ? `/documentos/organizar?modo=${mode}` : '/documentos/organizar', 'Organizar PDF')
+
 test.describe('Organizar PDF', () => {
   test('unir: junta na ordem da lista, e a ordem muda pelos botões', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
     await page.getByRole('button', { name: 'Subir b.pdf' }).click()
     const file = await process(page, 'Unir PDFs')
     expectPdf(file)
+    expect(file.name).toBe('b-unido.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A1', 'A2'])
   })
 
   test('unir: pede pelo menos dois', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A'], 'a.pdf')])
     await expect(page.getByText('Escolha pelo menos 2 PDFs.').filter({ visible: true })).toBeVisible()
     await expect(action(page, 'Unir PDFs')).toBeDisabled()
   })
 
+  test('unir: no quadro, as páginas dos dois mudam de lugar entre si', async ({ page }) => {
+    await openOrganize(page, 'unir')
+    await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
+    await page.getByRole('button', { name: 'Mover a página 1 de b.pdf para trás' }).click()
+    await page.getByRole('button', { name: 'Excluir a página 1 de a.pdf' }).click()
+    const file = await process(page, 'Unir PDFs')
+    expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A2'])
+  })
+
   test('dividir: a cada página sai um arquivo, num ZIP', async ({ page }) => {
-    await openTool(page, '/documentos/dividir', 'Dividir PDF')
+    await openOrganize(page, 'dividir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     const file = await process(page, 'Dividir PDF')
+    expect(file.name).toBe('teste-dividido.zip')
     const parts = unzip(file.bytes)
-    expect(Object.keys(parts)).toHaveLength(3)
+    expect(Object.keys(parts).toSorted()).toEqual(['teste-1.pdf', 'teste-2.pdf', 'teste-3.pdf'])
     const texts = await Promise.all(Object.values(parts).map((part) => pdfText(part)))
     expect(texts.flat().map((text) => text.trim())).toEqual(['P1', 'P2', 'P3'])
   })
 
   test('dividir por intervalos: confere os números antes', async ({ page }) => {
-    await openTool(page, '/documentos/dividir', 'Dividir PDF')
+    await openOrganize(page, 'dividir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
     await page.getByLabel('Como dividir').selectOption('ranges')
     await page.getByLabel('Intervalos').fill('1-2, 9')
@@ -52,14 +66,25 @@ test.describe('Organizar PDF', () => {
     expect(texts.map((pages) => pages.map((text) => text.trim()))).toEqual([['P1', 'P2'], ['P3', 'P4']])
   })
 
+  test('dividir ao meio, depois de mudar a ordem: vale a ordem do quadro', async ({ page }) => {
+    await openOrganize(page, 'dividir')
+    await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
+    await page.getByRole('button', { name: 'Mover a página 4 para trás' }).click()
+    await page.getByLabel('Como dividir').selectOption('half')
+    const parts = unzip((await process(page, 'Dividir PDF')).bytes)
+    const texts = await Promise.all(Object.values(parts).map((part) => pdfText(part)))
+    expect(texts.map((pages) => pages.map((text) => text.trim()))).toEqual([['P1', 'P2'], ['P4', 'P3']])
+  })
+
   test('organizar: muda a ordem, gira, duplica e exclui', async ({ page }) => {
-    await openTool(page, '/documentos/organizar', 'Organizar páginas')
+    await openOrganize(page)
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     await page.getByRole('button', { name: 'Mover a página 3 para trás' }).click()
     await page.getByRole('button', { name: 'Excluir a página 1' }).click()
     await page.getByRole('button', { name: 'Duplicar a página 2' }).click()
     await page.getByRole('button', { name: 'Girar a página 3' }).click()
     const file = await process(page, 'Salvar PDF')
+    expect(file.name).toBe('teste-organizado.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P3', 'P2', 'P2'])
     const doc = await loadPdf(file.bytes)
     expect(doc.getPage(0).getRotation().angle).toBe(90)
@@ -68,7 +93,7 @@ test.describe('Organizar PDF', () => {
 
   test('organizar: arrastar pela alça muda a ordem', async ({ page, isMobile }) => {
     test.skip(isMobile, 'O gesto de arrastar é conferido com o mouse.')
-    await openTool(page, '/documentos/organizar', 'Organizar páginas')
+    await openOrganize(page)
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     const cards = page.getByRole('list', { name: 'Páginas' }).getByRole('listitem')
     await expect(cards).toHaveCount(3)
@@ -84,35 +109,99 @@ test.describe('Organizar PDF', () => {
   })
 
   test('extrair páginas: marcadas nas miniaturas ou escritas', async ({ page }) => {
-    await openTool(page, '/documentos/extrair-paginas', 'Extrair páginas')
+    await openOrganize(page, 'extrair')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
     await page.getByRole('button', { name: 'Página 2', exact: true }).click()
     await page.getByRole('button', { name: 'Página 4', exact: true }).click()
     await expect(page.getByLabel('Páginas a extrair')).toHaveValue('2, 4')
     const file = await process(page, 'Extrair páginas')
+    expect(file.name).toBe('teste-paginas.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P2', 'P4'])
   })
 
+  test('extrair páginas escritas, um PDF para cada', async ({ page }) => {
+    await openOrganize(page, 'extrair')
+    await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
+    await page.getByLabel('Páginas a extrair').fill('1, 3-')
+    await page.getByLabel('Páginas a extrair').blur()
+    await expect(page.getByRole('button', { name: 'Página 3', exact: true })).toHaveAttribute('aria-pressed', 'true')
+    await page.getByRole('switch', { name: 'Um PDF para cada página' }).check()
+    const parts = unzip((await process(page, 'Extrair páginas')).bytes)
+    expect(Object.keys(parts).toSorted()).toEqual(['teste-pagina-1.pdf', 'teste-pagina-3.pdf', 'teste-pagina-4.pdf'])
+  })
+
   test('excluir páginas: as outras ficam', async ({ page }) => {
-    await openTool(page, '/documentos/excluir-paginas', 'Excluir páginas')
+    await openOrganize(page, 'excluir')
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3'])])
     await page.getByRole('button', { name: 'Página 2', exact: true }).click()
     const file = await process(page, 'Excluir páginas')
+    expect(file.name).toBe('teste-sem-paginas.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['P1', 'P3'])
   })
 
-  test('girar: só a página pedida', async ({ page }) => {
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+  test('excluir todas não pode', async ({ page }) => {
+    await openOrganize(page, 'excluir')
     await chooseFiles(page, [await makePdf(['P1', 'P2'])])
+    await page.getByRole('button', { name: 'Marcar todas' }).click()
+    await expect(page.getByText('Pelo menos uma página precisa ficar.').filter({ visible: true })).toBeVisible()
+    await expect(action(page, 'Excluir páginas')).toBeDisabled()
+  })
+
+  test('girar: só a página pedida', async ({ page }) => {
+    await openOrganize(page, 'girar')
+    await chooseFiles(page, [await makePdf(['P1', 'P2'])])
+    await expect(action(page, 'Salvar PDF')).toBeDisabled()
     await page.getByRole('button', { name: 'Girar a página 2 para a esquerda' }).click()
-    const doc = await loadPdf((await process(page, 'Salvar PDF')).bytes)
+    const file = await process(page, 'Salvar PDF')
+    expect(file.name).toBe('teste-girado.pdf')
+    const doc = await loadPdf(file.bytes)
     expect(doc.getPages().map((item) => item.getRotation().angle)).toEqual([0, 270])
+  })
+
+  test('o modo muda na tela, com os mesmos arquivos', async ({ page }) => {
+    await openOrganize(page)
+    await chooseFiles(page, [await makePdf(['A1'], 'a.pdf'), await makePdf(['B1', 'B2'], 'b.pdf')])
+    await page.getByLabel('O que fazer').selectOption('unir')
+    await expect(action(page, 'Unir PDFs')).toBeEnabled()
+    await page.getByLabel('O que fazer').selectOption('extrair')
+    await page.getByRole('button', { name: 'Página 2 de b.pdf', exact: true }).click()
+    const file = await process(page, 'Extrair páginas')
+    expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B2'])
+  })
+
+  test('PDF com formulário: o resultado avisa que os campos viraram texto fixo', async ({ page }) => {
+    const source = await PDFDocument.create()
+    source.getForm().createTextField('nome').addToPage(source.addPage([300, 300]), { x: 40, y: 200, width: 200, height: 24 })
+    source.addPage([300, 300])
+    await openOrganize(page, 'extrair')
+    await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
+    await page.getByRole('button', { name: 'Página 1', exact: true }).click()
+    await process(page, 'Extrair páginas')
+    await expect(page.getByText('Os campos de formulário viraram texto fixo').filter({ visible: true })).toBeVisible()
   })
 })
 
+/** Os endereços de antes (PDF para Excel, Word para PDF...) levam ao Converter PDF, já no destino ou na origem deles. */
 test.describe('Converter PDF', () => {
+  test('o destino muda na tela, e só um PDF mostra os destinos', async ({ page }) => {
+    await openTool(page, '/documentos/converter', 'Converter PDF')
+    await chooseFiles(page, [documentFixture('relatorio.pdf')])
+    await expect(action(page, 'Converter para Word')).toBeEnabled({ timeout: 30_000 })
+    await page.getByRole('radio', { name: 'Excel' }).click()
+    await expect(page.getByLabel('Como montar a planilha')).toBeVisible()
+    await page.getByRole('radio', { name: 'Imagem' }).click()
+    await expect(page.getByRole('textbox', { name: 'Páginas' })).toBeVisible()
+    await expect(action(page, 'Converter em imagens')).toBeEnabled()
+    // Um documento do Office toma o lugar do PDF: só há um destino, e os campos dele.
+    await chooseFiles(page, [documentFixture('vendas.xlsx')])
+    await expect(action(page, 'Converter para PDF')).toBeEnabled({ timeout: 30_000 })
+    await expect(page.getByRole('radiogroup', { name: 'Converter para' })).toHaveCount(0)
+    await expect(page.getByRole('switch', { name: 'Linhas de grade' })).toBeVisible()
+  })
+
   test('PDF do Word para Excel: a tabela vira células, com moeda como número', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-excel', 'PDF para Excel')
+    await openTool(page, '/documentos/pdf-para-excel', 'Converter PDF')
+    await expect(page).toHaveURL(/\/documentos\/converter\?para=excel$/)
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const file = await process(page, 'Converter para Excel')
     expect(file.name).toBe('relatorio.xlsx')
@@ -124,7 +213,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF do Excel, só as tabelas: datas e porcentagens são valores', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-excel', 'PDF para Excel')
+    await openTool(page, '/documentos/pdf-para-excel', 'Converter PDF')
     await chooseFiles(page, [documentFixture('vendas.pdf')])
     await page.getByLabel('Como montar a planilha').selectOption('tables')
     const file = await process(page, 'Converter para Excel')
@@ -135,7 +224,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF do PowerPoint para PPTX: um slide por página, com texto e tabela editáveis', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-powerpoint', 'PDF para PowerPoint')
+    await openTool(page, '/documentos/pdf-para-powerpoint', 'Converter PDF')
     await chooseFiles(page, [documentFixture('slides.pdf')])
     const file = await process(page, 'Converter para PowerPoint')
     const names = Object.keys(unzip(file.bytes))
@@ -147,7 +236,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF para imagem: JPG e PNG nas medidas da nitidez pedida', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-imagem', 'PDF para imagem')
+    await openTool(page, '/documentos/pdf-para-imagem', 'Converter PDF')
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const jpg = unzip((await process(page, 'Converter em imagens')).bytes)
     expect(Object.keys(jpg)).toEqual(['relatorio-pagina-1.jpg', 'relatorio-pagina-2.jpg'])
@@ -164,7 +253,8 @@ test.describe('Converter PDF', () => {
   })
 
   test('imagens para PDF: várias fotos, na ordem, num PDF só', async ({ page }) => {
-    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
+    await expect(page).toHaveURL(/\/documentos\/converter\?de=imagens$/)
     await chooseFiles(page, [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('transparente.webp')])
     const doc = await loadPdf((await process(page, 'Criar PDF')).bytes)
     expect(doc.getPageCount()).toBe(3)
@@ -177,16 +267,24 @@ test.describe('Converter PDF', () => {
     const secret = Buffer.from('\xff\xe1\x00\x20Exif\0\0MM\0*SEGREDO-DO-GPS-0000', 'latin1')
     secret.writeUInt16BE(secret.length - 2, 2)
     const buffer = Buffer.concat([photo.subarray(0, 2), secret, photo.subarray(2), Buffer.from('SEGREDO-NO-FIM')])
-    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer })
     const { bytes } = await process(page, 'Criar PDF')
     expect(Buffer.from(bytes).includes('SEGREDO')).toBe(false)
   })
+
+  test('imagens e PDF juntos: pede um tipo só', async ({ page }) => {
+    await openTool(page, '/documentos/converter', 'Converter PDF')
+    await chooseFiles(page, [fixture('foto.jpg'), documentFixture('relatorio.pdf')])
+    await expect(page.getByText('Converta um tipo de arquivo por vez').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+  })
 })
 
+/** Extrair texto, imagens e tabelas: modos do OCR e extrair conteúdo (os endereços de antes levam a eles). */
 test.describe('Extrair do PDF', () => {
   test('texto: na tela e em TXT', async ({ page }) => {
-    await openTool(page, '/documentos/extrair-texto', 'Extrair texto')
+    await openTool(page, '/documentos/extrair-texto', 'OCR e extrair conteúdo')
+    await expect(page).toHaveURL(/\/documentos\/ocr\?modo=texto$/)
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const text = Buffer.from((await process(page, 'Extrair texto')).bytes).toString('utf8')
     expect(text).toContain('Relatório de Vendas')
@@ -196,7 +294,7 @@ test.describe('Extrair do PDF', () => {
   })
 
   test('imagens de dentro do PDF', async ({ page }) => {
-    await openTool(page, '/documentos/extrair-imagens', 'Extrair imagens')
+    await openTool(page, '/documentos/extrair-imagens', 'OCR e extrair conteúdo')
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     await page.getByLabel('Tamanho mínimo').selectOption('1')
     const { bytes } = await process(page, 'Extrair imagens')
@@ -204,129 +302,26 @@ test.describe('Extrair do PDF', () => {
   })
 
   test('tabelas em CSV', async ({ page }) => {
-    await openTool(page, '/documentos/extrair-tabelas', 'Extrair tabelas')
+    await openTool(page, '/documentos/extrair-tabelas', 'OCR e extrair conteúdo')
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const { name, bytes } = await process(page, 'Extrair tabelas')
     const csv = Buffer.from(name.endsWith('.zip') ? (Object.values(unzip(bytes))[0] as Uint8Array) : bytes).toString('utf8')
     expect(csv).toContain('Produto;Quantidade;Valor')
     expect(csv).toContain('Caneta;150;R$ 89,90')
   })
-})
 
-test.describe('Marcar páginas', () => {
-  test('numerar: "Página 1 de 3" no pé, e a página girada também recebe', async ({ page }) => {
-    const source = await PDFDocument.load((await makePdf(['A', 'B', 'C'])).buffer)
-    const { degrees } = await import('@cantoo/pdf-lib')
-    source.getPage(1).setRotation(degrees(90))
-    const payload: Payload = { name: 'girada.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }
-    await openTool(page, '/documentos/numerar', 'Numerar páginas')
-    await chooseFiles(page, [payload])
-    await page.getByLabel('Formato').selectOption('page-n-total')
-    const pages = await pdfText((await process(page, 'Numerar páginas')).bytes)
-    expect(pages.map((text) => /Página \d de 3/.exec(text)?.[0])).toEqual(['Página 1 de 3', 'Página 2 de 3', 'Página 3 de 3'])
-  })
-
-  test('cabeçalho e rodapé, com as marcas trocadas', async ({ page }) => {
-    await openTool(page, '/documentos/cabecalho-rodape', 'Cabeçalho e rodapé')
-    await chooseFiles(page, [await makePdf(['A', 'B'], 'contrato.pdf')])
-    await page.getByLabel('Alto, no centro').fill('Relatório {arquivo}')
-    await page.getByLabel('Pé, à direita').fill('{pagina}/{total}')
-    const pages = await pdfText((await process(page, 'Aplicar')).bytes)
-    expect(pages[1]).toContain('Relatório contrato')
-    expect(pages[1]).toContain('2/2')
-  })
-
-  test('marca d’água de texto em todas as páginas, e de imagem', async ({ page }) => {
-    await openTool(page, '/documentos/marca-dagua', 'Marca d’água no PDF')
-    await chooseFiles(page, [await makePdf(['A', 'B'])])
-    await page.getByLabel('Texto').fill('RASCUNHO ção')
-    const pages = await pdfText((await process(page, 'Aplicar marca d’água')).bytes)
-    expect(pages.every((text) => text.includes('RASCUNHO ção'))).toBe(true)
-
-    await action(page, 'Alterar opções').click()
-    await page.getByRole('radio', { name: 'Imagem' }).click()
-    await page.locator('input[type="file"]').last().setInputFiles(fixture('quadrantes.png'))
-    await page.getByRole('switch', { name: 'Atrás do conteúdo' }).check()
-    const doc = await loadPdf((await process(page, 'Aplicar marca d’água')).bytes)
-    const resources = doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict)
-    expect(resources?.keys()).toHaveLength(1)
-  })
-})
-
-test.describe('Editar e assinar', () => {
-  test('editar: texto, forma, destaque e comentário entram no arquivo', async ({ page }) => {
-    await openTool(page, '/documentos/editar', 'Editar PDF')
-    await chooseFiles(page, [await makePdf(['Original'])])
-    const sheet = page.getByRole('group', { name: 'Página 1' })
-    const toolbar = page.getByRole('toolbar', { name: 'Ferramentas do editor' })
-    await toolbar.getByRole('button', { name: 'Texto' }).click()
-    await sheet.click({ position: { x: 60, y: 120 } })
-    await page.getByRole('textbox', { name: 'Texto' }).fill('Olá, ação')
-    await toolbar.getByRole('button', { name: 'Retângulo' }).click()
-    await sheet.click({ position: { x: 60, y: 220 } })
-    await toolbar.getByRole('button', { name: 'Comentário' }).click()
-    await sheet.click({ position: { x: 200, y: 120 } })
-    await page.getByRole('textbox', { name: 'Comentário' }).fill('Revisar')
-    const { bytes } = await process(page, 'Salvar PDF')
-    const [text] = await pdfText(bytes)
-    expect(text).toContain('Original')
-    expect(text).toContain('Olá, ação')
-    const doc = await loadPdf(bytes)
-    const annotations = doc.getPage(0).node.Annots()
-    expect(annotations).toBeInstanceOf(PDFArray)
-    expect(annotations?.size()).toBe(1)
-  })
-
-  test('editar: o teclado move e apaga; desfazer volta', async ({ page }) => {
-    await openTool(page, '/documentos/editar', 'Editar PDF')
-    await chooseFiles(page, [await makePdf(['Original'])])
-    await page.getByRole('toolbar').getByRole('button', { name: 'Cobrir' }).click()
-    await page.getByRole('group', { name: 'Página 1' }).click({ position: { x: 60, y: 120 } })
-    const item = page.getByRole('group', { name: 'Página 1' }).getByRole('button', { name: 'Cobrir' })
-    await item.focus()
-    await page.keyboard.press('Delete')
-    await expect(item).toHaveCount(0)
-    await page.getByRole('button', { name: 'Desfazer' }).click()
-    await expect(item).toHaveCount(1)
-  })
-
-  test('assinar: nome digitado vira assinatura na página', async ({ page }) => {
-    await openTool(page, '/documentos/assinar', 'Assinar PDF')
-    await chooseFiles(page, [await makePdf(['Contrato'])])
-    await page.getByRole('toolbar').getByRole('button', { name: 'Assinatura' }).click()
-    const dialog = page.getByRole('dialog', { name: 'Nova assinatura' })
-    await dialog.getByRole('radio', { name: 'Digitar' }).click()
-    await dialog.getByLabel('Nome').fill('Ana Souza')
-    await dialog.getByRole('button', { name: 'Usar assinatura' }).click()
-    await expect(dialog).toBeHidden()
-    const doc = await loadPdf((await process(page, 'Salvar PDF assinado')).bytes)
-    expect(doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(1)
-  })
-
-  test('formulário: preenche, marca e escolhe', async ({ page }) => {
-    const source = await PDFDocument.create()
-    const sheet = source.addPage([400, 400])
-    const form = source.getForm()
-    form.createTextField('nome').addToPage(sheet, { x: 40, y: 320, width: 200, height: 24 })
-    form.createCheckBox('aceito').addToPage(sheet, { x: 40, y: 260, width: 16, height: 16 })
-    const state = form.createDropdown('estado')
-    state.addOptions(['SP', 'RJ'])
-    state.addToPage(sheet, { x: 40, y: 200, width: 100, height: 24 })
-    await openTool(page, '/documentos/formulario', 'Preencher formulário')
-    await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await page.getByLabel('nome').fill('João da Silva')
-    await page.getByRole('switch', { name: 'aceito' }).check()
-    await page.getByLabel('estado').selectOption('RJ')
-    const filled = (await loadPdf((await process(page, 'Salvar formulário')).bytes)).getForm()
-    expect(filled.getTextField('nome').getText()).toBe('João da Silva')
-    expect(filled.getCheckBox('aceito').isChecked()).toBe(true)
-    expect(filled.getDropdown('estado').getSelected()).toEqual(['RJ'])
-  })
-
-  test('formulário: PDF sem campos é recusado com explicação', async ({ page }) => {
-    await openTool(page, '/documentos/formulario', 'Preencher formulário')
-    await chooseFiles(page, [await makePdf(['Sem campos'])])
-    await expect(page.getByText('Este PDF não tem campos de formulário').first()).toBeVisible({ timeout: 30_000 })
+  test('o que fazer muda na tela; foto não tem o que extrair', async ({ page }) => {
+    await openTool(page, '/documentos/ocr?modo=texto', 'OCR e extrair conteúdo')
+    await chooseFiles(page, [documentFixture('relatorio.pdf')])
+    await expect(action(page, 'Extrair texto')).toBeEnabled({ timeout: 30_000 })
+    await page.getByLabel('O que fazer').selectOption('tabelas')
+    await expect(page.getByLabel('Separador')).toBeVisible()
+    await expect(action(page, 'Extrair tabelas')).toBeEnabled()
+    // A foto toma o lugar do PDF: os modos de extrair ficam desligados, e o reconhecimento vale.
+    await chooseFiles(page, [fixture('foto.jpg')])
+    await expect(action(page, 'Reconhecer texto')).toBeEnabled({ timeout: 30_000 })
+    await expect(page.getByLabel('O que fazer')).toHaveValue('pesquisavel')
+    await expect(page.getByRole('option', { name: 'Extrair tabelas' })).toBeDisabled()
   })
 })
 
@@ -340,8 +335,11 @@ test.describe('Proteger e otimizar', () => {
     await expect(pdfText(locked.bytes)).rejects.toThrow(/password/i)
     expect((await pdfText(locked.bytes, 'abc12345'))[0]).toContain('Segredo')
 
-    await openTool(page, '/documentos/desbloquear', 'Desbloquear PDF')
+    // O PDF com senha, aberto no Proteger PDF, vai direto para o Desbloquear.
+    await action(page, 'Processar outro PDF').click()
     await chooseFiles(page, [{ name: 'protegido.pdf', mimeType: 'application/pdf', buffer: Buffer.from(locked.bytes) }])
+    await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
+    await expect(page.getByText('Pede senha', { exact: true })).toBeVisible()
     await expect(action(page, 'Desbloquear PDF')).toBeDisabled()
     await page.getByRole('switch', { name: /Tenho autorização/ }).check()
     await page.getByLabel('Senha do PDF').fill('errada')
@@ -350,6 +348,41 @@ test.describe('Proteger e otimizar', () => {
     await page.getByLabel('Senha do PDF').fill('abc12345')
     const open = await process(page, 'Desbloquear PDF')
     expect((await pdfText(open.bytes))[0]).toContain('Segredo')
+  })
+
+  test('o endereço do Desbloquear abre o Proteger PDF no Desbloquear; PDF sem proteção avisa', async ({ page }) => {
+    await openTool(page, '/documentos/desbloquear', 'Proteger PDF')
+    await expect(page).toHaveURL(/\/documentos\/proteger\?modo=desbloquear$/)
+    await chooseFiles(page, [await makePdf(['Aberto'])])
+    await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
+    await page.getByRole('switch', { name: /Tenho autorização/ }).check()
+    const { name } = await process(page, 'Desbloquear PDF')
+    expect(name).toBe('teste-desbloqueado.pdf')
+    await expect(page.getByText('Este PDF não tinha proteção nenhuma.').first()).toBeVisible()
+  })
+
+  test('PDF com senha não pode ser protegido de novo sem tirar a senha', async ({ page }) => {
+    const source = await PDFDocument.create()
+    source.addPage([300, 300])
+    source.encrypt({ userPassword: 'x1y2z3', ownerPassword: 'dono' })
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [{ name: 'trancado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
+    await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
+    await page.getByRole('radio', { name: 'Proteger' }).click()
+    await expect(page.getByText('Este PDF já tem senha. Para proteger de novo, tire a senha antes, em Desbloquear.').filter({ visible: true }).first()).toBeVisible()
+    await expect(action(page, 'Proteger PDF')).toBeDisabled()
+  })
+
+  test('PDF que o leitor não abre: o Proteger explica; o Desbloquear tenta mesmo assim (quem abre é o qpdf)', async ({ page }) => {
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [{ name: 'lixo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nisto não é um PDF de verdade') }])
+    await expect(page.getByText('Não foi possível ler o PDF').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+    await expect(action(page, 'Proteger PDF')).toBeDisabled()
+    await page.getByRole('radio', { name: 'Desbloquear' }).click()
+    await page.getByRole('switch', { name: /Tenho autorização/ }).check()
+    await action(page, 'Desbloquear PDF').click()
+    await expect(page.getByRole('alert')).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByRole('heading', { level: 1, name: 'Proteger PDF' })).toBeVisible()
   })
 
   test('proteger só com permissões: abre sem senha, sem impressão', async ({ page }) => {
@@ -369,24 +402,9 @@ test.describe('Proteger e otimizar', () => {
     const source = await PDFDocument.create()
     source.addPage([300, 300])
     source.encrypt({ userPassword: 'x1y2z3', ownerPassword: 'dono' })
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openOrganize(page, 'girar')
     await chooseFiles(page, [{ name: 'trancado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await expect(page.getByText('Este PDF pede senha para abrir').first()).toBeVisible({ timeout: 30_000 })
-  })
-
-  test('metadados: mostra e remove', async ({ page }) => {
-    const source = await PDFDocument.create()
-    source.addPage([300, 300])
-    source.setAuthor('Maria Teste')
-    source.setTitle('Documento interno')
-    await openTool(page, '/documentos/metadados', 'Metadados do PDF')
-    await chooseFiles(page, [{ name: 'autor.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await expect(page.getByText('Maria Teste')).toBeVisible({ timeout: 30_000 })
-    const { bytes } = await process(page, 'Salvar PDF')
-    const doc = await loadPdf(bytes)
-    expect(doc.getAuthor()).toBeUndefined()
-    expect(doc.getTitle()).toBeUndefined()
-    expect(Buffer.from(bytes).toString('latin1')).not.toContain('Maria')
+    await expect(page.getByText('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear').first()).toBeVisible({ timeout: 30_000 })
   })
 
   test('comprimir: fotos de dentro diminuem, o texto continua', async ({ page }) => {
@@ -415,14 +433,42 @@ test.describe('Proteger e otimizar', () => {
     const { bytes } = await process(page, 'Comprimir PDF')
     expect(bytes.length).toBeLessThan(before.length * 0.5)
     expect((await pdfText(bytes))[0]).toContain('Texto nítido')
+
+    // Antes e depois na resolução de impressão: o mesmo pedaço da foto, do original e do comprimido.
+    await page.getByRole('radio', { name: 'Antes e depois' }).click()
+    const compare = page.getByRole('group', { name: 'Antes e depois na resolução de impressão' })
+    await expect(page.getByRole('img', { name: 'Página 1 de pesado.pdf', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(compare).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+    const difference = () =>
+      compare.evaluate((group) => {
+        const [first, second] = [...group.querySelectorAll('canvas')].map((canvas) => canvas.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height).data)
+        if (!first || !second || first.length !== second.length || first.length === 0) return -1
+        let total = 0
+        for (let index = 0; index < first.length; index += 4) total += Math.abs((first[index] ?? 0) - (second[index] ?? 0))
+        return total / (first.length / 4)
+      })
+    // O centro da página cai na foto, que perdeu detalhe; o texto de cima fica igual.
+    expect(await difference()).toBeGreaterThan(1)
+    await page.getByRole('button', { name: 'Parte mostrada: mova com as setas' }).focus()
+    await page.keyboard.press('ArrowUp')
+    await expect(compare).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
+    expect(await difference()).toBeGreaterThanOrEqual(0)
   })
 
   test('comprimir: PDF já enxuto é devolvido como estava', async ({ page }) => {
     await openTool(page, '/documentos/comprimir', 'Comprimir PDF')
     const payload = await makePdf(['x'])
     await chooseFiles(page, [payload])
-    const { bytes } = await process(page, 'Comprimir PDF')
-    expect(bytes.length).toBeLessThanOrEqual(payload.buffer.length)
+    const first = await process(page, 'Comprimir PDF')
+    expect(first.bytes.length).toBeLessThanOrEqual(payload.buffer.length)
+    // Comprimido de novo, não tem mais o que diminuir: volta o mesmo arquivo, com o aviso e sem antes e depois.
+    await action(page, 'Processar outro PDF').click()
+    await chooseFiles(page, [{ name: 'enxuto.pdf', mimeType: 'application/pdf', buffer: Buffer.from(first.bytes) }])
+    const again = await process(page, 'Comprimir PDF')
+    expect(again.name).toBe('enxuto.pdf')
+    expect(Buffer.from(again.bytes).equals(Buffer.from(first.bytes))).toBe(true)
+    await expect(page.getByText('O arquivo original foi mantido', { exact: false }).first()).toBeVisible()
+    await expect(page.getByRole('radio', { name: 'Antes e depois' })).toHaveCount(0)
   })
 
   test('reparar: PDF sem a tabela de objetos volta a abrir', async ({ page }) => {
@@ -435,13 +481,13 @@ test.describe('Proteger e otimizar', () => {
   })
 
   test('arquivo que não é PDF é recusado pelo conteúdo', async ({ page }) => {
-    await openTool(page, '/documentos/unir', 'Unir PDF')
+    await openOrganize(page, 'unir')
     await chooseFiles(page, [{ name: 'falso.pdf', mimeType: 'application/pdf', buffer: await readFile(fixture('foto.jpg')) }])
     await expect(page.getByText('Este arquivo é JPG, que esta ferramenta não abre').first()).toBeVisible()
   })
 
   test('PDF corrompido: explica e continua', async ({ page }) => {
-    await openTool(page, '/documentos/girar', 'Girar PDF')
+    await openOrganize(page, 'girar')
     await chooseFiles(page, [{ name: 'lixo.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nisto não é um PDF de verdade') }])
     await expect(page.getByText('Não foi possível ler o PDF').first()).toBeVisible({ timeout: 30_000 })
   })
@@ -449,7 +495,8 @@ test.describe('Proteger e otimizar', () => {
 
 test.describe('Office para PDF', () => {
   test('Word: texto, tabela, figura, cabeçalho e número de página', async ({ page }) => {
-    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
+    await openTool(page, '/documentos/word-para-pdf', 'Converter PDF')
+    await expect(page).toHaveURL(/\/documentos\/converter\?de=word$/)
     await chooseFiles(page, [documentFixture('relatorio.docx')])
     const file = await process(page, 'Converter para PDF')
     expect(file.name).toBe('relatorio.pdf')
@@ -464,7 +511,7 @@ test.describe('Office para PDF', () => {
   })
 
   test('Excel: formatos de moeda, data e porcentagem como no Excel', async ({ page }) => {
-    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
+    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
     await chooseFiles(page, [documentFixture('vendas.xlsx')])
     const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
     expect(pages[0]).toContain('R$ 98.765,43')
@@ -475,7 +522,7 @@ test.describe('Office para PDF', () => {
   })
 
   test('PowerPoint: um slide por página, com o que vem do layout', async ({ page }) => {
-    await openTool(page, '/documentos/powerpoint-para-pdf', 'PowerPoint para PDF')
+    await openTool(page, '/documentos/powerpoint-para-pdf', 'Converter PDF')
     await chooseFiles(page, [documentFixture('slides.pptx')])
     const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
     expect(pages).toHaveLength(3)
@@ -486,7 +533,7 @@ test.describe('Office para PDF', () => {
 
   test('arquivo do Office corrompido: explica', async ({ page }) => {
     const whole = await readFile(documentFixture('relatorio.docx'))
-    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
+    await openTool(page, '/documentos/word-para-pdf', 'Converter PDF')
     const broken = Buffer.from(whole)
     broken.fill(0x41, 200, 9000)
     await chooseFiles(page, [{ name: 'ruim.docx', mimeType: 'application/octet-stream', buffer: broken }])
@@ -516,7 +563,7 @@ test.describe('OCR', () => {
   }
 
   test('PDF escaneado vira pesquisável, com a imagem intacta', async ({ page }) => {
-    await openTool(page, '/documentos/ocr', 'OCR: PDF pesquisável')
+    await openTool(page, '/documentos/ocr', 'OCR e extrair conteúdo')
     const source = await PDFDocument.create()
     const image = await source.embedPng(await scan(page))
     source.addPage([850, 550]).drawImage(image, { x: 0, y: 0, width: 850, height: 550 })
@@ -530,7 +577,8 @@ test.describe('OCR', () => {
   })
 
   test('foto de documento vira Word editável', async ({ page }) => {
-    await openTool(page, '/documentos/escaneado-para-word', 'Escaneado para Word')
+    await openTool(page, '/documentos/escaneado-para-word', 'OCR e extrair conteúdo')
+    await expect(page).toHaveURL(/\/documentos\/ocr\?modo=word$/)
     await chooseFiles(page, [{ name: 'foto.png', mimeType: 'image/png', buffer: Buffer.from(await scan(page)) }])
     const file = await process(page, 'Converter para Word')
     expect(file.name).toBe('foto.docx')

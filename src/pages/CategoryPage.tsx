@@ -1,10 +1,12 @@
 import { Plus } from 'lucide-react'
 import { useId } from 'react'
-import { categoryInfo, toolsInGroup, type Category } from '../app/tool-catalog'
+import { categoryInfo, type Category } from '../app/tool-catalog'
+import { pageSections } from '../app/tool-sections'
 import { Container } from '../components/layout/Container'
 import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { ToolGrid } from '../components/tool/ToolGrid'
+import { ToolTiles } from '../components/tool/ToolTiles'
 import { usePageFileDrop } from '../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../components/tool/usePasteFiles'
 import { Alert } from '../components/ui/Alert'
@@ -19,15 +21,15 @@ interface OpenText {
 }
 
 const OPEN: Partial<Record<Category, OpenText>> = {
-  image: { button: 'Abrir imagens', accept: IMAGE_ACCEPT, formats: 'JPG, PNG, WEBP, HEIC, AVIF, GIF e BMP, até 50 MB cada.' },
-  video: { button: 'Abrir vídeo', accept: VIDEO_ACCEPT, formats: 'MP4, MOV e WEBM, até 1 GB.' },
+  image: { button: 'Abrir imagens', accept: IMAGE_ACCEPT, formats: 'JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP e TIFF, até 50 MB cada.' },
+  video: { button: 'Abrir vídeo', accept: VIDEO_ACCEPT, formats: 'MP4, MOV, WEBM e MKV, até 1 GB.' },
   document: { button: 'Abrir PDF', accept: PDF_ACCEPT, formats: 'PDF até 100 MB e 500 páginas. Word, Excel e PowerPoint em DOCX, XLSX e PPTX.' },
   audio: { button: 'Abrir áudio', accept: AUDIO_ACCEPT, formats: 'MP3, WAV, M4A, AAC, OGG e FLAC, até 300 MB.' },
 }
 
 /**
- * Página de uma categoria: o que dá para abrir, atalhos para os grupos e as ferramentas agrupadas pela
- * finalidade. Soltar e colar valem em qualquer ponto da página.
+ * Página de uma categoria: o que dá para abrir, as ferramentas principais e, compactas, as outras, juntas pelo
+ * editor em que vão entrar. Soltar e colar valem em qualquer ponto da página.
  */
 export function CategoryPage({ category }: { category: Category }) {
   const info = categoryInfo(category)
@@ -60,28 +62,18 @@ export function CategoryPage({ category }: { category: Category }) {
           )}
         </header>
 
-        {info.groups.length > 1 && (
-          <nav aria-label={`Grupos de ${info.title}`} className="scroller-x -mx-(--gutter) px-(--gutter)">
-            {info.groups.map((group) => (
-              <a
-                key={group.id}
-                href={`#${group.id}`}
-                className="pressable flex h-11 shrink-0 items-center rounded-full border border-border-strong bg-surface-1 px-4 text-sm font-medium whitespace-nowrap text-fg-muted hover:bg-surface-2 hover:text-fg"
-              >
-                {group.title}
-              </a>
-            ))}
-          </nav>
-        )}
-
-        {info.groups.map((group) => (
-          <section key={group.id} id={group.id} tabIndex={-1} aria-labelledby={`${baseId}-${group.id}`} className="grid scroll-mt-24 gap-3 focus:outline-none">
-            <h2 id={`${baseId}-${group.id}`} className="text-section text-fg">
-              {group.title}
-            </h2>
-            <ToolGrid tools={toolsInGroup(category, group.id)} labelledBy={`${baseId}-${group.id}`} />
-          </section>
-        ))}
+        {pageSections(category).map((section) => {
+          const titleId = `${baseId}-${section.id}`
+          const List = section.id === 'principais' ? ToolGrid : ToolTiles
+          return (
+            <section key={section.id} aria-labelledby={titleId} className="grid gap-3">
+              <h2 id={titleId} className="text-section text-fg">
+                {section.title}
+              </h2>
+              <List tools={section.tools} labelledBy={titleId} />
+            </section>
+          )
+        })}
       </Container>
 
       <FileActionSheet opened={media.opened} onClose={media.close} onChooseAnother={media.open} />

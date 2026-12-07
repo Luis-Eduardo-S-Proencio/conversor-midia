@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { compressionFormat, defaultTargetFormat, IMAGE_FORMATS, OUTPUT_FORMAT_INFO, OUTPUT_FORMATS, parseOutputFormat, preservedFormat } from './formats'
+import { compressionFormat, defaultTargetFormat, IMAGE_FORMATS, OUTPUT_FORMAT_INFO, OUTPUT_FORMATS, parseOutputFormat } from './formats'
 
 describe('IMAGE_FORMATS', () => {
   it('descreve tipo, extensão, qualidade e transparência de cada formato', () => {
@@ -57,20 +57,6 @@ describe('compressionFormat', () => {
     expect(compressionFormat('webp', false, false)).toBe('jpeg')
     expect(compressionFormat('png', true, false)).toBeNull()
     expect(compressionFormat('webp', true, false)).toBeNull()
-  })
-})
-
-describe('preservedFormat (redimensionar, girar e espelhar)', () => {
-  it('mantém o formato original', () => {
-    expect(preservedFormat('jpeg', false, true)).toBe('jpeg')
-    expect(preservedFormat('png', true, true)).toBe('png')
-    expect(preservedFormat('webp', true, true)).toBe('webp')
-    expect(preservedFormat('png', true, false)).toBe('png')
-  })
-
-  it('sem WEBP no navegador: WEBP vira PNG se tiver transparência, senão JPG', () => {
-    expect(preservedFormat('webp', true, false)).toBe('png')
-    expect(preservedFormat('webp', false, false)).toBe('jpeg')
   })
 })
 

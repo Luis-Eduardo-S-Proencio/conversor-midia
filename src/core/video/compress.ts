@@ -129,3 +129,26 @@ export function planForTarget(source: TargetSource, target: SizeTarget, format: 
   return { size, bitrate, fits: budget >= MIN_TARGET_BITRATE * efficiency }
 }
 
+
+/* Avançado (era a ferramenta FPS e bitrate): quadros por segundo e taxa escolhidos pela pessoa, nas mesmas medidas. */
+
+/** Quadros por segundo oferecidos (além de manter os do original); o Worker aceita só estes. */
+export const COMPRESS_FRAME_RATES: readonly number[] = [60, 30, 25, 24, 15]
+
+/** Taxa do vídeo escrita pela pessoa, em kbit/s. */
+export const CUSTOM_BITRATE_KBPS = { min: 100, max: 50_000 } as const
+
+export interface AdvancedChoice {
+  /** `null` mantém os quadros por segundo do original. */
+  frameRate: number | null
+  /** Desligado, a taxa acompanha a qualidade do original (`cappedVideoBitrate`). */
+  customBitrate: boolean
+  /** Taxa do vídeo, em kbit/s, quando `customBitrate`. */
+  bitrateKbps: number
+}
+
+export const DEFAULT_ADVANCED: AdvancedChoice = { frameRate: 30, customBitrate: false, bitrateKbps: 2500 }
+
+/** Por que o Avançado não começa: nada mudaria (quadros mantidos e taxa automática). */
+export const advancedProblem = ({ frameRate, customBitrate }: AdvancedChoice): string | null =>
+  frameRate === null && !customBitrate ? 'Mude os quadros por segundo ou a taxa.' : null

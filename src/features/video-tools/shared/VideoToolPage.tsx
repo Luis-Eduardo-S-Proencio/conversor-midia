@@ -18,7 +18,6 @@ import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { formatBytes } from '../../../core/format'
-import { ACCEPTED_VIDEO_TYPES } from '../../../core/video/formats'
 import { supportsVideoWorker } from '../../../workers/video-client'
 import { useOpenFilesSource } from '../../shared/file-handoff'
 import { VideoActions } from './VideoActions'
@@ -175,12 +174,12 @@ export function VideoToolPage({
           <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
             <Dropzone
               buttonRef={pickerButton}
-              accept={ACCEPTED_VIDEO_TYPES}
+              accept={tool.input.accept}
               onFiles={tool.selectFiles}
               multiple={false}
               buttonLabel="Selecionar vídeo"
               dragLabel="Arraste um vídeo para cá"
-              hint="MP4, MOV ou WEBM, até 1 GB"
+              hint={`${tool.input.labels}, até 1 GB`}
               className="lg:min-h-80"
             />
             {shortcuts}
@@ -194,7 +193,7 @@ export function VideoToolPage({
                     Vídeo
                   </h2>
                   <div className="flex flex-wrap gap-2">
-                    <FilePickerButton accept={ACCEPTED_VIDEO_TYPES} icon={RefreshCw} multiple={false} onFiles={tool.selectFiles} disabled={busy}>
+                    <FilePickerButton accept={tool.input.accept} icon={RefreshCw} multiple={false} onFiles={tool.selectFiles} disabled={busy}>
                       Trocar vídeo
                     </FilePickerButton>
                     <Button variant="ghost" onClick={handleReset} disabled={busy}>

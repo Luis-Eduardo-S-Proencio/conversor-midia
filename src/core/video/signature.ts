@@ -89,7 +89,7 @@ export function detectVideoType(bytes: Uint8Array): DetectedVideoType {
   if (startsWith(bytes, EBML_MAGIC)) {
     const docType = readEbmlDocType(bytes)
     if (docType === 'webm') return supported('webm')
-    return docType === 'matroska' ? unsupported('MKV') : { kind: 'unknown' }
+    return docType === 'matroska' ? supported('mkv') : { kind: 'unknown' }
   }
   if (readAscii(bytes, 0, 4) === 'RIFF') {
     const kind = readAscii(bytes, 8, 4)

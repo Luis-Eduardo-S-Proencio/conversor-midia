@@ -53,10 +53,10 @@ export function formatFields<O extends FormatOptions>(): FieldSpec<O>[] {
 }
 
 /** Aplica a mesma edição em cada imagem, uma de cada vez. */
-export async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult & { outputs: Array<{ width: number; height: number; removed?: number }> }> {
+async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult> {
   const { files, options, signal, onProgress } = context
   const results: RunResult['files'] = []
-  const outputs: Array<{ width: number; height: number; removed?: number }> = []
+  const outputs: Array<{ width: number; height: number }> = []
   for (const [index, item] of files.entries()) {
     const output = await runImageTool('edit', { file: item.file, edit: toEdit(options, item), format: options.format, quality: options.quality / 100 }, { signal })
     results.push({ name: `${imageBase(item.file)}-${suffix}.${output.extension}`, blob: output.blob })
@@ -66,7 +66,6 @@ export async function editAll<O extends FormatOptions>(context: RunContext<O, Im
   const [only] = outputs
   return {
     files: results,
-    outputs,
     zipName: `imagens-${suffix}.zip`,
     beforeBytes: files.reduce((sum, item) => sum + item.file.size, 0),
     ...(outputs.length === 1 && only && { details: [{ label: 'Medidas', value: formatDimensions(only.width, only.height) }] }),
@@ -133,10 +132,8 @@ interface EditToolSpec<O extends FormatOptions> {
   caveat?: string
   validate?: ToolDefinition<O, ImageInfo>['validate']
   note?: (removed: number | null) => string | null
-  notes?: (outputs: Array<{ width: number; height: number; removed?: number }>) => string[]
   /** O tamanho do arquivo não é o assunto desta ferramenta. */
   hideSizes?: boolean
-  withoutFormat?: boolean
 }
 
 /** Ferramenta de edição em lote: opções, prévia ao vivo e o mesmo ajuste em todas as imagens. */
@@ -151,15 +148,15 @@ export function editTool<O extends FormatOptions>(spec: EditToolSpec<O>): ToolDe
     inspect: inspectImage,
     Workspace,
     defaults: spec.defaults,
-    fields: spec.withoutFormat ? spec.fields : [...spec.fields, ...formatFields<O>()],
+    fields: [...spec.fields, ...formatFields<O>()],
     caveat: spec.caveat,
     validate: spec.validate,
     action: spec.action,
     busyLabel: spec.busyLabel,
     doneLabel: spec.doneLabel,
     async run(context) {
-      const { outputs, beforeBytes, ...result } = await editAll(context, spec.toEdit, spec.suffix)
-      return { ...result, ...(!spec.hideSizes && { beforeBytes }), notes: spec.notes?.(outputs) ?? [] }
+      const { beforeBytes, ...result } = await editAll(context, spec.toEdit, spec.suffix)
+      return { ...result, ...(!spec.hideSizes && { beforeBytes }) }
     },
   }
 }

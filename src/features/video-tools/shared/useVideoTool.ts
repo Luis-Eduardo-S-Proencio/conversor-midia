@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
+import { COMMON_VIDEO_INPUT, type VideoInput } from '../../../core/video/formats'
+import { VIDEO_LIMITS, checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
 import { videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
 import type { ProcessingJob, ThumbnailsJob, VideoInfo, VideoOutputFor } from '../../../workers/video-protocol'
@@ -77,18 +78,29 @@ const EMPTY: VideoToolState = { phase: 'empty', fileId: 0, progress: 0 }
 
 const ONE_AT_A_TIME = 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um vídeo por vez.'
 
-const errorMessage = (error: unknown) => videoErrorMessage(error instanceof VideoJobError ? error.code : 'unexpected')
+const errorMessage = (error: unknown, accepted: string) => videoErrorMessage(error instanceof VideoJobError ? error.code : 'unexpected', accepted)
+
+interface VideoToolOptions {
+  /** Confere também se o codificador do navegador respeita a taxa pedida (o comprimir depende disso). */
+  checkSizeControl?: boolean
+  /** O que a ferramenta abre; o padrão é MP4, MOV e WEBM (Converter, Comprimir e Criar GIF abrem também MKV). */
+  input?: VideoInput
+}
 
 /**
  * Base das ferramentas de vídeo: um vídeo por vez. Valida pelo conteúdo, abre no Worker (formato,
  * duração, medidas e o que o navegador consegue fazer), processa com progresso e cancelamento e
  * entrega o resultado. O arquivo, o resultado e as URLs temporárias ficam em referências (fora do
  * estado do React) e são liberados ao trocar de vídeo, recomeçar ou sair da tela.
- * `labels` deve ser uma constante do módulo da ferramenta. Com `checkSizeControl`, a abertura confere
- * também se o codificador do navegador respeita a taxa pedida (o comprimir depende disso).
+ * `labels` pode mudar com o modo da ferramenta (Converter: vídeo ou só o som): os anúncios usam os de agora.
+ * `input` deve ser uma constante do módulo.
  */
-export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false }: { checkSizeControl?: boolean } = {}) {
+export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false, input = COMMON_VIDEO_INPUT }: VideoToolOptions = {}) {
   const [state, setState] = useState<VideoToolState>(EMPTY)
+  const currentLabels = useRef(labels)
+  useEffect(() => {
+    currentLabels.current = labels
+  }, [labels])
   const [announcement, setAnnouncement] = useState('')
   const [completedRuns, setCompletedRuns] = useState(0)
 
@@ -143,13 +155,13 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
 
       let check: VideoCheck | null
       try {
-        check = await checkVideoFile(chosen)
+        check = await checkVideoFile(chosen, VIDEO_LIMITS, input.formats)
       } catch {
         check = null // arquivo ilegível (ex.: removido do disco depois de escolhido)
       }
       if (stale()) return
       if (!check) return reject(videoErrorMessage('read-failed'))
-      if (!check.ok) return reject(videoRejectionMessage(check.reason))
+      if (!check.ok) return reject(videoRejectionMessage(check.reason, input.labels))
 
       const worker = client.current
       if (!worker) return
@@ -159,15 +171,15 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
         const url = URL.createObjectURL(chosen)
         sourceUrl.current = url
         setState((current) => (current.fileId === fileId ? { ...current, phase: 'ready', info, sourceUrl: url } : current))
-        setAnnouncement(`Vídeo pronto para ${purposeOf(labels)}.`)
+        setAnnouncement(`Vídeo pronto para ${purposeOf(currentLabels.current)}.`)
       } catch (error) {
         if (isAbortError(error) || stale()) return
-        reject(errorMessage(error))
+        reject(errorMessage(error, input.labels))
       } finally {
         if (opening.current === controller) opening.current = null
       }
     },
-    [labels, checkSizeControl],
+    [checkSizeControl, input],
   )
 
   /** Um vídeo por vez: o novo substitui o atual, que é liberado. */
@@ -208,8 +220,9 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
       running.current = controller
       dropResult()
       setState((current) => ({ ...current, phase: 'processing', progress: 0, message: undefined, result: undefined }))
-      const texts = outputTexts(labels)
-      setAnnouncement(`${labels.progress} ${texts.object}…`)
+      const now = currentLabels.current
+      const texts = outputTexts(now)
+      setAnnouncement(`${now.progress} ${texts.object}…`)
       try {
         const output = await worker.run(makeJob(chosen), {
           signal: controller.signal,
@@ -222,24 +235,24 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
         resultUrl.current = url
         setState((current) => ({ ...current, phase: 'done', progress: 1, result: { name: done.name, size: done.size, note: delivery.note, url } }))
         // Com observação (ex.: original mantido), ela é o que importa ouvir.
-        setAnnouncement(delivery.note ? `${delivery.note} Pronto para baixar.` : `${texts.noun} ${labels.done}. Pronto para baixar.`)
+        setAnnouncement(delivery.note ? `${delivery.note} Pronto para baixar.` : `${texts.noun} ${now.done}. Pronto para baixar.`)
         setCompletedRuns((count) => count + 1)
       } catch (error) {
         // Cancelado pela pessoa (volta às opções) ou porque ela trocou de vídeo ou saiu (nada a fazer).
         if (isAbortError(error)) {
           if (running.current !== controller) return
           setState((current) => ({ ...current, phase: 'ready', progress: 0 }))
-          setAnnouncement(labels.cancelled)
+          setAnnouncement(now.cancelled)
           return
         }
-        const message = errorMessage(error)
+        const message = errorMessage(error, input.labels)
         setState((current) => ({ ...current, phase: 'failed', message }))
         setAnnouncement(message)
       } finally {
         if (running.current === controller) running.current = null
       }
     },
-    [labels, dropResult],
+    [dropResult, input],
   )
 
   const cancel = useCallback(() => running.current?.abort(), [])
@@ -270,6 +283,7 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
   }, [])
 
   return {
+    input,
     state,
     announcement,
     setAnnouncement,

@@ -1,16 +1,38 @@
-import type { VideoToolLabels } from '../shared/useVideoTool'
+import { clipIndexAt } from '../../../core/video/clips'
+import { thumbnailCell } from '../../../core/video/timeline'
 
-export const EDIT_LABELS: VideoToolLabels = {
-  action: 'Salvar vídeo',
-  progress: 'Salvando',
-  done: 'editado',
-  cancelled: 'Salvamento cancelado. A edição continua como estava.',
-  again: 'Editar outro vídeo',
-  purpose: 'editar',
+/** Miniaturas lado a lado numa imagem só, com as medidas de cada uma. */
+export interface Thumbnails {
+  url: string
+  count: number
+  width: number
+  height: number
 }
 
-/** "praia.mp4" → "praia-editado.mp4". */
-export const EDIT_SUFFIX = '-editado'
+/** As miniaturas de cada vídeo aberto (as que já ficaram prontas) e onde cada um começa na fila. */
+export interface ThumbnailSet {
+  sheets: ReadonlyArray<Thumbnails | undefined>
+  edges: readonly number[]
+}
+
+/** A miniatura que mostra um instante da fila: a imagem do vídeo dele e a posição nela. */
+export function thumbnailAt({ sheets, edges }: ThumbnailSet, sourceTime: number): { sheet: Thumbnails; cell: number } | null {
+  const index = clipIndexAt(edges, sourceTime)
+  const sheet = sheets[index]
+  const start = edges[index] ?? 0
+  const end = edges[index + 1] ?? start
+  if (!sheet || end <= start) return null
+  return { sheet, cell: thumbnailCell(sourceTime - start, end - start, sheet.count) }
+}
+
+/** A primeira imagem de miniaturas pronta: as medidas da faixa vêm dela. */
+export const firstSheet = (set: ThumbnailSet | undefined) => set?.sheets.find((sheet) => sheet !== undefined)
+
+/** O que sai da exportação: o vídeo, quadros soltos (era Extrair quadros) ou a capa (era Criar miniatura). */
+export type ExportTarget = 'video' | 'frames' | 'cover'
+
+/** `?saida=` no endereço: os endereços antigos de Extrair quadros e Criar miniatura abrem na saída deles. */
+export const TARGET_QUERIES: Record<string, ExportTarget> = { quadros: 'frames', capa: 'cover' }
 
 /** Altura da barra de miniaturas na tela, em pixels. */
 export const STRIP_HEIGHT = 56
@@ -38,6 +60,3 @@ export function rulerStep(pixelsPerSecond: number): number {
 
 /** Passo das setas na barra e nas pontas: 0,1 s; com Shift, 1 s. */
 export const keyStep = (shift: boolean) => (shift ? 1 : 0.1)
-
-/** Base dos ids dos filtros de cor: o `useId` devolve caracteres que não valem num `url(#…)` do CSS. */
-export const filterIdBase = (id: string) => `fx-${id.replace(/[^\w-]/g, '')}`

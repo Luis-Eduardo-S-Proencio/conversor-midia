@@ -21,6 +21,8 @@ export type DocumentJob = InspectPdfJob | PdfToWordJob
 
 export interface PdfInfo {
   pages: number
+  /** Alguma das primeiras páginas tem texto (num PDF longo, conta como sim: quem responde é a conversão). */
+  hasText: boolean
   /** Imagem da primeira página; falta onde o Worker não desenha (navegador sem `OffscreenCanvas`). */
   firstPage?: Blob
 }

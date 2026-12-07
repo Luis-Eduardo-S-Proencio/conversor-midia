@@ -29,6 +29,4 @@ export function firstFile<I>(files: ReadonlyArray<KitFile<I>>): KitFile<I> {
   return first
 }
 
-export const pageCount = (item: KitFile<PdfInfo> | undefined) => item?.info?.pages.length ?? 0
-
 export const PDF_TYPE = 'application/pdf'

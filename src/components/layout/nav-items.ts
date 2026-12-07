@@ -26,8 +26,3 @@ export const TAB_ITEMS: readonly NavItem[] = [
  * Qual aba está ativa para um endereço: a de mesmo começo (as ferramentas ficam dentro da
  * categoria), ou nenhuma (página não encontrada).
  */
-export function activeTabIndex(pathname: string): number {
-  return TAB_ITEMS.findIndex((item) =>
-    item.end ? pathname === item.to : pathname === item.to || pathname.startsWith(`${item.to}/`),
-  )
-}

@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, toolByPath, toolsFor, toolsForOpened, toolsInGroup } from './tool-catalog'
+import { HOMES } from './catalog/homes'
+import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, RECOMMENDED_TOOL, openedKinds, toolById, toolByPath, toolsFor, toolsForOpened } from './tool-catalog'
 import { PUBLIC_ROUTES } from '../../tests/e2e/routes'
 import { TOOL_IDS } from './tool-routes'
 
@@ -15,88 +16,108 @@ describe('catálogo de ferramentas', () => {
     for (const page of [...ALL_TOOLS, ...CATEGORIES]) expect(tested.get(page.to), page.to).toBe(page.title)
   })
 
-  it('identificadores e endereços não se repetem', () => {
-    expect(new Set(ids(ALL_TOOLS)).size).toBe(ALL_TOOLS.length)
+  it('identificadores e endereços não se repetem, nem os das funções', () => {
+    const features = ALL_TOOLS.flatMap((tool) => tool.features ?? [])
+    expect(new Set([...ids(ALL_TOOLS), ...ids(features)]).size).toBe(ALL_TOOLS.length + features.length)
     expect(new Set(ALL_TOOLS.map((tool) => tool.to)).size).toBe(ALL_TOOLS.length)
   })
 
-  it('cada ferramenta mora na página da categoria dela, num grupo que existe', () => {
-    for (const category of CATEGORIES) {
-      const groups = category.groups.map((group) => group.id)
-      for (const tool of toolsFor(category.id)) {
-        expect(tool.to.startsWith(`${category.to}/`), tool.id).toBe(true)
-        expect(groups, tool.id).toContain(tool.group)
-      }
-    }
-    for (const tool of ALL_TOOLS) for (const place of tool.alsoIn ?? []) expect(CATEGORIES.find((item) => item.id === place.category)?.groups.map((group) => group.id), tool.id).toContain(place.group)
-  })
-
-  it('nenhum grupo fica vazio', () => {
-    for (const category of CATEGORIES) for (const group of category.groups) expect(toolsInGroup(category.id, group.id).length, `${category.id}/${group.id}`).toBeGreaterThan(0)
+  it('cada ferramenta mora na página da categoria dela', () => {
+    for (const category of CATEGORIES) for (const tool of toolsFor(category.id)) expect(tool.to.startsWith(`${category.to}/`), tool.id).toBe(true)
   })
 
   it('a descrição cabe numa linha da lista no celular de 360 px', () => {
-    for (const tool of ALL_TOOLS) expect(tool.description.length, tool.title).toBeLessThanOrEqual(32)
+    for (const item of ALL_TOOLS.flatMap((tool) => [tool, ...(tool.features ?? [])])) expect(item.description.length, item.title).toBeLessThanOrEqual(32)
   })
 
   it('os endereços que já existiam continuam os mesmos', () => {
     const known = {
       '/imagens/converter': 'Converter imagem',
       '/imagens/comprimir': 'Comprimir imagem',
-      '/imagens/redimensionar': 'Redimensionar imagem',
-      '/imagens/girar': 'Girar e espelhar',
-      '/imagens/recortar': 'Recortar imagem',
+      '/imagens/editar': 'Editar imagem',
+      '/imagens/melhorar': 'Melhorar imagem',
       '/imagens/colagem': 'Criar colagem',
       '/videos/editar': 'Editar vídeo',
-      '/videos/recortar': 'Recortar vídeo',
       '/videos/comprimir': 'Comprimir vídeo',
-      '/videos/extrair-audio': 'Extrair áudio',
-      '/videos/resolucao': 'Mudar resolução',
       '/videos/converter': 'Converter vídeo',
       '/videos/gif': 'Criar GIF',
-      '/documentos/pdf-para-word': 'PDF para Word',
+      '/documentos/converter': 'Converter PDF',
     }
     for (const [path, title] of Object.entries(known)) expect(toolByPath(path)?.title).toBe(title)
     expect(toolByPath('/videos')).toBeUndefined()
   })
 
-  it('Extrair áudio aparece nos vídeos e no áudio; o favicon, nas imagens e nos utilitários', () => {
-    expect(ids(toolsInGroup('audio', 'convert'))).toContain('video-audio')
-    expect(ids(toolsInGroup('video', 'sound'))).toContain('video-audio')
-    expect(ids(toolsInGroup('utility', 'generate'))).toContain('image-favicon')
-  })
-
   it('as mais procuradas existem', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
+  })
+
+  it('são as 33 do plano (eram 89): as 32 da reestruturação e o Transcrever áudio, da fase 7', () => {
+    expect(ALL_TOOLS).toHaveLength(33)
+    expect(ids(ALL_TOOLS).toSorted()).toEqual(HOMES.map((home) => home.id).toSorted())
+  })
+
+  it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {
+    const featured = new Map(FEATURED_TOOLS.map((tool) => [tool.id, tool]))
+    expect(featured.get('document-pdf-to-word')).toMatchObject({ title: 'PDF para Word', to: '/documentos/converter?para=word', media: 'document' })
+    expect(featured.get('images-to-pdf')).toMatchObject({ title: 'Imagens para PDF', to: '/documentos/converter?de=imagens', receives: 'image' })
+  })
+
+  it('o Converter PDF recebe documentos e imagens', () => {
+    expect(openedKinds(toolById('pdf-convert')).toSorted()).toEqual(['document', 'image'])
+    expect(openedKinds(toolById('pdf-protect'))).toEqual(['document'])
+  })
+
+  it('o Transcrever áudio recebe sons e vídeos', () => {
+    expect(openedKinds(toolById('audio-transcribe')).toSorted()).toEqual(['audio', 'video'])
+  })
+
+  it('o Metadados recebe fotos e PDFs, e o ZIP, qualquer arquivo', () => {
+    expect(openedKinds(toolById('util-metadata')).toSorted()).toEqual(['document', 'image'])
+    expect(openedKinds(toolById('util-zip'))).toEqual(['document'])
   })
 })
 
 describe('"O que fazer com este arquivo?"', () => {
-  it('um vídeo: o editor é o indicado, e unir fica de fora', () => {
+  it('um vídeo: o editor é o indicado, e a transcrição também é oferecida, com o próprio nome', () => {
     expect(RECOMMENDED_TOOL.video).toBe('video-edit')
-    expect(ids(toolsForOpened('video', 1))).toContain('video-edit')
-    expect(ids(toolsForOpened('video', 1))).not.toContain('video-join')
+    expect(ids(toolsForOpened('video', 1, 'mp4'))).toEqual(['video-edit', 'video-compress', 'video-convert', 'video-gif', 'video-transcribe'])
+    expect(toolsForOpened('video', 1, 'mp4').at(-1)).toMatchObject({ title: 'Transcrever vídeo', to: '/audio/transcrever?de=video' })
   })
 
-  it('vários vídeos ou sons: só o que trabalha com vários', () => {
-    expect(ids(toolsForOpened('video', 2))).toEqual(['video-join'])
-    expect(ids(toolsForOpened('audio', 2))).toContain('audio-join')
-    expect(ids(toolsForOpened('audio', 2))).not.toContain('audio-trim')
+  it('vários vídeos: só o editor (que os une); vários sons: o editor (que os junta), converter e comprimir (transcrever é um por vez)', () => {
+    expect(ids(toolsForOpened('video', 2, 'mp4'))).toEqual(['video-edit'])
+    expect(ids(toolsForOpened('video', 2, 'mkv'))).toEqual(['video-edit'])
+    expect(ids(toolsForOpened('audio', 2))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
   })
 
-  it('imagens: recortar só com uma; colagem e comparar, a partir de duas', () => {
-    expect(ids(toolsForOpened('image', 1))).toContain('image-crop')
+  it('um som: o editor é o indicado, e gravar fica de fora', () => {
+    expect(RECOMMENDED_TOOL.audio).toBe('audio-edit')
+    expect(ids(toolsForOpened('audio', 1))).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-transcribe'])
+  })
+
+  it('imagens: o editor é o indicado, com uma ou várias; colagem e comparar, a partir de duas', () => {
+    expect(RECOMMENDED_TOOL.image).toBe('image-edit')
+    expect(ids(toolsForOpened('image', 1))[0]).toBe('image-edit')
     expect(ids(toolsForOpened('image', 1))).not.toContain('image-collage')
-    expect(ids(toolsForOpened('image', 3))).not.toContain('image-crop')
+    expect(ids(toolsForOpened('image', 3))).toContain('image-edit')
+    expect(ids(toolsForOpened('image', 3))).not.toContain('image-background')
     expect(ids(toolsForOpened('image', 2))).toEqual(expect.arrayContaining(['image-collage', 'image-compare', 'images-to-pdf']))
+    expect(toolsForOpened('image', 2).find((tool) => tool.id === 'images-to-pdf')?.to).toBe('/documentos/converter?de=imagens')
     expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('images-to-pdf')
   })
 
-  it('PDF: as ferramentas de PDF; documento do Office: só a conversão dele', () => {
-    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['document-pdf-to-word', 'pdf-compress', 'pdf-sign']))
-    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('word-to-pdf')
-    expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['word-to-pdf'])
-    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['excel-to-pdf'])
-    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-merge')
+  it('PDF: as ferramentas de PDF; documento do Office: só o Converter PDF', () => {
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['pdf-convert', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr']))
+    expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 1, 'pptx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
+  })
+
+  it('Metadados: com o nome da foto ou do PDF; um PDF por vez, e nada para documento do Office', () => {
+    expect(toolsForOpened('image', 3).find((tool) => tool.id === 'image-metadata')).toMatchObject({ title: 'Metadados da foto', to: '/utilitarios/metadados?tipo=imagem' })
+    expect(toolsForOpened('document', 1, 'pdf').find((tool) => tool.id === 'pdf-metadata')).toMatchObject({ title: 'Metadados do PDF', to: '/utilitarios/metadados?tipo=pdf' })
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).not.toContain('pdf-metadata')
+    expect(ids(toolsForOpened('document', 1, 'docx'))).not.toContain('pdf-metadata')
   })
 })

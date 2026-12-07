@@ -1,9 +1,11 @@
 /**
  * Decodificar qualquer imagem que o site abre, dentro de um Worker. JPG, PNG, WEBP, GIF, BMP e AVIF pelo próprio
- * navegador; HEIC pela libheif (WebAssembly), baixada só quando aparece uma foto HEIC que o navegador não abre.
+ * navegador; HEIC pela libheif (WebAssembly), baixada só quando aparece uma foto HEIC que o navegador não abre; TIFF
+ * pelo leitor próprio.
  */
 import heifWasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url'
 import { detectFileKind } from '../core/file-kind'
+import { countTiffPages, decodeTiff, type Inflate } from '../core/image/decode/tiff'
 import { stripMetadata } from '../core/image/exif'
 import { UserError } from '../core/user-error'
 
@@ -41,16 +43,42 @@ async function decodeHeic(file: Blob): Promise<ImageBitmap> {
   return createImageBitmap(new ImageData(data, width, height))
 }
 
+async function decodeTiffFile(file: Blob): Promise<ImageBitmap> {
+  const { unzlibSync } = await import('fflate')
+  const inflate: Inflate = (bytes, size) => unzlibSync(bytes, { out: new Uint8Array(size) })
+  const { width, height, data } = decodeTiff(new Uint8Array(await file.arrayBuffer()), { inflate, maxPixels: MAX_PIXELS })
+  return createImageBitmap(new ImageData(data, width, height))
+}
+
+/** Quantas páginas o TIFF tem: só a primeira é usada, e a tela avisa. */
+export const tiffPages = async (file: Blob): Promise<number> => countTiffPages(new Uint8Array(await file.arrayBuffer()))
+
+async function decodeNatively(file: Blob): Promise<ImageBitmap> {
+  try {
+    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+  } catch (error) {
+    // Navegadores que não conhecem o valor "from-image" recusam a opção com TypeError (o padrão também respeita a
+    // orientação EXIF).
+    if (!(error instanceof TypeError)) throw error
+    return createImageBitmap(file)
+  }
+}
+
 /** A imagem decodificada, na posição em que aparece (orientação EXIF aplicada). Quem recebe a fecha. */
 export async function decodeImage(file: Blob): Promise<ImageBitmap> {
   try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
+    return await decodeNatively(file)
   } catch {
-    // HEIC (e outros formatos que só alguns navegadores leem) segue abaixo.
+    // HEIC e TIFF, que só alguns navegadores leem, seguem abaixo.
   }
-  if ((await detectFileKind(file)) === 'heic') return decodeHeic(file)
+  const kind = await detectFileKind(file)
+  if (kind === 'heic') return decodeHeic(file)
+  if (kind === 'tiff') return decodeTiffFile(file)
   throw new UserError(UNREADABLE)
 }
+
+/** O canvas não pôde ser criado: falta de memória ou imagem grande demais para o aparelho. */
+export class CanvasError extends UserError {}
 
 export function createCanvas(width: number, height: number): { canvas: OffscreenCanvas; context: OffscreenCanvasRenderingContext2D } {
   try {
@@ -60,7 +88,7 @@ export function createCanvas(width: number, height: number): { canvas: Offscreen
   } catch {
     // Falha de alocação: a mensagem abaixo.
   }
-  throw new UserError('Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.')
+  throw new CanvasError('Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.')
 }
 
 /** Alguma parte transparente? Lê em faixas, para não copiar a imagem inteira. */
@@ -128,7 +156,7 @@ export async function toEmbeddable(blob: Blob): Promise<{ bytes: Uint8Array; typ
   try {
     const { canvas, context } = createCanvas(bitmap.width, bitmap.height)
     context.drawImage(bitmap, 0, 0)
-    const lossless = kind === 'png' || kind === 'bmp' || kind === 'gif' || (kind !== 'jpeg' && kind !== 'heic' && hasTransparency(context, bitmap.width, bitmap.height))
+    const lossless = kind === 'png' || kind === 'bmp' || kind === 'gif' || kind === 'tiff' || (kind !== 'jpeg' && kind !== 'heic' && hasTransparency(context, bitmap.width, bitmap.height))
     const type = lossless ? 'image/png' : 'image/jpeg'
     const encoded = await canvas.convertToBlob({ type, quality: JPEG_QUALITY })
     canvas.width = canvas.height = 0

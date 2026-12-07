@@ -8,7 +8,7 @@ import { ConvertOptions } from './ConvertOptions'
 // com o painel montado a partir das mesmas regras que a página usa.
 
 const all = { video: true, audio: true }
-const capable = { mp4: all, mov: all, webm: all }
+const capable = { mp4: all, mov: all, webm: all, mkv: all }
 
 /** Vídeo do iPhone: MOV com HEVC e som AAC. */
 const iphone: ConvertSource = { format: 'mov', codec: 'hevc', audioCodec: 'aac', rotated: false, reencodable: capable }
@@ -78,7 +78,7 @@ describe('ConvertOptions', () => {
 
   it('navegador que não lê HEVC: "Compatível" desligado, com o motivo, e "Rápido" marcado', async () => {
     const none = { video: false, audio: false }
-    const source = { ...iphone, reencodable: { mp4: none, mov: none, webm: none } }
+    const source = { ...iphone, reencodable: { mp4: none, mov: none, webm: none, mkv: none } }
     const screen = await renderOptions(source, 'mp4')
     await expect.element(screen.getByRole('radio', { name: 'Compatível' })).toBeDisabled()
     await expect.element(screen.getByRole('radio', { name: 'Rápido' })).toBeChecked()
@@ -105,12 +105,18 @@ describe('ConvertOptions', () => {
   })
 
   it('formato desligado por falta de AAC: explica o motivo e sugere outro navegador', async () => {
-    const noAac = { mp4: { video: true, audio: false }, mov: { video: true, audio: false }, webm: all }
+    const noAac = { mp4: { video: true, audio: false }, mov: { video: true, audio: false }, webm: all, mkv: { video: true, audio: false } }
     const screen = await renderOptions({ format: 'mov', codec: 'avc', audioCodec: 'pcm-s16', rotated: false, reencodable: noAac }, 'webm')
     await expect.element(screen.getByRole('radio', { name: 'MP4' })).toBeDisabled()
     await expect
       .element(screen.getByText('MP4 indisponível: o som precisa ser refeito em AAC, e este navegador não gera esse formato de som. Tente no Chrome, no Edge ou no Safari.'))
       .toBeVisible()
+  })
+
+  it('para MKV, avisa que iPhones e muitos celulares precisam de um app', async () => {
+    const screen = await renderOptions({ ...iphone, codec: 'avc' }, 'mkv')
+    await expect.element(screen.getByRole('radio', { name: 'MKV' })).toBeChecked()
+    await expect.element(screen.getByText(/^Só troca o formato do arquivo.*iPhones e muitos celulares só abrem MKV com um app, como o VLC.$/)).toBeVisible()
   })
 
   it('informa a escolha de formato', async () => {

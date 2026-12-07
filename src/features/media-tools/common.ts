@@ -4,10 +4,9 @@ import { formatTime } from '../../core/video/time'
 import { runMedia } from '../../workers/media-tools-client'
 import type { AudioInfo, AudioOutputOptions } from '../../workers/media/audio-tasks'
 import type { AudioTarget } from '../../workers/media/pcm'
-import type { VideoToolInfo } from '../../workers/media/video-tasks'
-import type { FieldSpec, Inspected, InputSpec, KitFile } from '../kit/types'
+import type { FieldSpec, Inspected, InputSpec } from '../kit/types'
 
-export type { AudioInfo, VideoToolInfo }
+export type { AudioInfo }
 
 const AUDIO_MAX_BYTES = 300 * 1024 * 1024
 const VIDEO_MAX_BYTES = 1024 * 1024 * 1024
@@ -21,24 +20,7 @@ export async function inspectAudio(file: File, _kind: unknown, signal: AbortSign
   return { info, meta: [{ label: 'Duração', value: formatTime(info.duration) }] }
 }
 
-export async function inspectVideo(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<VideoToolInfo>> {
-  const info = await runMedia('inspectVideo', { file }, { signal })
-  return {
-    info,
-    meta: [
-      { label: 'Resolução', value: `${info.width} × ${info.height}` },
-      { label: 'Duração', value: formatTime(info.duration) },
-    ],
-  }
-}
-
 export const mediaBase = (file: File, fallback: string) => safeBaseName(file.name, fallback)
-
-export function firstItem<I>(files: ReadonlyArray<KitFile<I>>): KitFile<I> {
-  const [first] = files
-  if (!first) throw new Error('Nenhum arquivo')
-  return first
-}
 
 /* Saída de áudio: o mesmo conjunto de opções em todas as ferramentas */
 
@@ -56,7 +38,7 @@ export const TARGET_CHOICES = [
   { value: 'ogg', label: 'OGG' },
 ]
 
-const TARGET_NOTES: Record<AudioTarget, string> = {
+export const TARGET_NOTES: Record<AudioTarget, string> = {
   mp3: 'Toca em qualquer aparelho.',
   m4a: 'Bom som com arquivo menor. Não disponível no Firefox.',
   wav: 'Sem perdas: o arquivo fica bem maior.',

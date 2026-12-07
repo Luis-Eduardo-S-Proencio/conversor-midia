@@ -177,3 +177,6 @@ playwright/.cache/
 
 # Claude Code: preferências locais de cada pessoa
 .claude/settings.local.json
+
+# Modelo do Transcrever áudio: baixado e conferido pelo build (scripts/model-build.ts), fora do repositório
+public/modelos/

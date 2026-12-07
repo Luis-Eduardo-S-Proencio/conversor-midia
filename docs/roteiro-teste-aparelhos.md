@@ -1,6 +1,6 @@
 # Roteiro de teste em aparelhos reais
 
-Os testes automáticos rodam no Chromium, no Firefox e no WebKit do Windows, com o celular **simulado**. Ficam de fora o Safari de verdade, o seletor de fotos, a galeria, a memória de um celular, o toque real e os vídeos gravados pela câmera (HEVC no iPhone). Este roteiro cobre esses pontos em cerca de 70 minutos por aparelho. Faça em pelo menos um iPhone (Safari) e um Android (Chrome).
+Os testes automáticos rodam no Chromium, no Firefox e no WebKit do Windows, com o celular **simulado**. Ficam de fora o Safari de verdade, o seletor de fotos, a galeria, a memória de um celular, o toque real e os vídeos gravados pela câmera (HEVC no iPhone). Este roteiro cobre esses pontos em cerca de 90 minutos por aparelho (mais a transcrição do som longo, se você fizer o item 148). Faça em pelo menos um iPhone (Safari) e um Android (Chrome).
 
 ## 1. Abrir o site no celular
 
@@ -16,7 +16,7 @@ Limite: por ser http, "Salvar na galeria" não aparece e o app não pode ser ins
 - Uma foto na resolução máxima da câmera, se houver: 48 MP no iPhone Pro, 50 MP em muitos Android.
 - Um vídeo curto da câmera (10 a 20 s), gravado com o celular em pé, com som.
 - Um vídeo de 1 a 3 minutos, para medir o tempo de recodificar.
-- Uma gravação de voz de 1 a 5 minutos (gravador do celular ou áudio do WhatsApp salvo), com pausas e algum barulho de fundo, uma música e um som longo (uns 30 minutos: uma aula ou um podcast baixado).
+- Uma gravação de voz de 1 a 5 minutos (gravador do celular ou áudio do WhatsApp salvo), com pausas e algum barulho de fundo, uma música e um som longo (uns 30 minutos: uma aula ou um podcast baixado). Para a transcrição, também uma conversa de duas pessoas (1 a 3 minutos, gravada no celular, uma falando de cada vez).
 
 ## 3. Checklist
 
@@ -257,6 +257,20 @@ Compactar ZIP e Extrair ZIP viraram **Compactar e extrair ZIP**; Metadados da fo
 142. Opcional, com um teclado Bluetooth ligado ao celular: em Organizar PDF, abra um PDF de várias páginas e avance com Tab pelos botões das miniaturas. O botão com o foco nunca fica escondido atrás da barra de baixo (a do botão principal): a página rola o bastante para ele aparecer.
 143. Opcional, com o VoiceOver ou o TalkBack ligado: em Organizar PDF, no modo "Extrair páginas", toque numa miniatura: ouve-se "Página 1" e se ela está marcada. No modo "Dividir", a miniatura é só a imagem e não é anunciada como botão.
 
+### Transcrever áudio (fase 7 da reestruturação, 05/12/2026; melhorias de 07/12/2026)
+
+Ferramenta nova, no Áudio: a fala de uma gravação vira texto e legenda, no próprio aparelho, sem enviar o áudio a lugar nenhum. Na primeira vez, ela baixa os modelos que reconhecem a fala e que acham onde há fala (91,7 MB), só depois de perguntar; separar quem fala e a precisão alta baixam outros, também só depois de perguntar. Faça com Wi-Fi e pelo endereço https (no http da rede local, o navegador não deixa guardar o modelo, e ele seria baixado a cada vez).
+
+144. **Transcrever áudio** (`/audio/transcrever`): escolha a gravação de voz de 1 a 5 minutos. Antes de começar, a tela avisa os limites: até 2 horas por gravação, os modelos de 91,7 MB e cerca de 800 MB de memória livre. Toque em "Transcrever": abre a janela "Baixar os modelos de transcrição?", com o que vai ser baixado e o tamanho. Toque em "Agora não": nada é baixado e a tela fica como estava.
+145. Toque em "Transcrever" de novo e em "Baixar e transcrever". A barra mostra "Baixando os modelos" e depois "Transcrevendo", cada etapa com o tempo que falta. **Anote no Resultado** quanto tempo levou cada etapa e quanto dura a gravação. No fim, aparece o texto: confira se bate com o que foi dito (nomes e palavras raras podem sair errados), toque em "Copiar texto" e cole numa nota: o texto vem inteiro.
+146. Toque em "Transcrever outro áudio" e escolha o vídeo curto da câmera, que tem fala: a janela de baixar não aparece mais. No fim, toque no botão de baixar o arquivo `.srt`. Abra o Editar vídeo com o mesmo vídeo e, no grupo Texto e legendas, toque em "Escolher SRT ou VTT" e escolha esse arquivo: as legendas aparecem no player no tempo da fala.
+147. Ligue o modo avião, feche o site e abra de novo (o app instalado ou o mesmo endereço). Transcreva a gravação de voz outra vez: sem internet, a janela de baixar não aparece e a transcrição funciona.
+148. Opcional, para medir o limite do aparelho: transcreva o som longo (uns 30 minutos). Comece, toque em "Cancelar" depois de alguns segundos (a transcrição para e a tela volta às opções) e comece de novo, até o fim. **Anote no Resultado** o tempo total e se o celular esquentou, travou ou recarregou a página sozinho (falta de memória).
+149. **Música e barulho**: transcreva a música (sem ninguém falando): aparece "Não foi encontrada fala nesta gravação.", sem frases inventadas. Se a música tiver voz cantando, pode sair a letra: anote.
+150. **Separar quem fala**: escolha a conversa de duas pessoas e ligue "Separar quem fala". A tela passa a dizer "mais 7,8 MB para separar quem fala"; ao transcrever, a janela pede só esses modelos (cerca de 7,8 MB). No fim, o texto começa por "Pessoa 1:", e cada troca abre um parágrafo com o nome; o resultado mostra "2 pessoas". **Anote no Resultado** se as falas ficaram com a pessoa certa.
+151. **Detectar sozinho e nomes**: escolha a gravação de voz, mude o idioma para "Detectar sozinho" e transcreva: o resultado mostra "Idioma detectado: Português". Volte o idioma para Português, escreva em "Nomes e palavras difíceis" dois nomes que aparecem na gravação (pessoas, ruas, empresas) e transcreva de novo: compare como os nomes saíram com e sem a lista. **Anote no Resultado**.
+152. **Vídeo e precisão alta**: na tela inicial, abra o vídeo curto da câmera: em "O que fazer com este arquivo?", aparece "Transcrever vídeo", que abre a transcrição já com ele. Opcional, só no Wi-Fi e num aparelho com bastante memória: escolha a precisão Alta e transcreva a gravação de voz (a janela pede cerca de 240 MB a mais). **Anote no Resultado** o tempo e se o texto melhorou ou se a página recarregou sozinha (falta de memória).
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -285,6 +299,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Criar GIF: o GIF não tem som e usa no máximo 256 cores (degradês podem aparecer em faixas). Com fundo parado ele fica leve; com a câmera em movimento, pesa vários MB (no computador, cerca de 2 MB para 5 s em 480 px).
 - Editar PDF: o que se põe entra por cima; o texto que já existe no PDF não é reescrito (para isso, PDF para Word). A Cobertura só tapa: o texto de baixo continua dentro do arquivo. A assinatura é um desenho, sem certificado digital (ICP-Brasil). Mudar as páginas (duplicar, excluir, mudar de lugar, pôr em branco) faz os campos do formulário virarem texto fixo, com aviso; só girar, não. Letras que não existem nas fontes padrão do PDF (emoji, alfabetos não latinos) viram "?", com aviso. O item novo entra no meio da página, no tamanho padrão: para mudar, arraste ou use os controles do grupo.
 - Editar áudio: reduzir ruído e tirar pausas são feitos por cálculo, sem inteligência artificial: vozes ao fundo, latidos e trânsito não saem. Ao ligar o ruído, o app mede o som de novo ("Medindo o som sem o ruído", alguns segundos num som longo), e Exportar espera. O WAV é bem maior que o MP3 (cerca de 10 MB por minuto). Ao ouvir, o som pode demorar um instante para começar depois de uma mudança.
+- Transcrever áudio: os modelos (91,7 MB; mais 7,8 MB para separar quem fala e cerca de 240 MB para a precisão alta) são baixados uma vez, só depois da sua confirmação, e ficam guardados no navegador; apagar os dados do site os apaga também. Numa janela anônima ou pelo http da rede local, o navegador não deixa guardar: a janela avisa, e eles são baixados a cada transcrição. No computador, a transcrição leva cerca de um terço do tempo da gravação (a precisão alta, quase o tempo todo da gravação, e precisa de cerca de 1,4 GB de memória); no celular, pode levar mais que a própria gravação. Nenhum reconhecimento acerta tudo: nomes, palavras raras e a pontuação ainda podem sair errados (a lista de nomes ajuda, sem garantir). Separar quem fala acerta mais com uma pessoa falando de cada vez; vozes parecidas ou falando juntas podem trocar de pessoa. Música e barulho sem fala ficam de fora, mas uma música cantada pode virar texto. O arquivo pode ter até 300 MB (um WAV de 2 horas costuma passar disso: use MP3 ou M4A). Num vídeo, só o som é usado.
 
 ## 5. Resultado
 
@@ -309,5 +324,6 @@ Organizar PDF (Unir): ___ PDFs · ___ páginas · ___ s
 Converter PDF: PDF para Excel ___ s · Word para PDF ___ s · Imagens para PDF (___ fotos) ___ s
 OCR (PDF pesquisável): ___ páginas · ___ s · primeira vez ___ s
 Comprimir PDF (Forte): ___ MB → ___ MB · ___ s até o antes e depois
+Transcrever áudio: download dos modelos ___ s · gravação de ___ min transcrita em ___ s · som longo (opcional): ___ min transcrito em ___ min · esquentou, travou ou recarregou? ___ · quem fala certo? ___ · nomes com e sem a lista: ___ · precisão alta (opcional): ___ s, melhorou? ___
 Prints ou gravação de tela dos problemas
 ```

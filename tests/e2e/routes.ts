@@ -35,6 +35,7 @@ export const PUBLIC_ROUTES = [
   { path: '/audio/converter', heading: 'Converter áudio' },
   { path: '/audio/comprimir', heading: 'Comprimir áudio' },
   { path: '/audio/gravar', heading: 'Gravar áudio' },
+  { path: '/audio/transcrever', heading: 'Transcrever áudio' },
   { path: '/utilitarios/qr-code', heading: 'Gerador de QR Code' },
   { path: '/utilitarios/codigo-de-barras', heading: 'Código de barras' },
   { path: '/utilitarios/senhas', heading: 'Gerador de senhas' },

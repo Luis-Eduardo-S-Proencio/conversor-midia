@@ -51,8 +51,8 @@ describe('catálogo de ferramentas', () => {
     expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
   })
 
-  it('são as 32 do plano (eram 89): o ZIP e o Metadados fecharam a reestruturação', () => {
-    expect(ALL_TOOLS).toHaveLength(32)
+  it('são as 33 do plano (eram 89): as 32 da reestruturação e o Transcrever áudio, da fase 7', () => {
+    expect(ALL_TOOLS).toHaveLength(33)
     expect(ids(ALL_TOOLS).toSorted()).toEqual(HOMES.map((home) => home.id).toSorted())
   })
 
@@ -67,6 +67,10 @@ describe('catálogo de ferramentas', () => {
     expect(openedKinds(toolById('pdf-protect'))).toEqual(['document'])
   })
 
+  it('o Transcrever áudio recebe sons e vídeos', () => {
+    expect(openedKinds(toolById('audio-transcribe')).toSorted()).toEqual(['audio', 'video'])
+  })
+
   it('o Metadados recebe fotos e PDFs, e o ZIP, qualquer arquivo', () => {
     expect(openedKinds(toolById('util-metadata')).toSorted()).toEqual(['document', 'image'])
     expect(openedKinds(toolById('util-zip'))).toEqual(['document'])
@@ -74,12 +78,13 @@ describe('catálogo de ferramentas', () => {
 })
 
 describe('"O que fazer com este arquivo?"', () => {
-  it('um vídeo: o editor é o indicado', () => {
+  it('um vídeo: o editor é o indicado, e a transcrição também é oferecida, com o próprio nome', () => {
     expect(RECOMMENDED_TOOL.video).toBe('video-edit')
-    expect(ids(toolsForOpened('video', 1, 'mp4'))).toEqual(['video-edit', 'video-compress', 'video-convert', 'video-gif'])
+    expect(ids(toolsForOpened('video', 1, 'mp4'))).toEqual(['video-edit', 'video-compress', 'video-convert', 'video-gif', 'video-transcribe'])
+    expect(toolsForOpened('video', 1, 'mp4').at(-1)).toMatchObject({ title: 'Transcrever vídeo', to: '/audio/transcrever?de=video' })
   })
 
-  it('vários vídeos: só o editor (que os une); vários sons: o editor (que os junta), converter e comprimir', () => {
+  it('vários vídeos: só o editor (que os une); vários sons: o editor (que os junta), converter e comprimir (transcrever é um por vez)', () => {
     expect(ids(toolsForOpened('video', 2, 'mp4'))).toEqual(['video-edit'])
     expect(ids(toolsForOpened('video', 2, 'mkv'))).toEqual(['video-edit'])
     expect(ids(toolsForOpened('audio', 2))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
@@ -87,7 +92,7 @@ describe('"O que fazer com este arquivo?"', () => {
 
   it('um som: o editor é o indicado, e gravar fica de fora', () => {
     expect(RECOMMENDED_TOOL.audio).toBe('audio-edit')
-    expect(ids(toolsForOpened('audio', 1))).toEqual(['audio-edit', 'audio-convert', 'audio-compress'])
+    expect(ids(toolsForOpened('audio', 1))).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-transcribe'])
   })
 
   it('imagens: o editor é o indicado, com uma ou várias; colagem e comparar, a partir de duas', () => {

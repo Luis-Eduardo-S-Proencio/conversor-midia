@@ -7,7 +7,8 @@
  *
  * Ciclo de vida:
  * - install: guarda os arquivos do build (menos os motores pesados, baixados no primeiro uso) num cache com o nome da versão. Os de `/assets/` têm o
- *   hash no nome e nunca mudam: se já estiverem num cache anterior, são copiados de lá, sem baixar.
+ *   hash no nome e nunca mudam: se já estiverem num cache anterior, são copiados de lá, sem baixar. Os motores pesados que a pessoa já
+ *   usou e que continuam no build também são copiados: sem isso, depois de duas versões novas, seriam baixados de novo.
  * - activate: assume já (sem esperar fechar as abas). Mantém o cache da versão anterior, porque uma aba
  *   aberta com o código antigo ainda pode pedir pedaços dele (ferramentas carregadas sob demanda), que
  *   já não existem no servidor depois do deploy; os mais antigos são apagados.
@@ -16,7 +17,7 @@
  */
 
 declare const self: ServiceWorkerGlobalScope
-declare const __SW_MANIFEST__: { version: string; urls: string[] }
+declare const __SW_MANIFEST__: { version: string; urls: string[]; onDemand: string[] }
 
 const MANIFEST = __SW_MANIFEST__
 const PREFIX = 'media-tools-'
@@ -34,6 +35,7 @@ self.addEventListener('install', (event) => {
     (async () => {
       const cache = await caches.open(CACHE)
       await Promise.all(MANIFEST.urls.map((url) => store(cache, url)))
+      await keepOnDemand(cache)
       await self.skipWaiting()
     })(),
   )
@@ -48,6 +50,24 @@ async function store(cache: Cache, url: string): Promise<void> {
   // Falhar a instalação é seguro: a versão anterior continua valendo e o navegador tenta de novo depois.
   if (!response.ok || response.redirected) throw new Error(`Não foi possível guardar ${url} (${response.status}).`)
   await cache.put(url, response)
+}
+
+/**
+ * Os motores pesados deste build que já estão no cache de uma versão anterior (o nome tem o hash: é o mesmo arquivo)
+ * passam para o da nova, sem baixar. Só dos caches das versões: o motor da transcrição também fica no cache dos
+ * modelos, e copiá-lo de lá o guardaria duas vezes.
+ */
+async function keepOnDemand(cache: Cache): Promise<void> {
+  const older = await Promise.all((await caches.keys()).filter((name) => name.startsWith(PREFIX) && name !== CACHE).map((name) => caches.open(name)))
+  for (const url of MANIFEST.onDemand) {
+    if (await cache.match(url, MATCH)) continue
+    for (const old of older) {
+      const found = await old.match(url, MATCH)
+      if (!found) continue
+      await cache.put(url, found)
+      break
+    }
+  }
 }
 
 self.addEventListener('activate', (event) => {
@@ -84,6 +104,9 @@ async function page(request: Request, url: URL): Promise<Response> {
  * ficam fora da instalação (motores pesados) são guardados no primeiro uso: daí em diante, funcionam sem internet.
  */
 async function file(request: Request, event: FetchEvent): Promise<Response> {
+  // Pedido que diz "não guardar" (o download do modelo de transcrição, que vai para um cache próprio) segue direto
+  // para a rede: guardado aqui também, o motor de 14 MB ficaria duas vezes no aparelho.
+  if (request.cache === 'no-store') return fetch(request)
   const cache = await caches.open(CACHE)
   const current = await cache.match(request, MATCH)
   if (current) return current

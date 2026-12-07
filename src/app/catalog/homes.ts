@@ -80,6 +80,7 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'audio-convert', title: 'Converter áudio', category: 'audio' },
   { id: 'audio-compress', title: 'Comprimir áudio', category: 'audio' },
   { id: 'audio-record', title: 'Gravar áudio', category: 'audio' },
+  { id: 'audio-transcribe', title: 'Transcrever áudio', category: 'audio' },
 
   { id: 'util-qr', title: 'QR Code', category: 'utility' },
   { id: 'util-barcode', title: 'Código de barras', category: 'utility' },

@@ -75,7 +75,16 @@ export interface RunContext<O, I> {
   files: ReadonlyArray<KitFile<I>>
   options: O
   signal: AbortSignal
-  onProgress: (value: number) => void
+  /** De 0 a 1. Com `stage`, o progresso é o da etapa nomeada ("Baixando o modelo"), e a estimativa de tempo recomeça nela. */
+  onProgress: (value: number, stage?: string) => void
+}
+
+/** Pergunta feita antes de processar (ex.: baixar o modelo, com o tamanho). */
+export interface ConfirmRequest {
+  title: string
+  description: string
+  confirmLabel: string
+  cancelLabel: string
 }
 
 type Key<O> = Extract<keyof O, string>
@@ -140,6 +149,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
   /** O que falta para começar; `null` quando está tudo certo. */
   validate?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   run: (context: RunContext<O, I>) => Promise<RunResult>
+  /** O que perguntar antes de processar; `null` quando não há o que perguntar. Não deve falhar: na dúvida, pergunte. */
+  confirm?: (options: O, files: ReadonlyArray<KitFile<I>>) => Promise<ConfirmRequest | null>
   /** Prévia própria do resultado, no lugar da padrão (ex.: o começo do documento do Word). */
   ResultPreview?: ComponentType<ResultPreviewProps<O, I>>
   action: Label<O, I>

@@ -16,10 +16,17 @@ describe('precacheManifest', () => {
   })
 
   it('os motores pesados e as fontes deles ficam para a primeira vez que alguém os usa', () => {
-    const heavy = ['avif_enc-a1.wasm', 'tesseract-core-a1.wasm', 'libheif-a1.wasm', 'por.traineddata-a1.gz', 'qpdf-a1.wasm', 'office.worker-a1.js', 'pdf.worker-a1.js', 'ocr.worker-a1.js', 'media-tools.worker-a1.js', 'FoxitSerif-a1.pfb', 'arimo-latin-400-normal-a1.woff']
+    const heavy = ['avif_enc-a1.wasm', 'tesseract-core-a1.wasm', 'libheif-a1.wasm', 'por.traineddata-a1.gz', 'qpdf-a1.wasm', 'office.worker-a1.js', 'pdf.worker-a1.js', 'ocr.worker-a1.js', 'media-tools.worker-a1.js', 'transcribe.worker-a1.js', 'transformers.web-a1.js', 'ort-wasm-simd-threaded-a1.wasm', 'ort.wasm.bundle.min-a1.js', 'FoxitSerif-a1.pfb', 'arimo-latin-400-normal-a1.woff']
     const light = ['image.worker-a1.js', 'video.worker-a1.js', 'document.worker-a1.js', 'util.worker-a1.js', 'pdf-tools-a1.js']
-    const { urls } = precacheManifest([...heavy, ...light].map((name) => ({ path: `assets/${name}`, content: name })), '')
+    const { urls, onDemand } = precacheManifest([...heavy, ...light].map((name) => ({ path: `assets/${name}`, content: name })), '')
     expect(urls).toEqual(light.map((name) => `/assets/${name}`).toSorted())
+    // A lista deles vai junto: uma versão nova mantém os que a pessoa já usou.
+    expect(onDemand).toEqual(heavy.map((name) => `/assets/${name}`).toSorted())
+  })
+
+  it('o modelo do Transcrever áudio nunca entra: só é baixado quando a pessoa confirma', () => {
+    const files = ['modelos/whisper-base-a1/config.json', 'modelos/whisper-base-a1/onnx/encoder_model_quantized.onnx', 'licencas/lame-lgpl.txt'].map((path) => ({ path, content: path }))
+    expect(precacheManifest(files, '').urls).toEqual(['/licencas/lame-lgpl.txt'])
   })
 
   it('a versão não depende da ordem em que os arquivos foram listados', () => {
@@ -41,14 +48,14 @@ describe('precacheManifest', () => {
 
 describe('injectManifest', () => {
   it('troca o marcador pela lista e pela versão', () => {
-    const manifest = { version: 'v1', urls: ['/', '/a.js'] }
+    const manifest = { version: 'v1', urls: ['/', '/a.js'], onDemand: ['/assets/qpdf-a1.wasm'] }
     expect(injectManifest('const MANIFEST = __SW_MANIFEST__;', manifest)).toBe(
-      'const MANIFEST = {"version":"v1","urls":["/","/a.js"]};',
+      'const MANIFEST = {"version":"v1","urls":["/","/a.js"],"onDemand":["/assets/qpdf-a1.wasm"]};',
     )
   })
 
   it('recusa código sem o marcador ou com mais de um', () => {
-    const manifest = { version: 'v1', urls: [] }
+    const manifest = { version: 'v1', urls: [], onDemand: [] }
     expect(() => injectManifest('const MANIFEST = {};', manifest)).toThrow()
     expect(() => injectManifest('__SW_MANIFEST__ __SW_MANIFEST__', manifest)).toThrow()
   })

@@ -34,7 +34,7 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   })
   const ready = files.filter((item) => item.status === 'ready')
 
-  const { phase, progress, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: labelOf(tool.busyLabel, options, ready), doneLabel: labelOf(tool.doneLabel, options, ready), announce: setAnnouncement })
+  const { phase, progress, stage, result, error, completedRuns, start: startRun, cancel, stop, drop: dropResult, isRunning } = useRun({ busyLabel: labelOf(tool.busyLabel, options, ready), doneLabel: labelOf(tool.doneLabel, options, ready), announce: setAnnouncement })
   useLayoutEffect(() => {
     runControls.current = { isRunning, drop: dropResult }
   }, [isRunning, dropResult])
@@ -73,5 +73,5 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   useHandedOffFiles(kinds, addFiles, reset)
   useOpenFilesSource(openKinds.size === 1 && onlyKind && kinds.includes(onlyKind) ? onlyKind : ownKind, () => readyFiles().map((item) => item.file))
 
-  return { files, ready, options, phase, progress, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
+  return { files, ready, options, phase, progress, stage, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
 }

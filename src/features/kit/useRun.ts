@@ -12,7 +12,8 @@ export interface DoneResult extends Omit<RunResult, 'files'> {
 
 export interface RunTask {
   signal: AbortSignal
-  onProgress: (value: number) => void
+  /** De 0 a 1, da etapa `stage` quando houver. */
+  onProgress: (value: number, stage?: string) => void
 }
 
 interface RunLabels {
@@ -29,6 +30,8 @@ interface RunLabels {
 export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
   const [phase, setPhase] = useState<RunPhase>('idle')
   const [progress, setProgress] = useState(0)
+  /** A etapa em andamento, quando o processamento tem mais de uma ("Baixando o modelo"); vazia, vale o nome do processamento. */
+  const [stage, setStage] = useState('')
   const [result, setResult] = useState<DoneResult | null>(null)
   const [error, setError] = useState('')
   const [completedRuns, setCompletedRuns] = useState(0)
@@ -72,12 +75,19 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
       drop()
       setPhase('processing')
       setProgress(0)
+      setStage('')
       announce(`${busyLabel}…`)
+      let current = ''
       try {
         const output = await run({
           signal: controller.signal,
-          onProgress: (value) => {
-            if (running.current === controller) setProgress(value)
+          onProgress: (value, next = '') => {
+            if (running.current !== controller) return
+            setProgress(value)
+            if (next === current) return
+            current = next
+            setStage(next)
+            if (next) announce(`${next}…`)
           },
         })
         if (controller.signal.aborted) {
@@ -121,5 +131,5 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
   /** Lido nos eventos, onde o estado da última renderização pode estar atrasado. */
   const isRunning = useCallback(() => running.current !== null, [])
 
-  return { phase, progress, result, error, completedRuns, start, cancel, stop, drop, isRunning }
+  return { phase, progress, stage, result, error, completedRuns, start, cancel, stop, drop, isRunning }
 }

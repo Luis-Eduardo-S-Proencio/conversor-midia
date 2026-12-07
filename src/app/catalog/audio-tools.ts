@@ -1,4 +1,4 @@
-import { ArrowLeftRight, AudioWaveform, Combine, Gauge, Mic, Minimize2, Scissors, SquareSplitHorizontal, Timer, Volume2, Waves } from 'lucide-react'
+import { ArrowLeftRight, AudioWaveform, Captions, Combine, Gauge, Mic, Minimize2, Scissors, Speech, SquareSplitHorizontal, Timer, Volume2, Waves } from 'lucide-react'
 import type { ToolEntry } from './types'
 
 export const AUDIO_TOOLS: readonly ToolEntry[] = [
@@ -23,4 +23,16 @@ export const AUDIO_TOOLS: readonly ToolEntry[] = [
   { id: 'audio-convert', title: 'Converter áudio', description: 'MP3, WAV, M4A e OGG', icon: ArrowLeftRight, media: 'audio', to: '/audio/converter', keywords: 'mp3 para wav wav para mp3 m4a para mp3 aac para mp3 ogg para mp3 flac opus formato transformar musica' },
   { id: 'audio-compress', title: 'Comprimir áudio', description: 'Arquivo menor', icon: Minimize2, media: 'audio', to: '/audio/comprimir', keywords: 'diminuir reduzir tamanho audio bitrate qualidade leve whatsapp' },
   { id: 'audio-record', title: 'Gravar áudio', description: 'Use o microfone', icon: Mic, media: 'audio', to: '/audio/gravar', keywords: 'gravador microfone voz gravacao', standalone: true },
+  {
+    id: 'audio-transcribe',
+    title: 'Transcrever áudio',
+    description: 'Fala em texto e legenda',
+    icon: Speech,
+    media: 'audio',
+    to: '/audio/transcrever',
+    single: true,
+    keywords: 'transcricao transcrever fala para texto voz para texto audio para texto ditado legenda legendas srt vtt aula reuniao entrevista whatsapp ata whisper',
+    // Oferecida também para um vídeo aberto (a fala dele vira texto e legenda), com o próprio nome.
+    features: [{ id: 'video-transcribe', title: 'Transcrever vídeo', description: 'Fala do vídeo em texto e legenda', query: 'de=video', icon: Captions, receives: 'video', single: true, keywords: 'transcrever video legenda automatica gerar legenda srt vtt fala do video em texto' }],
+  },
 ]

@@ -5,7 +5,7 @@ import type { ToolEntry } from './catalog/types'
 import { ALL_TOOLS, toolById } from './tool-catalog'
 import { currentTool, featurePath, legacyRedirects, redirectTarget } from './tool-addresses'
 
-/** Quantas ferramentas de antes cada uma reúne (docs/plano-reestruturacao.md, seção 2). */
+/** Quantas ferramentas de antes cada uma reúne (docs/plano-reestruturacao.md, seção 2). O Transcrever áudio é novo. */
 const PLANNED: Record<string, number> = {
   'image-edit': 9,
   'image-convert': 1,
@@ -28,6 +28,7 @@ const PLANNED: Record<string, number> = {
   'audio-convert': 1,
   'audio-compress': 1,
   'audio-record': 1,
+  'audio-transcribe': 0,
   'util-qr': 1,
   'util-barcode': 1,
   'util-password': 1,
@@ -44,7 +45,7 @@ const PLANNED: Record<string, number> = {
 /** Sem o Cortar trecho, que já era o Editar vídeo antes da reestruturação. */
 const BEFORE = LEGACY_TOOLS.filter((tool) => tool.id !== 'video-cut')
 
-/** O catálogo como fica no fim: só as 32. */
+/** O catálogo como fica no fim: só as 33. */
 const FINAL: readonly ToolEntry[] = HOMES.map((home) => {
   const today = ALL_TOOLS.find((tool) => tool.id === home.id)
   return today ?? { ...toolById('video-edit'), id: home.id, title: home.title, to: `/nova/${home.id}` }
@@ -57,8 +58,8 @@ describe('as 89 ferramentas de antes', () => {
     expect(new Set(LEGACY_TOOLS.map((tool) => tool.path)).size).toBe(90)
   })
 
-  it('ficam em 32, com a conta do plano', () => {
-    expect(HOMES).toHaveLength(32)
+  it('ficam em 32, com a conta do plano, mais o Transcrever áudio, que é novo', () => {
+    expect(HOMES).toHaveLength(33)
     expect(Object.fromEntries(HOMES.map((home) => [home.id, BEFORE.filter((tool) => tool.home === home.id).length]))).toEqual(PLANNED)
   })
 

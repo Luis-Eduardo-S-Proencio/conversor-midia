@@ -31,6 +31,9 @@ async function makeImage(page: Page, name = 'alvo.png', side = 240): Promise<Pay
   return { name, mimeType: 'image/png', buffer: Buffer.from(bytes) }
 }
 
+/** Gravação de fala (voz do Windows): a transcrição precisa achar fala para dar resultado. */
+const speech = async (name: string): Promise<Payload> => ({ name, mimeType: 'audio/wav', buffer: await readFile(new URL(`../fixtures/audio/${name}`, import.meta.url)) })
+
 const photo = async (): Promise<Payload> => ({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer: await readFile(fixture('foto.jpg')) })
 
 interface Case {
@@ -40,6 +43,8 @@ interface Case {
   files?: (page: Page) => Promise<Payload[]>
   /** O que falta preencher para começar. */
   fill?: (page: Page) => Promise<void>
+  /** O botão da pergunta feita antes de começar (ex.: baixar o modelo de transcrição). */
+  confirm?: string
 }
 
 const CASES: readonly Case[] = [
@@ -64,6 +69,7 @@ const CASES: readonly Case[] = [
   { path: '/documentos/ocr?modo=texto', heading: 'OCR e extrair conteúdo', action: 'Extrair texto', files: async () => [await makePdf(['Texto para extrair'])] },
   { path: '/audio/converter', heading: 'Converter áudio', action: 'Converter', files: async () => [makeWav([[440, 1]])] },
   { path: '/audio/comprimir', heading: 'Comprimir áudio', action: 'Comprimir', files: async () => [makeWav([[440, 1]])] },
+  { path: '/audio/transcrever', heading: 'Transcrever áudio', action: 'Transcrever', confirm: 'Baixar e transcrever', files: async () => [await speech('fala-curta.wav')] },
   { path: '/utilitarios/qr-code', heading: 'Gerador de QR Code', action: 'Gerar QR Code', fill: (page) => page.getByLabel('Endereço').fill('exemplo.com.br') },
   { path: '/utilitarios/codigo-de-barras', heading: 'Código de barras', action: 'Gerar código', fill: (page) => page.getByLabel('Conteúdo', { exact: true }).fill('590123412345') },
   { path: '/utilitarios/senhas', heading: 'Gerador de senhas', action: 'Salvar em TXT' },
@@ -149,6 +155,7 @@ for (const item of CASES) {
     await expectAccessible(page, isMobile, 'aberto')
 
     await start.click()
+    if (item.confirm) await page.getByRole('alertdialog').getByRole('button', { name: item.confirm }).click()
     const failure = page.getByRole('alert')
     const download = action(page, /^Baixar(?!.*[.][a-z0-9]{2,12}$)/)
     await expect(download.or(failure).first()).toBeVisible({ timeout: RUN_TIMEOUT })

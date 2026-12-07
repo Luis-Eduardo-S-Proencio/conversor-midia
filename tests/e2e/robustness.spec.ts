@@ -55,7 +55,12 @@ async function settle(page: Page) {
   const start = panel.locator('div.hidden.gap-2 button').first()
   if ((await start.count()) === 0 || !(await start.isEnabled())) return
   await start.click()
-  await expect(page.getByRole('alert').or(page.getByRole('region', { name: 'Baixar o resultado' })).first()).toBeVisible({ timeout: 90_000 })
+  const ended = page.getByRole('alert').or(page.getByRole('region', { name: 'Baixar o resultado' }))
+  // Ferramenta que pergunta antes de começar (Transcrever áudio: baixar o modelo) recebe o sim, o último botão da janela.
+  const question = page.getByRole('alertdialog')
+  await expect(ended.or(question).first()).toBeVisible({ timeout: 90_000 })
+  if (await question.isVisible()) await question.getByRole('button').last().click()
+  await expect(ended.first()).toBeVisible({ timeout: 90_000 })
 }
 
 for (const { path, heading } of TOOLS) {

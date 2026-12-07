@@ -16,6 +16,7 @@ import { usePageFileDrop } from '../../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../../components/tool/usePasteFiles'
 import { Alert } from '../../components/ui/Alert'
 import { Button, IconButton } from '../../components/ui/Button'
+import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { Icon } from '../../components/ui/Icon'
 import { MetaChips } from '../../components/ui/MetaChips'
 import { ProgressBar } from '../../components/ui/ProgressBar'
@@ -24,7 +25,7 @@ import { formatBytes } from '../../core/format'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
-import { labelOf, type KitFile, type Label, type ToolDefinition } from './types'
+import { labelOf, type ConfirmRequest, type KitFile, type Label, type ToolDefinition } from './types'
 import { acceptFor, inputHint, maxFiles } from './useKitFiles'
 import { useKitTool } from './useKitTool'
 
@@ -58,6 +59,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const pickerButton = useRef<HTMLButtonElement>(null)
   const focusPicker = useRef(false)
   const [zipping, setZipping] = useState(false)
+  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null)
 
   const busy = phase === 'processing'
   const done = phase === 'done' && result !== null
@@ -68,7 +70,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const dragging = usePageFileDrop(kit.addFiles, supported && input !== undefined && !busy)
   usePasteFiles(kit.addFiles, supported && input !== undefined && !busy)
   useWakeLock(busy)
-  const remaining = useRemainingTime(busy && kit.progress > 0 ? kit.progress : undefined, busy)
+  const remaining = useRemainingTime(busy && kit.progress > 0 ? kit.progress : undefined, busy, kit.stage)
 
   // Ao terminar, leva o foco ao resultado, onde estão os botões de baixar.
   useEffect(() => {
@@ -81,6 +83,13 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     focusPicker.current = false
     pickerButton.current?.focus()
   }, [empty])
+
+  /** Pergunta antes, quando a ferramenta pede (ex.: baixar o modelo); senão, começa já. */
+  async function requestStart() {
+    const request = tool.confirm ? await tool.confirm(kit.options, kit.ready) : null
+    if (request) setConfirming(request)
+    else void kit.start()
+  }
 
   function handleReset() {
     focusPicker.current = true
@@ -114,7 +123,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     if (busy) {
       return (
         <div className="grid gap-3">
-          <ProgressBar label={label(tool.busyLabel)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
+          <ProgressBar label={kit.stage || label(tool.busyLabel)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
           <Button size={size} block onClick={kit.cancel}>
             Cancelar
           </Button>
@@ -134,7 +143,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     }
     return (
       <div className="grid gap-2">
-        <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void kit.start()}>
+        <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
           {label(tool.action)}
         </Button>
         {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
@@ -301,6 +310,18 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
         {kit.announcement}
       </p>
       <PageDropOverlay active={dragging} label="Solte para abrir" />
+      <ConfirmDialog
+        open={confirming !== null}
+        title={confirming?.title ?? ''}
+        description={confirming?.description}
+        confirmLabel={confirming?.confirmLabel ?? ''}
+        cancelLabel={confirming?.cancelLabel}
+        onConfirm={() => {
+          setConfirming(null)
+          void kit.start()
+        }}
+        onCancel={() => setConfirming(null)}
+      />
       <LeaveGuard active={busy} title="Parar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele é cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
     </>
   )

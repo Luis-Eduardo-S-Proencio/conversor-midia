@@ -75,9 +75,10 @@ test.describe('Início: abrir foto ou vídeo', () => {
     await expect(dialog).toBeVisible()
     await expect(dialog.getByText('MP4', { exact: true })).toBeVisible()
     const tools = dialog.getByRole('link')
-    // As 4 de vídeo: dividir, unir, enquadrar, legendas e as outras estão dentro do Editar vídeo.
-    await expect(tools).toHaveCount(4)
+    // As 4 de vídeo (dividir, unir, enquadrar, legendas e as outras estão dentro do Editar vídeo) e a transcrição.
+    await expect(tools).toHaveCount(5)
     await expect(tools.first()).toHaveText(/^Editar vídeo\s*Recomendado/)
+    await expect(tools.last()).toHaveText(/^Transcrever vídeo/)
 
     await tools.first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()

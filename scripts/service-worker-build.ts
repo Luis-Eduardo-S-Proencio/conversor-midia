@@ -19,17 +19,23 @@ export interface PrecacheManifest {
   /** Muda quando qualquer arquivo guardado (ou o próprio service worker) muda: vira o nome do cache. */
   version: string
   urls: string[]
+  /** Os motores pesados deste build (`ON_DEMAND`): guardados só no primeiro uso, mas mantidos de uma versão para a outra. */
+  onDemand: string[]
 }
 
 /**
- * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF) e as
- * fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 20 MB a mais).
+ * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF, transcrição,
+ * com o código do ONNX Runtime, que o Transformers.js e o detector de fala dividem)
+ * e as fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 35 MB a mais).
  */
-const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
+const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|ort[-.]wasm|transformers\.web|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools|transcribe)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
 
-/** Fora do cache: o próprio service worker, mapas de código e arquivos internos de ferramentas (ex.: `.vite/`). */
+/** O modelo do Transcrever áudio (cerca de 80 MB): só com a confirmação da pessoa, num cache próprio (`model-build.ts`). */
+const MODELS = /^modelos\//
+
+/** Fora do cache: o próprio service worker, mapas de código, os modelos e arquivos internos de ferramentas (ex.: `.vite/`). */
 function isPrecached(path: string): boolean {
-  return path !== SW_FILE && !ON_DEMAND.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
+  return path !== SW_FILE && !ON_DEMAND.test(path) && !MODELS.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
 }
 
 /**
@@ -37,13 +43,14 @@ function isPrecached(path: string): boolean {
  * como o servidor o entrega (em qualquer rota do app). A versão é um hash dos endereços e dos conteúdos.
  */
 export function precacheManifest(files: readonly PrecacheFile[], workerCode: string): PrecacheManifest {
+  const onDemand = files.filter((file) => ON_DEMAND.test(file.path)).map((file) => `/${file.path}`).sort()
   const entries = files
     .filter((file) => isPrecached(file.path))
     .map((file) => ({ url: file.path === 'index.html' ? '/' : `/${file.path}`, content: file.content }))
     .sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
   const hash = createHash('sha256').update(workerCode)
   for (const { url, content } of entries) hash.update('\0').update(url).update('\0').update(content)
-  return { version: hash.digest('hex').slice(0, 16), urls: entries.map((entry) => entry.url) }
+  return { version: hash.digest('hex').slice(0, 16), urls: entries.map((entry) => entry.url), onDemand }
 }
 
 export function injectManifest(workerCode: string, manifest: PrecacheManifest): string {
@@ -52,16 +59,12 @@ export function injectManifest(workerCode: string, manifest: PrecacheManifest): 
   return parts.join(JSON.stringify(manifest))
 }
 
+/** Os arquivos que vão para o cache, já lidos, e os motores pesados, só pelo nome (o resto nem é aberto: os modelos têm centenas de MB). */
 async function listFiles(dir: string): Promise<PrecacheFile[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
-  return Promise.all(
-    entries
-      .filter((entry) => entry.isFile())
-      .map(async (entry) => {
-        const full = join(entry.parentPath, entry.name)
-        return { path: relative(dir, full).split(sep).join('/'), content: await readFile(full) }
-      }),
-  )
+  const paths = entries.filter((entry) => entry.isFile()).map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
+  const heavy = paths.filter((path) => ON_DEMAND.test(path)).map((path) => ({ path, content: '' }))
+  return [...heavy, ...(await Promise.all(paths.filter(isPrecached).map(async (path) => ({ path, content: await readFile(join(dir, ...path.split('/'))) }))))]
 }
 
 /**

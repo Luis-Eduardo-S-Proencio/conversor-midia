@@ -58,6 +58,7 @@ const LOADERS: Record<string, LoadPage> = {
   'audio-convert': kitNamed(() => import('../features/media-tools/audio-tools'), 'convert'),
   'audio-compress': kitNamed(() => import('../features/media-tools/audio-tools'), 'compress'),
   'audio-record': kitNamed(() => import('../features/media-tools/record-tools'), 'record'),
+  'audio-transcribe': kitNamed(() => import('../features/media-tools/transcribe-tools'), 'transcribe'),
   'util-qr': kitNamed(() => import('../features/utility-tools/generate-tools'), 'qr'),
   'util-barcode': kitNamed(() => import('../features/utility-tools/generate-tools'), 'barcode'),
   'util-password': kitNamed(() => import('../features/utility-tools/generate-tools'), 'password'),

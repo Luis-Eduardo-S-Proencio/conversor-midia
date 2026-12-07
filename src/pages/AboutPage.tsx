@@ -175,7 +175,7 @@ export function AboutPage() {
       <title>Sobre · Media Tools</title>
       <TopAppBar title="Sobre" backTo="/" />
       <Container className="pt-4 pb-14 md:pt-8">
-        <div className="mx-auto grid max-w-2xl gap-10">
+        <div className="mx-auto grid max-w-3xl gap-10">
           <header className="grid justify-items-start gap-4">
             <div className="flex items-center gap-4">
               <LogoMark className="size-16" />

@@ -50,7 +50,7 @@ test.describe('Ver como ficou', () => {
 
     await button(page, 'Fechar a comparação').click()
     await expect(page.getByRole('heading', { name: 'Como ficou: foto.png' })).toHaveCount(0)
-    await expect(page.getByRole('heading', { name: '2 arquivos' })).toBeFocused()
+    await expect(page.getByRole('heading', { name: 'Resultado' })).toBeFocused()
   })
 
   test('formato que o navegador não mostra (TIFF): avisa para baixar, em vez de imagem quebrada', async ({ page, browserName }) => {

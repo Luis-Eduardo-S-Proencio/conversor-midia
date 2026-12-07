@@ -1,4 +1,4 @@
-import { MapPin } from 'lucide-react'
+import { Eraser, MapPin, Save } from 'lucide-react'
 import { Alert } from '../../components/ui/Alert'
 import { Icon } from '../../components/ui/Icon'
 import { PDF_LIMITS } from '../../core/document/inspect'
@@ -60,7 +60,6 @@ interface Texts {
   busy: string
   done: string
   download?: string
-  again: string
 }
 
 const TEXTS: Record<Source, Texts> = {
@@ -70,7 +69,6 @@ const TEXTS: Record<Source, Texts> = {
     action: 'Remover metadados',
     busy: 'Removendo',
     done: 'Metadados removidos',
-    again: 'Processar outra imagem',
   },
   pdf: {
     lead: 'Veja o que o PDF conta sobre você: autor, programa usado, datas. E remova ou corrija.',
@@ -79,7 +77,6 @@ const TEXTS: Record<Source, Texts> = {
     busy: 'Regravando o PDF',
     done: 'Metadados atualizados',
     download: 'Baixar PDF',
-    again: 'Processar outro PDF',
   },
 }
 
@@ -89,7 +86,6 @@ const GENERAL: Texts = {
   action: 'Remover metadados',
   busy: 'Removendo',
   done: 'Metadados removidos',
-  again: 'Processar outro arquivo',
 }
 
 const textsOf = (options: MetadataOptions, files: ReadonlyArray<KitFile<MetadataInfo>>): Texts => {
@@ -120,11 +116,12 @@ async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise
 
 const coordinate = (value: number) => value.toLocaleString('pt-BR', { minimumFractionDigits: 5, maximumFractionDigits: 5 })
 
-function PhotoFacts({ name, info }: { name: string; info: PhotoMetadata }) {
+/** `named`: o nome só aparece com várias fotos; com uma, ele já está logo acima, na lista de arquivos. */
+function PhotoFacts({ name, info, named }: { name: string; info: PhotoMetadata; named: boolean }) {
   const empty = info.entries.length === 0 && !info.position && info.blocks.length === 0
   return (
     <section aria-label={name} className="grid gap-3 rounded-lg border border-border bg-surface-1 p-4">
-      <h3 className="text-sm font-semibold break-all text-fg">{name}</h3>
+      {named && <h3 className="text-sm font-semibold break-all text-fg">{name}</h3>}
       {info.position && (
         <Alert variant="warning" title="Esta foto diz onde foi tirada" live={false}>
           <span className="flex items-center gap-1.5 tabular-nums">
@@ -192,7 +189,7 @@ function MetadataWorkspace({ files, options }: WorkspaceProps<MetadataOptions, M
     <div className="grid gap-4">
       {files.map(({ id, file, info }) => {
         if (info?.source === 'pdf') return <PdfFacts key={id} info={info} />
-        if (info?.source === 'image') return <PhotoFacts key={id} name={file.name} info={info} />
+        if (info?.source === 'image') return <PhotoFacts key={id} name={file.name} info={info} named={files.length > 1} />
         return null
       })}
     </div>
@@ -258,10 +255,11 @@ export const metadata: ToolDefinition<MetadataOptions, MetadataInfo> = {
   validate: (options, files) => (sourceOf(options, files) === 'mixed' ? 'Abra só fotos ou só um PDF: os dois juntos não dá.' : null),
   caveat: text((texts) => texts.caveat),
   action: text((texts) => texts.action),
+  // O ícone da ferramenta (ⓘ) não combina com a ação.
+  actionIconFor: (options, files) => (sourceOf(options, files) === 'pdf' ? Save : Eraser),
   busyLabel: text((texts) => texts.busy),
   doneLabel: text((texts) => texts.done),
   downloadLabel: text((texts) => texts.download ?? 'Baixar'),
-  againLabel: text((texts) => texts.again),
   async run({ files, options, signal, onProgress }): Promise<RunResult> {
     const [first] = files
     if (!first) throw new Error('Nenhum arquivo')

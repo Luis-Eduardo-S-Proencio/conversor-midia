@@ -12,19 +12,27 @@ const OPTIONS: readonly SegmentedOption<Format>[] = [
   { value: 'webp', label: 'WEBP' },
 ]
 
-function Harness({ initial = 'png', onChange }: { initial?: Format; onChange?: (value: Format) => void }) {
+function Harness({ initial = 'png', onChange, columns }: { initial?: Format; onChange?: (value: Format) => void; columns?: 3 }) {
   const [value, setValue] = useState<Format>(initial)
   return (
     <SegmentedControl
       label="Converter para"
       options={OPTIONS}
       value={value}
+      columns={columns}
       onChange={(next) => {
         setValue(next)
         onChange?.(next)
       }}
     />
   )
+}
+
+/** O indicador da opção marcada (só visual). */
+function indicatorOf(group: Element): HTMLElement {
+  const element = group.querySelector<HTMLElement>('[aria-hidden="true"]')
+  if (!element) throw new Error('sem indicador')
+  return element
 }
 
 describe('SegmentedControl', () => {
@@ -79,6 +87,27 @@ describe('SegmentedControl', () => {
     const [first, , , , fifth] = screen.getByRole('radio').elements().map((radio) => radio.getBoundingClientRect())
     expect(fifth?.left).toBe(first?.left) // a quinta opção começa a segunda linha
     expect(fifth?.top).toBeGreaterThan(first?.top ?? 0)
+  })
+
+  it('desliza só quando a escolha muda; quando só a largura muda, vai direto para o lugar', async () => {
+    const screen = await render(
+      <div data-testid="caixa" style={{ width: '320px' }}>
+        <Harness columns={3} />
+      </div>,
+    )
+    const group = screen.getByRole('radiogroup').element()
+    expect(indicatorOf(group).className).not.toContain('transition-')
+
+    await screen.getByRole('radio', { name: 'WEBP' }).click()
+    await expect.poll(() => indicatorOf(group).className).toContain('transition-')
+
+    // Girar a tela ou redimensionar a janela: o indicador acompanha sem deslizar (antes, passava da borda por um instante).
+    const box = screen.getByTestId('caixa').element() as HTMLElement
+    box.style.width = '600px'
+    const webp = screen.getByRole('radio', { name: 'WEBP' }).element() as HTMLElement
+    await expect.poll(() => indicatorOf(group).style.width).toBe(`${webp.offsetWidth}px`)
+    expect(indicatorOf(group).className).not.toContain('transition-')
+    expect(indicatorOf(group).style.translate).toBe(`${webp.offsetLeft}px ${webp.offsetTop}px`)
   })
 
   it('pula opções desativadas', async () => {

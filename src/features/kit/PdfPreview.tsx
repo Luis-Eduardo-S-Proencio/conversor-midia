@@ -52,7 +52,8 @@ export function LazyPage({ ratio, url, alt, broken = false, onVisible, className
 const SIDE = 1100
 
 /** PDF na tela, com todas as páginas, numa área que rola. */
-export function PdfPreview({ file, name }: { file: Blob; name: string }) {
+/** `short`: dentro do painel de exportar, onde a prévia alta empurrava o Baixar para fora da vista. */
+export function PdfPreview({ file, name, short = false }: { file: Blob; name: string; short?: boolean }) {
   const { pages, urls, request, broken, failed } = usePdfPages(file, SIDE)
   if (failed) {
     return (
@@ -62,7 +63,7 @@ export function PdfPreview({ file, name }: { file: Blob; name: string }) {
     )
   }
   return (
-    <section aria-label={`Páginas de ${name}`} tabIndex={0} className="flex max-h-[70dvh] min-h-48 flex-col items-center gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-3 sm:p-4">
+    <section aria-label={`Páginas de ${name}`} tabIndex={0} className={cx('flex min-h-48 flex-col items-center gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-3 sm:p-4', short ? 'max-h-[40dvh]' : 'max-h-[70dvh]')}>
       {pages.length === 0 && <p className="my-auto text-sm text-fg-muted">Abrindo a prévia…</p>}
       {pages.map((page, index) => (
         <LazyPage

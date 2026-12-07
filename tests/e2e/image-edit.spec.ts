@@ -582,7 +582,7 @@ test.describe('o editor', () => {
     test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
     const input = page.locator('input[type="file"]').first()
     await input.setInputFiles(fixture('texto.png'))
-    await expect(page.getByRole('alert')).toContainText('texto.png: O conteúdo deste arquivo não é de um formato aceito')
+    await expect(page.getByRole('alert')).toContainText('texto.png: Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem')
     await expectNoAxeViolations(page)
     await input.setInputFiles([fixture('vazio.png'), fixture('foto.jpg')])
     await expect(preview(page, 'foto.jpg')).toBeVisible()

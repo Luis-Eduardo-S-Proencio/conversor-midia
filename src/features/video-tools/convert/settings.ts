@@ -16,7 +16,6 @@ export const AUDIO_OUTPUT_LABELS: VideoToolLabels = {
   done: 'extraído',
   cancelled: 'Extração cancelada.',
   output: 'audio',
-  again: 'Extrair de outro vídeo',
 }
 
 /** O que sai: o vídeo em outro formato ou só o som (era a ferramenta Extrair áudio). */

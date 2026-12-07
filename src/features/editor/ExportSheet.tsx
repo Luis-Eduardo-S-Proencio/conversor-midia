@@ -53,7 +53,19 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
   const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
 
   return (
-    <BottomSheet open={open} onClose={() => !busy && onClose()} title="Exportar" closeLabel="Fechar" locked={busy}>
+    <BottomSheet
+      open={open}
+      onClose={() => !busy && onClose()}
+      title="Exportar"
+      closeLabel="Fechar"
+      locked={busy}
+      // Pronto, o Baixar fica no rodapé fixo, sempre à vista: a prévia de todas as páginas de um PDF o empurrava para baixo.
+      footer={
+        !busy && phase === 'done' && result ? (
+          <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={result.files.length > 1 ? `Baixar ${result.files.length} arquivos em ZIP` : 'Baixar'} size="lg" stacked />
+        ) : undefined
+      }
+    >
       {busy ? (
         <div className="grid gap-4 pt-1">
           <ProgressBar label={exporter.busyLabel} value={progress > 0 ? progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
@@ -70,7 +82,7 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
             </h3>
             {result.files.length === 1 && <p className="text-caption font-normal break-all text-fg-muted">{result.files[0]?.name}</p>}
           </div>
-          <ResultView result={result} />
+          <ResultView result={result} short />
           {result.beforeBytes !== undefined && result.beforeBytes > 0 && <ResultSummary beforeBytes={result.beforeBytes} afterBytes={result.files.reduce((sum, file) => sum + file.blob.size, 0)} />}
           {result.details && <MetaChips items={result.details} />}
           {result.notes && result.notes.length > 0 && (
@@ -82,7 +94,6 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
               </ul>
             </Alert>
           )}
-          <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={result.files.length > 1 ? `Baixar ${result.files.length} arquivos em ZIP` : 'Baixar'} size="lg" stacked />
           <Button variant="ghost" size="lg" block icon={SlidersHorizontal} disabled={zipping} onClick={exporter.discard}>
             Alterar opções
           </Button>

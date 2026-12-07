@@ -15,6 +15,8 @@ export interface ToolHome {
   category: Category
   /** Grupos do editor, na ordem das abas. Só os editores têm. */
   panels?: readonly EditorPanel[]
+  /** Página com muitas ferramentas (Utilitários): o grupo em que esta aparece, no lugar de um "Principais" com tudo. */
+  group?: string
 }
 
 /** Valor de `?painel=` que abre a exportação, em vez de um grupo. */
@@ -82,15 +84,15 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'audio-record', title: 'Gravar áudio', category: 'audio' },
   { id: 'audio-transcribe', title: 'Transcrever áudio', category: 'audio' },
 
-  { id: 'util-qr', title: 'QR Code', category: 'utility' },
-  { id: 'util-barcode', title: 'Código de barras', category: 'utility' },
-  { id: 'util-password', title: 'Senhas', category: 'utility' },
-  { id: 'util-units', title: 'Unidades', category: 'utility' },
-  { id: 'util-file-info', title: 'Informações do arquivo', category: 'utility' },
-  { id: 'util-zip', title: 'ZIP', category: 'utility' },
-  { id: 'image-colors', title: 'Extrair cores', category: 'utility' },
-  { id: 'image-favicon', title: 'Criar favicon', category: 'utility' },
-  { id: 'util-metadata', title: 'Metadados', category: 'utility' },
-  { id: 'image-compare', title: 'Comparar imagens', category: 'utility' },
-  { id: 'pdf-repair', title: 'Reparar PDF', category: 'utility' },
+  { id: 'util-qr', title: 'QR Code', category: 'utility', group: 'Gerar e calcular' },
+  { id: 'util-barcode', title: 'Código de barras', category: 'utility', group: 'Gerar e calcular' },
+  { id: 'util-password', title: 'Senhas', category: 'utility', group: 'Gerar e calcular' },
+  { id: 'util-units', title: 'Unidades', category: 'utility', group: 'Gerar e calcular' },
+  { id: 'util-file-info', title: 'Informações do arquivo', category: 'utility', group: 'Arquivos' },
+  { id: 'util-zip', title: 'ZIP', category: 'utility', group: 'Arquivos' },
+  { id: 'image-colors', title: 'Extrair cores', category: 'utility', group: 'Imagens' },
+  { id: 'image-favicon', title: 'Criar favicon', category: 'utility', group: 'Imagens' },
+  { id: 'util-metadata', title: 'Metadados', category: 'utility', group: 'Arquivos' },
+  { id: 'image-compare', title: 'Comparar imagens', category: 'utility', group: 'Imagens' },
+  { id: 'pdf-repair', title: 'Reparar PDF', category: 'utility', group: 'Arquivos' },
 ]

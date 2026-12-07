@@ -3,7 +3,7 @@ import { expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
 import { horizontalOverflow, videoFixture } from './video-tool.ts'
 
 // Páginas das categorias: o botão de abrir leva a "O que fazer com este arquivo?", as ferramentas principais vêm
-// primeiro e as que ainda são separadas, compactas, pelo editor em que vão entrar.
+// primeiro (em Utilitários, em três grupos) e as que ainda são separadas, compactas, pelo editor em que vão entrar.
 
 const document = (name: string) => `tests/fixtures/documents/${name}`
 
@@ -12,7 +12,7 @@ for (const page_ of [
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
   { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Mais ferramentas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
-  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Principais'], file: undefined, tool: 'Gerador de senhas' },
+  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos', 'Imagens'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {
   test.describe(page_.heading, () => {
     const { file, open } = page_
@@ -37,7 +37,8 @@ for (const page_ of [
 
       const heightsIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))
       for (const name of page_.groups) {
-        const least = name === 'Principais' ? 72 : 52
+        // As principais em cartões com a descrição (em Utilitários, os três grupos); as outras, compactas.
+        const least = name === 'Mais ferramentas' ? 52 : 72
         expect((await heightsIn(name)).every((height) => height >= least), name).toBe(true)
       }
     })

@@ -17,6 +17,7 @@ import { usePasteFiles } from '../../components/tool/usePasteFiles'
 import { Alert } from '../../components/ui/Alert'
 import { Button, IconButton } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
+import { cx } from '../../components/ui/cx'
 import { Icon } from '../../components/ui/Icon'
 import { MetaChips } from '../../components/ui/MetaChips'
 import { ProgressBar } from '../../components/ui/ProgressBar'
@@ -31,12 +32,15 @@ import { useKitTool } from './useKitTool'
 
 const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
 
+/** O mesmo nome em todas as ferramentas: "Escolher outra imagem", "Escolher outros arquivos"; sem arquivo, "Começar de novo". */
+function againLabel(noun: { one: string; many: string; female?: boolean }, several: boolean, opensFiles: boolean): string {
+  if (!opensFiles) return 'Começar de novo'
+  return several ? `Escolher ${noun.female ? 'outras' : 'outros'} ${noun.many}` : `Escolher ${noun.female ? 'outra' : 'outro'} ${noun.one}`
+}
+
+/** Os dados numa linha só ("JPG · 1600 × 1067 · 221 KB"), como nas outras ferramentas: em pílulas, no celular, viravam três linhas. */
 function metaOf(item: KitFile<unknown>) {
-  return [
-    ...(item.kind === 'unknown' ? [] : [{ label: 'Formato', value: FILE_KINDS[item.kind].label }]),
-    ...(item.meta ?? []),
-    { label: 'Tamanho', value: formatBytes(item.file.size) },
-  ]
+  return [...(item.kind === 'unknown' ? [] : [FILE_KINDS[item.kind].label]), ...(item.meta ?? []).map((meta) => meta.value), formatBytes(item.file.size)].join(' · ')
 }
 
 /** Ler e processar arquivos acontece em Workers, com o canvas deles (Safari a partir do 16.4). */
@@ -131,19 +135,24 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       )
     }
     if (done) {
+      // Só o download: no celular ele fica sozinho na barra fixa (Baixar e o ícone de compartilhar, numa linha);
+      // recomeçar fica no cartão do resultado, em toda largura.
+      if (result.files.length === 0) return null
       const many = result.files.length > 1
       return (
-        <div className="grid gap-2">
-          {result.files.length > 0 && <DownloadActions getFiles={getFiles} bundle={bundle} downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : (tool.downloadLabel ? label(tool.downloadLabel) : 'Baixar')} size={size} stacked />}
-          <Button variant="ghost" size={size} block disabled={zipping} onClick={handleReset}>
-            {tool.againLabel ? label(tool.againLabel) : input ? `Processar ${noun.female ? 'outra' : 'outro'} ${noun.one}` : 'Começar de novo'}
-          </Button>
-        </div>
+        <DownloadActions
+          getFiles={getFiles}
+          bundle={bundle}
+          downloadLabel={many ? `Baixar ${result.files.length} arquivos em ZIP` : tool.downloadLabel ? label(tool.downloadLabel) : 'Baixar'}
+          size={size}
+          stacked={size === 'md'}
+          inline={size === 'lg'}
+        />
       )
     }
     return (
       <div className="grid gap-2">
-        <Button variant="primary" size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
+        <Button variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIconFor?.(kit.options, kit.ready) ?? tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
           {label(tool.action)}
         </Button>
         {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
@@ -184,11 +193,12 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
           </div>
         ) : (
           <>
-            <div className="min-w-0 rounded-xl bg-stage p-3 sm:p-4">
+            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
+            <div className="min-w-0">
               <section aria-labelledby={filesId} className="grid min-w-0 gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id={filesId} className="text-lg font-bold tracking-tight first-letter:uppercase">
-                    {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : 'Prévia'}
+                    {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : (tool.stageTitle ?? 'Prévia')}
                   </h2>
                   {input && (
                     <div className="flex flex-wrap gap-2">
@@ -220,32 +230,35 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
                 {files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
                   <ul aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
-                    {files.map((item, index) => (
-                      <FileListItem
-                        key={item.id}
-                        name={item.file.name}
-                        metaItems={metaOf(item)}
-                        thumbnailUrl={item.thumbnailUrl}
-                        showThumbnail={item.thumbnailUrl !== undefined}
-                        state={ITEM_STATES[item.status]}
-                        statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
-                        message={item.message}
-                        actions={
-                          // Mais de um na lista (mesmo onde agora cabe um só): cada um pode sair.
-                          (max > 1 || files.length > 1 || item.status === 'rejected') && (
-                            <>
-                              {input?.ordered && files.length > 1 && (
-                                <>
-                                  <IconButton icon={ArrowUp} label={`Subir ${item.file.name}`} tooltipAlign="end" disabled={busy || index === 0} onClick={() => kit.moveFile(item.id, -1)} />
-                                  <IconButton icon={ArrowDown} label={`Descer ${item.file.name}`} tooltipAlign="end" disabled={busy || index === files.length - 1} onClick={() => kit.moveFile(item.id, 1)} />
-                                </>
-                              )}
-                              <IconButton icon={Trash2} label={`Remover ${item.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => kit.removeFile(item.id)} />
-                            </>
-                          )
-                        }
-                      />
-                    ))}
+                    {files.map((item, index) => {
+                      const problem = item.status === 'ready' ? (tool.fileProblem?.(item, kit.options) ?? null) : null
+                      return (
+                        <FileListItem
+                          key={item.id}
+                          name={item.file.name}
+                          meta={metaOf(item)}
+                          thumbnailUrl={item.thumbnailUrl}
+                          showThumbnail={item.thumbnailUrl !== undefined}
+                          state={problem ? 'error' : ITEM_STATES[item.status]}
+                          statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
+                          message={problem ?? item.message}
+                          actions={
+                            // Mais de um na lista (mesmo onde agora cabe um só): cada um pode sair.
+                            (max > 1 || files.length > 1 || item.status === 'rejected') && (
+                              <>
+                                {input?.ordered && files.length > 1 && (
+                                  <>
+                                    <IconButton icon={ArrowUp} label={`Subir ${item.file.name}`} tooltipAlign="end" disabled={busy || index === 0} onClick={() => kit.moveFile(item.id, -1)} />
+                                    <IconButton icon={ArrowDown} label={`Descer ${item.file.name}`} tooltipAlign="end" disabled={busy || index === files.length - 1} onClick={() => kit.moveFile(item.id, 1)} />
+                                  </>
+                                )}
+                                <IconButton icon={Trash2} label={`Remover ${item.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => kit.removeFile(item.id)} />
+                              </>
+                            )
+                          }
+                        />
+                      )
+                    })}
                   </ul>
                 )}
               </section>
@@ -254,7 +267,12 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
             <section
               aria-labelledby={done ? undefined : optionsId}
               aria-label={done ? 'Baixar o resultado' : undefined}
-              className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto"
+              // Sem opções, sem cartão: o botão fica sozinho (um cartão vazio dizendo "Pronto para começar" contradizia o
+              // arquivo recusado, com o botão desligado). O título continua para quem navega por títulos.
+              className={cx(
+                'grid content-start gap-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto',
+                (done || fields.length > 0) && 'rounded-xl border border-border bg-surface-1 p-4 md:p-5',
+              )}
             >
               {done ? (
                 <div className="grid gap-4">
@@ -281,8 +299,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 </div>
               ) : (
                 <>
-                  <h2 id={optionsId} className="text-lg font-bold tracking-tight">
-                    {fields.length > 0 ? 'Opções' : 'Pronto para começar'}
+                  <h2 id={optionsId} className={fields.length > 0 ? 'text-lg font-bold tracking-tight' : 'sr-only'}>
+                    {fields.length > 0 ? 'Opções' : 'Começar'}
                   </h2>
                   {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
                   {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
@@ -293,17 +311,22 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   )}
                 </>
               )}
-              <div className="hidden gap-2 md:grid">{actions('md')}</div>
+              <div className="hidden gap-2 md:not-empty:grid">{actions('md')}</div>
               {done && (
-                <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>
-                  Alterar opções
-                </Button>
+                <div className="grid gap-2">
+                  <Button variant="ghost" block disabled={zipping} onClick={handleReset}>
+                    {tool.againLabel ? label(tool.againLabel) : againLabel(noun, max > 1, input !== undefined)}
+                  </Button>
+                  <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>
+                    Alterar opções
+                  </Button>
+                </div>
               )}
             </section>
           </>
         )}
 
-        {!empty && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+        {!empty && !(done && result.files.length === 0) && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
       </div>
 
       <p role="status" className="sr-only">

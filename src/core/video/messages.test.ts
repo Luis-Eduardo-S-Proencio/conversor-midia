@@ -6,7 +6,7 @@ describe('videoRejectionMessage', () => {
     expect(videoRejectionMessage({ code: 'empty' })).toBe('O arquivo está vazio.')
     expect(videoRejectionMessage({ code: 'too-large', maxBytes: 1024 ** 3 })).toBe('O vídeo tem mais de 1 GB, o limite por arquivo.')
     expect(videoRejectionMessage({ code: 'unsupported-format', formatName: 'AVI' })).toBe('AVI não é aceito. Use MP4, MOV ou WEBM.')
-    expect(videoRejectionMessage({ code: 'unsupported-format' })).toBe('Formato não suportado. Use MP4, MOV ou WEBM.')
+    expect(videoRejectionMessage({ code: 'unsupported-format' })).toBe('Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use MP4, MOV ou WEBM.')
   })
 
   it('nas ferramentas que abrem MKV, a lista diz isso', () => {

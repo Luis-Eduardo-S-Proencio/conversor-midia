@@ -106,7 +106,17 @@ export type FieldSpec<O> = FieldBase<O> &
     | { type: 'select'; key: Key<O>; label: string; options: readonly Choice[] }
     | { type: 'slider'; key: Key<O>; label: string; min: number; max: number; step?: number; format?: (value: number) => string }
     | { type: 'number'; key: Key<O>; label: string; min?: number; max?: number; step?: number; unit?: string }
-    | { type: 'text'; key: Key<O>; label: string; placeholder?: string; maxLength?: number; multiline?: boolean; password?: boolean }
+    | {
+        type: 'text'
+        key: Key<O>
+        label: string
+        placeholder?: string
+        maxLength?: number
+        multiline?: boolean
+        password?: boolean
+        /** O que está errado no que foi escrito: aparece embaixo do campo, em vermelho, e o campo fica marcado. */
+        error?: (options: O) => string | null
+      }
     | { type: 'toggle'; key: Key<O>; label: string }
     | { type: 'color'; key: Key<O>; label: string }
     | { type: 'file'; key: Key<O>; label: string; kinds: readonly FileKind[]; button: string }
@@ -142,10 +152,17 @@ export interface ToolDefinition<O extends object, I = unknown> {
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>
+  /** Título da área de trabalho nas ferramentas que não abrem arquivo ("Senha", "Conversão"); sem ele, "Prévia". */
+  stageTitle?: string
   /** Área de trabalho no lugar da prévia simples (ex.: organizar páginas). */
   Workspace?: ComponentType<WorkspaceProps<O, I>>
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */
   hideFileList?: boolean | ((files: ReadonlyArray<KitFile<I>>) => boolean)
+  /**
+   * O que impede usar um arquivo aberto com estas opções (o ZIP estragado no Extrair, que no Compactar entra como está):
+   * o item fica marcado em vermelho, com o motivo, como um arquivo recusado.
+   */
+  fileProblem?: (item: KitFile<I>, options: O) => string | null
   /** O que falta para começar; `null` quando está tudo certo. */
   validate?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   run: (context: RunContext<O, I>) => Promise<RunResult>
@@ -155,6 +172,13 @@ export interface ToolDefinition<O extends object, I = unknown> {
   ResultPreview?: ComponentType<ResultPreviewProps<O, I>>
   action: Label<O, I>
   actionIcon?: LucideIcon
+  /** Ícone que muda com o que foi aberto (Metadados: borracha para remover, disquete para salvar o PDF). */
+  actionIconFor?: (options: O, files: ReadonlyArray<KitFile<I>>) => LucideIcon
+  /**
+   * Botão secundário quando a ferramenta já funciona sem ele (o Conversor de unidades converte na hora) ou enquanto a
+   * ação principal está na área de trabalho (Gravar, antes de haver gravação): um rosa só na tela.
+   */
+  secondaryAction?: boolean | ((options: O) => boolean)
   busyLabel: Label<O, I>
   doneLabel: Label<O, I>
   downloadLabel?: Label<O, I>

@@ -1,4 +1,4 @@
-import { Clock, FileText } from 'lucide-react'
+import { Clock, FileText, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { Container } from '../../components/layout/Container'
 import { TopAppBar } from '../../components/layout/TopAppBar'
@@ -13,18 +13,21 @@ export interface LegalSection {
 
 interface LegalDocumentProps {
   title: string
-  /** Data da última atualização, por extenso ("26 de novembro de 2026"). */
-  updated: string
+  /** Data da última atualização, por extenso ("26 de novembro de 2026"); as Licenças não têm. */
+  updated?: string
+  /** O selo acima do título (padrão: "Documento legal"). */
+  badge?: { icon: LucideIcon; label: string }
   summary: ReactNode
   sections: readonly LegalSection[]
 }
 
 /**
  * Página de documento legal (Termos de uso, Política de privacidade): selo, título grande, data, resumo,
- * índice numerado e as seções numeradas, com bastante espaço para ler sem cansar.
+ * índice numerado e as seções numeradas, com bastante espaço para ler sem cansar. As Licenças de código aberto usam o
+ * mesmo formato, com outro selo e sem data.
  * O h1 é o título da barra superior; o título grande repete o nome só para quem vê a tela.
  */
-export function LegalDocument({ title, updated, summary, sections }: LegalDocumentProps) {
+export function LegalDocument({ title, updated, summary, sections, badge = { icon: FileText, label: 'Documento legal' } }: LegalDocumentProps) {
   const tocId = useId()
 
   return (
@@ -35,16 +38,18 @@ export function LegalDocument({ title, updated, summary, sections }: LegalDocume
         <article className="mx-auto max-w-3xl">
           <header className="grid justify-items-start gap-5 pb-9">
             <span className="inline-flex items-center gap-1.5 rounded-full border border-border bg-surface-1 px-3 py-1 text-caption text-fg-muted">
-              <Icon icon={FileText} size="sm" />
-              Documento legal
+              <Icon icon={badge.icon} size="sm" />
+              {badge.label}
             </span>
             <p aria-hidden="true" className="text-display text-fg">
               {title}
             </p>
-            <p className="flex items-center gap-2 text-secondary text-fg-subtle">
-              <Icon icon={Clock} size="sm" />
-              {`Última atualização: ${updated}`}
-            </p>
+            {updated && (
+              <p className="flex items-center gap-2 text-secondary text-fg-subtle">
+                <Icon icon={Clock} size="sm" />
+                {`Última atualização: ${updated}`}
+              </p>
+            )}
             <div className="max-w-2xl text-body leading-relaxed text-fg-muted">{summary}</div>
           </header>
 

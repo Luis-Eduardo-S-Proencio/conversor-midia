@@ -20,7 +20,7 @@ import { Icon } from '../../../components/ui/Icon'
 import { formatBytes } from '../../../core/format'
 import { supportsVideoWorker } from '../../../workers/video-client'
 import { useOpenFilesSource } from '../../shared/file-handoff'
-import { VideoActions } from './VideoActions'
+import { VideoActions, VideoFollowUps } from './VideoActions'
 import { outputTexts, purposeOf, type VideoTool, type VideoToolLabels, type VideoToolState } from './useVideoTool'
 import { videoMetaItems } from './video-meta'
 
@@ -146,7 +146,6 @@ export function VideoToolPage({
       canStart={canStart}
       onStart={onStart}
       onCancel={tool.cancel}
-      onReset={handleReset}
       getFile={tool.getResultFile}
       remaining={remaining}
     />
@@ -179,18 +178,19 @@ export function VideoToolPage({
               multiple={false}
               buttonLabel="Selecionar vídeo"
               dragLabel="Arraste um vídeo para cá"
-              hint={`${tool.input.labels}, até 1 GB`}
+              hint={`${tool.input.labels}, até 1 GB.`}
               className="lg:min-h-80"
             />
             {shortcuts}
           </div>
         ) : (
           <>
-            <div className="min-w-0 rounded-xl bg-stage p-3 sm:p-4">
+            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
+            <div className="min-w-0">
               <section aria-labelledby={fileHeadingId} className="grid min-w-0 gap-4">
                 <div className="flex flex-wrap items-center justify-between gap-3">
                   <h2 id={fileHeadingId} className="text-lg font-bold tracking-tight">
-                    Vídeo
+                    {state.phase === 'done' ? 'Resultado' : 'Vídeo'}
                   </h2>
                   <div className="flex flex-wrap gap-2">
                     <FilePickerButton accept={tool.input.accept} icon={RefreshCw} multiple={false} onFiles={tool.selectFiles} disabled={busy}>
@@ -224,7 +224,9 @@ export function VideoToolPage({
                   <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
                     <FileListItem
                       name={state.file.name}
-                      metaItems={videoMetaItems(state.file.size, state.info)}
+                      meta={videoMetaItems(state.file.size, state.info)
+                        .map((item) => item.value)
+                        .join(' · ')}
                       showThumbnail={false}
                       {...describeItem(state)}
                       actions={
@@ -238,7 +240,7 @@ export function VideoToolPage({
             </div>
             <section
               aria-labelledby={state.phase === 'done' ? undefined : optionsHeadingId}
-              aria-label={state.phase === 'done' ? 'Resultado' : undefined}
+              aria-label={state.phase === 'done' ? 'Baixar o resultado' : undefined}
               className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
             >
               {state.phase === 'done' && state.file && state.result ? (
@@ -267,10 +269,13 @@ export function VideoToolPage({
               )}
               <div className="hidden gap-2 md:grid">{actions('md')}</div>
               {state.phase === 'done' && (
-                // Depois do download, a ação principal; no celular o download fica na barra fixa.
-                <Button variant="ghost" icon={SlidersHorizontal} onClick={tool.invalidateResult}>
-                  Alterar opções
-                </Button>
+                // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
+                <div className="grid gap-2">
+                  <VideoFollowUps labels={labels} getFile={tool.getResultFile} onReset={handleReset} />
+                  <Button variant="ghost" icon={SlidersHorizontal} onClick={tool.invalidateResult}>
+                    Alterar opções
+                  </Button>
+                </div>
               )}
             </section>
           </>

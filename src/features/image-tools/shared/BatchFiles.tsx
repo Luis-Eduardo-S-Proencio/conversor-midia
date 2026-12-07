@@ -1,4 +1,4 @@
-import { Download, Eye, Plus, X } from 'lucide-react'
+import { Download, Eye, Plus, Trash2, X } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode, type Ref, type RefObject } from 'react'
 import { CompareSlider } from '../../../components/tool/CompareSlider'
 import { CompareView } from '../../../components/tool/CompareView'
@@ -152,6 +152,7 @@ export function BatchFiles({
           onShow={several ? () => setShownId(item.id) : undefined}
           shown={several && item.id === shown?.id}
           progressLabel={`${progressVerb} ${item.name}`}
+          hideProgress={!several}
           {...describeItem(item)}
           actions={
             <>
@@ -161,7 +162,7 @@ export function BatchFiles({
               {item.status === 'done' && (
                 <IconButton icon={Download} label={`Baixar ${item.output?.name ?? item.name}`} onClick={() => onDownload(item.id)} />
               )}
-              {!busy && <IconButton icon={X} label={`Remover ${item.name}`} onClick={() => onRemove(item.id)} />}
+              {!busy && <IconButton icon={Trash2} label={`Remover ${item.name}`} tooltipAlign="end" onClick={() => onRemove(item.id)} />}
             </>
           }
         />
@@ -173,7 +174,8 @@ export function BatchFiles({
     <section aria-labelledby={headingId} className="grid min-w-0 gap-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
         <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
-          {items.length === 1 ? '1 arquivo' : `${items.length} arquivos`}
+          {/* O mesmo título das outras ferramentas: o que está aberto e, depois de processar, o resultado. */}
+          {items.some((item) => item.status === 'done') ? 'Resultado' : several ? 'Imagens' : 'Imagem'}
         </h2>
         <div className="flex flex-wrap gap-2">
           <FilePickerButton accept={ACCEPTED_TYPES} icon={Plus} onFiles={onAdd} disabled={busy || items.length >= IMAGE_LIMITS.maxFiles}>

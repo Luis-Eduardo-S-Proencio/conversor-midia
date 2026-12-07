@@ -104,7 +104,7 @@ test.describe('Comprimir imagem', () => {
     await expect(page.getByRole('status')).toHaveText('3 imagens comprimidas. Prontas para baixar.')
     await expect(page.getByText(KEPT_ORIGINAL)).toBeVisible()
 
-    const zip = await download(page, button(page, 'Baixar todas (.zip)'))
+    const zip = await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))
     expect(zip.name).toBe('imagens-comprimidas.zip')
     const files = unzipSync(zip.bytes)
     expect(Object.keys(files).sort()).toEqual(['baixa.jpg', 'foto.jpg', 'tela.webp'])

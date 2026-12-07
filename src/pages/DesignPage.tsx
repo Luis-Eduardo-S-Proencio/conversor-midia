@@ -556,7 +556,7 @@ export function DesignPage() {
                 accept="image/jpeg,image/png,image/webp"
                 buttonLabel="Selecionar imagens"
                 dragLabel="Arraste imagens para cá"
-                hint="JPG, PNG ou WEBP, até 50 MB cada"
+                hint="JPG, PNG ou WEBP, até 50 MB cada."
                 onFiles={(files) =>
                   setSelection(`${files.length} ${files.length === 1 ? 'arquivo selecionado' : 'arquivos selecionados'}.`)
                 }

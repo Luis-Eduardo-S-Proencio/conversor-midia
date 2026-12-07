@@ -73,7 +73,7 @@ const CASES: readonly Case[] = [
   { path: '/utilitarios/qr-code', heading: 'Gerador de QR Code', action: 'Gerar QR Code', fill: (page) => page.getByLabel('Endereço').fill('exemplo.com.br') },
   { path: '/utilitarios/codigo-de-barras', heading: 'Código de barras', action: 'Gerar código', fill: (page) => page.getByLabel('Conteúdo', { exact: true }).fill('590123412345') },
   { path: '/utilitarios/senhas', heading: 'Gerador de senhas', action: 'Salvar em TXT' },
-  { path: '/utilitarios/unidades', heading: 'Conversor de unidades', action: 'Salvar tabela' },
+  { path: '/utilitarios/unidades', heading: 'Conversor de unidades', action: 'Baixar tabela' },
   { path: '/utilitarios/informacoes', heading: 'Informações do arquivo', action: 'Salvar relatório', files: async () => [await photo()] },
   {
     path: '/utilitarios/compactar',

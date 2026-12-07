@@ -149,7 +149,7 @@ export function OptionFields<O extends object>({ fields, options, onChange, disa
             )
           case 'text':
             return (
-              <Field key={field.key} label={field.label} hint={hint}>
+              <Field key={field.key} label={field.label} hint={hint} error={field.error?.(options) ?? undefined}>
                 {(control) =>
                   field.multiline ? (
                     <TextArea {...control} value={String(value)} placeholder={field.placeholder} maxLength={field.maxLength} disabled={disabled} onChange={(event) => set(field.key, event.currentTarget.value)} />

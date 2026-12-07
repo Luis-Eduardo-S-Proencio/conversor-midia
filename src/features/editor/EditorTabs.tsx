@@ -3,6 +3,7 @@ import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 
 import { cx } from '../../components/ui/cx'
 import { Icon } from '../../components/ui/Icon'
 import { panelId, tabId } from './panel-ids'
+import { tabWidth } from './tab-width'
 
 export interface EditorTab {
   id: string
@@ -29,9 +30,10 @@ const FADE = {
   both: '[mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)]',
 } as const
 
-/** De que lado a faixa ainda rola. O primeiro aviso do ResizeObserver já dá o estado inicial. */
-function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolean): keyof typeof FADE | null {
+/** De que lado a faixa ainda rola, e a largura dela. O primeiro aviso do ResizeObserver já dá o estado inicial. */
+function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolean): { sides: keyof typeof FADE | null; width: number } {
   const [sides, setSides] = useState<keyof typeof FADE | null>(null)
+  const [width, setWidth] = useState(0)
   useEffect(() => {
     const element = strip.current
     if (!enabled || !element) return
@@ -39,6 +41,7 @@ function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolea
       const start = element.scrollLeft > 1
       const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
       setSides(start && end ? 'both' : start ? 'start' : end ? 'end' : null)
+      setWidth(element.clientWidth)
     }
     const observer = new ResizeObserver(update)
     observer.observe(element)
@@ -48,14 +51,16 @@ function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolea
       element.removeEventListener('scroll', update)
     }
   }, [strip, enabled])
-  return enabled ? sides : null
+  return { sides: enabled ? sides : null, width: enabled ? width : 0 }
 }
 
 /** Os grupos do editor: coluna de abas no computador (setas trocam) e faixa que rola no celular. */
 export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsProps) {
   const buttons = useRef(new Map<string, HTMLButtonElement>())
   const strip = useRef<HTMLDivElement>(null)
-  const hidden = useHiddenSides(strip, !wide)
+  const { sides: hidden, width } = useHiddenSides(strip, !wide)
+  // A faixa tem 4 px de recuo de cada lado (px-1).
+  const narrow = wide ? undefined : tabWidth(width - 8, tabs.length)
 
   function handleKey(event: KeyboardEvent, index: number) {
     const step = STEP[event.key]
@@ -90,6 +95,7 @@ export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsP
               ? { role: 'tab', 'aria-selected': selected, 'aria-controls': panelId(baseId), tabIndex: selected ? 0 : -1, onKeyDown: (event: KeyboardEvent) => handleKey(event, index) }
               : { 'aria-haspopup': 'dialog' as const, 'aria-expanded': selected })}
             onClick={() => onSelect(tab.id)}
+            style={narrow ? { minWidth: narrow } : undefined}
             className={cx(
               'pressable flex min-h-14 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-center text-xs leading-tight font-medium focus-visible:-outline-offset-2',
               wide ? 'w-full' : 'min-w-18 flex-1',

@@ -19,7 +19,9 @@ describe('seções das páginas de categoria', () => {
   it('nenhuma seção vazia nem repetida, e as principais abrem a página', () => {
     for (const category of CATEGORIES) {
       const sections = pageSections(category.id)
-      expect(sections[0]?.title, category.id).toBe('Principais')
+      expect(sections[0]?.main, category.id).toBe(true)
+      // Utilitários separa as principais em grupos; as outras páginas têm um "Principais" só.
+      if (category.id !== 'utility') expect(sections[0]?.title, category.id).toBe('Principais')
       for (const item of sections) expect(item.tools.length, item.id).toBeGreaterThan(0)
       expect(new Set(ids(sections)).size).toBe(sections.length)
     }
@@ -40,7 +42,7 @@ describe('seções das páginas de categoria', () => {
   it('uma seção com título próprio tem mais de uma ferramenta: as sozinhas ficam juntas', () => {
     for (const category of CATEGORIES) {
       for (const item of pageSections(category.id)) {
-        if (!['principais', 'mais'].includes(item.id)) expect(item.tools.length, item.id).toBeGreaterThan(1)
+        if (!item.main && item.id !== 'mais') expect(item.tools.length, item.id).toBeGreaterThan(1)
       }
     }
     expect(inSection('document', 'Mais ferramentas')).toContain('pdf-repair')
@@ -51,8 +53,12 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-metadata', 'image-compare', 'images-to-pdf', 'pdf-to-image']))
     expect(inSection('document', 'Mais ferramentas').toSorted()).toEqual(['pdf-metadata', 'pdf-repair'])
     // Os utilitários ficaram só com as 11 do plano, sem funções de outras páginas.
-    expect(titles(pageSections('utility'))).toEqual(['Principais'])
-    expect(inSection('utility', 'Principais')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units', 'util-file-info', 'util-zip', 'image-colors', 'image-favicon', 'util-metadata', 'image-compare', 'pdf-repair'])
+    // Em três grupos, para as 11 não ficarem todas num "Principais" só.
+    expect(titles(pageSections('utility'))).toEqual(['Gerar e calcular', 'Arquivos', 'Imagens'])
+    expect(pageSections('utility').every((section) => section.main)).toBe(true)
+    expect(inSection('utility', 'Gerar e calcular')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units'])
+    expect(inSection('utility', 'Arquivos')).toEqual(['util-file-info', 'util-zip', 'util-metadata', 'pdf-repair'])
+    expect(inSection('utility', 'Imagens')).toEqual(['image-colors', 'image-favicon', 'image-compare'])
   })
 
   it('quando as funções entram nos editores, a página fica só com as principais', () => {

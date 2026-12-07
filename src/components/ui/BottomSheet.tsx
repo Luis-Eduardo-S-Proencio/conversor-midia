@@ -32,7 +32,7 @@ const FLING_SPEED = 0.6 // px/ms
 /**
  * Painel que sobe de baixo: raio 24 no topo, alça, até 85% da altura da tela.
  * Fecha arrastando a alça (ou o título) para baixo. A partir de 768 px fica centralizado embaixo,
- * com largura limitada.
+ * com largura limitada; a partir de 1024 px, no meio da tela, sem a alça (como um diálogo).
  */
 export function BottomSheet({
   open,
@@ -58,6 +58,7 @@ export function BottomSheet({
     if (open && body.current) body.current.scrollTop = 0
   }, [open])
   const drag = useRef<{ startY: number; startTime: number; offset: number } | null>(null)
+  const handle = useRef<HTMLSpanElement>(null)
 
   function setOffset(offset: number) {
     const element = panel.current
@@ -68,6 +69,8 @@ export function BottomSheet({
   function handlePointerDown(event: PointerEvent<HTMLDivElement>) {
     // Só o botão principal do mouse, dedo ou caneta; e não quando o toque começa num botão.
     if (locked || event.button !== 0 || (event.target as HTMLElement).closest('button')) return
+    // Sem a alça à vista (no meio da tela, no computador), o painel não se arrasta.
+    if (handle.current && getComputedStyle(handle.current).display === 'none') return
     event.currentTarget.setPointerCapture(event.pointerId)
     drag.current = { startY: event.clientY, startTime: event.timeStamp, offset: 0 }
     panel.current?.setAttribute('data-dragging', '')
@@ -116,22 +119,34 @@ export function BottomSheet({
         className={cx(
           'sheet-panel flex w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 text-fg shadow-sheet',
           clear ? 'max-h-[48dvh]' : 'max-h-[85dvh]',
-          'pb-[env(safe-area-inset-bottom)] md:mb-4 md:rounded-xl md:border-b md:pb-0',
+          // O painel dos editores (`clear`) fica na largura toda também no tablet, como no celular: no meio, por cima da
+          // barra de grupos, deixava pedaços dela aparecendo dos lados.
+          clear ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[env(safe-area-inset-bottom)] md:mb-4 md:rounded-xl md:border-b md:pb-0 lg:mb-0',
           className,
         )}
       >
         <div
-          className={cx('shrink-0 px-4 pt-2 pb-3 select-none', !locked && 'cursor-grab touch-none active:cursor-grabbing')}
+          className={cx(
+            'shrink-0 px-4 pt-2 pb-3 select-none lg:pt-3',
+            !locked && 'cursor-grab touch-none active:cursor-grabbing lg:cursor-auto lg:active:cursor-auto',
+          )}
           onPointerDown={handlePointerDown}
           onPointerMove={handlePointerMove}
           onPointerUp={endDrag}
           onPointerCancel={endDrag}
         >
-          <span aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-fg-subtle/60" />
-          <div className="mt-2 flex min-h-11 items-center gap-2">
-            {locked ? <span aria-hidden="true" className="size-11 shrink-0" /> : <IconButton icon={X} label={closeLabel} onClick={onClose} className="-ml-2" />}
+          {/* No computador o painel fica no meio da tela, como um diálogo: a alça de arrastar não serve ao mouse. */}
+          <span ref={handle} aria-hidden="true" className="mx-auto block h-1 w-9 rounded-full bg-fg-subtle/60 lg:hidden" />
+          <div className="mt-2 flex min-h-11 items-center gap-2 lg:mt-0">
+            {locked ? (
+              <span aria-hidden="true" className="size-11 shrink-0" />
+            ) : (
+              // A dica fica acima: o ✕ recebe o foco ao abrir, e embaixo dele está o conteúdo do painel.
+              <IconButton icon={X} label={closeLabel} onClick={onClose} tooltipSide="above" className="-ml-2" />
+            )}
             <div className="min-w-0 flex-1 text-center">
-              <h2 id={titleId} className="truncate font-sans text-base font-semibold">
+              {/* Até duas linhas: títulos longos ("O que fazer com este arquivo?") não são cortados no celular. */}
+              <h2 id={titleId} className="line-clamp-2 font-sans text-base font-semibold text-balance break-words">
                 {title}
               </h2>
             </div>

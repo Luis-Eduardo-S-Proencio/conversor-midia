@@ -367,8 +367,9 @@ export function PagesPanel({ count, index, onTurn, onTurnAll, onMove, onDuplicat
     <div className="grid gap-5">
       <section aria-labelledby={heading} className="grid gap-3">
         <h3 id={heading} className="text-label font-semibold text-fg tabular-nums">{`Página ${index + 1} de ${count}`}</h3>
-        {/* Duas colunas só onde os nomes cabem inteiros (na folha do celular); no painel do computador, uma. */}
-        <div className="grid grid-cols-[repeat(auto-fill,minmax(10rem,1fr))] gap-2">
+        {/* Em pares (girar, mover, duplicar e página nova), como o Girar e espelhar do Editar imagem: na folha, os nomes cabem na
+            metade desde 360 px; no painel do computador (340 px), não, e ficam um embaixo do outro. */}
+        <div className="grid grid-cols-2 gap-2 lg:grid-cols-1">
           <Button icon={RotateCcw} disabled={busy} onClick={() => onTurn(-90)} className="px-2">
             Girar à esquerda
           </Button>
@@ -385,7 +386,7 @@ export function PagesPanel({ count, index, onTurn, onTurnAll, onMove, onDuplicat
             Duplicar
           </Button>
           <Button icon={FilePlus2} disabled={busy} onClick={onBlank} className="px-2">
-            Em branco depois
+            Nova página
           </Button>
           <Button variant="danger" icon={Trash2} disabled={busy || count === 1} onClick={onRemove} className="col-span-full">
             Excluir a página

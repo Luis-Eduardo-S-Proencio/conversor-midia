@@ -336,10 +336,10 @@ test.describe('Proteger e otimizar', () => {
     expect((await pdfText(locked.bytes, 'abc12345'))[0]).toContain('Segredo')
 
     // O PDF com senha, aberto no Proteger PDF, vai direto para o Desbloquear.
-    await action(page, 'Processar outro PDF').click()
+    await action(page, 'Escolher outro PDF').click()
     await chooseFiles(page, [{ name: 'protegido.pdf', mimeType: 'application/pdf', buffer: Buffer.from(locked.bytes) }])
     await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
-    await expect(page.getByText('Pede senha', { exact: true })).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/\bPede senha\b/)).toBeVisible()
     await expect(action(page, 'Desbloquear PDF')).toBeDisabled()
     await page.getByRole('switch', { name: /Tenho autorização/ }).check()
     await page.getByLabel('Senha do PDF').fill('errada')
@@ -435,7 +435,7 @@ test.describe('Proteger e otimizar', () => {
     expect((await pdfText(bytes))[0]).toContain('Texto nítido')
 
     // Antes e depois na resolução de impressão: o mesmo pedaço da foto, do original e do comprimido.
-    await page.getByRole('radio', { name: 'Antes e depois' }).click()
+    await page.getByRole('radio', { name: 'Comparar' }).click()
     const compare = page.getByRole('group', { name: 'Antes e depois na resolução de impressão' })
     await expect(page.getByRole('img', { name: 'Página 1 de pesado.pdf', exact: true })).toBeVisible({ timeout: 30_000 })
     await expect(compare).toHaveAttribute('aria-busy', 'false', { timeout: 30_000 })
@@ -462,13 +462,13 @@ test.describe('Proteger e otimizar', () => {
     const first = await process(page, 'Comprimir PDF')
     expect(first.bytes.length).toBeLessThanOrEqual(payload.buffer.length)
     // Comprimido de novo, não tem mais o que diminuir: volta o mesmo arquivo, com o aviso e sem antes e depois.
-    await action(page, 'Processar outro PDF').click()
+    await action(page, 'Escolher outro PDF').click()
     await chooseFiles(page, [{ name: 'enxuto.pdf', mimeType: 'application/pdf', buffer: Buffer.from(first.bytes) }])
     const again = await process(page, 'Comprimir PDF')
     expect(again.name).toBe('enxuto.pdf')
     expect(Buffer.from(again.bytes).equals(Buffer.from(first.bytes))).toBe(true)
     await expect(page.getByText('O arquivo original foi mantido', { exact: false }).first()).toBeVisible()
-    await expect(page.getByRole('radio', { name: 'Antes e depois' })).toHaveCount(0)
+    await expect(page.getByRole('radio', { name: 'Comparar' })).toHaveCount(0)
   })
 
   test('reparar: PDF sem a tabela de objetos volta a abrir', async ({ page }) => {

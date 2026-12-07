@@ -93,5 +93,5 @@ test('HEIC: abre nas ferramentas de sempre e converte para JPG e PNG', async ({ 
 test('arquivo que não é imagem é recusado', async ({ page }) => {
   await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
   await chooseFiles(page, [fixture('texto.png')])
-  await expect(page.getByText('O conteúdo deste arquivo não é de um formato aceito').first()).toBeVisible()
+  await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado').first()).toBeVisible()
 })

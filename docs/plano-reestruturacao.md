@@ -1,6 +1,6 @@
 # Plano de reestruturação: menos ferramentas, editores completos
 
-Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0, 1 e 2 concluídas em 01/12/2026, fase 3 (Editar áudio) em 02/12/2026 e fase 4 (Editar, Organizar, Converter e Proteger PDF, OCR e o antes e depois do Comprimir PDF) em 03/12/2026, em duas partes (branch `feat/editores`). A fase 5 foi dividida em três partes; a parte 1 (Comprimir vídeo, Converter vídeo e MKV) e a parte 2 (o Editar vídeo sobre o projeto, com os grupos Edição, Velocidade e Áudio) ficaram prontas em 04/12/2026, e a parte 3 (Unir vídeos, os grupos Texto e legendas, Enquadramento e Exportar quadros e capa, imagens sobre o vídeo e MKV no Editar) em 05/12/2026: a fase 5 está concluída. A fase 6 (utilitários reunidos, limpeza do código antigo, acessibilidade, celular, documentação e E2E completo nos três navegadores) ficou pronta também em 05/12/2026. A fase 7 (Transcrever áudio), decidida e aprovada em 05/12/2026 (seção 8), ficou pronta no mesmo dia, e em 07/12/2026 ganhou as melhorias pedidas pelo usuário (detector de fala, idioma, nomes, separar quem fala, precisão alta; ver "Melhorias do Transcrever áudio"). A próxima é a **fase 8 (layout e design finais)**. Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
+Situação: **plano autorizado** (01/12/2026), com a fase 8 acrescentada a pedido. Fases 0, 1 e 2 concluídas em 01/12/2026, fase 3 (Editar áudio) em 02/12/2026 e fase 4 (Editar, Organizar, Converter e Proteger PDF, OCR e o antes e depois do Comprimir PDF) em 03/12/2026, em duas partes (branch `feat/editores`). A fase 5 foi dividida em três partes; a parte 1 (Comprimir vídeo, Converter vídeo e MKV) e a parte 2 (o Editar vídeo sobre o projeto, com os grupos Edição, Velocidade e Áudio) ficaram prontas em 04/12/2026, e a parte 3 (Unir vídeos, os grupos Texto e legendas, Enquadramento e Exportar quadros e capa, imagens sobre o vídeo e MKV no Editar) em 05/12/2026: a fase 5 está concluída. A fase 6 (utilitários reunidos, limpeza do código antigo, acessibilidade, celular, documentação e E2E completo nos três navegadores) ficou pronta também em 05/12/2026. A fase 7 (Transcrever áudio), decidida e aprovada em 05/12/2026 (seção 8), ficou pronta no mesmo dia, e em 07/12/2026 ganhou as melhorias pedidas pelo usuário (detector de fala, idioma, nomes, separar quem fala, precisão alta; ver "Melhorias do Transcrever áudio"). A **fase 8 (layout e design finais)** foi feita em 07/12/2026, na branch `feat/fase-8-layout`, e aprovada pelo usuário no mesmo dia (ver "O que a fase 8 vai fazer"). Auditoria feita no código e no app rodando (1280 px e 360 px); as imagens citadas no pedido não chegaram, então a referência foi o próprio app.
 
 Base antes de começar: 1.219 testes do Vitest, typecheck e lint passando. Os testes E2E não foram rodados nesta etapa.
 
@@ -269,7 +269,7 @@ A fase 5 é feita em três partes (pedido de 03/12/2026):
 - **Mudou no jeito:** o modo Avançado roda no Worker de vídeo, como os outros modos (antes, no Worker do kit); o "Cerca de X" da taxa escolhida só aparece quando o navegador respeita a taxa, e onde não respeita um aviso diz isso. No Firefox, onde o codificador ignora a taxa, Nível e Até X MB continuam indisponíveis com a explicação de antes, que agora aponta os modos Resolução e Avançado, que funcionam lá. "Ajustado para WhatsApp" virou a escolha marcada em "Para enviar por". No Firefox, um WEBM com som pode ir para MKV (cópia), e no WebKit do Windows um MOV vai para MKV copiando; antes, nesses casos, a conversão ficava indisponível.
 - **Testes:** Worker (MKV entra e sai copiando, com pacotes iguais e sem metadados; 30 para 15 quadros por segundo; MKV para M4A copiado; GIF de um MKV; vídeo em pé para MKV), unitários (plano de cada modo, endereços, saída, MKV no reconhecimento e no "O que fazer"), E2E do Comprimir e do Converter nos três navegadores (arquivo inválido, MKV, cancelar no meio, 360, 768 e 1280 px, axe e nenhum erro no console). Vídeo de teste novo: `quadrantes.mkv` (H.264, AAC e metadados), gerado só ele (`node scripts/generate-video-fixtures.ts quadrantes.mkv`).
 - **Sobras tiradas:** as pastas `video-tools/resize` e `video-tools/audio` (o painel de formatos do som foi para `convert/AudioOptions.tsx` e o das resoluções para `compress/ResolutionOptions.tsx`), a ferramenta FPS e bitrate do kit e a tarefa `changeBitrate`.
-- **Ficou para depois** (fase 8, layout): o indicador do `SegmentedControl` desliza até o lugar novo quando a largura muda (girar a tela, redimensionar a janela) e, por um instante, passa da borda da tela; parado, não passa. O certo é pular para o lugar quando só a largura muda e deslizar só quando a escolha muda. Os testes de larguras esperam o deslize terminar antes de medir.
+- **Ficou para depois** (fase 8, layout): o indicador do `SegmentedControl` desliza até o lugar novo quando a largura muda (girar a tela, redimensionar a janela) e, por um instante, passa da borda da tela; parado, não passa. O certo é pular para o lugar quando só a largura muda e deslizar só quando a escolha muda. Os testes de larguras esperam o deslize terminar antes de medir. Resolvido na fase 8 (07/12/2026).
 
 ### O que a fase 5 deixou pronto (parte 2: Editar vídeo sobre o projeto)
 
@@ -367,6 +367,72 @@ Pedido do usuário: "arrumar todos os problemas que foram encontrados" (o texto 
 - **Versões novas do site:** o service worker passou a copiar, de uma versão para a outra, os motores pesados que a pessoa já usou (de todas as ferramentas, não só da transcrição): não são baixados de novo depois de duas versões. O teste de dois deploys confere.
 - **Dependência:** o `onnxruntime-web` passou a ser declarado, na mesma versão exata que o Transformers.js fixa (uma cópia só; o detector de fala roda direto nele). Nada novo instalado. `npm audit`: nenhuma vulnerabilidade.
 - **Conferido no primeiro deploy (07/12/2026):** o arquivo maior do Whisper small tem 156 MB, e a Vercel o serve inteiro (tamanho exato, 156.750.845 bytes; o começo e o fim chegam). O build da Vercel baixou e conferiu os modelos sem erro. O limite de 100 MB da Vercel vale só para envio pela linha de comando.
+
+### O que a fase 8 vai fazer
+
+Diagnóstico de 07/12/2026: 627 capturas (209 por largura, em 360, 768 e 1280 px) no build de produção, guardadas fora do git em `../fase-8/antes/`, com o roteiro em `../fase-8/script/capturas.mjs` e a lista completa em `../fase-8/relatorio.md` (cada problema com a captura, o defeito, a correção e a prioridade). Foram 2 problemas altos, 23 médios e 25 baixos. Não é um redesenho: preto, cinzas, um rosa, Inter e listas agrupadas ficam. Fora da fase 8 (dependem de decisão do usuário): "Usar em outra ferramenta" no resultado dos editores, remover fundo e ampliar com IA, e baixar vídeo por link. Pedido de 07/12/2026: fazer todas as partes, numa branch nova (`feat/fase-8-layout`), com as Skills `frontend-design` e `accessibility-review`, o E2E das telas mexidas a cada parte e o completo no fim.
+
+1. **Peças comuns** (aparecem em todas as áreas):
+   - `SegmentedControl`: o indicador desliza quando só a largura muda. Deve pular direto, e deslizar só quando a escolha muda.
+   - Opção marcada em rosa cheio na grade de velocidade do Editar vídeo: deve ser igual às outras (fundo rosa claro).
+   - `BottomSheet`:
+     - título cortado no celular ("O que fazer com este arqui…");
+     - no computador continua o painel de celular, encostado embaixo e com a alça;
+     - a dica "Fechar" do X cobre o primeiro rótulo quando o painel abre pelo teclado.
+   - Letra de 11 px nas abas do celular, abaixo do mínimo de 12 px.
+2. **Início e navegação** (Início, categorias, menu, "O que fazer", "Outras ferramentas"):
+   - no tablet, o "Abrir …" das categorias ocupa a largura toda;
+   - blocos de "Usadas recentemente" desalinhados;
+   - Utilitários com as 11 ferramentas em "Principais";
+   - cartões de Vídeos com alturas diferentes;
+   - item ímpar da grade de 2 colunas com dois tratamentos.
+3. **Ferramentas simples A, um desenho só.** Converter, Comprimir e Melhorar imagem, o kit e as de vídeo desenham de três jeitos a mesma coisa. Fica um padrão para:
+   - o título da lista ("1 arquivo", "Imagens", "Arquivo", "Vídeo"…);
+   - o item do arquivo (linha única, pílulas empilhadas, pílulas que quebram);
+   - o progresso ("Convertendo 1 de 1 0%" com a barra vazia);
+   - o seletor de prévia ("Como ficou" × "Prévia", que quebra em 2 linhas no celular);
+   - o cartão do resultado: nomes e conjuntos de botões, Metadados com botão cinza, Colagem sem o ✓;
+   - a barra fixa do celular com 3 ou 4 botões empilhados;
+   - as margens que não alinham.
+4. **Ferramentas simples B, erros e textos:**
+   - a prévia do Word com uma letra por linha no celular (alta);
+   - erros:
+     - "Formato não suportado" para arquivo estragado, com textos diferentes entre as famílias;
+     - Colagem esconde o motivo na aba Fotos;
+     - o erro do Código de barras e do ZIP sem cara de erro;
+     - "Pronto para começar" vazio e mesmo com erro;
+   - textos:
+     - "Em violeta" no Criar GIF (a faixa é rosa);
+     - "Prévia" como título onde não há prévia;
+     - dois "Girar todas" no Organizar PDF;
+     - botões apertados na pergunta do Transcrever;
+     - pontuação da área de abrir;
+     - "·" entre frases e "gif" minúsculo;
+     - "Salvar tabela" como botão principal do Conversor de unidades.
+5. **Ferramentas simples C, acabamento:**
+   - botões das miniaturas do Organizar PDF;
+   - círculo vazio e dois botões rosa no Gravar áudio;
+   - texto da prévia vazia do QR Code e do Código de barras;
+   - ícone e nome repetido no Metadados;
+   - caixa de texto enorme em Senhas e Unidades;
+   - porcentagem cortada no Extrair cores;
+   - ícone minúsculo no resultado do Criar favicon.
+6. **Editores:**
+   - o "PDF pronto" esconde o Baixar embaixo da prévia, nas três larguras (alta);
+   - no celular, o último grupo some da barra de baixo;
+   - no tablet, o painel do grupo fica por cima da barra e das miniaturas, com pedaços aparecendo dos lados;
+   - os botões de Páginas empilhados no Editar PDF;
+   - dois botões rosa no Assinar;
+   - o "T" com bolinha rosa no Editar vídeo;
+   - velocidade em régua no áudio e em grade no vídeo;
+   - "Trocar" que vira ícone de atualizar no celular.
+7. **Páginas institucionais e fechamento:**
+   - Licenças sem abertura e sem títulos;
+   - página não encontrada pobre e encostada à esquerda no computador;
+   - larguras de coluna diferentes;
+   - capturas "depois" com o mesmo roteiro, comparação lado a lado e E2E completo.
+
+**Feita em 07/12/2026 e aprovada pelo usuário no mesmo dia**, na branch `feat/fase-8-layout`. As regras que saíram dela estão em `docs/design-system.md`, "Regras do acabamento". Não eram defeito: N6 e N8 (medidos na página, os blocos já têm a mesma altura; só o texto de dentro quebra diferente) e o botão cinza do Metadados (o mouse parado em cima na captura). E8 ficou como está, com o motivo no design-system: o vídeo só grava 8 velocidades, e o áudio aceita qualquer valor. Capturas "depois" em 360 px das telas mexidas, em `../fase-8/depois/`. E2E completo: 1980 passaram e 565 foram pulados de propósito; das 5 falhas, 4 eram um teste que procurava o texto antigo de um item ("Pede senha", hoje na mesma linha do tipo e do tamanho) e 1 foi lentidão (o download dos modelos do Transcrever com outros testes rodando juntos); repetidos, passaram. Sem teste em aparelho real.
 
 ### Testes que provam que nada se perdeu
 

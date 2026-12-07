@@ -1,4 +1,4 @@
-import { Mic, Pause, Play, Square } from 'lucide-react'
+import { CircleCheck, Mic, Pause, Play, Square } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { Alert } from '../../components/ui/Alert'
 import { Button } from '../../components/ui/Button'
@@ -151,8 +151,9 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
     <div className="grid justify-items-center gap-6 rounded-lg border border-border bg-bg px-4 py-10">
       <div className="grid place-items-center">
         <span aria-hidden="true" className={cx('col-start-1 row-start-1 size-28 rounded-full transition-transform duration-(--dur-1)', live ? 'bg-accent-soft' : 'bg-surface-2')} style={{ scale: `${1 + (state === 'recording' ? level * 0.6 : 0)}` }} />
-        <span aria-hidden="true" className={cx('col-start-1 row-start-1 grid size-20 place-items-center rounded-full', live ? 'bg-accent-solid text-on-accent' : 'bg-surface-3 text-fg')}>
-          <Mic size={32} strokeWidth={1.75} />
+        {/* `relative`: o círculo de trás tem `scale` (vira camada própria) e cobria o microfone, que parecia um círculo vazio. */}
+        <span aria-hidden="true" className={cx('relative col-start-1 row-start-1 grid size-20 place-items-center rounded-full', live ? 'bg-accent-solid text-on-accent' : options.recording ? 'bg-surface-3 text-success' : 'bg-surface-3 text-fg')}>
+          {!live && options.recording ? <CircleCheck size={32} strokeWidth={1.75} /> : <Mic size={32} strokeWidth={1.75} />}
         </span>
       </div>
       <p className="text-display text-fg tabular-nums">{formatTime(live ? seconds : options.seconds)}</p>
@@ -190,11 +191,14 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
 export const record: ToolDefinition<RecordOptions, unknown> = {
   id: 'audio-record',
   lead: 'Grave pelo microfone e salve em MP3, M4A, WAV ou OGG.',
+  stageTitle: 'Gravação',
   Workspace: RecordWorkspace,
   defaults: { ...AUDIO_DEFAULTS, recording: null, seconds: 0 },
   fields: audioFields<RecordOptions>(),
   caveat: 'A gravação não é enviada a lugar nenhum e se perde ao sair da página sem salvar.',
   validate: (options) => (options.recording ? null : 'Grave alguma coisa primeiro.'),
+  // Antes de gravar, o rosa é do "Gravar", no palco; depois, do "Salvar gravação".
+  secondaryAction: (options) => options.recording === null,
   action: 'Salvar gravação',
   busyLabel: 'Preparando a gravação',
   doneLabel: 'Gravação pronta',

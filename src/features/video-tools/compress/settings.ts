@@ -50,7 +50,6 @@ export const RESOLUTION_LABELS: VideoToolLabels = {
   progress: 'Redimensionando',
   done: 'redimensionado',
   cancelled: 'Mudança de resolução cancelada.',
-  again: 'Mudar a resolução de outro vídeo',
 }
 
 /** Os de FPS e bitrate, a ferramenta que virou o modo Avançado. */
@@ -59,7 +58,6 @@ export const ADVANCED_LABELS: VideoToolLabels = {
   progress: 'Refazendo',
   done: 'refeito',
   cancelled: 'Processamento cancelado.',
-  again: 'Escolher outro vídeo',
   purpose: 'mudar os quadros e a taxa',
 }
 

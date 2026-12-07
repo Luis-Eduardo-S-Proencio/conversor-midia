@@ -49,7 +49,7 @@ test.describe('cabeçalhos de segurança', () => {
     // O ZIP carrega o fflate dentro do Worker: confere também a política do Worker.
     const [download] = await Promise.all([
       page.waitForEvent('download'),
-      page.getByRole('button', { name: 'Baixar todas (.zip)', exact: true }).click(),
+      page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }).click(),
     ])
     expect(download.suggestedFilename()).toBe('imagens-convertidas.zip')
 

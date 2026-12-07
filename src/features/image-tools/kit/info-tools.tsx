@@ -7,7 +7,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { useToast } from '../../../components/ui/toast-context'
 import type { PaletteColor } from '../../../core/image/filters'
 import { runImageTool } from '../../../workers/image-tools-client'
-import type { RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import type { ResultPreviewProps, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
 import { imageBase, imageInput, inspectImage, type ImageInfo } from './common'
 import { useImagePreview } from './useImagePreview'
 
@@ -37,7 +37,9 @@ function Swatch({ hex, detail }: { hex: string; detail?: string }) {
       <span aria-hidden="true" className="size-12 shrink-0 rounded-md border border-border-strong" style={{ backgroundColor: hex }} />
       <span className="grid min-w-0 flex-1 gap-0.5 text-sm tabular-nums">
         <span className="font-semibold text-fg uppercase">{hex}</span>
-        <span className="truncate text-xs text-fg-muted">{`RGB ${rgbOf(hex)}${detail ? `, ${detail}` : ''}`}</span>
+        <span className="truncate text-xs text-fg-muted">{`RGB ${rgbOf(hex)}`}</span>
+        {/* Numa linha própria: junto do RGB, no celular, a porcentagem era cortada. */}
+        {detail && <span className="text-xs text-fg-subtle">{detail}</span>}
       </span>
       <IconButton icon={Copy} size="sm" label={`Copiar ${hex.toUpperCase()}`} tooltipAlign="end" onClick={() => void copy(hex.toUpperCase())} />
     </li>
@@ -185,12 +187,34 @@ function FaviconWorkspace({ files: [item], options }: WorkspaceProps<FaviconOpti
   )
 }
 
+/** Os ícones prontos em tamanho real, lado a lado (o resultado padrão mostrava um ícone minúsculo num palco grande). */
+const RESULT_ICONS: ReadonlyArray<readonly [string, number]> = [['apple-touch-icon.png', 180], ['favicon-32x32.png', 32], ['favicon-16x16.png', 16]]
+
+function FaviconResult({ result }: ResultPreviewProps<FaviconOptions, ImageInfo>) {
+  return (
+    <div className="flex flex-wrap items-end justify-center gap-8 rounded-lg border border-border bg-surface-2 p-6">
+      {RESULT_ICONS.map(([name, size]) => {
+        const file = result.files.find((item) => item.name === name)
+        return (
+          file && (
+            <div key={name} className="grid justify-items-center gap-2">
+              <img src={file.url} alt={size === 180 ? 'Ícone pronto' : ''} width={size} height={size} />
+              <span className="text-xs text-fg-subtle tabular-nums">{`${size} px`}</span>
+            </div>
+          )
+        )
+      })}
+    </div>
+  )
+}
+
 export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
   id: 'image-favicon',
   lead: 'Crie todos os ícones de um site ou app a partir de uma imagem: ICO, PNG e o arquivo do PWA.',
   input: imageInput(1),
   inspect: inspectImage,
   Workspace: FaviconWorkspace,
+  ResultPreview: FaviconResult,
   hideFileList: true,
   defaults: { transparent: true, background: '#ffffff', padding: 0, radius: 0, name: 'Meu site' },
   fields: [

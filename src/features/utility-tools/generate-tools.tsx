@@ -106,7 +106,7 @@ function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
   const result = useMemo(() => qrSvg(options), [options])
   return (
     <div className="grid min-h-80 place-items-center rounded-lg border border-border bg-bg p-6">
-      {result ? <SvgImage svg={result.svg} alt="Prévia do QR Code" className="w-full max-w-80 rounded-md" /> : <p className="text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>}
+      {result ? <SvgImage svg={result.svg} alt="Prévia do QR Code" className="w-full max-w-80 rounded-md" /> : <p className="max-w-xs text-center text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>}
     </div>
   )
 }
@@ -119,6 +119,7 @@ function contrastProblem(o: QrOptions): string | null {
 export const qr: ToolDefinition<QrOptions, unknown> = {
   id: 'util-qr',
   lead: 'Crie um QR Code de link, Wi-Fi, contato, WhatsApp ou texto. Ele não expira e não passa por nenhum site.',
+  stageTitle: 'QR Code',
   Workspace: QrWorkspace,
   defaults: { kind: 'link', text: '', ssid: '', password: '', security: 'WPA', name: '', phone: '', email: '', subject: '', company: '', level: 'M', foreground: '#000000', background: '#ffffff', size: '1024' },
   fields: [
@@ -186,7 +187,6 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
   action: 'Gerar QR Code',
   busyLabel: 'Gerando',
   doneLabel: 'QR Code pronto',
-  againLabel: 'Criar outro',
   async run({ options }): Promise<RunResult> {
     const result = qrSvg(options)
     if (!result) throw new UserError('O conteúdo é grande demais para um QR Code.')
@@ -229,14 +229,31 @@ function barcodeSvg(o: BarcodeOptions): { svg: string; width: number; height: nu
   return { svg: `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${width} ${total}" width="${width * o.scale}" height="${total * o.scale}"><rect width="${width}" height="${total}" fill="#ffffff"/><path d="${bars}" fill="#000000" shape-rendering="crispEdges"/>${text}</svg>`, width: width * o.scale, height: total * o.scale }
 }
 
+/** O erro do conteúdo fica no campo (vermelho, marcado); aqui, só o lugar do código, com a explicação no centro. */
 function BarcodeWorkspace({ options }: WorkspaceProps<BarcodeOptions, unknown>) {
   const result = useMemo(() => barcodeSvg(options), [options])
-  return <div className="grid min-h-64 place-items-center rounded-lg border border-border bg-bg p-6">{'svg' in result ? <SvgImage svg={result.svg} alt="Prévia do código de barras" className="w-full max-w-lg" /> : <p className="text-sm text-fg-muted">{options.text === '' ? 'Escreva o conteúdo para ver o código.' : result.message}</p>}</div>
+  return (
+    <div className="grid min-h-64 place-items-center rounded-lg border border-border bg-bg p-6 text-center">
+      {'svg' in result ? (
+        <SvgImage svg={result.svg} alt="Prévia do código de barras" className="w-full max-w-lg" />
+      ) : (
+        <p className="max-w-xs text-sm text-fg-muted">{options.text.trim() === '' ? 'Escreva o conteúdo para ver o código.' : 'O código aparece aqui quando o conteúdo estiver certo.'}</p>
+      )}
+    </div>
+  )
+}
+
+/** O que está errado no conteúdo escrito (nada enquanto está vazio). */
+function barcodeError(options: BarcodeOptions): string | null {
+  if (options.text.trim() === '') return null
+  const result = makeBarcode(options.kind, options.text)
+  return result.ok ? null : result.message
 }
 
 export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
   id: 'util-barcode',
   lead: 'Gere códigos de barras para produtos e etiquetas, em PNG e SVG, com o dígito verificador conferido.',
+  stageTitle: 'Código de barras',
   Workspace: BarcodeWorkspace,
   defaults: { kind: 'ean13', text: '', showText: true, scale: 4, height: 60 },
   fields: [
@@ -253,7 +270,7 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
         { value: 'itf', label: 'ITF (caixas, ITF-14)' },
       ],
     },
-    { type: 'text', key: 'text', label: 'Conteúdo', maxLength: 80, hint: ({ kind }) => (kind === 'ean13' ? '12 números (o 13º é calculado) ou os 13.' : kind === 'ean8' ? '7 números (o 8º é calculado) ou os 8.' : kind === 'upca' ? '11 números (o 12º é calculado) ou os 12.' : undefined) },
+    { type: 'text', key: 'text', label: 'Conteúdo', maxLength: 80, error: barcodeError, hint: ({ kind }) => (kind === 'ean13' ? '12 números (o 13º é calculado) ou os 13.' : kind === 'ean8' ? '7 números (o 8º é calculado) ou os 8.' : kind === 'upca' ? '11 números (o 12º é calculado) ou os 12.' : undefined) },
     { type: 'toggle', key: 'showText', label: 'Escrever o conteúdo embaixo' },
     { type: 'slider', key: 'height', label: 'Altura das barras', min: 20, max: 120, step: 5 },
     { type: 'slider', key: 'scale', label: 'Tamanho', min: 1, max: 10, format: (v) => `${v}×` },
@@ -261,13 +278,11 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
   caveat: 'Para vender um produto, o número EAN precisa ser registrado na GS1.',
   validate(options) {
     if (options.text.trim() === '') return 'Escreva o conteúdo.'
-    const result = makeBarcode(options.kind, options.text)
-    return result.ok ? null : result.message
+    return barcodeError(options) === null ? null : 'Corrija o conteúdo para gerar o código.'
   },
   action: 'Gerar código',
   busyLabel: 'Gerando',
   doneLabel: 'Código pronto',
-  againLabel: 'Criar outro',
   async run({ options }): Promise<RunResult> {
     const result = barcodeSvg(options)
     if (!('svg' in result)) throw new UserError(result.message)
@@ -331,6 +346,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
 export const password: ToolDefinition<PasswordToolOptions, unknown> = {
   id: 'util-password',
   lead: 'Senhas fortes e aleatórias, criadas no seu aparelho. Nada é guardado nem enviado.',
+  stageTitle: 'Senhas',
   Workspace: PasswordWorkspace,
   defaults: { length: 16, lower: true, upper: true, digits: true, symbols: true, clear: true, count: 1, turn: 0 },
   fields: [
@@ -346,7 +362,6 @@ export const password: ToolDefinition<PasswordToolOptions, unknown> = {
   action: 'Salvar em TXT',
   busyLabel: 'Gerando',
   doneLabel: 'Senhas geradas',
-  againLabel: 'Gerar outras',
   async run({ options }): Promise<RunResult> {
     const text = Array.from({ length: options.count }, () => makePassword(options)).join('\n')
     return { files: [{ name: 'senhas.txt', blob: new Blob([text], { type: 'text/plain' }) }], text, notes: ['Guarde num gerenciador de senhas e apague este arquivo depois.'] }

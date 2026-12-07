@@ -1,6 +1,6 @@
 import { Download, Share2 } from 'lucide-react'
 import { useState } from 'react'
-import { Button } from '../ui/Button'
+import { Button, IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { canShareFiles, saveBlob, shareFiles } from './download'
 
@@ -11,8 +11,10 @@ interface DownloadActionsProps {
   bundle?: () => Promise<{ blob: Blob; name: string }>
   downloadLabel?: string
   size?: 'md' | 'lg'
-  /** Botões em coluna, ocupando a largura (barra de ação e painéis estreitos). */
+  /** Botões em coluna, ocupando a largura (painéis estreitos). */
   stacked?: boolean
+  /** Uma linha só (barra fixa do celular): Baixar na largura e Compartilhar só com o ícone ao lado. */
+  inline?: boolean
 }
 
 /** O navegador compartilha arquivos (Web Share com arquivos)? Conferido uma vez, com um arquivo de teste. */
@@ -29,7 +31,7 @@ function supportsFileSharing(): boolean {
  * Baixar e, onde o navegador permite, "Compartilhar" o próprio arquivo (WhatsApp, e-mail, galeria).
  * No iPhone o download vai para o app Arquivos; a galeria só é alcançada pelo compartilhamento.
  */
-export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', size = 'md', stacked = false }: DownloadActionsProps) {
+export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', size = 'md', stacked = false, inline = false }: DownloadActionsProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showShare] = useState(supportsFileSharing)
@@ -70,15 +72,18 @@ export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', si
 
   return (
     <div className="grid gap-2">
-      <div className={cx('grid gap-2', !stacked && 'sm:flex sm:flex-wrap')}>
-        <Button variant="primary" size={size} block={stacked} icon={Download} loading={busy} onClick={() => void handleDownload()}>
+      <div className={cx('grid gap-2', inline ? 'grid-cols-[minmax(0,1fr)_auto]' : !stacked && 'sm:flex sm:flex-wrap')}>
+        <Button variant="primary" size={size} block={stacked || inline} icon={Download} loading={busy} onClick={() => void handleDownload()}>
           {downloadLabel}
         </Button>
-        {showShare && (
-          <Button size={size} block={stacked} icon={Share2} onClick={() => void handleShare()}>
-            Compartilhar
-          </Button>
-        )}
+        {showShare &&
+          (inline ? (
+            <IconButton icon={Share2} label="Compartilhar" variant="secondary" size={size} tooltipSide="above" tooltipAlign="end" onClick={() => void handleShare()} />
+          ) : (
+            <Button size={size} block={stacked} icon={Share2} onClick={() => void handleShare()}>
+              Compartilhar
+            </Button>
+          ))}
       </div>
       {error && (
         <p role="alert" className="text-sm text-danger">

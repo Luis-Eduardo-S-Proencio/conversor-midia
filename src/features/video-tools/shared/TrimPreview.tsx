@@ -114,7 +114,7 @@ export function TrimPreview({ src, name, duration, kept, target, onMark, timelin
           <p className="text-xs text-fg-muted">
             {'Agora em '}
             <span className="tabular-nums">{formatTime(time)}</span>
-            {` · os botões marcam ${target}.`}
+            {`. Os botões marcam ${target}.`}
           </p>
         </div>
       )}

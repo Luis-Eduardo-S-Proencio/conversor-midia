@@ -51,7 +51,7 @@ export function CategoryPage({ category }: { category: Category }) {
             </p>
           </div>
           {open && (
-            <FilePickerButton variant="primary" size="lg" icon={Plus} accept={category === 'document' ? `${open.accept},${OPEN_ACCEPT}` : open.accept} onFiles={media.open} className="max-sm:w-full">
+            <FilePickerButton variant="primary" size="lg" icon={Plus} accept={category === 'document' ? `${open.accept},${OPEN_ACCEPT}` : open.accept} onFiles={media.open} className="max-sm:w-full sm:justify-self-start">
               {open.button}
             </FilePickerButton>
           )}
@@ -64,7 +64,7 @@ export function CategoryPage({ category }: { category: Category }) {
 
         {pageSections(category).map((section) => {
           const titleId = `${baseId}-${section.id}`
-          const List = section.id === 'principais' ? ToolGrid : ToolTiles
+          const List = section.main ? ToolGrid : ToolTiles
           return (
             <section key={section.id} aria-labelledby={titleId} className="grid gap-3">
               <h2 id={titleId} className="text-section text-fg">

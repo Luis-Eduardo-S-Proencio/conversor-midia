@@ -30,6 +30,8 @@ interface FileListItemProps {
   messageTone?: MessageTone
   /** Nome da barra de progresso para leitor de tela, com o verbo da ferramenta ("Comprimindo foto.jpg"). */
   progressLabel?: string
+  /** Sem a barra do item: um arquivo só, cujo progresso já aparece na ação principal (um progresso só na tela). */
+  hideProgress?: boolean
   actions?: ReactNode
   /** Desligue quando uma prévia grande do mesmo arquivo já aparece acima. */
   showThumbnail?: boolean
@@ -67,6 +69,7 @@ export function FileListItem({
   message,
   messageTone = 'error',
   progressLabel = `Processando ${name}`,
+  hideProgress = false,
   actions,
   showThumbnail = true,
   onShow,
@@ -111,7 +114,7 @@ export function FileListItem({
             <StatusBadge state={state} label={statusLabel} />
           </span>
         )}
-        {state === 'processing' && <ProgressBar label={progressLabel} hideLabel />}
+        {state === 'processing' && !hideProgress && <ProgressBar label={progressLabel} hideLabel />}
         {message && (
           <p className={cx('flex gap-1.5 text-xs', MESSAGE_STYLES[messageTone].color)}>
             <Icon icon={MESSAGE_STYLES[messageTone].icon} size="sm" className="mt-px size-3.5" />

@@ -1,18 +1,31 @@
+import { Compass } from 'lucide-react'
 import { Link } from 'react-router'
 import { Container } from '../components/layout/Container'
-import { TopAppBar } from '../components/layout/TopAppBar'
+import { ToolSearch } from '../components/tool/ToolSearch'
+import { EmptyState } from '../components/ui/EmptyState'
 import { buttonClasses } from '../components/ui/button-classes'
+import { TopAppBar } from '../components/layout/TopAppBar'
 
+/** Endereço que não existe: o estado vazio comum (ícone, título, o que fazer), a pesquisa e o caminho de volta. */
 export function NotFoundPage() {
   return (
     <>
       <title>Página não encontrada · Media Tools</title>
       <TopAppBar title="Página não encontrada" backTo="/" />
-      <Container className="grid justify-items-start gap-6 pt-6 pb-16">
-        <p className="max-w-text text-body text-fg-muted">O endereço não existe ou mudou. Confira o link ou volte para o início.</p>
-        <Link to="/" className={buttonClasses()}>
-          Ir para o início
-        </Link>
+      <Container className="pt-6 pb-16 md:pt-14">
+        <div className="mx-auto grid max-w-md gap-4">
+          <EmptyState
+            icon={Compass}
+            title="Este endereço não existe"
+            description="Ele pode ter mudado ou estar escrito errado. Procure a ferramenta pelo nome ou volte para o início."
+            action={
+              <Link to="/" className={buttonClasses({ variant: 'primary' })}>
+                Ir para o início
+              </Link>
+            }
+          />
+          <ToolSearch />
+        </div>
       </Container>
     </>
   )

@@ -358,7 +358,7 @@ test.describe('páginas', () => {
     await pages.getByRole('button', { name: 'Para a frente' }).click()
     await expect(pages.getByRole('heading', { name: 'Página 3 de 4' })).toBeVisible()
     await showPage(page, 4)
-    await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Em branco depois' }).click()
+    await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Nova página' }).click()
     await expect(strip(page).getByRole('button', { name: 'Mostrar a página 5, em branco' })).toBeVisible()
     await showPage(page, 2)
     await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Excluir a página' }).click()

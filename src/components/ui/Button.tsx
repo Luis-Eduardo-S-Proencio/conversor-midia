@@ -70,6 +70,8 @@ interface IconButtonProps extends Omit<ComponentProps<'button'>, 'children' | 'a
   size?: ButtonStyleOptions['size']
   /** Alinhamento da dica com o botão: nas bordas da tela, `start` ou `end` evitam que ela saia da página. */
   tooltipAlign?: 'start' | 'center' | 'end'
+  /** Lado da dica: `above` quando embaixo do botão há conteúdo que ela cobriria (o ✕ dos painéis, focado ao abrir). */
+  tooltipSide?: 'below' | 'above'
 }
 
 const TOOLTIP_ALIGN = {
@@ -89,6 +91,7 @@ export function IconButton({
   variant = 'ghost',
   size = 'md',
   tooltipAlign = 'center',
+  tooltipSide = 'below',
   className,
   type = 'button',
   ...rest
@@ -114,7 +117,8 @@ export function IconButton({
         aria-hidden="true"
         className={cx(
           // Fora da tela até aparecer (display: none): invisível, mas existindo, ela alargaria a página perto das bordas.
-          'pointer-events-none absolute top-full z-40 mt-2 hidden items-center gap-1.5 rounded-sm border border-border-strong',
+          'pointer-events-none absolute z-40 hidden items-center gap-1.5 rounded-sm border border-border-strong',
+          tooltipSide === 'above' ? 'bottom-full mb-2' : 'top-full mt-2',
           TOOLTIP_ALIGN[tooltipAlign],
           'bg-surface-3 px-2 py-1 text-caption font-medium whitespace-nowrap text-fg shadow-2',
           'pointer-fine:group-hover/tip:flex pointer-fine:group-focus-visible/tip:flex tooltip-in',

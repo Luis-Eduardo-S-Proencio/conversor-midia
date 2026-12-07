@@ -6,7 +6,8 @@ type View = 'result' | 'original' | 'overlay'
 const OPTIONS: ReadonlyArray<{ value: View; label: string }> = [
   { value: 'result', label: 'Como ficou' },
   { value: 'original', label: 'Original' },
-  { value: 'overlay', label: 'Antes e depois' },
+  // Curto para caber numa linha no celular, ao lado de "Como ficou" e "Original" (a divisória que se arrasta).
+  { value: 'overlay', label: 'Comparar' },
 ]
 
 interface CompareViewProps {

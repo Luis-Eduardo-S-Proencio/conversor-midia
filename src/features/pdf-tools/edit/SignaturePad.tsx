@@ -183,7 +183,8 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
         </div>
       )}
       {mode !== 'image' && (
-        <Button variant="primary" disabled={disabled} onClick={() => void apply()}>
+        // Secundário: o rosa da tela é o Exportar, no alto (dois botões principais na mesma vista confundiam).
+        <Button variant="secondary" disabled={disabled} onClick={() => void apply()}>
           Pôr na página
         </Button>
       )}

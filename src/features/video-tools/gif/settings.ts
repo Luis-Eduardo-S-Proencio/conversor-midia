@@ -6,5 +6,4 @@ export const GIF_LABELS: VideoToolLabels = {
   done: 'criado',
   cancelled: 'Criação do GIF cancelada.',
   output: 'gif',
-  again: 'Criar GIF de outro vídeo',
 }

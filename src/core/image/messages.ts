@@ -38,7 +38,7 @@ export function rejectionMessage(reason: RejectionReason): string {
     case 'unsupported-format':
       return reason.formatName
         ? `${reason.formatName} não é aceito. ${ACCEPTED_FORMATS}`
-        : `Formato não suportado. ${ACCEPTED_FORMATS}`
+        : `Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. ${ACCEPTED_FORMATS}`
     case 'corrupt':
       return 'Não foi possível ler a imagem. O arquivo pode estar corrompido.'
     case 'too-many-pixels':

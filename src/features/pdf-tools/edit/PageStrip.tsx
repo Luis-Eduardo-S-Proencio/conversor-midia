@@ -107,7 +107,8 @@ export function PageStrip({ pages, sources, fileId, thumbnails, currentId, onSel
         })}
       </div>
       <FilePickerButton variant="ghost" icon={RefreshCw} accept={accept} multiple={false} disabled={busy} onFiles={onReplace} className="shrink-0 px-3" aria-label="Trocar PDF">
-        <span className="max-sm:sr-only">Trocar</span>
+        {/* Com o nome também no celular: só as setas em círculo pareciam "atualizar". */}
+        Trocar
       </FilePickerButton>
     </div>
   )

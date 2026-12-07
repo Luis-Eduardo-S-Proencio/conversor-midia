@@ -14,7 +14,7 @@ import { Button } from '../../../components/ui/Button'
 import { supportsImageWorker } from '../../../workers/image-client'
 import { canReuse } from '../../open/reuse'
 import { useOpenFilesSource } from '../../shared/file-handoff'
-import { BatchActions } from './BatchActions'
+import { BatchActions, BatchFollowUps } from './BatchActions'
 import { BatchFiles } from './BatchFiles'
 import { BatchResult } from './BatchResult'
 import type { BatchItem } from './batch-state'
@@ -132,11 +132,9 @@ export function ImageToolPage({
       problem={problem}
       onStart={onStart}
       onCancel={batch.cancel}
-      onReset={handleReset}
       getFiles={batch.getResultFiles}
       bundle={() => batch.createZip(zipName)}
       remaining={remaining}
-      reusable={canReuse('image', items.flatMap((item) => (item.status === 'done' && item.output ? [item.output.name] : [])))}
     />
   )
 
@@ -164,14 +162,15 @@ export function ImageToolPage({
               onFiles={batch.addFiles}
               buttonLabel="Selecionar imagens"
               dragLabel="Arraste imagens para cá"
-              hint={`${ACCEPTED_LABEL}, até 50 MB cada e até 20 de uma vez`}
+              hint={`${ACCEPTED_LABEL}, até 50 MB cada, até 20 imagens de uma vez.`}
               className="lg:min-h-80"
             />
             {shortcuts}
           </div>
         ) : (
           <>
-            <div className="min-w-0 rounded-xl bg-stage p-3 sm:p-4">
+            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
+            <div className="min-w-0">
               <BatchFiles
                 items={items}
                 busy={summary.isProcessing}
@@ -189,7 +188,7 @@ export function ImageToolPage({
             </div>
             <section
               aria-labelledby={summary.hasResults ? undefined : optionsHeadingId}
-              aria-label={summary.hasResults ? 'Resultado' : undefined}
+              aria-label={summary.hasResults ? 'Baixar o resultado' : undefined}
               className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
             >
               {summary.hasResults ? (
@@ -211,10 +210,18 @@ export function ImageToolPage({
               )}
               <div className="hidden gap-2 md:grid">{actions('md')}</div>
               {summary.hasResults && (
-                // Depois do download, a ação principal; no celular o download fica na barra fixa.
-                <Button variant="ghost" icon={SlidersHorizontal} onClick={batch.invalidateResults}>
-                  Alterar opções
-                </Button>
+                // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
+                <div className="grid gap-2">
+                  <BatchFollowUps
+                    done={summary.done}
+                    getFiles={batch.getResultFiles}
+                    reusable={canReuse('image', items.flatMap((item) => (item.status === 'done' && item.output ? [item.output.name] : [])))}
+                    onReset={handleReset}
+                  />
+                  <Button variant="ghost" icon={SlidersHorizontal} onClick={batch.invalidateResults}>
+                    Alterar opções
+                  </Button>
+                </div>
               )}
             </section>
           </>

@@ -1,14 +1,19 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './cx'
 
-interface Thumb {
+interface Box {
   x: number
   y: number
   width: number
   height: number
-  /** Falso na primeira medida: o indicador aparece no lugar, sem deslizar do canto. */
+}
+
+interface Thumb extends Box {
+  /** Só quando a escolha muda. Na primeira medida e quando só a largura muda, o indicador vai direto para o lugar. */
   animate: boolean
 }
+
+const sameBox = (a: Box, b: Box) => a.x === b.x && a.y === b.y && a.width === b.width && a.height === b.height
 
 export interface SegmentedOption<T extends string> {
   value: T
@@ -52,32 +57,32 @@ export function SegmentedControl<T extends string>({
   const group = useRef<HTMLDivElement>(null)
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
   const [thumb, setThumb] = useState<Thumb | null>(null)
+  const measuredIndex = useRef<number | null>(null)
 
   const enabledIndexes = options.flatMap((option, index) => (disabled || option.disabled ? [] : [index]))
   const selectedIndex = options.findIndex((option) => option.value === value)
   const tabbableIndex = enabledIndexes.includes(selectedIndex) ? selectedIndex : (enabledIndexes[0] ?? -1)
 
-  // Mede a opção marcada e leva o indicador até ela. Na primeira medida ele aparece já no lugar
-  // (sem deslizar do canto); depois desliza. Mede de novo quando a largura muda (fonte, giro da tela).
+  // Mede a opção marcada e leva o indicador até ela. Desliza só quando a escolha muda; na primeira
+  // medida e quando só a largura muda (fonte, giro da tela, janela), vai direto para o lugar: deslizando,
+  // passava da borda por um instante a cada mudança de tamanho.
   useLayoutEffect(() => {
     const container = group.current
     if (!container) return
-    const measure = () => {
+    const measure = (animate: boolean) => {
       const button = buttons.current[selectedIndex]
       if (!button) {
         setThumb(null)
         return
       }
-      setThumb((previous) => ({
-        x: button.offsetLeft,
-        y: button.offsetTop,
-        width: button.offsetWidth,
-        height: button.offsetHeight,
-        animate: previous !== null,
-      }))
+      const box = { x: button.offsetLeft, y: button.offsetTop, width: button.offsetWidth, height: button.offsetHeight }
+      // A primeira chamada do observador repete a medida já feita: sem mudar nada, a animação em curso continua.
+      setThumb((previous) => (previous && sameBox(previous, box) ? previous : { ...box, animate: animate && previous !== null }))
     }
-    measure()
-    const observer = new ResizeObserver(measure)
+    const choiceChanged = measuredIndex.current !== null && measuredIndex.current !== selectedIndex
+    measuredIndex.current = selectedIndex
+    measure(choiceChanged)
+    const observer = new ResizeObserver(() => measure(false))
     observer.observe(container)
     return () => observer.disconnect()
   }, [selectedIndex, options.length])
@@ -157,7 +162,7 @@ export function SegmentedControl<T extends string>({
               className={cx(
                 'relative h-9 rounded-sm text-sm font-semibold tabular-nums transition-colors duration-(--dur-2) pointer-coarse:h-11',
                 // Em colunas, as opções encolhem para caber em telas de 320 px.
-                columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-3',
+                columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-2 sm:px-3',
                 'disabled:cursor-not-allowed disabled:opacity-40',
                 // No alto contraste do Windows o indicador some; o sublinhado mantém a seleção visível.
                 checked

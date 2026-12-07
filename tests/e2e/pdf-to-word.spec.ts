@@ -70,7 +70,8 @@ test('converte, mostra como ficou e baixa um .docx editável, sem enviar nada', 
   const violations = await trackCspViolations(page)
   await openTool(page)
   await openPdf(page)
-  await expect(page.getByText('1 página', { exact: true })).toBeVisible()
+  // Os dados do arquivo ficam numa linha só ("PDF · 1 página · 2 KB").
+  await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/\b1 página\b/)).toBeVisible()
   // Onde o Worker desenha, a primeira página aparece na lista (e no original, depois de converter).
   const drawn = await hasOffscreenCanvas(page)
   if (drawn) await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).locator('img')).toBeVisible()
@@ -98,6 +99,18 @@ test('converte, mostra como ficou e baixa um .docx editável, sem enviar nada', 
   expect(errorsOf(page)).toEqual([])
 })
 
+test('a prévia não espreme os itens de lista, nem no celular', async ({ page }) => {
+  // No relatório, os itens curtos têm um recuo grande à direita; no celular, a letra para de encolher antes da folha,
+  // e o recuo em pontos deixava cerca de 5 px para o texto: uma letra por linha.
+  await openTool(page)
+  await openPdf(page, { name: 'relatorio.pdf', mimeType: 'application/pdf', buffer: await readFile(documentFixture('relatorio.pdf')) })
+  await convert(page)
+  const item = page.getByRole('region', { name: 'Como ficou: relatorio.docx' }).locator('p', { hasText: 'Primeiro item' })
+  await expect(item).toBeVisible()
+  const lines = await item.evaluate((paragraph) => paragraph.getBoundingClientRect().height / Number.parseFloat(getComputedStyle(paragraph).lineHeight))
+  expect(lines).toBeLessThan(1.5)
+})
+
 test('o endereço de antes abre o Converter PDF já na conversão para Word', async ({ page }) => {
   await openTool(page, '/documentos/pdf-para-word')
   await expect(page).toHaveURL(/\/documentos\/converter\?para=word$/)
@@ -119,7 +132,7 @@ test('desenhos vetoriais entram como figura (onde o navegador desenha no Worker)
 test.describe('recusas, com o motivo e sem travar', () => {
   const cases: ReadonlyArray<readonly [title: string, file: () => Parameters<ReturnType<typeof fileInput>['setInputFiles']>[0], message: RegExp]> = [
     ['arquivo vazio', () => ({ name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }), /O arquivo está vazio/],
-    ['texto comum', () => ({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('só um texto') }), /não é de um formato aceito/],
+    ['texto comum', () => ({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('só um texto') }), /Não deu para abrir: o arquivo pode estar danificado ou não ser de um tipo aceito/],
     ['PDF corrompido', () => ({ name: 'quebrado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nlixo') }), /Não foi possível ler o PDF/],
     ['PDF com senha', () => pdf([contract()], 'senha.pdf', { locked: true }), /pede senha para abrir.*Proteger PDF/],
     ['ZIP que não é documento do Office', () => ({ name: 'pacote.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004resto') }), /não (abre|é de um formato aceito)/],
@@ -161,7 +174,7 @@ test('página escaneada no meio: avisa no resultado e entra como figura', async 
 test('cancelar volta a poder converter; outro PDF toma o lugar do anterior', async ({ page }) => {
   await openTool(page)
   await openPdf(page, pdf(longDocument(150), 'longo.pdf'))
-  await expect(page.getByText('150 páginas', { exact: true })).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/\b150 páginas\b/)).toBeVisible()
   await action(page, 'Converter para Word').click()
   await action(page, 'Cancelar').click()
   await expect(action(page, 'Converter para Word')).toBeEnabled()
@@ -173,7 +186,7 @@ test('cancelar volta a poder converter; outro PDF toma o lugar do anterior', asy
   await convert(page)
   expect((await download(page, action(page, 'Baixar Word'))).name).toBe('outro.docx')
 
-  await action(page, 'Converter outro PDF').click()
+  await action(page, 'Escolher outro arquivo').click()
   await expect(page.getByRole('button', { name: /^Selecionar arquivos?$/ }).first()).toBeFocused()
   expect(errorsOf(page)).toEqual([])
 })

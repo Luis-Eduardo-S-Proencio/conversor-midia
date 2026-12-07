@@ -102,9 +102,9 @@
   --text-caption: 0.8125rem;
   --text-caption--line-height: 1.38;
   --text-caption--font-weight: 500;
-  /* Nome nas abas do celular: cabem seis em 320 px */
-  --text-nav: 0.6875rem;
-  --text-nav--line-height: 0.875rem;
+  /* Nome nas abas do celular: o mínimo de 12 px; o maior ("Utilitários", 49 px) cabe nas seis abas de 320 px (53 px cada) */
+  --text-nav: 0.75rem;
+  --text-nav--line-height: 1rem;
   /* Escala de apoio (telas antigas e casos pontuais) */
   --text-xs: 0.75rem;
   --text-xs--line-height: 1rem;

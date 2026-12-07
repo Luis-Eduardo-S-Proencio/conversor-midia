@@ -45,8 +45,11 @@ test('QR Code: cores sem contraste são avisadas', async ({ page }) => {
 test('código de barras: EAN-13 com o dígito conferido', async ({ page }) => {
   await openTool(page, '/utilitarios/codigo-de-barras', 'Código de barras')
   await page.getByLabel('Conteúdo', { exact: true }).fill('5901234123450')
-  await expect(page.getByText('deveria ser 7').filter({ visible: true }).first()).toBeVisible()
+  // O erro fica no campo: marcado, com o motivo ligado a ele.
+  await expect(page.getByLabel('Conteúdo', { exact: true })).toHaveAttribute('aria-invalid', 'true')
+  await expect(page.getByLabel('Conteúdo', { exact: true })).toHaveAccessibleDescription(/deveria ser 7/)
   await page.getByLabel('Conteúdo', { exact: true }).fill('590123412345')
+  await expect(page.getByLabel('Conteúdo', { exact: true })).not.toHaveAttribute('aria-invalid')
   const files = unzip((await process(page, 'Gerar código')).bytes)
   expect(Buffer.from(files['codigo-de-barras.svg'] as Uint8Array).toString()).toContain('5901234123457')
   expect(Buffer.from((files['codigo-de-barras.png'] as Uint8Array).subarray(1, 4)).toString()).toBe('PNG')
@@ -146,7 +149,8 @@ test.describe('Compactar e extrair ZIP', () => {
     const broken = Buffer.concat([whole.subarray(0, 60), Buffer.alloc(2000, 0x55)])
     await openTool(page, '/utilitarios/compactar', ZIP)
     await chooseFiles(page, [{ name: 'ruim.zip', mimeType: 'application/zip', buffer: broken }])
-    await expect(page.getByText(/Não foi possível abrir o ZIP/).filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+    // O motivo fica no próprio item da lista, como num arquivo recusado.
+    await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByRole('listitem')).toContainText(/Não foi possível abrir o ZIP/, { timeout: 30_000 })
     await expect(action(page, 'Extrair tudo')).toBeDisabled()
     await page.getByRole('radio', { name: 'Compactar' }).click()
     const inside = unzip((await process(page, 'Criar ZIP')).bytes)

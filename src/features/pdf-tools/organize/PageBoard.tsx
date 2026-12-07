@@ -96,11 +96,11 @@ export function PageBoard({ files, items, onChange, busy, can, selection = 'keep
         )}
         {can.rotate && (
           <>
-            <Button size="sm" icon={RotateCcw} aria-label="Girar todas à esquerda" disabled={busy} onClick={() => onChange(rotateItems(items, allIds, -90))}>
-              Girar todas
+            <Button size="sm" icon={RotateCcw} disabled={busy} onClick={() => onChange(rotateItems(items, allIds, -90))}>
+              Girar todas à esquerda
             </Button>
-            <Button size="sm" icon={RotateCw} aria-label="Girar todas à direita" disabled={busy} onClick={() => onChange(rotateItems(items, allIds, 90))}>
-              Girar todas
+            <Button size="sm" icon={RotateCw} disabled={busy} onClick={() => onChange(rotateItems(items, allIds, 90))}>
+              Girar todas à direita
             </Button>
           </>
         )}
@@ -169,12 +169,14 @@ export function PageBoard({ files, items, onChange, busy, can, selection = 'keep
                 </p>
               )}
               {can.edit && (
-                <div className="flex flex-wrap justify-between">
-                  <IconButton icon={ChevronLeft} size="sm" label={`Mover a página ${name} para trás`} tooltipAlign="start" disabled={busy || index === 0} onClick={() => onChange(moveItem(items, item.id, index - 1))} />
-                  <IconButton icon={ChevronRight} size="sm" label={`Mover a página ${name} para a frente`} disabled={busy || index === total - 1} onClick={() => onChange(moveItem(items, item.id, index + 1))} />
-                  <IconButton icon={RotateCw} size="sm" label={`Girar a página ${name}`} disabled={busy} onClick={() => onChange(rotateItems(items, new Set([item.id]), 90))} />
-                  <IconButton icon={Copy} size="sm" label={`Duplicar a página ${name}`} disabled={busy} onClick={() => onChange(duplicateItem(items, item.id))} />
-                  <IconButton icon={Trash2} size="sm" label={`Excluir a página ${name}`} tooltipAlign="end" disabled={busy || total === 1} onClick={() => onChange(items.filter((other) => other.id !== item.id))} />
+                // Os cinco numa linha só, em partes iguais: quebrando, ficavam 3 + 2 (ou a lixeira sozinha). Cada um fica com
+                // menos de 44 px de largura no celular, mas com a altura toda e mais de 24 px (WCAG 2.5.8).
+                <div className="grid grid-cols-5 gap-0.5">
+                  <IconButton icon={ChevronLeft} size="sm" className="w-full!" label={`Mover a página ${name} para trás`} tooltipAlign="start" disabled={busy || index === 0} onClick={() => onChange(moveItem(items, item.id, index - 1))} />
+                  <IconButton icon={ChevronRight} size="sm" className="w-full!" label={`Mover a página ${name} para a frente`} disabled={busy || index === total - 1} onClick={() => onChange(moveItem(items, item.id, index + 1))} />
+                  <IconButton icon={RotateCw} size="sm" className="w-full!" label={`Girar a página ${name}`} disabled={busy} onClick={() => onChange(rotateItems(items, new Set([item.id]), 90))} />
+                  <IconButton icon={Copy} size="sm" className="w-full!" label={`Duplicar a página ${name}`} disabled={busy} onClick={() => onChange(duplicateItem(items, item.id))} />
+                  <IconButton icon={Trash2} size="sm" className="w-full!" label={`Excluir a página ${name}`} tooltipAlign="end" disabled={busy || total === 1} onClick={() => onChange(items.filter((other) => other.id !== item.id))} />
                 </div>
               )}
             </li>

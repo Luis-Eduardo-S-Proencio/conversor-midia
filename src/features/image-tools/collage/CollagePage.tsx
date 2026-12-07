@@ -1,4 +1,4 @@
-import { ImagePlus, LayoutDashboard, LayoutGrid, LoaderCircle, Pencil, Plus, Shapes, type LucideIcon } from 'lucide-react'
+import { CircleCheck, ImagePlus, LayoutDashboard, LayoutGrid, LoaderCircle, Pencil, Plus, Shapes, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
@@ -33,7 +33,8 @@ const MODES: readonly { icon: LucideIcon; title: string; text: string }[] = [
   { icon: Shapes, title: 'Livre', text: 'Fotos soltas sobre um fundo: mova, gire e mude o tamanho de cada uma.' },
 ]
 
-function CollageActions({ collage, size, onEdit, onReset }: { collage: Collage; size: 'md' | 'lg'; onEdit: () => void; onReset: () => void }) {
+/** Ação principal de cada fase. Na barra do celular (`lg`), o resultado fica só com Baixar e o ícone de compartilhar. */
+function CollageActions({ collage, size }: { collage: Collage; size: 'md' | 'lg' }) {
   if (collage.phase === 'rendering') {
     return (
       <div className="grid gap-3">
@@ -45,18 +46,7 @@ function CollageActions({ collage, size, onEdit, onReset }: { collage: Collage; 
     )
   }
   if (collage.phase === 'done') {
-    return (
-      <div className="grid gap-2">
-        <DownloadActions getFiles={collage.getResultFiles} downloadLabel="Baixar colagem" size={size} stacked />
-        <ReuseResultButton kind="image" getFiles={collage.getResultFiles} size={size} />
-        <Button variant="ghost" size={size} block icon={Pencil} onClick={onEdit}>
-          Editar colagem
-        </Button>
-        <Button variant="ghost" size={size} block icon={ImagePlus} onClick={onReset}>
-          Nova colagem
-        </Button>
-      </div>
-    )
+    return <DownloadActions getFiles={collage.getResultFiles} downloadLabel="Baixar colagem" size={size} stacked={size === 'md'} inline={size === 'lg'} />
   }
   const missing = collage.photos.length < COLLAGE_LIMITS.minPhotos && !collage.preparing
   return (
@@ -69,18 +59,43 @@ function CollageActions({ collage, size, onEdit, onReset }: { collage: Collage; 
   )
 }
 
-/** Quando ainda não há o que mostrar no quadro: preparando, ou nenhuma foto pôde ser aberta. */
-function EmptyStage({ preparing }: { preparing: boolean }) {
+/** O que fazer depois de baixar, no cartão do resultado (em toda largura). */
+function CollageFollowUps({ collage, onReset }: { collage: Collage; onReset: () => void }) {
+  return (
+    <div className="grid gap-2">
+      <ReuseResultButton kind="image" getFiles={collage.getResultFiles} size="md" />
+      <Button variant="ghost" block icon={Pencil} onClick={collage.edit}>
+        Editar colagem
+      </Button>
+      <Button variant="ghost" block icon={ImagePlus} onClick={onReset}>
+        Nova colagem
+      </Button>
+    </div>
+  )
+}
+
+/**
+ * Quando ainda não há o que mostrar no quadro: preparando, ou nenhuma foto pôde ser aberta. Nesse caso o motivo de
+ * cada uma aparece aqui mesmo, como nas outras ferramentas (antes, só na aba Fotos).
+ */
+function EmptyStage({ preparing, rejected }: { preparing: boolean; rejected: readonly { id: string; name: string; message?: string }[] }) {
+  if (!preparing && rejected.length > 0) {
+    return (
+      <Alert variant="error" title={rejected.length > 1 ? 'Nenhuma foto pôde ser aberta' : 'A foto não pôde ser aberta'}>
+        <ul className="grid gap-1">
+          {rejected.map((item) => (
+            <li key={item.id} className="break-words">{`${item.name}: ${item.message ?? 'arquivo recusado.'}`}</li>
+          ))}
+        </ul>
+      </Alert>
+    )
+  }
   return (
     <div className="grid min-h-64 place-items-center rounded-lg text-center">
-      {preparing ? (
-        <p className="flex items-center gap-2 text-sm text-fg-muted">
-          <Icon icon={LoaderCircle} className="animate-spin" />
-          Preparando as fotos…
-        </p>
-      ) : (
-        <p className="max-w-xs text-sm text-fg-muted">Nenhuma foto pôde ser aberta. Os motivos estão na aba Fotos.</p>
-      )}
+      <p className="flex items-center gap-2 text-sm text-fg-muted">
+        <Icon icon={LoaderCircle} className="animate-spin" />
+        Preparando as fotos…
+      </p>
     </div>
   )
 }
@@ -128,7 +143,7 @@ export function CollagePage() {
     collage.reset()
   }
 
-  const actions = (size: 'md' | 'lg') => <CollageActions collage={collage} size={size} onEdit={collage.edit} onReset={handleReset} />
+  const actions = (size: 'md' | 'lg') => <CollageActions collage={collage} size={size} />
 
   return (
     <>
@@ -155,7 +170,7 @@ export function CollagePage() {
               multiple
               buttonLabel="Selecionar fotos"
               dragLabel="Arraste as fotos para cá"
-              hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos`}
+              hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
               className="lg:min-h-80"
             />
             <ul className="grid gap-3 sm:grid-cols-2" aria-label="Dois jeitos de montar">
@@ -176,12 +191,12 @@ export function CollagePage() {
           <>
             <section
               aria-label={phase === 'done' ? 'Como ficou' : 'Colagem'}
-              className="min-w-0 rounded-xl bg-stage p-3 sm:p-4 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+              className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
             >
               {phase === 'done' && result ? (
                 <ResultImage key={result.url} src={result.url} name={result.name} />
               ) : photos.length === 0 ? (
-                <EmptyStage preparing={collage.preparing} />
+                <EmptyStage preparing={collage.preparing} rejected={items.filter((item) => item.status === 'rejected')} />
               ) : (
                 <CollageCanvas collage={collage} disabled={busy} onAnnounce={setCanvasNote} />
               )}
@@ -197,12 +212,13 @@ export function CollagePage() {
 
             <section
               aria-labelledby={phase === 'done' ? undefined : optionsHeadingId}
-              aria-label={phase === 'done' ? 'Resultado' : undefined}
+              aria-label={phase === 'done' ? 'Baixar o resultado' : undefined}
               className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
             >
               {phase === 'done' && result ? (
                 <div className="grid gap-3">
-                  <h2 ref={resultHeading} tabIndex={-1} className="text-lg font-bold tracking-tight focus:outline-none">
+                  <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight focus:outline-none">
+                    <Icon icon={CircleCheck} className="text-success" />
                     Colagem pronta
                   </h2>
                   <MetaChips
@@ -229,6 +245,7 @@ export function CollagePage() {
                 </Alert>
               )}
               <div className="hidden gap-2 md:grid">{actions('md')}</div>
+              {phase === 'done' && result && <CollageFollowUps collage={collage} onReset={handleReset} />}
             </section>
           </>
         )}

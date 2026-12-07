@@ -25,13 +25,13 @@ export interface VideoToolLabels {
    */
   output?: 'video' | 'audio' | 'gif'
   /** Botão para recomeçar com outro vídeo; o padrão é "{action} outro vídeo". */
-  again?: string
   /** O que a ferramenta faz, no infinitivo, para "Vídeo pronto para editar."; o padrão é a ação em minúsculas. */
   purpose?: string
 }
 
 /** "Vídeo pronto para {purpose}." e "Escolha outro vídeo para {purpose}." */
-export const purposeOf = (labels: VideoToolLabels) => labels.purpose ?? labels.action.toLowerCase()
+/** "criar GIF": só a primeira letra muda (siglas continuam maiúsculas). */
+export const purposeOf = (labels: VideoToolLabels) => labels.purpose ?? `${labels.action.charAt(0).toLowerCase()}${labels.action.slice(1)}`
 
 const OUTPUT_TEXTS = {
   video: { noun: 'Vídeo', object: 'o vídeo', download: 'Baixar vídeo', view: 'Ver como ficou' },

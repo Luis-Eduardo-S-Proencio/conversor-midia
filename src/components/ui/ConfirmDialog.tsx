@@ -60,8 +60,9 @@ export function ConfirmDialog({
             </p>
           )}
         </div>
-        <div className="grid grid-cols-2 gap-2">
-          <Button autoFocus onClick={onCancel}>
+        {/* No celular, um embaixo do outro, com o principal em cima ("Baixar e transcrever" não cabia na metade). */}
+        <div className="grid gap-2 sm:grid-cols-2">
+          <Button autoFocus onClick={onCancel} className="max-sm:order-last">
             {cancelLabel}
           </Button>
           <Button

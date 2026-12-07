@@ -10,7 +10,7 @@ describe('rejectionMessage', () => {
     expect(rejectionMessage({ code: 'unsupported-format', formatName: 'SVG' })).toBe(
       'SVG não é aceito. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.',
     )
-    expect(rejectionMessage({ code: 'unsupported-format' })).toBe('Formato não suportado. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')
+    expect(rejectionMessage({ code: 'unsupported-format' })).toBe('Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')
     expect(rejectionMessage({ code: 'corrupt' })).toBe('Não foi possível ler a imagem. O arquivo pode estar corrompido.')
     expect(rejectionMessage({ code: 'too-many-pixels', megapixels: 64.24, maxMegapixels: 50 })).toBe(
       'A imagem tem 64,2 megapixels; o limite é 50.',

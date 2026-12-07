@@ -1,4 +1,4 @@
-import { AlignCenter, AlignLeft, AlignRight, ArrowLeftToLine, ArrowRightToLine, Check, Copy, Plus, Trash2 } from 'lucide-react'
+import { AlignCenter, AlignLeft, AlignRight, ArrowLeftToLine, ArrowRightToLine, Check, Copy, Trash2, Type } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
@@ -6,7 +6,6 @@ import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
 import { Tabs } from '../../../components/ui/Tabs'
-import { cx } from '../../../components/ui/cx'
 import { formatTime } from '../../../core/video/time'
 import { ensureTextFont } from './text-fonts'
 import {
@@ -31,37 +30,14 @@ const toSlider = (size: number) => Math.round(((size - TEXT_LIMITS.minSize) / (T
 const fromSlider = (value: number) => TEXT_LIMITS.minSize + (value / 100) * (TEXT_LIMITS.maxSize - TEXT_LIMITS.minSize)
 
 /**
- * "T": abre um texto novo no ponto da linha. A letra grande, na fonte do app, e um "+" no acento no canto,
- * como nos editores de celular.
+ * Texto: abre um texto novo no ponto da linha. Igual aos vizinhos (Dividir, Excluir, Congelar): ícone e nome, que
+ * no celular fica só para o leitor de tela. O nome acessível diz a ação e contém o nome visível (WCAG 2.5.3).
  */
-export function TextButton({ className, ...props }: Omit<ComponentProps<'button'>, 'children'>) {
+export function TextButton(props: Omit<ComponentProps<'button'>, 'children'>) {
   return (
-    <button
-      type="button"
-      aria-label="Adicionar texto"
-      className={cx(
-        'group/text pressable relative grid size-11 shrink-0 place-items-center rounded-md border border-border-strong bg-surface-3 text-fg shadow-1',
-        'transition-colors duration-(--dur-2) not-disabled:hover:bg-surface-hover disabled:cursor-not-allowed disabled:opacity-40',
-        className,
-      )}
-      {...props}
-    >
-      <span aria-hidden="true" className="text-[1.375rem] leading-none font-extrabold tracking-tight">
-        T
-      </span>
-      <span
-        aria-hidden="true"
-        className="absolute -top-1.5 -right-1.5 grid size-5 place-items-center rounded-full bg-accent-solid text-on-accent shadow-1 ring-2 ring-surface-1"
-      >
-        <Icon icon={Plus} size="sm" className="size-3" />
-      </span>
-      <span
-        aria-hidden="true"
-        className="pointer-events-none absolute top-full z-40 mt-2 hidden rounded-sm border border-border-strong bg-surface-3 px-2 py-1 text-caption font-medium whitespace-nowrap text-fg shadow-2 pointer-fine:group-hover/text:block pointer-fine:group-focus-visible/text:block"
-      >
-        Adicionar texto
-      </span>
-    </button>
+    <Button icon={Type} aria-label="Adicionar texto" className="max-sm:px-3" {...props}>
+      <span className="max-sm:sr-only">Texto</span>
+    </Button>
   )
 }
 

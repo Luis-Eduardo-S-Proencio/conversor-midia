@@ -289,7 +289,7 @@
   }
 
   @media (min-width: 768px) {
-    .sheet-dialog {
+    .sheet-dialog:not([data-clear]) {
       width: min(32rem, 100% - 2 * var(--gutter));
     }
   }
@@ -310,6 +310,36 @@
   @starting-style {
     .sheet-dialog[open] .sheet-panel {
       translate: 0 100%;
+    }
+  }
+
+  /* No computador, no meio da tela, como um diálogo: entra e sai com um deslize curto e o esmaecer. */
+  @media (min-width: 1024px) {
+    .sheet-dialog:not([data-clear]) {
+      inset: 0;
+      height: fit-content;
+      margin: auto;
+    }
+
+    .sheet-dialog:not([data-clear]) .sheet-panel {
+      transition:
+        translate var(--dur-2) var(--ease-out),
+        opacity var(--dur-2) var(--ease-out);
+    }
+
+    .sheet-dialog[data-closing]:not([data-clear]) .sheet-panel {
+      translate: 0 1rem;
+      opacity: 0;
+      transition:
+        translate var(--dur-2) var(--ease-in),
+        opacity var(--dur-2) var(--ease-in);
+    }
+
+    @starting-style {
+      .sheet-dialog[open]:not([data-clear]) .sheet-panel {
+        translate: 0 1rem;
+        opacity: 0;
+      }
     }
   }
 

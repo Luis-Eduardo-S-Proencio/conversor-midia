@@ -110,9 +110,11 @@ function ParagraphView({ paragraph, context }: { paragraph: Paragraph; context: 
         fontSize: pt(size),
         marginTop: pt(Math.min(paragraph.before, 60)),
         marginBottom: pt(Math.min(paragraph.after, 60)),
-        // Recuo negativo (texto que passa da margem) não cabe na folha da prévia.
-        paddingLeft: pt(Math.max(0, paragraph.left)),
-        paddingRight: pt(Math.max(0, paragraph.right)),
+        // Recuo negativo (texto que passa da margem) não cabe na folha da prévia. No celular a letra para de encolher
+        // antes da folha (MIN_SCALE), e os recuos em pontos tomariam a linha toda: itens de lista com um recuo grande à
+        // direita saíam uma letra por linha. Por isso o texto fica sempre com pelo menos 12 letras de largura.
+        paddingLeft: `min(${pt(Math.max(0, paragraph.left))}, 40cqw)`,
+        paddingRight: paragraph.right > 0 ? `min(${pt(paragraph.right)}, max(0px, 100cqw - ${pt(Math.max(0, paragraph.left))} - 12em))` : 0,
         textIndent: pt(Math.max(paragraph.firstLine, -Math.max(0, paragraph.left))),
         textAlign: paragraph.align === 'both' ? 'justify' : paragraph.align,
         lineHeight: pt(size * naturalLineHeight(font) * paragraph.lineHeight),
@@ -131,13 +133,14 @@ function ParagraphView({ paragraph, context }: { paragraph: Paragraph; context: 
   )
 }
 
-function CellView({ cell, width, table, rowSpan, context }: { cell: Cell; width: number; table: Table; rowSpan: number; context: RenderContext }) {
+/** `share`: a parte da largura da tabela (de 0 a 1), para a tabela encolher com a folha sem passar da borda. */
+function CellView({ cell, share, table, rowSpan, context }: { cell: Cell; share: number; table: Table; rowSpan: number; context: RenderContext }) {
   return (
     <td
       colSpan={cell.columnSpan}
       rowSpan={rowSpan}
       style={{
-        width: pt(width),
+        width: `${Number((share * 100).toFixed(3))}%`,
         padding: `0 ${pt(table.padding.right)} 0 ${pt(table.padding.left)}`,
         verticalAlign: cell.valign === 'center' ? 'middle' : cell.valign,
         borderTop: borderStyle(cell.borders.top),
@@ -169,8 +172,11 @@ function spanOf(table: Table, rowIndex: number, column: number): number {
 }
 
 function TableView({ table, context }: { table: Table; context: RenderContext }) {
+  const total = table.widths.reduce((sum, width) => sum + width, 0)
+  // Larguras das colunas em proporção: em pontos, no celular (onde a letra para de encolher antes da folha), a tabela
+  // passava da borda e a última coluna sumia.
   return (
-    <table className="border-collapse" style={{ tableLayout: 'fixed', maxWidth: '100%', width: pt(table.widths.reduce((sum, width) => sum + width, 0)), marginLeft: pt(Math.max(0, table.indent)) }}>
+    <table className="border-collapse" style={{ tableLayout: 'fixed', maxWidth: '100%', width: `min(${pt(total)}, 100%)`, marginLeft: pt(Math.max(0, table.indent)) }}>
       <tbody>
         {table.rows.map((row, rowIndex) => {
           let column = 0
@@ -182,7 +188,7 @@ function TableView({ table, context }: { table: Table; context: RenderContext })
                 column += cell.columnSpan
                 if (cell.merge === 'continue') return null
                 const width = table.widths.slice(start, column).reduce((sum, value) => sum + value, 0)
-                return <CellView key={start} cell={cell} width={width} table={table} rowSpan={cell.merge === 'start' ? spanOf(table, rowIndex, start) : 1} context={context} />
+                return <CellView key={start} cell={cell} share={total > 0 ? width / total : 0} table={table} rowSpan={cell.merge === 'start' ? spanOf(table, rowIndex, start) : 1} context={context} />
               })}
             </tr>
           )

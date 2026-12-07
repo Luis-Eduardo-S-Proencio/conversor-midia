@@ -39,7 +39,7 @@ export function videoRejectionMessage(reason: VideoRejectionReason, accepted = C
     case 'unsupported-format':
       if (reason.category === 'image') return `Este arquivo é uma imagem (${reason.formatName}). ${choose}`
       if (reason.category === 'audio') return `Este arquivo é só áudio (${reason.formatName}). ${choose}`
-      return reason.formatName ? `${reason.formatName} não é aceito. Use ${accepted}.` : `Formato não suportado. Use ${accepted}.`
+      return reason.formatName ? `${reason.formatName} não é aceito. Use ${accepted}.` : `Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use ${accepted}.`
   }
 }
 

@@ -196,7 +196,7 @@ const SCOPES = [
 
 const CHIP =
   'grid min-h-11 place-items-center rounded-md border border-border bg-surface-2 px-2 text-sm font-medium tabular-nums text-fg transition-colors duration-(--dur-2) ' +
-  'hover:pointer-fine:border-border-strong aria-checked:border-accent aria-checked:bg-accent-solid aria-checked:text-on-accent forced-colors:aria-checked:outline'
+  'hover:pointer-fine:border-border-strong aria-checked:border-accent/35 aria-checked:bg-accent-soft aria-checked:text-accent forced-colors:aria-checked:outline'
 
 interface SpeedPanelProps {
   cut: Edit

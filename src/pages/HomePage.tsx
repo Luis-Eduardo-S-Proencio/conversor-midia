@@ -39,7 +39,7 @@ function CategoryList({ labelledBy }: { labelledBy: string }) {
   return (
     <ul aria-labelledby={labelledBy} className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-5">
       {CATEGORIES.map((category) => (
-        <li key={category.id} className="min-w-0 sm:last:odd:col-span-2 lg:last:odd:col-span-1">
+        <li key={category.id} className="min-w-0">
           <TransitionLink
             to={category.to}
             direction="tab"

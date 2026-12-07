@@ -59,7 +59,7 @@ test.describe('Converter imagem', () => {
     ])
 
     await expect(page.getByText('O arquivo está vazio.')).toBeVisible()
-    await expect(page.getByText('Formato não suportado. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')).toBeVisible()
+    await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')).toBeVisible()
     // Quem usa leitor de tela também fica sabendo das recusas.
     await expect(page.getByRole('status')).toHaveText(
       '4 arquivos prontos para converter. 2 arquivos recusados; os motivos estão na lista.',
@@ -69,7 +69,7 @@ test.describe('Converter imagem', () => {
     await button(page, 'Converter 4 imagens').click()
     await expect(page.getByRole('heading', { name: '4 imagens convertidas' })).toBeFocused()
 
-    const zip = await download(page, button(page, 'Baixar todas (.zip)'))
+    const zip = await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))
     expect(zip.name).toBe('imagens-convertidas.zip')
     const files = unzipSync(zip.bytes)
     expect(Object.keys(files).sort()).toEqual(['animacao.png', 'foto.png', 'quadrantes.png', 'transparente.png'])
@@ -184,10 +184,10 @@ test.describe('Converter imagem', () => {
       Array.from({ length: 21 }, (_, index) => ({ name: `foto-${index + 1}.jpg`, mimeType: 'image/jpeg', buffer: photo })),
     )
     await expect(page.getByText('1 arquivo ficou de fora: o limite é de 20 arquivos por vez.', { exact: true })).toBeVisible()
-    await expect(page.getByRole('heading', { name: '20 arquivos' })).toBeVisible()
+    await expect(page.getByRole('heading', { name: 'Imagens', exact: true })).toBeVisible()
   })
 
-  test('alterar opções refaz a conversão; "Converter outras" recomeça', async ({ page }) => {
+  test('alterar opções refaz a conversão; "Escolher outra imagem" recomeça', async ({ page }) => {
     await openTool(page)
     await fileInput(page).setInputFiles(fixture('foto.jpg'))
     await button(page, 'Converter').click()
@@ -201,7 +201,7 @@ test.describe('Converter imagem', () => {
     expect(result.name).toBe('foto.jpg')
     expectImage(result.bytes, 'jpeg', 64, 48)
 
-    await button(page, 'Converter outras').click()
+    await button(page, 'Escolher outra imagem').click()
     // O botão clicado some: o foco vai para o próximo passo, não para o topo da página.
     await expect(button(page, 'Selecionar imagens')).toBeFocused()
   })
@@ -280,7 +280,7 @@ test.describe('Converter imagem', () => {
     await openTool(page)
     await fileInput(page).setInputFiles([fixture('foto.jpg'), fixture('quadrantes.png')])
     await button(page, 'Converter 2 imagens').click()
-    await download(page, button(page, 'Baixar todas (.zip)'))
+    await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))
     expect(requests).toEqual([])
   })
 

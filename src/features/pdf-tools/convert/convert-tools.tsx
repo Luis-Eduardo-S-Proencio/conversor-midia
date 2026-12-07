@@ -44,7 +44,6 @@ interface Texts {
   busy: string
   done: string
   download?: string
-  again: string
   caveat?: string
 }
 
@@ -55,7 +54,6 @@ const TEXTS: Record<Conversion, Texts> = {
     busy: 'Convertendo o PDF',
     done: 'Documento convertido',
     download: 'Baixar Word',
-    again: 'Converter outro PDF',
     caveat: 'Texto, listas, tabelas e figuras ficam editáveis. O PDF não guarda parágrafos nem tabelas: páginas de layout complexo podem precisar de ajuste.',
   },
   excel: {
@@ -64,7 +62,6 @@ const TEXTS: Record<Conversion, Texts> = {
     busy: 'Convertendo o PDF',
     done: 'Planilha pronta',
     download: 'Baixar Excel',
-    again: 'Converter outro PDF',
     caveat: 'O PDF não guarda tabelas, só o desenho delas: confira colunas e células mescladas. Gráficos não são levados.',
   },
   powerpoint: {
@@ -73,18 +70,16 @@ const TEXTS: Record<Conversion, Texts> = {
     busy: 'Convertendo o PDF',
     done: 'Apresentação pronta',
     download: 'Baixar PowerPoint',
-    again: 'Converter outro PDF',
     caveat: 'Os textos ficam em caixas editáveis, no lugar do original. Gráficos e desenhos complexos entram como imagem, e fontes que não existem no computador são trocadas pelo PowerPoint.',
   },
-  imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na nitidez que precisar.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas', again: 'Converter outro PDF' },
-  docx: { lead: 'Transforme um documento do Word (.docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', again: 'Converter outro documento', caveat: OFFICE_CAVEAT },
+  imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na nitidez que precisar.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
+  docx: { lead: 'Transforme um documento do Word (.docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
   pptx: {
     lead: 'Transforme uma apresentação (.pptx) em PDF: um slide por página, com texto selecionável.',
     action: 'Converter para PDF',
     busy: 'Convertendo a apresentação',
     done: 'PDF pronto',
     download: 'Baixar PDF',
-    again: 'Converter outra apresentação',
     caveat: OFFICE_CAVEAT,
   },
   xlsx: {
@@ -93,10 +88,9 @@ const TEXTS: Record<Conversion, Texts> = {
     busy: 'Convertendo a planilha',
     done: 'PDF pronto',
     download: 'Baixar PDF',
-    again: 'Converter outra planilha',
     caveat: 'As fórmulas saem com o último valor salvo no arquivo. Gráficos e imagens das planilhas não são levados.',
   },
-  images: { lead: 'Junte fotos num PDF só, na ordem da lista. O JPG entra como está, sem perder qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF', again: 'Converter outras imagens' },
+  images: { lead: 'Junte fotos num PDF só, na ordem da lista. O JPG entra como está, sem perder qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
 }
 
 const GENERAL: Texts = {
@@ -104,7 +98,6 @@ const GENERAL: Texts = {
   action: 'Converter',
   busy: 'Convertendo',
   done: 'Pronto',
-  again: 'Converter outro arquivo',
 }
 
 const kindsOf = (files: ReadonlyArray<KitFile<ConvertInfo>>): FileKind[] => files.map((item) => item.kind)
@@ -314,6 +307,5 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
   busyLabel: (options, files) => textsOf(options, files).busy,
   doneLabel: (options, files) => textsOf(options, files).done,
   downloadLabel: (options, files) => textsOf(options, files).download ?? 'Baixar',
-  againLabel: (options, files) => textsOf(options, files).again,
   caveat: (options, files) => textsOf(options, files).caveat ?? '',
 }

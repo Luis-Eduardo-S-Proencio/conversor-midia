@@ -164,7 +164,6 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   action: 'Transcrever',
   busyLabel: TRANSCRIBE_STAGE,
   doneLabel: 'Transcrição pronta',
-  againLabel: 'Transcrever outro áudio',
   async run({ files, options, signal, onProgress }): Promise<RunResult> {
     const [item] = files
     if (!item) throw new UserError('Escolha um áudio.')

@@ -14,14 +14,16 @@ interface VideoActionsProps {
   canStart: boolean
   onStart: () => void
   onCancel: () => void
-  onReset: () => void
   getFile: () => File | null
   /** Tempo que falta, pelo ritmo do progresso ("cerca de 30 s"). */
   remaining?: string
 }
 
-/** Ação principal de cada fase: começar, acompanhar e cancelar, ou baixar. Usada no painel e na barra do celular. */
-export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, onReset, getFile, remaining }: VideoActionsProps) {
+/**
+ * Ação principal de cada fase: começar, acompanhar e cancelar, ou baixar. Usada no painel e na barra do celular (`lg`),
+ * onde o resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`VideoFollowUps`).
+ */
+export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, getFile, remaining }: VideoActionsProps) {
   const texts = outputTexts(labels)
   if (state.phase === 'processing') {
     return (
@@ -40,19 +42,7 @@ export function VideoActions({ state, labels, icon, size, canStart, onStart, onC
   }
 
   if (state.phase === 'done') {
-    const getFiles = () => {
-      const file = getFile()
-      return file ? [file] : []
-    }
-    return (
-      <div className="grid gap-2">
-        <DownloadActions getFiles={getFiles} downloadLabel={texts.download} size={size} stacked />
-        {(labels.output ?? 'video') === 'video' && <ReuseResultButton kind="video" getFiles={getFiles} size={size} />}
-        <Button variant="ghost" size={size} block onClick={onReset}>
-          {labels.again ?? `${labels.action} outro vídeo`}
-        </Button>
-      </div>
-    )
+    return <DownloadActions getFiles={() => filesOf(getFile)} downloadLabel={texts.download} size={size} stacked={size === 'md'} inline={size === 'lg'} />
   }
 
   const ready = state.phase === 'ready' || state.phase === 'failed'
@@ -60,5 +50,28 @@ export function VideoActions({ state, labels, icon, size, canStart, onStart, onC
     <Button variant="primary" size={size} block icon={icon} disabled={!ready || !canStart} onClick={onStart}>
       {state.phase === 'opening' ? 'Abrindo…' : labels.action}
     </Button>
+  )
+}
+
+function filesOf(getFile: () => File | null): File[] {
+  const file = getFile()
+  return file ? [file] : []
+}
+
+interface VideoFollowUpsProps {
+  labels: VideoToolLabels
+  getFile: () => File | null
+  onReset: () => void
+}
+
+/** O que fazer depois de baixar, no cartão do resultado (em toda largura): usar em outra ferramenta ou recomeçar. */
+export function VideoFollowUps({ labels, getFile, onReset }: VideoFollowUpsProps) {
+  return (
+    <div className="grid gap-2">
+      {(labels.output ?? 'video') === 'video' && <ReuseResultButton kind="video" getFiles={() => filesOf(getFile)} size="md" />}
+      <Button variant="ghost" block onClick={onReset}>
+        Escolher outro vídeo
+      </Button>
+    </div>
   )
 }

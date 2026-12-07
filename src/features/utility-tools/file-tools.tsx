@@ -192,12 +192,15 @@ const ZIP_TEXTS: Record<ZipMode, { lead: string; caveat: string; action: string;
 
 const contentsOf = (item: KitFile<ZipContents | null> | undefined) => (item?.info && 'files' in item.info ? item.info : null)
 
+/** No Extrair, o ZIP que não abre fica marcado na lista, com o motivo (no Compactar ele entra como está). */
+const zipFileProblem = (item: KitFile<ZipContents | null>, options: ZipOptions): string | null => (options.mode === 'extrair' && item.info && 'problem' in item.info ? item.info.problem : null)
+
 function zipProblem(options: ZipOptions, files: ReadonlyArray<KitFile<ZipContents | null>>): string | null {
   if (options.mode === 'compactar') return null
   const [item] = files
   if (files.length > 1) return 'Extraia um ZIP por vez: deixe só ele aberto, ou escolha Compactar.'
   if (!item || !ZIP_KINDS.includes(item.kind)) return 'Este arquivo não é um ZIP. Para guardá-lo num ZIP, escolha Compactar.'
-  if (item.info && 'problem' in item.info) return item.info.problem
+  if (item.info && 'problem' in item.info) return 'Escolha um ZIP que abra.'
   return contentsOf(item)?.files.length === 0 ? 'Não há arquivos neste ZIP.' : null
 }
 
@@ -277,6 +280,7 @@ export const zip: ToolDefinition<ZipOptions, ZipContents | null> = {
     return null
   },
   fields: ZIP_FIELDS,
+  fileProblem: zipFileProblem,
   validate: zipProblem,
   caveat: ({ mode }) => ZIP_TEXTS[mode].caveat,
   action: ({ mode }) => ZIP_TEXTS[mode].action,
@@ -350,10 +354,14 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
 export const units: ToolDefinition<UnitOptions, unknown> = {
   id: 'util-units',
   lead: 'Converta comprimento, peso, temperatura, área, volume, velocidade, dados e mais.',
+  stageTitle: 'Conversão',
   Workspace: UnitsWorkspace,
   defaults: { quantity: 'length', value: '1', from: 'm', to: 'ft' },
   validate: (options) => (parseNumber(options.value) === null ? 'Escreva um número.' : null),
-  action: 'Salvar tabela',
+  // A conversão é na hora: baixar a tabela é um extra, sem o destaque do botão principal.
+  action: 'Baixar tabela',
+  actionIcon: Download,
+  secondaryAction: true,
   busyLabel: 'Gerando',
   doneLabel: 'Tabela pronta',
   async run({ options }): Promise<RunResult> {

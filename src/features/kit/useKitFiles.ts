@@ -9,15 +9,24 @@ let lastId = 0
 /** Filtro do seletor do sistema (o conteúdo é conferido depois). */
 export const acceptFor = (input: InputSpec): string => (input.anyFile ? '' : acceptOf(input.kinds))
 
-/** "JPG, PNG ou WEBP, até 50 MB cada. Até 20 imagens de uma vez". */
+/** Frase com ponto final; a dica, quando há, vira outra frase. */
+const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
+
+/**
+ * "JPG, PNG ou WEBP, até 50 MB cada, até 20 imagens de uma vez.": a mesma pontuação em todas as áreas de abrir
+ * (antes saía "…cada. até 20 imagens", com minúscula depois do ponto).
+ */
 export function inputHint({ kinds, max = 1, maxBytes, noun, hint, anyFile, summary }: InputSpec): string {
-  if (summary) return summary
-  const size = `até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`
-  return [`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${size}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : []), ...(hint ? [hint] : [])].join('. ')
+  if (summary) return sentence(summary)
+  const limits = [`até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : [])]
+  return [sentence(`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${limits.join(', ')}`), ...(hint ? [sentence(hint)] : [])].join(' ')
 }
 
 /** Quantos arquivos cabem, conforme o que já está aberto. */
 export const maxFiles = (input: InputSpec, files: ReadonlyArray<Pick<KitFile, 'kind'>>): number => input.maxFor?.(files.map((item) => item.kind)) ?? input.max ?? 1
+
+/** "uma imagem", "um PDF"; quem abre arquivos de vários tipos diz só que o tipo não é aceito. */
+const whatItShouldBe = (noun: InputSpec['noun']): string => (noun.one === 'arquivo' ? 'de um tipo aceito' : `${noun.female ? 'uma' : 'um'} ${noun.one}`)
 
 function rejection(file: File, kind: FileKind, input: InputSpec): string | null {
   if (file.size === 0) return 'O arquivo está vazio.'
@@ -25,7 +34,8 @@ function rejection(file: File, kind: FileKind, input: InputSpec): string | null 
   if (input.kinds.includes(kind)) return null
   const expected = `Escolha ${kindList(input.kinds)}.`
   if (kind === 'legacy-office') return 'É um documento do Office no formato antigo (.doc, .xls, .ppt) ou com senha. Salve uma cópia no formato atual, sem senha, e escolha a cópia.'
-  if (kind === 'unknown') return `O conteúdo deste arquivo não é de um formato aceito. ${expected}`
+  // A mesma frase das ferramentas de imagem e de vídeo: a extensão pode estar certa e o arquivo, estragado.
+  if (kind === 'unknown') return `Não deu para abrir: o arquivo pode estar danificado ou não ser ${whatItShouldBe(input.noun)}. ${expected}`
   return `Este arquivo é ${FILE_KINDS[kind].label}, que esta ferramenta não abre. ${expected}`
 }
 

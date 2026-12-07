@@ -1,8 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import { DownloadActions } from '../../../components/tool/DownloadActions'
 import { Button } from '../../../components/ui/Button'
-import { ReuseResultButton } from '../../open/ReuseResultButton'
 import { ProgressBar } from '../../../components/ui/ProgressBar'
+import { ReuseResultButton } from '../../open/ReuseResultButton'
 import type { BatchState, BatchSummary } from './batch-state'
 import type { BatchLabels } from './constants'
 
@@ -16,25 +16,26 @@ interface BatchActionsProps {
   problem?: string
   onStart: () => void
   onCancel: () => void
-  onReset: () => void
   getFiles: () => File[]
   bundle: () => Promise<{ blob: Blob; name: string }>
   /** Tempo que falta, pelo ritmo do lote ("cerca de 30 s"). */
   remaining?: string
-  /** Os resultados são fotos que as ferramentas abrem: oferece "Usar em outra ferramenta". */
-  reusable: boolean
 }
 
-/** Ação principal de cada fase: começar, cancelar ou baixar. Usada no painel e na barra do celular. */
-export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, onReset, getFiles, bundle, remaining, reusable }: BatchActionsProps) {
+/**
+ * Ação principal de cada fase: começar, cancelar ou baixar. Usada no painel e na barra do celular (`lg`), onde o
+ * resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`BatchFollowUps`).
+ */
+export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, getFiles, bundle, remaining }: BatchActionsProps) {
   if (summary.isProcessing) {
     return (
       <div className="grid gap-2">
         {progress && (
-          // Progresso do lote; o leitor de tela recebe o início e o fim pela região de status da página.
+          // Progresso do lote; o leitor de tela recebe o início e o fim pela região de status da página. Com uma imagem só
+          // não há número de verdade até ela acabar ("1 de 1, 0%" parecia travado): a barra fica indeterminada.
           <ProgressBar
-            label={`${labels.progress} ${Math.min(progress.completed + 1, progress.total)} de ${progress.total}`}
-            value={(progress.completed / progress.total) * 100}
+            label={progress.total > 1 ? `${labels.progress} ${Math.min(progress.completed + 1, progress.total)} de ${progress.total}` : labels.progress}
+            value={progress.total > 1 ? (progress.completed / progress.total) * 100 : undefined}
             hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined}
           />
         )}
@@ -52,14 +53,11 @@ export function BatchActions({ summary, progress, labels, icon, size, problem, o
         <DownloadActions
           getFiles={getFiles}
           bundle={many ? bundle : undefined}
-          downloadLabel={many ? 'Baixar todas (.zip)' : 'Baixar imagem'}
+          downloadLabel={many ? `Baixar ${summary.done} imagens em ZIP` : 'Baixar imagem'}
           size={size}
-          stacked
+          stacked={size === 'md'}
+          inline={size === 'lg'}
         />
-        {reusable && <ReuseResultButton kind="image" getFiles={getFiles} size={size} />}
-        <Button variant="ghost" size={size} block onClick={onReset}>
-          {labels.again ?? `${labels.action} outras`}
-        </Button>
       </div>
     )
   }
@@ -73,5 +71,26 @@ export function BatchActions({ summary, progress, labels, icon, size, problem, o
       </Button>
       {problem && <p className="text-xs text-fg-subtle">{problem}</p>}
     </>
+  )
+}
+
+interface BatchFollowUpsProps {
+  /** Quantas imagens ficaram prontas. */
+  done: number
+  getFiles: () => File[]
+  /** Os resultados são fotos que as ferramentas abrem: oferece "Usar em outra ferramenta". */
+  reusable: boolean
+  onReset: () => void
+}
+
+/** O que fazer depois de baixar, no cartão do resultado (em toda largura): usar em outra ferramenta ou recomeçar. */
+export function BatchFollowUps({ done, getFiles, reusable, onReset }: BatchFollowUpsProps) {
+  return (
+    <div className="grid gap-2">
+      {reusable && <ReuseResultButton kind="image" getFiles={getFiles} size="md" />}
+      <Button variant="ghost" block onClick={onReset}>
+        {done > 1 ? 'Escolher outras imagens' : 'Escolher outra imagem'}
+      </Button>
+    </div>
   )
 }

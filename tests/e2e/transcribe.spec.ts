@@ -104,7 +104,7 @@ test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT
 
   // Os modelos ficaram guardados: a próxima não pergunta nem baixa de novo.
   const before = requests.filter((url) => url.includes('/modelos/')).length
-  await action(page, 'Transcrever outro áudio').click()
+  await action(page, 'Escolher outro áudio').click()
   await chooseFiles(page, [await speech('fala-curta.wav')])
   await action(page, 'Transcrever').click()
   await waitResult(page)
@@ -190,7 +190,7 @@ test('"Detectar sozinho" mostra o idioma, e a lista de nomes ajuda a escrevê-lo
   for (const word of ['good morning', 'weather', 'park']) expect(await resultText(page)).toContain(word)
   await expect(page.getByText('Inglês', { exact: true })).toBeVisible()
 
-  await action(page, 'Transcrever outro áudio').click()
+  await action(page, 'Escolher outro áudio').click()
   await chooseFiles(page, [await speech('nomes.wav')])
   await page.getByLabel('Idioma da fala').selectOption('pt')
   await page.getByLabel('Nomes e palavras difíceis (opcional)').fill('Kwiatkowski, Guarapuava, Wenceslau Pereira')

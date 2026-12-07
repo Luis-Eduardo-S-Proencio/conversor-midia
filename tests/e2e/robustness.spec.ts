@@ -49,7 +49,7 @@ async function broken(path: string): Promise<{ cut: Payload; noisy: Payload }> {
 /** Espera o arquivo ser aceito ou recusado; aceito, processa e espera acabar, de um jeito ou de outro. */
 async function settle(page: Page) {
   const status = page.getByRole('status').first()
-  const panel = page.getByRole('main').locator('section').filter({ has: page.getByRole('heading', { level: 2, name: /^(Opções|Pronto para começar)$/ }) })
+  const panel = page.getByRole('main').locator('section').filter({ has: page.getByRole('heading', { level: 2, name: /^(Opções|Começar)$/ }) })
   await expect(page.getByText('Abrindo…')).toHaveCount(0, { timeout: 60_000 })
   await expect(status).not.toBeEmpty({ timeout: 60_000 })
   const start = panel.locator('div.hidden.gap-2 button').first()

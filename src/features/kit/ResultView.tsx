@@ -11,6 +11,9 @@ import type { DoneResult } from './useRun'
 
 type ResultFile = DoneResult['files'][number]
 
+/** Linhas que o texto ocupa, contando as quebras e as linhas longas (cerca de 60 letras cada), de 2 a 18. */
+const rowsFor = (text: string) => Math.min(18, Math.max(2, text.split('\n').reduce((sum, line) => sum + Math.max(1, Math.ceil(line.length / 60)), 0)))
+
 /** Texto do resultado, para ler e copiar. */
 export function ResultText({ text }: { text: string }) {
   const toast = useToast()
@@ -24,7 +27,8 @@ export function ResultText({ text }: { text: string }) {
   }
   return (
     <div className="grid gap-3">
-      <textarea readOnly aria-label="Texto do resultado" value={text} className="h-[50dvh] w-full resize-y rounded-lg border border-border bg-bg p-4 text-sm leading-relaxed text-fg" />
+      {/* Do tamanho do texto (uma senha não pede meia tela), até metade da tela. `field-sizing` onde existe; nos outros, as linhas contadas. */}
+      <textarea readOnly aria-label="Texto do resultado" value={text} rows={rowsFor(text)} className="max-h-[50dvh] w-full resize-y rounded-lg border border-border bg-bg p-4 text-sm leading-relaxed text-fg field-sizing-content" />
       <Button icon={Copy} onClick={() => void copy()} className="justify-self-start">
         Copiar texto
       </Button>
@@ -32,9 +36,9 @@ export function ResultText({ text }: { text: string }) {
   )
 }
 
-function FilePreview({ file }: { file: ResultFile }) {
+function FilePreview({ file, short }: { file: ResultFile; short: boolean }) {
   const { type } = file.blob
-  if (type === 'application/pdf') return <PdfPreview file={file.blob} name={file.name} />
+  if (type === 'application/pdf') return <PdfPreview file={file.blob} name={file.name} short={short} />
   if (type === 'image/gif') return <ResultGif key={file.url} src={file.url} name={file.name} />
   if (type.startsWith('image/')) return <ResultImage key={file.url} src={file.url} name={file.name} />
   if (type.startsWith('video/')) return <ResultVideo key={file.url} src={file.url} name={file.name} />
@@ -55,12 +59,13 @@ function FilePreview({ file }: { file: ResultFile }) {
 const canPreview = (file: ResultFile) => /^(image|video|audio)\//.test(file.blob.type) || file.blob.type === 'application/pdf'
 
 /** O resultado: a prévia do arquivo e, com vários, a lista para escolher qual ver e baixar um a um. */
-export function ResultView({ result }: { result: DoneResult }) {
+/** `short`: prévias mais baixas, no painel de exportar dos editores. */
+export function ResultView({ result, short = false }: { result: DoneResult; short?: boolean }) {
   const [chosen, setChosen] = useState(0)
   const file = result.files[Math.min(chosen, result.files.length - 1)]
   return (
     <div className="grid gap-4">
-      {result.message !== undefined ? <p className="rounded-lg border border-border bg-bg p-6 text-sm text-fg-muted">{result.message}</p> : result.text !== undefined ? <ResultText text={result.text} /> : file && (result.files.length === 1 || canPreview(file)) && <FilePreview file={file} />}
+      {result.message !== undefined ? <p className="rounded-lg border border-border bg-bg p-6 text-sm text-fg-muted">{result.message}</p> : result.text !== undefined ? <ResultText text={result.text} /> : file && (result.files.length === 1 || canPreview(file)) && <FilePreview file={file} short={short} />}
       {result.files.length > 1 && (
         <ul aria-label="Arquivos prontos" className="grid max-h-96 gap-px overflow-y-auto rounded-lg border border-border bg-border">
           {result.files.map((item, index) => (

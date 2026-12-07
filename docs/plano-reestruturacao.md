@@ -366,7 +366,7 @@ Pedido do usuário: "arrumar todos os problemas que foram encontrados" (o texto 
 - **Vídeo:** abrir um vídeo (no Início ou em Vídeos) oferece "Transcrever vídeo".
 - **Versões novas do site:** o service worker passou a copiar, de uma versão para a outra, os motores pesados que a pessoa já usou (de todas as ferramentas, não só da transcrição): não são baixados de novo depois de duas versões. O teste de dois deploys confere.
 - **Dependência:** o `onnxruntime-web` passou a ser declarado, na mesma versão exata que o Transformers.js fixa (uma cópia só; o detector de fala roda direto nele). Nada novo instalado. `npm audit`: nenhuma vulnerabilidade.
-- **A conferir no primeiro deploy:** o arquivo maior do Whisper small tem 156 MB; a Vercel não diz ter limite por arquivo no site publicado (o de 100 MB é do envio pela linha de comando), mas isso não foi testado publicando.
+- **Conferido no primeiro deploy (07/12/2026):** o arquivo maior do Whisper small tem 156 MB, e a Vercel o serve inteiro (tamanho exato, 156.750.845 bytes; o começo e o fim chegam). O build da Vercel baixou e conferiu os modelos sem erro. O limite de 100 MB da Vercel vale só para envio pela linha de comando.
 
 ### Testes que provam que nada se perdeu
 

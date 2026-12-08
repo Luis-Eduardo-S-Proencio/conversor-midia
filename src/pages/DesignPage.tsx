@@ -350,12 +350,8 @@ export function DesignPage() {
         <Section title="Tipografia" description="Uma família só (Inter): a hierarquia vem do tamanho e do peso. Números sempre tabulares. Mínimo de 12 px.">
           <Card className="grid gap-5">
             <div className="grid gap-1">
-              <p className="text-hero">Seus arquivos.</p>
-              <p className="text-caption text-fg-subtle">Título do Início, Inter 700, de 34 a 52 px</p>
-            </div>
-            <div className="grid gap-1">
-              <p className="text-display">0:42</p>
-              <p className="text-caption text-fg-subtle">Destaque (documentos legais, cronômetro), Inter 700, de 28 a 38 px</p>
+              <p className="text-display">Todas as ferramentas para seus arquivos</p>
+              <p className="text-caption text-fg-subtle">Título do Início, Inter 700, de 28 a 38 px</p>
             </div>
             <div className="grid gap-1">
               <p className="text-title">Vídeos</p>

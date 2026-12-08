@@ -109,7 +109,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
           aria-autocomplete="list"
           aria-activedescendant={activeId}
           aria-keyshortcuts={shortcut ? '/ Control+K Meta+K' : undefined}
-          placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer? Ex.: juntar PDF, cortar vídeo'}
+          placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer?'}
           autoComplete="off"
           enterKeyHint="go"
           data-autofocus={palette || undefined}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { searchTools } from './tool-search'
+import { groupHits, searchTools } from './tool-search'
 
 const first = (query: string) => searchTools(query)[0]?.id
 const top = (query: string, count = 3) => searchTools(query).slice(0, count).map((tool) => tool.id)
@@ -70,5 +70,30 @@ describe('pesquisa de ferramentas', () => {
     expect(searchTools('')).toEqual([])
     expect(searchTools('de para o')).toEqual([])
     expect(searchTools('xyzxyzxyz')).toEqual([])
+  })
+})
+
+describe('resultados por categoria', () => {
+  it('cada grupo tem o título da categoria, na ordem do melhor resultado de cada uma', () => {
+    const hits = searchTools('comprimir', 12)
+    const groups = groupHits(hits)
+    expect(groups.map((group) => group.id)).toEqual([...new Set(hits.map((hit) => hit.category))])
+    expect(groups.find((group) => group.id === 'image')?.title).toBe('Imagens')
+    expect(groups.find((group) => group.id === 'document')?.title).toBe('PDF e documentos')
+    // Nada some nem se repete, e dentro de cada grupo a ordem é a da pesquisa.
+    expect(groups.flatMap((group) => group.hits).toSorted((a, b) => hits.indexOf(a) - hits.indexOf(b))).toEqual(hits)
+    for (const group of groups) {
+      expect(group.hits.every((hit) => hit.category === group.id)).toBe(true)
+      expect(group.hits.map((hit) => hits.indexOf(hit))).toEqual(group.hits.map((hit) => hits.indexOf(hit)).toSorted((a, b) => a - b))
+    }
+  })
+
+  it('as funções levam a categoria da ferramenta em que ficam', () => {
+    const feature = searchTools('juntar pdf').find((hit) => hit.feature)
+    expect(feature?.category).toBe('document')
+  })
+
+  it('sem resultados, sem grupos', () => {
+    expect(groupHits([])).toEqual([])
   })
 })

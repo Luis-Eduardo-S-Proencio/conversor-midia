@@ -4,11 +4,12 @@ import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
 // O Início: pesquisa, "Abrir arquivo" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
-// com este arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias e as mais usadas.
+// com este arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias, os destaques e as
+// ferramentas da própria pessoa neste aparelho.
 
 const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
-const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
+const HOME_TITLE = 'Seus arquivos. Suas ferramentas. Tudo em um só lugar.'
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
 /** Seletor de "Abrir arquivo", que aceita vários de uma vez. */
@@ -156,23 +157,33 @@ test.describe('Início: abrir foto ou vídeo', () => {
 })
 
 test.describe('Início: ferramentas', () => {
-  test('as cinco categorias e as mais usadas, sem violações nem rolagem lateral', async ({ page }) => {
+  test('as cinco categorias, com quantas ferramentas cada página mostra, e os destaques, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
     const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
     await expect(categories).toHaveText([/^Imagens/, /^Vídeos/, /^PDF e documentos/, /^Áudio/, /^Utilitários/])
-    await expect(page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link')).toHaveCount(6)
-    await expect(page.getByRole('region', { name: 'Usadas recentemente' })).toHaveCount(0)
+    // O número do cartão é o de cartões na página da categoria.
+    const count = Number((await categories.first().textContent())?.match(/(\d+) ferramentas/)?.[1])
+    await categories.first().click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
+    await expect(page.getByRole('main').getByRole('region').getByRole('link')).toHaveCount(count)
+    await page.goBack()
+    // Os dois editores em cartões grandes e mais seis; nada da própria pessoa num aparelho sem uso.
+    const featured = page.getByRole('region', { name: 'Em destaque', exact: true }).getByRole('link')
+    await expect(featured).toHaveCount(8)
+    await expect(featured.first()).toHaveText(/^Editar imagem/)
+    await expect(featured.nth(1)).toHaveText(/^Editar vídeo/)
+    await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true })).toHaveCount(0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
   })
 
   test('cada item leva à ferramenta, que passa a aparecer nas recentes', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('region', { name: 'Mais usadas', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
+    await page.getByRole('region', { name: 'Em destaque', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
     await expect(page).toHaveURL(/\/imagens\/comprimir$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
     await page.goto('/')
-    await expect(page.getByRole('region', { name: 'Usadas recentemente' }).getByRole('link')).toHaveText([/^Comprimir imagem/])
+    await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true }).getByRole('link')).toHaveText([/^Comprimir imagem/])
     // Só o identificador e quantas vezes: nada sobre arquivos.
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('media-tools:ferramentas') ?? ''))).toEqual([{ id: 'image-compress', uses: 1 }])
   })

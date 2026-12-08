@@ -42,10 +42,14 @@ test.describe('vitrine de componentes', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
   })
 
-  test('um acento só: o botão principal no rosa da marca', async ({ page }) => {
+  test('fora das categorias o acento é neutro; dentro de cada uma, a cor dela', async ({ page }) => {
     await page.goto('/_design')
-    const primary = page.getByRole('button', { name: 'Converter' }).first()
-    expect(await primary.evaluate((element) => getComputedStyle(element).backgroundColor)).toBe('rgb(214, 36, 102)') // #D62466
+    const background = (locator: ReturnType<typeof page.locator>) => locator.evaluate((element) => getComputedStyle(element).backgroundColor)
+    expect(await background(page.getByRole('button', { name: 'Converter' }).first())).toBe('rgb(245, 245, 247)') // #F5F5F7
+    const tones = { image: 'rgb(167, 139, 250)', video: 'rgb(56, 189, 248)', document: 'rgb(245, 158, 11)', audio: 'rgb(52, 211, 153)', utility: 'rgb(148, 163, 184)' }
+    for (const [tone, color] of Object.entries(tones)) {
+      expect(await background(page.locator(`[data-tone="${tone}"]`).getByRole('button', { name: 'Exportar' })), tone).toBe(color)
+    }
     await expect(page.locator('[data-accent]')).toHaveCount(0)
   })
 

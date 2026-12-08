@@ -5,7 +5,8 @@ import { TransitionNavLink } from './TransitionLink'
 
 /**
  * Abas do celular, iguais no navegador e no app instalado: Início e as categorias.
- * 64 px + a área da barra de gestos. A aba ativa fica com o ícone preenchido no acento e o nome em branco.
+ * 64 px + a área da barra de gestos. A aba ativa fica com o ícone preenchido na cor da categoria, um traço dela
+ * no alto e o nome em branco.
  */
 export function BottomNav() {
   return (
@@ -21,11 +22,16 @@ export function BottomNav() {
               end={item.end}
               direction="tab"
               aria-label={item.label}
-              className="pressable flex h-full flex-col items-center justify-center gap-1 text-nav font-medium text-fg-subtle focus-visible:-outline-offset-4 aria-[current=page]:text-fg forced-colors:aria-[current=page]:underline"
+              data-tone={item.category}
+              className="pressable group relative flex h-full flex-col items-center justify-center gap-1 text-nav font-medium text-fg-subtle focus-visible:-outline-offset-4 aria-[current=page]:text-fg forced-colors:aria-[current=page]:underline"
             >
               {({ isActive }) => (
                 <>
-                  <Icon icon={item.icon} filled={isActive} className={cx(isActive && 'text-accent')} />
+                  <span
+                    aria-hidden="true"
+                    className={cx('absolute top-0 h-0.5 w-6 rounded-full bg-accent transition-[opacity,scale] duration-(--dur-2)', isActive ? 'opacity-100' : 'scale-x-50 opacity-0')}
+                  />
+                  <Icon icon={item.icon} filled={isActive} className={cx('transition-colors duration-(--dur-2)', isActive && 'text-accent')} />
                   {item.short}
                 </>
               )}

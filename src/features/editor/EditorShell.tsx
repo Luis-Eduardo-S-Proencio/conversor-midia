@@ -1,12 +1,15 @@
 import { ArrowLeft, Download, Eye, Redo2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
-import { useSearchParams } from 'react-router'
+import { useLocation, useSearchParams } from 'react-router'
 import { EXPORT_PANEL } from '../../app/catalog/homes'
+import { toolByPath } from '../../app/tool-catalog'
 import { useBack } from '../../components/layout/useBack'
 import { LeaveGuard } from '../../components/tool/LeaveGuard'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Button, IconButton } from '../../components/ui/Button'
 import { cx } from '../../components/ui/cx'
+import { Icon } from '../../components/ui/Icon'
+import { ToolIcon } from '../../components/ui/ToolIcon'
 import { useMediaQuery } from '../../components/ui/useMediaQuery'
 import { EditorTabs, type EditorTab } from './EditorTabs'
 import { ExportSheet } from './ExportSheet'
@@ -72,6 +75,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
   const back = useBack(backTo)
   const baseId = useId()
   const [params] = useSearchParams()
+  const tool = toolByPath(useLocation().pathname)
   const wanted = params.get('painel')
   const requested = panels.some((panel) => panel.id === wanted) ? wanted : null
   const [openPanel, setOpenPanel] = useState(requested ?? (wanted === null ? (startPanel ?? null) : null))
@@ -122,8 +126,9 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
   return (
     <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
       <title>{`${title} · Media Tools`}</title>
-      <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border px-2 lg:px-3">
+      <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
         <IconButton icon={ArrowLeft} label="Voltar" tooltipAlign="start" onClick={back} />
+        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" className="mr-1.5 max-sm:hidden" />}
         <div className="grid min-w-0 flex-1 max-sm:sr-only">
           <h1 className="truncate text-label font-semibold text-fg">{title}</h1>
           <p className="truncate text-caption font-normal text-fg-subtle">{fileName}</p>
@@ -148,7 +153,10 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
         {wide && active && (
           // Um painel novo para cada grupo: começa do alto, e não onde o anterior foi rolado.
           <div key={active.id} role="tabpanel" id={panelId(baseId)} aria-labelledby={tabId(baseId, active.id)} className="min-h-0 overflow-y-auto border-l border-border bg-surface-1 p-5">
-            <h2 className="mb-5 text-section text-fg">{active.title}</h2>
+            <h2 className="mb-5 flex items-center gap-2.5 text-section text-fg">
+              <Icon icon={active.icon} className="text-accent" />
+              {active.title}
+            </h2>
             {active.content}
           </div>
         )}

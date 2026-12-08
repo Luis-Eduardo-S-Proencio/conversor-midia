@@ -97,8 +97,11 @@ const FEATURES = new Map(ALL_TOOLS.flatMap((tool) => (tool.features ?? []).map((
 export const featureEntries = (want: (feature: ToolFeature) => boolean): ToolEntry[] =>
   ALL_TOOLS.flatMap((tool) => (tool.features ?? []).filter(want).map((feature) => featureEntry(tool, feature)))
 
-/** As mais pedidas, em destaque no Início (algumas são funções de uma ferramenta, com o próprio nome). */
-export const FEATURED_TOOLS: readonly ToolEntry[] = ['video-edit', 'image-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-organize', 'pdf-compress', 'images-to-pdf', 'audio-convert'].map(
+/**
+ * Em destaque no Início, por escolha (não por contagem de uso): os dois editores mais completos, que abrem a seção
+ * em cartões grandes, e seis ferramentas, uma ou duas de cada tipo (algumas são funções, com o próprio nome).
+ */
+export const FEATURED_TOOLS: readonly ToolEntry[] = ['image-edit', 'video-edit', 'document-pdf-to-word', 'image-compress', 'image-convert', 'video-compress', 'pdf-organize', 'audio-transcribe'].map(
   (id) => FEATURES.get(id) ?? toolById(id),
 )
 

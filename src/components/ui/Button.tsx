@@ -101,7 +101,7 @@ export function IconButton({
       {...rest}
       type={type}
       aria-label={label}
-      aria-keyshortcuts={shortcut?.replace('Ctrl', 'Control')}
+      aria-keyshortcuts={shortcut?.replace('Ctrl', 'Control').replace('⌘', 'Meta')}
       className={buttonClasses({
         variant,
         size,

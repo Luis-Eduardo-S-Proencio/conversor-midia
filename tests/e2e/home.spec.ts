@@ -9,7 +9,7 @@ import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests
 
 const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
-const HOME_TITLE = 'Seus arquivos. Suas ferramentas. Tudo em um só lugar.'
+const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
 /** Seletor de "Abrir arquivo", que aceita vários de uma vez. */

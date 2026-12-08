@@ -1,4 +1,4 @@
-import { ArrowRight, Lock, Plus, UserRoundX, Zap, type LucideIcon } from 'lucide-react'
+import { ArrowRight, Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { useUsedTools } from '../app/recent-tools'
 import { CATEGORIES, FEATURED_TOOLS, type ToolEntry } from '../app/tool-catalog'
@@ -25,23 +25,13 @@ import { DropPanel } from './home/DropPanel'
 /** Quantas entram em "Suas ferramentas": uma linha no computador. */
 const PERSONAL = 6
 
-/** O que o site promete e cumpre em todas as ferramentas: nada é enviado, sem conta, sem fila. */
-const PROMISES: readonly { icon: LucideIcon; text: string }[] = [
-  { icon: Lock, text: 'Seus arquivos não saem do aparelho' },
-  { icon: UserRoundX, text: 'Grátis e sem cadastro' },
-  { icon: Zap, text: 'Sem envio e sem fila' },
-]
-
-function Section({ title, description, index, children }: { title: string; description?: string; index: number; children: (titleId: string) => ReactNode }) {
+function Section({ title, index, children }: { title: string; index: number; children: (titleId: string) => ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="rise-in grid content-start gap-4" style={riseIndex(index)}>
-      <div className="grid gap-1">
-        <h2 id={id} className="text-section text-fg">
-          {title}
-        </h2>
-        {description && <p className="text-secondary text-fg-muted">{description}</p>}
-      </div>
+    <section aria-labelledby={id} className="rise-in grid content-start gap-3" style={riseIndex(index)}>
+      <h2 id={id} className="text-section text-fg">
+        {title}
+      </h2>
       {children(id)}
     </section>
   )
@@ -112,7 +102,7 @@ function EditorSpotlight({ tool, index }: { tool: ToolEntry; index: number }) {
 }
 
 /**
- * Início: apresentação curta, pesquisa e abrir um arquivo (que leva a "O que fazer com este arquivo?"), as
+ * Início: título, pesquisa e abrir um arquivo (que leva a "O que fazer com este arquivo?"), as
  * ferramentas da própria pessoa neste aparelho, as categorias e os destaques. Soltar e colar valem em qualquer
  * ponto da página.
  */
@@ -131,15 +121,14 @@ export function HomePage() {
       <title>Media Tools · Ferramentas para imagens, vídeos, PDF e áudio</title>
       <div className="relative isolate">
         <div aria-hidden="true" className="stage-light" />
-        <Container className="grid gap-12 pt-6 pb-16 md:pt-12 lg:gap-16 lg:pt-16">
+        <Container className="grid gap-10 pt-4 pb-16 md:pt-10 lg:gap-14 lg:pt-14">
           <section aria-labelledby="home-title" className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14">
-            <div className="grid content-center gap-7">
-              <div className="rise-in grid gap-4">
-                <h1 id="home-title" className="text-hero text-fg">
-                  {/* Uma frase por linha; os espaços entre elas ficam para o nome lido pelo leitor de tela. */}
-                  <span className="block">Seus arquivos.</span> <span className="block">Suas ferramentas.</span> <span className="block text-fg-muted">Tudo em um só lugar.</span>
+            <div className="grid content-center gap-6">
+              <div className="rise-in grid gap-2">
+                <h1 id="home-title" className="text-display text-fg">
+                  Todas as ferramentas para seus arquivos
                 </h1>
-                <p className="max-w-[46ch] text-body text-fg-muted md:text-lg md:leading-relaxed">Edite, converta e transforme seus arquivos com ferramentas rápidas, gratuitas e seguras.</p>
+                <p className="text-body text-fg-muted">Imagens, vídeos, PDF e áudio. Tudo é feito no seu aparelho: nada é enviado.</p>
               </div>
               {error && (
                 <Alert variant="error" title="Não deu para abrir">
@@ -155,27 +144,19 @@ export function HomePage() {
                   <p className="text-secondary text-fg-subtle max-lg:hidden">{`ou cole com ${pasteShortcut()}`}</p>
                 </div>
               </div>
-              <ul aria-label="Como funciona" className="rise-in flex flex-wrap gap-x-5 gap-y-2" style={riseIndex(2)}>
-                {PROMISES.map(({ icon, text }) => (
-                  <li key={text} className="flex items-center gap-2 text-secondary text-fg-muted">
-                    <Icon icon={icon} size="sm" className="text-fg-subtle" />
-                    {text}
-                  </li>
-                ))}
-              </ul>
             </div>
             <DropPanel onFiles={open} dragging={dragging} className="rise-in max-lg:hidden" />
           </section>
 
           {personal.length > 0 && (
-            <Section title="Suas ferramentas" description="As que você mais usa e as últimas abertas neste aparelho." index={2}>
+            <Section title="Suas ferramentas" index={2}>
               {(id) => <ToolTiles tools={personal} labelledBy={id} />}
             </Section>
           )}
-          <Section title="Categorias" description="Escolha pelo tipo de arquivo." index={3}>
+          <Section title="Categorias" index={3}>
             {(id) => <CategoryCards labelledBy={id} />}
           </Section>
-          <Section title="Em destaque" description="Os editores completos e as ferramentas mais práticas para começar." index={4}>
+          <Section title="Em destaque" index={4}>
             {(id) => (
               <div className="grid gap-3">
                 <ul aria-labelledby={id} className="grid gap-3 md:grid-cols-2">

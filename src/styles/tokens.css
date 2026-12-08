@@ -94,10 +94,6 @@
   --text-*: initial;
   /* Escala por papel: use estas nas telas. Uma família só (Inter); a hierarquia vem do tamanho e do peso. */
   /* Título do Início: grande, mas sem tomar a primeira dobra */
-  --text-hero: clamp(2rem, 3vw + 1.1rem, 3.25rem);
-  --text-hero--line-height: 1.04;
-  --text-hero--letter-spacing: -0.035em;
-  --text-hero--font-weight: 700;
   --text-display: clamp(1.75rem, 2.2vw + 1.2rem, 2.375rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.025em;

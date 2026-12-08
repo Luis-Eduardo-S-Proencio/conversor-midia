@@ -1,6 +1,6 @@
 import type { LucideIcon } from 'lucide-react'
 import { featurePath } from './tool-addresses'
-import { ALL_TOOLS, categoryInfo } from './tool-catalog'
+import { ALL_TOOLS, categoryInfo, type Category } from './tool-catalog'
 
 /** Um resultado da pesquisa: uma ferramenta ou uma função dentro de uma. */
 export interface SearchHit {
@@ -11,6 +11,24 @@ export interface SearchHit {
   to: string
   /** Onde fica: a categoria da ferramenta ou a ferramenta da função. */
   place: string
+  /** A categoria (a da ferramenta, também para as funções dela): agrupa as sugestões e dá a cor. */
+  category: Category
+  /** Uma função dentro de uma ferramenta (`place` é o nome dela), e não a ferramenta. */
+  feature?: boolean
+}
+
+/** Um grupo de sugestões, com o título que aparece acima dele ("Imagens", "Usadas recentemente"). */
+export interface SearchGroup {
+  id: string
+  title: string
+  hits: readonly SearchHit[]
+}
+
+/** Os resultados juntos pela categoria, na ordem do melhor de cada uma; dentro de cada, na ordem da pesquisa. */
+export function groupHits(hits: readonly SearchHit[]): SearchGroup[] {
+  const groups = new Map<Category, SearchHit[]>()
+  for (const hit of hits) groups.set(hit.category, [...(groups.get(hit.category) ?? []), hit])
+  return [...groups].map(([category, list]) => ({ id: category, title: categoryInfo(category).title, hits: list }))
 }
 
 /** Sem acento, sem pontuação e em minúsculas: "Vídeo" e "video" são a mesma busca. */
@@ -113,9 +131,9 @@ const index: readonly IndexedHit[] = ALL_TOOLS.flatMap((tool) => {
   const { id, title, description, icon, to, keywords = '' } = tool
   const category = categoryInfo(tool.media).title
   return [
-    indexed({ id, title, description, icon, to, place: category }, keywords, category),
+    indexed({ id, title, description, icon, to, place: category, category: tool.media }, keywords, category),
     ...(tool.features ?? []).map((feature) =>
-      indexed({ id: feature.id, title: feature.title, description: feature.description, icon: feature.icon ?? icon, to: featurePath(tool, feature), place: title }, feature.keywords ?? '', category),
+      indexed({ id: feature.id, title: feature.title, description: feature.description, icon: feature.icon ?? icon, to: featurePath(tool, feature), place: title, category: tool.media, feature: true }, feature.keywords ?? '', category),
     ),
   ]
 })

@@ -5,31 +5,37 @@
  * Os padrões do Tailwind são removidos (`initial`) para que só existam valores
  * da marca: uma classe como `bg-blue-500` simplesmente não compila.
  *
- * Nomes do Tailwind ↔ nomes do guia de redesenho (as variáveis curtas ficam em :root, abaixo):
+ * Identidade v3 (07/12/2026): grafite profundo em camadas e uma cor por categoria (o "tom").
+ * O acento (`accent`) é neutro nas telas gerais e ganha a cor da categoria dentro de `[data-tone]`
+ * (ver o fim do arquivo): botão principal, seleção, foco, controles e progresso mudam sozinhos.
+ *
+ * Nomes do Tailwind ↔ nomes curtos (as variáveis curtas ficam em :root, abaixo):
  *   bg = --bg · surface-1/2/3 = --surface-1/2/3 · fg / fg-muted / fg-subtle = --text-1/2/3
  *   accent / accent-solid / accent-soft = --accent / --accent-solid / --accent-soft
  */
 @theme {
   --color-*: initial;
 
-  /* Preto de verdade no fundo (palco da mídia) e cinzas neutros em camadas, como os apps do sistema */
-  --color-bg: #000000;
-  --color-surface-1: #161618;
-  --color-surface-2: #1f1f22;
-  --color-surface-3: #29292d;
-  --color-surface-hover: #333338;
-  /* Fundo da mídia nas ferramentas e nos editores */
-  --color-stage: #000000;
+  /* Grafite profundo, quase preto, e camadas que sobem de tom */
+  --color-bg: #0b0b0d;
+  /* Fundo secundário: barras do site, cabeçalho e laterais dos editores */
+  --color-bg-subtle: #111114;
+  --color-surface-1: #18181c;
+  --color-surface-2: #202025;
+  --color-surface-3: #29292f;
+  --color-surface-hover: #323239;
+  /* Fundo da mídia nas ferramentas e nos editores: um passo abaixo da página, como nas mesas de edição */
+  --color-stage: #08080a;
 
-  /* Bordas hairline (decorativas) */
-  --color-border: rgb(255 255 255 / 0.08);
-  --color-border-strong: rgb(255 255 255 / 0.14);
+  /* Bordas hairline (decorativas): sobre a superfície dos cartões, equivalem a #292930 */
+  --color-border: rgb(255 255 255 / 0.07);
+  --color-border-strong: rgb(255 255 255 / 0.12);
   /* Contorno de controles (campos, opção não marcada): precisa de 3:1 (WCAG 1.4.11), por isso é opaco */
   --color-stroke: #76767f;
 
   /* Texto: os três passam AA sobre o fundo e as superfícies */
   --color-fg: #f5f5f7;
-  --color-fg-muted: #a8a8b0;
+  --color-fg-muted: #a1a1aa;
   --color-fg-subtle: #9b9ba3;
 
   /* Marca: o degradê fica só no símbolo do logo */
@@ -37,34 +43,42 @@
   --color-brand-end: #ec4899;
 
   /*
-   * Acento único, o rosa da marca: só na ação principal, na seleção e no foco.
-   * O fundo suave é de 10%: com mais, o texto rosa sobre ele, em cima da surface-3, ficaria
-   * abaixo de 4,5:1.
+   * Acento das telas gerais (Início, Sobre): neutro, quase branco, com texto escuro no botão.
+   * Dentro de uma categoria, `[data-tone]` troca estes valores pela cor dela.
+   * O fundo suave é de 10%: com mais, o texto do acento sobre ele, em cima da surface-3, ficaria
+   * abaixo de 4,5:1 (no violeta das imagens).
    */
-  --color-accent: #ff6699;
-  --color-accent-solid: #d62466;
-  --color-accent-solid-hover: #c01d5b;
-  --color-accent-solid-active: #a5184e;
-  --color-accent-soft: color-mix(in oklab, #ff6699 10%, transparent);
-  --color-on-accent: #ffffff;
+  --color-accent: #f5f5f7;
+  --color-accent-solid: #f5f5f7;
+  --color-accent-solid-hover: #e4e4e7;
+  --color-accent-solid-active: #d4d4d8;
+  --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  --color-on-accent: #0b0b0d;
+
+  /* Cores das categorias (as mesmas dos tons abaixo): ícones, indicadores e detalhes */
+  --color-tone-image: #a78bfa;
+  --color-tone-video: #38bdf8;
+  --color-tone-document: #f59e0b;
+  --color-tone-audio: #34d399;
+  --color-tone-utility: #94a3b8;
 
   /* Estados */
   --color-success: #3dd68c;
-  --color-success-subtle: #142a20;
+  --color-success-subtle: #13271e;
   --color-warning: #f5b841;
-  --color-warning-subtle: #2c2412;
+  --color-warning-subtle: #2a2212;
   --color-danger: #ff5c5c;
-  --color-danger-subtle: #2f1517;
+  --color-danger-subtle: #2c1517;
 
   /* Fundo escurecido atrás de painéis e diálogos */
-  --color-scrim: rgb(0 0 0 / 0.64);
+  --color-scrim: rgb(5 5 7 / 0.7);
 
   /* Folha de papel na prévia de um documento (as cores do texto são as do próprio documento) */
   --color-paper: #ffffff;
 
   /* Fundo quadriculado da pré-visualização (mostra transparência) */
-  --color-checker-a: #141416;
-  --color-checker-b: #1c1c1f;
+  --color-checker-a: #141417;
+  --color-checker-b: #1c1c20;
 
   --font-*: initial;
   --font-sans: "Inter Variable", "Inter", system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
@@ -79,17 +93,22 @@
 
   --text-*: initial;
   /* Escala por papel: use estas nas telas. Uma família só (Inter); a hierarquia vem do tamanho e do peso. */
+  /* Título do Início: grande, mas sem tomar a primeira dobra */
+  --text-hero: clamp(2rem, 3vw + 1.1rem, 3.25rem);
+  --text-hero--line-height: 1.04;
+  --text-hero--letter-spacing: -0.035em;
+  --text-hero--font-weight: 700;
   --text-display: clamp(1.75rem, 2.2vw + 1.2rem, 2.375rem);
   --text-display--line-height: 1.1;
   --text-display--letter-spacing: -0.025em;
   --text-display--font-weight: 700;
-  --text-title: clamp(1.625rem, 1.4vw + 1.2rem, 2rem);
+  --text-title: clamp(1.625rem, 1.4vw + 1.2rem, 2.125rem);
   --text-title--line-height: 1.15;
-  --text-title--letter-spacing: -0.02em;
+  --text-title--letter-spacing: -0.022em;
   --text-title--font-weight: 700;
   --text-section: 1.125rem;
   --text-section--line-height: 1.3;
-  --text-section--letter-spacing: -0.01em;
+  --text-section--letter-spacing: -0.012em;
   --text-section--font-weight: 600;
   --text-body: 1rem;
   --text-body--line-height: 1.5;
@@ -130,11 +149,14 @@
   --radius-md: 12px;
   --radius-lg: 16px;
   --radius-xl: 20px;
+  --radius-2xl: 24px;
 
-  /* Elevação: só no que flutua (painéis, avisos, menus); superfícies da página são planas */
+  /* Elevação: no que flutua (painéis, avisos, menus) e, de leve, no cartão sob o ponteiro */
   --shadow-*: initial;
-  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.35);
+  --shadow-1: 0 1px 2px rgb(0 0 0 / 0.4);
   --shadow-2: 0 12px 32px rgb(0 0 0 / 0.55);
+  --shadow-3: 0 24px 64px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
+  --shadow-lift: 0 12px 28px -12px rgb(0 0 0 / 0.8);
   --shadow-sheet: 0 -12px 40px rgb(0 0 0 / 0.55);
 
   --ease-*: initial;
@@ -170,7 +192,18 @@
     }
   }
 
-  /* Carregando sem tempo conhecido (skeleton, progresso indeterminado) */
+  /*
+   * Entrada das seções e dos cartões ao abrir a página: sobe 8 px e aparece. Em cascata pela
+   * variável --i (o índice do item; o atraso para no sexto, para o total nunca passar de 500 ms).
+   */
+  --animate-rise: rise 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes rise {
+    from {
+      opacity: 0;
+      transform: translateY(8px);
+    }
+  }
+
   /* Algo que acabou de mudar de lugar (foto trocada na colagem): cresce de leve até o tamanho certo */
   --animate-pop: pop 220ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
   @keyframes pop {
@@ -180,6 +213,7 @@
     }
   }
 
+  /* Carregando sem tempo conhecido (skeleton, progresso indeterminado) */
   --animate-shimmer: shimmer 1.4s linear infinite;
   @keyframes shimmer {
     from {
@@ -254,4 +288,53 @@
     --gutter: 40px;
     --section-gap: 48px;
   }
+}
+
+/*
+ * Tons por categoria. Qualquer elemento com `data-tone` passa a usar a cor da categoria como acento: a
+ * casca do app o põe na página de cada categoria e nas ferramentas dela; cartões e ícones o põem em si mesmos
+ * (o cartão de Vídeos é azul mesmo no Início). O texto sobre o botão continua escuro (`on-accent`).
+ * Os derivados (fundo suave, brilho) são declarados de novo aqui: uma variável calculada no :root não
+ * acompanha a troca feita mais abaixo na árvore.
+ */
+[data-tone] {
+  --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
+  --accent: var(--color-accent);
+  --accent-solid: var(--color-accent-solid);
+  --accent-soft: var(--color-accent-soft);
+}
+
+[data-tone="image"] {
+  --color-accent: #a78bfa;
+  --color-accent-solid: #a78bfa;
+  --color-accent-solid-hover: #b9a3fc;
+  --color-accent-solid-active: #9579f2;
+}
+
+[data-tone="video"] {
+  --color-accent: #38bdf8;
+  --color-accent-solid: #38bdf8;
+  --color-accent-solid-hover: #60cbfa;
+  --color-accent-solid-active: #1ea8e4;
+}
+
+[data-tone="document"] {
+  --color-accent: #f59e0b;
+  --color-accent-solid: #f59e0b;
+  --color-accent-solid-hover: #f7b03f;
+  --color-accent-solid-active: #db8b07;
+}
+
+[data-tone="audio"] {
+  --color-accent: #34d399;
+  --color-accent-solid: #34d399;
+  --color-accent-solid-hover: #5edcad;
+  --color-accent-solid-active: #21bb83;
+}
+
+[data-tone="utility"] {
+  --color-accent: #94a3b8;
+  --color-accent-solid: #94a3b8;
+  --color-accent-solid-hover: #aab7c8;
+  --color-accent-solid-active: #7f8ea4;
 }

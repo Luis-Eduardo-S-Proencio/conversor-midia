@@ -1,4 +1,5 @@
 import { useEffect } from 'react'
+import { isApplePlatform } from './shortcut-label'
 
 /** Digitando num campo, colar é texto: não abre arquivo. */
 function isTextEntry(target: EventTarget | null): boolean {
@@ -32,5 +33,5 @@ export function usePasteFiles(onFiles: (files: File[]) => void, enabled: boolean
 
 /** Mac usa ⌘V; os demais, Ctrl+V. Só para o texto da dica. */
 export function pasteShortcut(platform = navigator.platform, userAgent = navigator.userAgent): string {
-  return /Mac|iPhone|iPad/.test(platform) || /Macintosh/.test(userAgent) ? '⌘V' : 'Ctrl+V'
+  return isApplePlatform(platform, userAgent) ? '⌘V' : 'Ctrl+V'
 }

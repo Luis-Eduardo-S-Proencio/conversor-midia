@@ -90,7 +90,7 @@ export function Dropzone({
     >
       <span
         aria-hidden="true"
-        className="grid size-14 place-items-center rounded-full bg-surface-3 text-fg transition-colors duration-(--dur-2) group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
+        className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent ring-1 ring-accent/25 ring-inset transition-[background-color,color,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
       >
         <Icon icon={Upload} size="lg" />
       </span>

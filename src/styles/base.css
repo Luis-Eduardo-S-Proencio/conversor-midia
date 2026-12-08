@@ -57,10 +57,196 @@
     ::after {
       animation-duration: 0.01ms !important;
       animation-iteration-count: 1 !important;
+      /* Sem o atraso da cascata: com ele, o item ficaria invisível até a vez dele. */
+      animation-delay: 0s !important;
       transition-duration: 0.01ms !important;
       scroll-behavior: auto !important;
     }
   }
+}
+
+/*
+ * Entrada em cascata (seções e cartões ao abrir a página): cada item diz o próprio índice em --i, e o
+ * atraso para no sexto (30 ms cada), para a entrada inteira não passar de meio segundo.
+ */
+@utility rise-in {
+  animation: var(--animate-rise);
+  animation-delay: calc(min(var(--i, 0), 6) * 30ms);
+}
+
+/*
+ * Cartão clicável com o tom (o da categoria, por `data-tone` no próprio cartão ou na página): sob o
+ * ponteiro, sobe 2 px, a borda ganha a cor do tom e um brilho discreto dela entra pelo canto de cima.
+ * Ao tocar, afunda de leve. Só transform, opacidade e cores.
+ */
+@utility card-tone {
+  position: relative;
+  isolation: isolate;
+  background-color: var(--color-surface-1);
+  border: 1px solid var(--color-border);
+  transition-property: translate, scale, border-color, background-color, box-shadow;
+  transition-duration: var(--dur-2);
+  transition-timing-function: var(--ease-out);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    pointer-events: none;
+    background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-accent) 10%, transparent), transparent 62%);
+    opacity: 0;
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      translate: 0 -2px;
+      border-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
+      box-shadow: var(--shadow-lift);
+    }
+
+    &:hover::before {
+      opacity: 1;
+    }
+  }
+
+  &:active {
+    scale: 0.985;
+    background-color: var(--color-surface-2);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/*
+ * Ladrilho de ícone no tom (ToolIcon com `tone`): a cor da categoria a 14% sobre a superfície elevada, o
+ * ícone na cor dela e um fio interno, também nela, que define o contorno no fundo escuro.
+ */
+@utility tone-tile {
+  background-color: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface-2));
+  color: var(--color-accent);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 22%, transparent);
+  transition:
+    background-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+
+  :where(.group):hover & {
+    background-color: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface-2));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent);
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
+@utility spotlight-glow {
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  pointer-events: none;
+  background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-accent) 13%, transparent), transparent 72%);
+}
+
+/* Seta de "ir para": anda 2 px para a direita quando o cartão (group) está sob o ponteiro ou focado. */
+@utility nudge-arrow {
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    color var(--dur-2) var(--ease-out);
+
+  :where(.group):hover &,
+  :where(.group):focus-visible & {
+    translate: 2px 0;
+    color: var(--color-accent);
+  }
+}
+
+/*
+ * Campo de pesquisa grande (Início): com o foco, a borda vai para o acento e um halo suave dele se abre em
+ * volta (a borda no acento é o indicador de foco; o halo só acompanha).
+ */
+@utility search-field {
+  transition:
+    border-color var(--dur-2) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out),
+    background-color var(--dur-2) var(--ease-out);
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover:not(:focus-visible) {
+      border-color: color-mix(in oklab, var(--color-fg) 35%, var(--color-stroke));
+    }
+  }
+
+  &:focus-visible {
+    outline: none;
+    border-color: var(--color-accent);
+    background-color: var(--color-surface-2);
+    box-shadow:
+      0 0 0 4px color-mix(in oklab, var(--color-accent) 16%, transparent),
+      var(--shadow-1);
+  }
+
+  @media (forced-colors: active) {
+    &:focus-visible {
+      outline: 2px solid Highlight;
+    }
+  }
+}
+
+/*
+ * Cartão do leque de arquivos (área de soltar do Início): cada um com o próprio deslocamento (--x) e giro (--r);
+ * sob o ponteiro, com o foco ou com um arquivo arrastado (data-dragover no grupo), o leque se abre e sobe.
+ */
+@utility fan-card {
+  translate: var(--x, 0) 0;
+  rotate: var(--r, 0deg);
+  transition:
+    translate var(--dur-3) var(--ease-emph),
+    rotate var(--dur-3) var(--ease-emph);
+
+  :where(.group):hover &,
+  :where(.group):focus-visible &,
+  :where(.group)[data-dragover] & {
+    translate: calc(var(--x, 0) * 1.28) -6px;
+    rotate: calc(var(--r, 0deg) * 1.45);
+  }
+}
+
+/* Tecla de atalho (Ctrl K) dentro de um campo ou botão. */
+@utility kbd {
+  display: inline-flex;
+  align-items: center;
+  gap: 2px;
+  height: 1.375rem;
+  padding-inline: 0.375rem;
+  border: 1px solid var(--color-border-strong);
+  border-radius: 6px;
+  background: var(--color-surface-2);
+  color: var(--color-fg-muted);
+  font-family: var(--font-sans);
+  font-size: 0.75rem;
+  font-weight: 500;
+  line-height: 1;
+  white-space: nowrap;
+}
+
+/*
+ * Luz de palco no alto do Início: um foco branco muito discreto, que dá profundidade sem pintar a página.
+ * Fica atrás do conteúdo (o elemento pai precisa de `relative` e `isolate`).
+ */
+@utility stage-light {
+  position: absolute;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 36rem;
+  pointer-events: none;
+  background: radial-gradient(56% 64% at 50% 0%, rgb(255 255 255 / 0.055), transparent 72%);
 }
 
 /* Fundo quadriculado para pré-visualizar transparência */
@@ -81,7 +267,7 @@
 
 /* Cabeçalho que ganha fundo translúcido ao rolar (o componente liga com data-scrolled). */
 @utility glass-header {
-  background: color-mix(in srgb, var(--color-bg) 82%, transparent);
+  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }
@@ -133,19 +319,29 @@
 }
 
 /*
- * Área de soltar arquivo: superfície plana com borda; com o arquivo por cima (data-dragover),
- * contorno no acento e um leve fundo rosado.
+ * Área de soltar arquivo: superfície com borda e, no alto, um toque da cor do tom (a categoria da
+ * ferramenta); com o arquivo por cima (data-dragover), contorno no tom e o fundo um pouco tingido.
  */
 @utility drop-target {
-  background: var(--color-surface-1);
+  background:
+    radial-gradient(70% 55% at 50% 0%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 72%),
+    var(--color-surface-1);
   border: 1px solid var(--color-border-strong);
   transition:
     background-color var(--dur-2) var(--ease-out),
     border-color var(--dur-2) var(--ease-out),
     box-shadow var(--dur-2) var(--ease-out);
 
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      border-color: color-mix(in oklab, var(--color-accent) 32%, var(--color-border-strong));
+    }
+  }
+
   &[data-dragover] {
-    background: color-mix(in oklab, var(--color-accent) 7%, var(--color-surface-1));
+    background:
+      radial-gradient(80% 70% at 50% 0%, color-mix(in oklab, var(--color-accent) 14%, transparent), transparent 75%),
+      color-mix(in oklab, var(--color-accent) 6%, var(--color-surface-1));
     border-color: var(--color-accent);
     box-shadow: 0 0 0 1px var(--color-accent);
   }
@@ -363,6 +559,55 @@
     .modal-dialog[open] .modal-panel {
       opacity: 0;
       scale: 0.96;
+    }
+  }
+
+  /*
+   * Painel de pesquisa (Ctrl+K): no alto da tela, centralizado, como as paletas de comando dos editores; no
+   * celular, ocupa a largura toda com uma margem. Entra descendo 8 px e aparecendo.
+   */
+  .palette-dialog {
+    inset: 0;
+    width: min(40rem, 100% - 2 * var(--gutter));
+    height: fit-content;
+    max-height: calc(100dvh - 2 * var(--gutter));
+    margin: max(var(--gutter), 12dvh) auto auto;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+
+  .palette-dialog::backdrop {
+    background: var(--color-scrim);
+    transition: opacity var(--dur-2) var(--ease-out);
+  }
+
+  .palette-dialog[data-closing]::backdrop {
+    opacity: 0;
+  }
+
+  .palette-panel {
+    max-height: min(36rem, calc(100dvh - max(var(--gutter), 12dvh) - var(--gutter)));
+    transition:
+      opacity var(--dur-2) var(--ease-out),
+      translate var(--dur-2) var(--ease-out);
+  }
+
+  .palette-dialog[data-closing] .palette-panel {
+    opacity: 0;
+    translate: 0 -8px;
+  }
+
+  @starting-style {
+    .palette-dialog[open]::backdrop {
+      opacity: 0;
+    }
+
+    .palette-dialog[open] .palette-panel {
+      opacity: 0;
+      translate: 0 -8px;
     }
   }
 

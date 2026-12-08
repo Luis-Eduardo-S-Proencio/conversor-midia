@@ -1,35 +1,56 @@
-import { Search, X } from 'lucide-react'
+import { CornerDownLeft, Search, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { setNavDirection } from '../../app/nav-direction'
-import { searchTools, type SearchHit } from '../../app/tool-search'
+import { groupHits, searchTools, type SearchGroup, type SearchHit } from '../../app/tool-search'
 import { IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { ToolIcon } from '../ui/ToolIcon'
+import { shortcutLabel } from './shortcut-label'
 
 interface ToolSearchProps {
   className?: string
-  /** "/" ou Ctrl+K leva o foco para cá. */
+  /** "/" ou Ctrl+K leva o foco para cá (a pesquisa do Início). */
   shortcut?: boolean
+  /**
+   * `inline`: campo na página, com a lista logo abaixo quando há texto. `palette`: dentro do painel de
+   * pesquisa (Ctrl+K), com o campo sem moldura, a lista sempre à vista e as sugestões antes de digitar.
+   */
+  variant?: 'inline' | 'palette'
+  /** Antes de digitar (no painel): atalhos, como as recentes e as categorias. */
+  suggestions?: readonly SearchGroup[]
+  /**
+   * A ferramenta escolhida toma o lugar da entrada atual no histórico: no painel, a entrada é o passo dele, e
+   * trocá-la é o que o fecha (o voltar leva à tela de onde ele foi aberto).
+   */
+  replace?: boolean
 }
 
-const MAX_RESULTS = 8
+const MAX_RESULTS = { inline: 8, palette: 12 } as const
 
 /**
  * Pesquisa de ferramentas, pelo nome ou pelo que a pessoa quer fazer ("diminuir tamanho da foto"). Campo com
- * lista de sugestões (combobox): setas escolhem, Enter abre, Esc limpa.
+ * lista de sugestões (combobox) agrupadas pela categoria: setas escolhem, Enter abre, Esc limpa.
  */
-export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
+export function ToolSearch({ className, shortcut = false, variant = 'inline', suggestions = [], replace = false }: ToolSearchProps) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const deferred = useDeferredValue(query)
-  const results = useMemo(() => searchTools(deferred, MAX_RESULTS), [deferred])
+  const palette = variant === 'palette'
+  const searching = deferred.trim().length > 0
+  const groups = useMemo(() => (searching ? groupHits(searchTools(deferred, MAX_RESULTS[variant])) : palette ? suggestions : []), [deferred, searching, palette, suggestions, variant])
+  // A ordem do teclado é a da tela: um grupo depois do outro.
+  const results = useMemo(() => groups.flatMap((group) => group.hits), [groups])
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
-  const searching = deferred.trim().length > 0
   const current = Math.min(active, Math.max(0, results.length - 1))
+  const listShown = searching || (palette && results.length > 0)
+  const optionId = (hit: SearchHit, group: SearchGroup) => `${listId}-${group.id}-${hit.id}`
+  const currentHit = results[current]
+  const currentGroup = groups.find((group) => currentHit && group.hits.includes(currentHit))
+  const activeId = listShown && currentHit && currentGroup ? optionId(currentHit, currentGroup) : undefined
 
   useEffect(() => {
     if (!shortcut) return
@@ -37,8 +58,8 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
       const target = event.target
       const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
       const slash = event.key === '/' && !typing
-      const palette = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)
-      if ((!slash && !palette) || document.querySelector('dialog[open]')) return
+      const paletteKey = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)
+      if ((!slash && !paletteKey) || document.querySelector('dialog[open]')) return
       event.preventDefault()
       input.current?.focus()
     }
@@ -46,9 +67,14 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
     return () => window.removeEventListener('keydown', focusSearch)
   }, [shortcut])
 
+  // A escolhida pelo teclado fica sempre à vista na lista que rola (no painel).
+  useEffect(() => {
+    if (activeId) document.getElementById(activeId)?.scrollIntoView({ block: 'nearest' })
+  }, [activeId])
+
   function open(hit: SearchHit) {
     setNavDirection('forward')
-    void navigate(hit.to, { viewTransition: true })
+    void navigate(hit.to, { viewTransition: true, replace })
   }
 
   function handleKeyDown(event: KeyboardEvent) {
@@ -57,18 +83,20 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
       event.preventDefault()
       setActive((current + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
     } else if (event.key === 'Enter') {
-      const hit = results[current]
-      if (hit) open(hit)
+      if (currentHit && listShown) open(currentHit)
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault()
+      // No painel, Esc com texto só limpa; o seguinte fecha o painel.
+      event.stopPropagation()
       setQuery('')
+      setActive(0)
     }
   }
 
   return (
-    <div role="search" className={cx('grid gap-2', className)}>
-      <div className="relative">
-        <span className="pointer-events-none absolute inset-y-0 left-4 grid place-items-center text-fg-subtle">
+    <div role="search" className={cx(!palette && 'grid', palette ? 'flex min-h-0 flex-1 flex-col' : 'gap-2', className)}>
+      <div className={cx('relative', palette && 'shrink-0 border-b border-border')}>
+        <span className={cx('pointer-events-none absolute inset-y-0 grid place-items-center text-fg-subtle', palette ? 'left-5' : 'left-4')}>
           <Icon icon={Search} />
         </span>
         <input
@@ -76,24 +104,32 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
           type="text"
           role="combobox"
           aria-label="Pesquisar ferramentas"
-          aria-expanded={searching}
+          aria-expanded={listShown}
           aria-controls={listId}
           aria-autocomplete="list"
-          aria-activedescendant={searching && results[current] ? `${listId}-${results[current].id}` : undefined}
+          aria-activedescendant={activeId}
           aria-keyshortcuts={shortcut ? '/ Control+K Meta+K' : undefined}
-          placeholder="O que você quer fazer?"
+          placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer? Ex.: juntar PDF, cortar vídeo'}
           autoComplete="off"
           enterKeyHint="go"
+          data-autofocus={palette || undefined}
+          // A casca do app não abre o painel de pesquisa quando a página tem a própria (o atalho vem para cá).
+          data-search-shortcut={shortcut || undefined}
           value={query}
           onChange={(event) => {
             setQuery(event.currentTarget.value)
             setActive(0)
           }}
           onKeyDown={handleKeyDown}
-          className="h-13 w-full rounded-lg border border-stroke bg-surface-1 pr-13 pl-12 text-base text-fg placeholder:text-fg-subtle"
+          className={cx(
+            'w-full text-base text-fg placeholder:text-fg-subtle',
+            palette
+              ? 'h-15 bg-transparent pr-14 pl-14 focus-visible:outline-none'
+              : 'search-field h-14 rounded-xl border border-stroke bg-surface-1 pr-14 pl-12 shadow-1 md:pr-24',
+          )}
         />
-        {query !== '' && (
-          <span className="absolute inset-y-0 right-1 grid place-items-center">
+        <span className="absolute inset-y-0 right-2 flex items-center gap-1">
+          {query !== '' ? (
             <IconButton
               icon={X}
               label="Limpar pesquisa"
@@ -103,31 +139,65 @@ export function ToolSearch({ className, shortcut = false }: ToolSearchProps) {
                 input.current?.focus()
               }}
             />
-          </span>
-        )}
+          ) : (
+            shortcut && (
+              <span aria-hidden="true" className="kbd mr-2 hidden pointer-fine:md:inline-flex">
+                {shortcutLabel()} K
+              </span>
+            )
+          )}
+        </span>
       </div>
-      <div id={listId} role="listbox" aria-label="Ferramentas encontradas" className={cx(!searching && 'hidden', 'overflow-hidden rounded-lg border border-border bg-surface-1')}>
-        {results.map((hit, index) => (
-          // O foco fica no campo (padrão combobox): o teclado escolhe pelas setas.
-          // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
-          <div
-            key={hit.id}
-            id={`${listId}-${hit.id}`}
-            role="option"
-            aria-selected={index === current}
-            tabIndex={-1}
-            onPointerEnter={() => setActive(index)}
-            onClick={() => open(hit)}
-            className={cx('flex min-h-14 cursor-pointer items-center gap-3.5 px-4 py-2', index === current && 'bg-surface-2')}
-          >
-            <ToolIcon icon={hit.icon} raised={index === current} />
-            <span className="grid min-w-0 flex-1 gap-0.5">
-              <span className="text-label text-fg">{hit.title}</span>
-              <span className="truncate text-secondary text-fg-muted">{hit.description}</span>
-            </span>
-            <span className="shrink-0 text-caption text-fg-subtle max-sm:hidden">{hit.place}</span>
-          </div>
-        ))}
+      <div
+        id={listId}
+        role="listbox"
+        aria-label={searching ? 'Ferramentas encontradas' : 'Sugestões'}
+        className={cx(
+          !listShown && !palette && 'hidden',
+          palette ? 'min-h-0 flex-1 overflow-y-auto overscroll-contain p-2' : 'animate-enter overflow-hidden rounded-xl border border-border-strong bg-surface-1 p-1.5 shadow-2',
+        )}
+      >
+        {listShown &&
+          groups.map((group) => {
+            const titleId = `${listId}-${group.id}`
+            return (
+              <div key={group.id} role="group" aria-labelledby={titleId} className="grid">
+                <div id={titleId} role="presentation" className="px-3 pt-2.5 pb-1.5 text-caption text-fg-subtle">
+                  {group.title}
+                </div>
+                {group.hits.map((hit) => {
+                  const selected = hit === currentHit
+                  return (
+                    // O foco fica no campo (padrão combobox): o teclado escolhe pelas setas.
+                    // oxlint-disable-next-line jsx-a11y/click-events-have-key-events
+                    <div
+                      key={hit.id}
+                      id={optionId(hit, group)}
+                      role="option"
+                      aria-selected={selected}
+                      tabIndex={-1}
+                      data-tone={hit.category}
+                      onPointerMove={() => {
+                        if (!selected) setActive(results.indexOf(hit))
+                      }}
+                      onClick={() => open(hit)}
+                      className={cx('group flex min-h-14 cursor-pointer items-center gap-3 rounded-md px-3 py-2', selected && 'bg-surface-2')}
+                    >
+                      <ToolIcon icon={hit.icon} tone={hit.category} />
+                      <span className="grid min-w-0 flex-1 gap-0.5">
+                        <span className="truncate text-label text-fg">{hit.title}</span>
+                        <span className="truncate text-secondary text-fg-muted">{hit.description}</span>
+                        {/* Onde fica a função: no celular, embaixo, para o nome ter a linha toda; mais largo, à direita. */}
+                        {hit.feature && <span className="truncate text-caption text-fg-subtle sm:hidden">{`em ${hit.place}`}</span>}
+                      </span>
+                      {hit.feature && <span className="shrink-0 text-caption text-fg-subtle max-sm:hidden">{`em ${hit.place}`}</span>}
+                      <Icon icon={CornerDownLeft} size="sm" className={cx('shrink-0 text-fg-subtle max-sm:hidden', !selected && 'invisible')} />
+                    </div>
+                  )
+                })}
+              </div>
+            )
+          })}
         {searching && results.length === 0 && <p className="px-4 py-4 text-secondary text-fg-muted">Nenhuma ferramenta encontrada. Tente outras palavras, como “juntar PDF” ou “cortar vídeo”.</p>}
       </div>
       <p role="status" className="sr-only">

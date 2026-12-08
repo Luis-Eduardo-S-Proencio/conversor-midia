@@ -47,8 +47,10 @@ describe('catálogo de ferramentas', () => {
     expect(toolByPath('/videos')).toBeUndefined()
   })
 
-  it('as mais procuradas existem', () => {
-    expect(FEATURED_TOOLS.length).toBeGreaterThanOrEqual(8)
+  it('os destaques do Início: os dois editores e seis ferramentas, de todos os tipos de arquivo', () => {
+    expect(FEATURED_TOOLS.map((tool) => tool.id).slice(0, 2)).toEqual(['image-edit', 'video-edit'])
+    expect(FEATURED_TOOLS).toHaveLength(8)
+    expect(new Set(FEATURED_TOOLS.map((tool) => tool.media))).toEqual(new Set(['image', 'video', 'document', 'audio']))
   })
 
   it('são as 33 do plano (eram 89): as 32 da reestruturação e o Transcrever áudio, da fase 7', () => {
@@ -59,7 +61,7 @@ describe('catálogo de ferramentas', () => {
   it('a função em destaque aparece com o nome dela e abre a ferramenta que a reuniu, no lugar certo', () => {
     const featured = new Map(FEATURED_TOOLS.map((tool) => [tool.id, tool]))
     expect(featured.get('document-pdf-to-word')).toMatchObject({ title: 'PDF para Word', to: '/documentos/converter?para=word', media: 'document' })
-    expect(featured.get('images-to-pdf')).toMatchObject({ title: 'Imagens para PDF', to: '/documentos/converter?de=imagens', receives: 'image' })
+    expect(featured.get('audio-transcribe')).toMatchObject({ title: 'Transcrever áudio', to: '/audio/transcrever', media: 'audio' })
   })
 
   it('o Converter PDF recebe documentos e imagens', () => {

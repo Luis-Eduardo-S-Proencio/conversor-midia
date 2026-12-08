@@ -1,20 +1,25 @@
-import { Menu } from 'lucide-react'
+import { Menu, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Logo } from '../brand/Logo'
+import { shortcutLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
+import { Icon } from '../ui/Icon'
 import { MenuDrawer } from './MenuDrawer'
 import { TAB_ITEMS } from './nav-items'
+import { useOpenSearch } from './search-palette-context'
 import { TransitionLink, TransitionNavLink } from './TransitionLink'
 import { useScrolled } from './useScrolled'
 
 /**
- * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca e, a partir
- * de 768 px, a navegação principal (no celular ela fica nas abas de baixo). Ganha fundo translúcido e
- * borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
+ * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca, a navegação principal
+ * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e a pesquisa à direita, que abre o painel
+ * de pesquisa (também pelo Ctrl+K). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
   const scrolled = useScrolled()
   const [menuOpen, setMenuOpen] = useState(false)
+  const openSearch = useOpenSearch()
 
   return (
     <header
@@ -24,11 +29,11 @@ export function AppHeader() {
       {/* A largura toda: o menu fica no canto superior esquerdo da tela (o ícone, de 20 px num botão de 44, alinha com a margem). */}
       <div className="flex h-(--header-h) w-full items-center gap-1 px-(--gutter)">
         <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-3" />
-        <TransitionLink to="/" direction="tab" className="pressable flex h-11 items-center rounded-md px-1">
+        <TransitionLink to="/" direction="tab" className="pressable flex h-11 shrink-0 items-center rounded-md px-1">
           <Logo />
         </TransitionLink>
-        <nav aria-label="Principal" className="ml-auto hidden md:block">
-          <ul className="flex items-center gap-1">
+        <nav aria-label="Principal" className="mx-auto hidden min-w-0 md:block">
+          <ul className="flex items-center gap-0.5 rounded-full border border-border bg-bg-subtle/80 p-1">
             {TAB_ITEMS.map((item) => (
               <li key={item.to}>
                 <TransitionNavLink
@@ -36,8 +41,16 @@ export function AppHeader() {
                   end={item.end}
                   direction="tab"
                   aria-label={item.label}
-                  className="flex h-10 items-center rounded-full px-2.5 text-sm whitespace-nowrap lg:px-4 font-medium text-fg-muted transition-colors duration-(--dur-1) hover:text-fg aria-[current=page]:bg-surface-2 aria-[current=page]:text-fg pointer-coarse:h-11 forced-colors:aria-[current=page]:underline"
+                  data-tone={item.category}
+                  className="group flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--dur-2) hover:text-fg aria-[current=page]:bg-surface-3 aria-[current=page]:text-fg aria-[current=page]:shadow-1 pointer-coarse:h-10 lg:px-3.5 forced-colors:aria-[current=page]:underline"
                 >
+                  {/* O ponto na cor da categoria: aceso na página atual, esboçado sob o ponteiro. */}
+                  {item.category && (
+                    <span
+                      aria-hidden="true"
+                      className="size-1.5 shrink-0 rounded-full bg-accent opacity-0 transition-[opacity,scale] duration-(--dur-2) group-hover:opacity-50 group-aria-[current=page]:scale-125 group-aria-[current=page]:opacity-100 max-lg:hidden"
+                    />
+                  )}
                   <span className="lg:hidden">{item.short}</span>
                   <span className="max-lg:hidden">{item.label}</span>
                 </TransitionNavLink>
@@ -45,6 +58,20 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
+        <IconButton icon={Search} label="Pesquisar" shortcut={`${shortcutLabel()}+K`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 ml-auto md:ml-0 lg:hidden" />
+        <button
+          type="button"
+          aria-haspopup="dialog"
+          aria-keyshortcuts="Control+K Meta+K"
+          onClick={openSearch}
+          className="pressable hidden h-10 w-48 shrink-0 items-center gap-2.5 rounded-full border border-border-strong bg-surface-1 pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-60"
+        >
+          <Icon icon={Search} size="sm" />
+          <span className="flex-1 text-left">Pesquisar</span>
+          <span aria-hidden="true" className="kbd">
+            {shortcutLabel()} K
+          </span>
+        </button>
       </div>
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>

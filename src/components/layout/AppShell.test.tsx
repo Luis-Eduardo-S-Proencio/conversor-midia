@@ -1,6 +1,6 @@
 import { createMemoryRouter, RouterProvider } from 'react-router'
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { page } from 'vitest/browser'
+import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { AppShell } from './AppShell'
 import type { RouteHandle } from './route-handle'
@@ -13,6 +13,11 @@ function renderShell(initialPath = '/') {
         element: <AppShell />,
         children: [
           { index: true, handle: { layout: 'root' } satisfies RouteHandle, element: <h1>Página inicial</h1> },
+          {
+            path: 'busca-propria',
+            handle: { layout: 'root' } satisfies RouteHandle,
+            element: <input aria-label="Pesquisa da página" data-search-shortcut="" />,
+          },
           { path: 'imagens', handle: { layout: 'root' } satisfies RouteHandle, element: <h1>Imagens</h1> },
           { path: 'sobre', element: <h1>Sobre</h1> },
           { path: 'imagens/converter', handle: { layout: 'tool' } satisfies RouteHandle, element: <h1>Converter imagem</h1> },
@@ -184,5 +189,58 @@ describe('AppShell e foco', () => {
     await router.navigate('/imagens')
     await expect.element(screen.getByRole('heading', { name: 'Imagens' })).toBeVisible()
     await expect.element(main).toHaveFocus()
+  })
+})
+
+describe('AppShell e a pesquisa (Ctrl+K)', () => {
+  it('Ctrl+K abre a pesquisa por cima, já no campo; a escolhida abre a ferramenta no lugar do painel', async () => {
+    await page.viewport(1280, 800)
+    const { router, screenPromise } = renderShell('/imagens')
+    const screen = await screenPromise
+    await expect.element(screen.getByRole('heading', { name: 'Imagens' })).toBeVisible()
+
+    await userEvent.keyboard('{Control>}k{/Control}')
+    const dialog = screen.getByRole('dialog', { name: 'Pesquisar ferramentas' })
+    await expect.element(dialog).toBeVisible()
+    const field = dialog.getByRole('combobox', { name: 'Pesquisar ferramentas' })
+    await expect.element(field).toHaveFocus()
+    // Antes de digitar: as categorias, para ir direto.
+    await expect.element(dialog.getByRole('group', { name: 'Categorias' })).toBeVisible()
+
+    await userEvent.keyboard('converter imagem')
+    // A primeira do grupo Imagens já vem escolhida: Enter a abre.
+    await expect.element(dialog.getByRole('group', { name: 'Imagens' }).getByRole('option', { name: /^Converter imagem/ })).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{Enter}')
+
+    await expect.element(screen.getByRole('heading', { name: 'Converter imagem' })).toBeVisible()
+    expect(router.state.location.pathname).toBe('/imagens/converter')
+    // A ferramenta tomou o lugar da página de onde a pesquisa foi aberta: voltar não reabre nada.
+    expect(router.state.historyAction).toBe('REPLACE')
+    await expect.element(dialog).not.toBeInTheDocument()
+  })
+
+  it('o botão do cabeçalho abre a mesma pesquisa, e Esc fecha', async () => {
+    await page.viewport(1280, 800)
+    const screen = await renderShell('/').screenPromise
+
+    await screen.getByRole('banner').getByRole('button', { name: 'Pesquisar' }).click()
+    const dialog = screen.getByRole('dialog', { name: 'Pesquisar ferramentas' })
+    await expect.element(dialog).toBeVisible()
+    await userEvent.keyboard('{Escape}')
+    await expect.element(dialog).not.toBeInTheDocument()
+  })
+
+  it('não abre no editor nem onde a página tem a própria pesquisa', async () => {
+    await page.viewport(1280, 800)
+    const editor = await renderShell('/editor').screenPromise
+    await expect.element(editor.getByRole('heading', { name: 'Editor' })).toBeVisible()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(editor.getByRole('dialog').elements()).toHaveLength(0)
+    await editor.unmount()
+
+    const own = await renderShell('/busca-propria').screenPromise
+    await expect.element(own.getByRole('textbox', { name: 'Pesquisa da página' })).toBeVisible()
+    await userEvent.keyboard('{Control>}k{/Control}')
+    expect(own.getByRole('dialog').elements()).toHaveLength(0)
   })
 })

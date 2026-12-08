@@ -9,6 +9,8 @@ export interface NavItem {
   icon: LucideIcon
   /** Ativo só no caminho exato (necessário para "/"). */
   end?: boolean
+  /** A categoria da página: dá a cor do ponto da aba ativa. */
+  category?: Category
 }
 
 export const CATEGORY_ICONS: Record<Category, LucideIcon> = { image: ImageIcon, video: Film, document: FileText, audio: AudioLines, utility: Wrench }
@@ -19,10 +21,13 @@ export const CATEGORY_ICONS: Record<Category, LucideIcon> = { image: ImageIcon, 
  */
 export const TAB_ITEMS: readonly NavItem[] = [
   { to: '/', label: 'Início', short: 'Início', icon: House, end: true },
-  ...CATEGORIES.map((category) => ({ to: category.to, label: category.title, short: category.short, icon: CATEGORY_ICONS[category.id] })),
+  ...CATEGORIES.map((category) => ({ to: category.to, label: category.title, short: category.short, icon: CATEGORY_ICONS[category.id], category: category.id })),
 ]
 
 /**
- * Qual aba está ativa para um endereço: a de mesmo começo (as ferramentas ficam dentro da
- * categoria), ou nenhuma (página não encontrada).
+ * A categoria de um endereço: a da página de mesmo começo (as ferramentas ficam dentro dela, como
+ * "/imagens/converter"). Nenhuma no Início, no Sobre e nas páginas legais. Dá o tom (a cor) da tela.
  */
+export function categoryOfPath(pathname: string): Category | undefined {
+  return CATEGORIES.find((category) => pathname === category.to || pathname.startsWith(`${category.to}/`))?.id
+}

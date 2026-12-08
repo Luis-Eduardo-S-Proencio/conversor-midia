@@ -1,6 +1,9 @@
+import { ArrowRight } from 'lucide-react'
 import type { ToolEntry } from '../../app/tool-catalog'
 import { TransitionLink } from '../layout/TransitionLink'
 import { cx } from '../ui/cx'
+import { Icon } from '../ui/Icon'
+import { riseIndex } from '../ui/rise-index'
 import { ToolIcon } from '../ui/ToolIcon'
 
 interface ToolGridProps {
@@ -10,21 +13,22 @@ interface ToolGridProps {
   className?: string
 }
 
-/** Ferramentas em cartões baixos: o ícone, o nome e uma linha do que faz. De 1 a 4 colunas, conforme a largura. */
+/**
+ * Ferramentas em cartões: o ícone na cor da categoria, o nome, uma linha do que faz e a seta. De 1 a 3 colunas,
+ * conforme a largura. Sob o ponteiro, o cartão sobe e ganha a cor da categoria na borda.
+ */
 export function ToolGrid({ tools, label, labelledBy, className }: ToolGridProps) {
   return (
     <ul aria-label={label} aria-labelledby={labelledBy} className={cx('grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-3', className)}>
-      {tools.map((tool) => (
-        <li key={tool.id} className="min-w-0">
-          <TransitionLink
-            to={tool.to}
-            className="pressable group flex h-full min-h-18 items-center gap-3.5 rounded-lg border border-border bg-surface-1 px-4 py-3.5 hover:pointer-fine:border-border-strong hover:pointer-fine:bg-surface-2 active:bg-surface-3"
-          >
-            <ToolIcon icon={tool.icon} className="transition-colors duration-(--dur-1) group-hover:pointer-fine:bg-surface-hover" />
-            <span className="grid min-w-0 gap-0.5">
+      {tools.map((tool, index) => (
+        <li key={tool.id} className="rise-in min-w-0" style={riseIndex(index)}>
+          <TransitionLink to={tool.to} data-tone={tool.media} className="card-tone group flex h-full min-h-19 items-center gap-3.5 rounded-lg px-4 py-3.5">
+            <ToolIcon icon={tool.icon} tone={tool.media} size="lg" />
+            <span className="grid min-w-0 flex-1 gap-0.5">
               <span className="text-label text-fg">{tool.title}</span>
               <span className="text-secondary text-fg-muted">{tool.description}</span>
             </span>
+            <Icon icon={ArrowRight} size="sm" className="nudge-arrow text-fg-subtle max-sm:hidden" />
           </TransitionLink>
         </li>
       ))}

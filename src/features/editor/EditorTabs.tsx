@@ -78,7 +78,7 @@ export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsP
       role={wide ? 'tablist' : 'group'}
       aria-label="Grupos de edição"
       aria-orientation={wide ? 'vertical' : undefined}
-      className={wide ? 'flex w-24 flex-col gap-1 overflow-y-auto border-r border-border p-2' : cx('flex overflow-x-auto border-t border-border px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none]', hidden && FADE[hidden])}
+      className={wide ? 'flex w-24 flex-col gap-1 overflow-y-auto border-r border-border bg-bg-subtle p-2' : cx('flex overflow-x-auto border-t border-border px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none]', hidden && FADE[hidden])}
     >
       {tabs.map((tab, index) => {
         const selected = tab.id === active
@@ -98,7 +98,9 @@ export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsP
             style={narrow ? { minWidth: narrow } : undefined}
             className={cx(
               'pressable flex min-h-14 flex-col items-center justify-center gap-1 rounded-md px-1 py-2 text-center text-xs leading-tight font-medium focus-visible:-outline-offset-2',
-              wide ? 'w-full' : 'min-w-18 flex-1',
+              wide ? 'relative w-full' : 'min-w-18 flex-1',
+              // No computador, um traço na cor do tom marca o grupo aberto, além do fundo.
+              wide && selected && 'before:absolute before:inset-y-3 before:-left-2 before:w-0.75 before:rounded-r-full before:bg-accent',
               selected ? 'bg-accent-soft text-accent forced-colors:underline' : 'text-fg-muted hover:pointer-fine:bg-surface-2 hover:pointer-fine:text-fg',
             )}
           >

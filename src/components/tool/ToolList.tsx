@@ -45,6 +45,7 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
             <TransitionLink
               to={tool.to}
               replace={replace}
+              data-tone={tool.media}
               aria-current={current ? 'page' : undefined}
               onClick={(event) => {
                 if (current) {
@@ -54,11 +55,11 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
                 onNavigate?.(tool)
               }}
               className={cx(
-                'flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors duration-(--dur-1) focus-visible:-outline-offset-2',
+                'group flex min-h-16 items-center gap-3.5 px-4 py-3 transition-colors duration-(--dur-1) focus-visible:-outline-offset-2',
                 raised ? 'hover:pointer-fine:bg-surface-3 active:bg-surface-hover' : 'hover:pointer-fine:bg-surface-2 active:bg-surface-3',
               )}
             >
-              <ToolIcon icon={tool.icon} raised={raised} />
+              <ToolIcon icon={tool.icon} tone={tool.media} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-fg">
                   {tool.title}
@@ -69,7 +70,7 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
               {current ? (
                 <span className="shrink-0 text-caption text-fg-subtle">Aberta</span>
               ) : (
-                <Icon icon={ChevronRight} size="sm" className="text-fg-subtle" />
+                <Icon icon={ChevronRight} size="sm" className="nudge-arrow text-fg-subtle" />
               )}
             </TransitionLink>
           </li>

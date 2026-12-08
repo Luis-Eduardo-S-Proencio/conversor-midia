@@ -1,9 +1,11 @@
 import { ArrowLeftRight, Check, Download, FolderOpen, Lock, LockOpen, Plus, Scissors, Trash2, Upload } from 'lucide-react'
 import { useId, useState, type ReactNode } from 'react'
-import { VIDEO_TOOLS } from '../app/tool-catalog'
+import { CATEGORIES, FEATURED_TOOLS, VIDEO_TOOLS } from '../app/tool-catalog'
 import { Logo, LogoMark } from '../components/brand/Logo'
 import { ActionBar } from '../components/layout/ActionBar'
 import { Container } from '../components/layout/Container'
+import { CATEGORY_ICONS } from '../components/layout/nav-items'
+import { useOpenSearch } from '../components/layout/search-palette-context'
 import { TopAppBar } from '../components/layout/TopAppBar'
 import { TransitionLink } from '../components/layout/TransitionLink'
 import { DownloadActions } from '../components/tool/DownloadActions'
@@ -11,7 +13,9 @@ import { Dropzone } from '../components/tool/Dropzone'
 import { FileInfo } from '../components/tool/FileInfo'
 import { FilePreview } from '../components/tool/FilePreview'
 import { ResultSummary } from '../components/tool/ResultSummary'
+import { ToolGrid } from '../components/tool/ToolGrid'
 import { ToolList } from '../components/tool/ToolList'
+import { ToolSearch } from '../components/tool/ToolSearch'
 import { ToolTiles } from '../components/tool/ToolTiles'
 import { Alert } from '../components/ui/Alert'
 import { Badge } from '../components/ui/Badge'
@@ -34,6 +38,7 @@ import { Tabs } from '../components/ui/Tabs'
 import { Skeleton } from '../components/ui/Skeleton'
 import { Slider } from '../components/ui/Slider'
 import { useToast } from '../components/ui/toast-context'
+import { ToolIcon } from '../components/ui/ToolIcon'
 
 interface ColorToken {
   name: string
@@ -46,13 +51,14 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
   {
     title: 'Superfícies',
     tokens: [
-      { name: 'bg', value: '#000000' },
-      { name: 'surface-1', value: '#161618' },
-      { name: 'surface-2', value: '#1F1F22' },
-      { name: 'surface-3', value: '#29292D' },
-      { name: 'surface-hover', value: '#333338' },
-      { name: 'border', value: 'branco 8%' },
-      { name: 'border-strong', value: 'branco 14%' },
+      { name: 'bg', value: '#0B0B0D' },
+      { name: 'bg-subtle', value: '#111114' },
+      { name: 'surface-1', value: '#18181C' },
+      { name: 'surface-2', value: '#202025' },
+      { name: 'surface-3', value: '#29292F' },
+      { name: 'surface-hover', value: '#323239' },
+      { name: 'border', value: 'branco 7%' },
+      { name: 'border-strong', value: 'branco 12%' },
       { name: 'stroke', value: '#76767F' },
     ],
   },
@@ -60,18 +66,28 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
     title: 'Texto',
     tokens: [
       { name: 'fg', alias: 'text-1', value: '#F5F5F7' },
-      { name: 'fg-muted', alias: 'text-2', value: '#A8A8B0' },
+      { name: 'fg-muted', alias: 'text-2', value: '#A1A1AA' },
       { name: 'fg-subtle', alias: 'text-3', value: '#9B9BA3' },
     ],
   },
   {
-    title: 'Acento e marca',
+    title: 'Acento (neutro fora das categorias) e marca',
     tokens: [
-      { name: 'accent', value: '#FF6699' },
-      { name: 'accent-solid', value: '#D62466' },
+      { name: 'accent', value: '#F5F5F7' },
+      { name: 'accent-solid', value: '#F5F5F7' },
       { name: 'accent-soft', value: 'acento 10%' },
       { name: 'brand-start', value: '#8B5CF6' },
       { name: 'brand-end', value: '#EC4899' },
+    ],
+  },
+  {
+    title: 'Categorias (o acento dentro de cada uma)',
+    tokens: [
+      { name: 'tone-image', alias: 'Imagens', value: '#A78BFA' },
+      { name: 'tone-video', alias: 'Vídeos', value: '#38BDF8' },
+      { name: 'tone-document', alias: 'PDF', value: '#F59E0B' },
+      { name: 'tone-audio', alias: 'Áudio', value: '#34D399' },
+      { name: 'tone-utility', alias: 'Utilitários', value: '#94A3B8' },
     ],
   },
   {
@@ -97,6 +113,7 @@ const RADII = [
   { name: 'md', value: '12 px', className: 'rounded-md' },
   { name: 'lg', value: '16 px', className: 'rounded-lg' },
   { name: 'xl', value: '20 px', className: 'rounded-xl' },
+  { name: '2xl', value: '24 px', className: 'rounded-2xl' },
   { name: 'full', value: 'pílula', className: 'rounded-full' },
 ]
 
@@ -143,8 +160,8 @@ function DropTargetDemo() {
         <span
           aria-hidden="true"
           className={cx(
-            'grid size-14 place-items-center rounded-full transition-colors duration-(--dur-2)',
-            over ? 'bg-accent-solid text-on-accent' : 'bg-surface-3 text-fg',
+            'grid size-14 place-items-center rounded-2xl ring-1 ring-accent/25 ring-inset transition-colors duration-(--dur-2)',
+            over ? 'bg-accent-solid text-on-accent' : 'bg-accent-soft text-accent',
           )}
         >
           <Icon icon={Upload} size="lg" />
@@ -154,6 +171,46 @@ function DropTargetDemo() {
           {over ? 'Tirar arquivo de cima' : 'Simular arquivo por cima'}
         </Button>
       </div>
+    </div>
+  )
+}
+
+/** Cada categoria: o mesmo conjunto de componentes, com o acento trocado pelo tom dela (`data-tone`). */
+function ToneDemos() {
+  return (
+    <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {CATEGORIES.map((category, index) => (
+        <li key={category.id} data-tone={category.id} className="grid content-start gap-4 rounded-xl border border-border bg-surface-1 p-4">
+          <span className="flex items-center gap-3">
+            <ToolIcon icon={CATEGORY_ICONS[category.id]} tone={category.id} size="lg" />
+            <span className="text-label font-semibold text-fg">{category.title}</span>
+          </span>
+          <ProgressBar label="Progresso" value={30 + index * 15} />
+          <span className="flex flex-wrap items-center gap-2">
+            <Button variant="primary" size="sm">
+              Exportar
+            </Button>
+            <Chip selected>Escolhido</Chip>
+          </span>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Pesquisa: o campo do Início e a paleta (Ctrl+K) das outras telas. */
+function SearchDemo() {
+  const openSearch = useOpenSearch()
+  return (
+    <div className="grid gap-3">
+      <ToolSearch />
+      <p className="flex flex-wrap items-center gap-2 text-secondary text-fg-muted">
+        Nas outras telas, a mesma pesquisa abre por cima com <kbd className="kbd">Ctrl</kbd>
+        <kbd className="kbd">K</kbd> ou pelo botão:
+        <Button size="sm" onClick={openSearch}>
+          Abrir a pesquisa
+        </Button>
+      </p>
     </div>
   )
 }
@@ -269,7 +326,7 @@ export function DesignPage() {
           </Card>
         </Section>
 
-        <Section title="Cores" description="Preto de verdade no fundo, cinzas neutros em camadas e o rosa da marca só na ação principal, na seleção e no foco.">
+        <Section title="Cores" description="Fundo quase preto, cinzas neutros em camadas e um acento neutro. Dentro de cada categoria, a cor dela toma o lugar do acento: ícones, seleção, progresso, foco e a ação principal.">
           <div className="grid gap-6">
             {COLOR_GROUPS.map((group) => (
               <div key={group.title} className="grid gap-2">
@@ -293,8 +350,12 @@ export function DesignPage() {
         <Section title="Tipografia" description="Uma família só (Inter): a hierarquia vem do tamanho e do peso. Números sempre tabulares. Mínimo de 12 px.">
           <Card className="grid gap-5">
             <div className="grid gap-1">
-              <p className="text-display">Edite fotos e vídeos</p>
-              <p className="text-caption text-fg-subtle">Título do Início, Inter 700, de 28 a 38 px</p>
+              <p className="text-hero">Seus arquivos.</p>
+              <p className="text-caption text-fg-subtle">Título do Início, Inter 700, de 34 a 52 px</p>
+            </div>
+            <div className="grid gap-1">
+              <p className="text-display">0:42</p>
+              <p className="text-caption text-fg-subtle">Destaque (documentos legais, cronômetro), Inter 700, de 28 a 38 px</p>
             </div>
             <div className="grid gap-1">
               <p className="text-title">Vídeos</p>
@@ -340,6 +401,8 @@ export function DesignPage() {
               <div className="grid grid-cols-2 gap-3 text-caption text-fg-muted">
                 <div className="grid h-16 place-items-center rounded-md bg-surface-2 shadow-1">shadow-1</div>
                 <div className="grid h-16 place-items-center rounded-md bg-surface-2 shadow-2">shadow-2</div>
+                <div className="grid h-16 place-items-center rounded-md bg-surface-2 shadow-3">shadow-3</div>
+                <div className="grid h-16 place-items-center rounded-md bg-surface-2 shadow-lift">shadow-lift</div>
               </div>
             </Card>
             <Card className="grid content-start gap-3">
@@ -439,12 +502,24 @@ export function DesignPage() {
           </Card>
         </Section>
 
-        <Section title="Lista de ferramentas" description="Lista agrupada, como nos apps do sistema: ícone num ladrilho neutro, nome, o que faz e a seta.">
+        <Section title="Tons das categorias" description="Os mesmos componentes em cada categoria: só a cor muda.">
+          <ToneDemos />
+        </Section>
+
+        <Section title="Pesquisa" description="Sugestões enquanto digita, separadas por categoria; setas escolhem, Enter abre, Esc limpa.">
+          <SearchDemo />
+        </Section>
+
+        <Section title="Cartões de ferramenta" description="As principais de cada página e os destaques do Início: ícone na cor da categoria, nome, o que faz e a seta, que anda sob o ponteiro.">
+          <ToolGrid tools={FEATURED_TOOLS.slice(2, 6)} label="Exemplo de cartões de ferramenta" />
+        </Section>
+
+        <Section title="Lista de ferramentas" description="Lista agrupada, como nos apps do sistema: ícone na cor da categoria, nome, o que faz e a seta.">
           <div className="grid gap-4 md:grid-cols-2">
             <ToolList tools={VIDEO_TOOLS.slice(0, 3)} label="Exemplo de lista de ferramentas" />
             <Card className="grid content-start gap-2">
               <span className="text-label text-fg">Cartão</span>
-              <span className="text-secondary text-fg-muted">Superfície plana com borda hairline, sem sombra nem degradê.</span>
+              <span className="text-secondary text-fg-muted">Superfície plana com borda hairline; sombra só quando sobe sob o ponteiro.</span>
             </Card>
           </div>
         </Section>
@@ -499,7 +574,7 @@ export function DesignPage() {
           </Card>
         </Section>
 
-        <Section title="Abrir arquivo" description="Superfície com borda; com o arquivo por cima, o contorno fica no acento.">
+        <Section title="Abrir arquivo" description="Superfície com borda e um brilho do tom no alto; com o arquivo por cima, o contorno fica no acento.">
           <DropTargetDemo />
         </Section>
 

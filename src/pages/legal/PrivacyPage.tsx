@@ -45,7 +45,8 @@ const SECTIONS: readonly LegalSection[] = [
           reconhecimento de fala que rodam no próprio navegador (inclusive os que separam quem fala, quando você pede), e{' '}
           <Strong>nem o áudio nem o texto são enviados</Strong> a nenhum servidor. Na primeira vez, o navegador baixa esses
           modelos do próprio Media Tools, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
-          armazenamento).
+          armazenamento). O mesmo vale para o Remover fundo com inteligência artificial: o modelo que acha o objeto roda no
+          navegador, e <Strong>a foto não é enviada</Strong>.
         </p>
       </>
     ),
@@ -106,7 +107,9 @@ const SECTIONS: readonly LegalSection[] = [
         ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Se você usar o
         Transcrever áudio, o navegador guarda também os modelos de transcrição (cerca de 92 MB; mais cerca de 8 MB se
         você pedir para separar quem fala, e mais cerca de 240 MB se escolher a precisão alta), baixados do próprio site
-        depois da sua confirmação, para não baixá-los de novo; eles não contêm nada seu. Os nomes e palavras que você
+        depois da sua confirmação, para não baixá-los de novo; eles não contêm nada seu. Do mesmo jeito, se você usar o
+        Remover fundo com inteligência artificial, fica guardado o modelo que acha o objeto (cerca de 44 MB; o motor que
+        executa os modelos, cerca de 14 MB, é o mesmo da transcrição). Os nomes e palavras que você
         escrever para ajudar a transcrição não são guardados. Tudo isso some se
         você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
         rastrear a sua visita. Se você instalar o app, o sistema também guarda o atalho, como faz com qualquer app.

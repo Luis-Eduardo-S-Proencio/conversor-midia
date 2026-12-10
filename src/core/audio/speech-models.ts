@@ -1,24 +1,8 @@
 /**
- * Os modelos do Transcrever áudio, cada um numa revisão fixa do onnx-community. O build baixa estes arquivos do
- * Hugging Face e confere cada impressão digital (`scripts/model-build.ts`); o site os serve em `/modelos/<id>/`, e o
- * navegador guarda os que a transcrição usa depois que a pessoa aceita o tamanho. Quem não liga "Separar quem fala"
- * nem escolhe "Alta precisão" não baixa esses modelos.
+ * Os modelos do Transcrever áudio, cada um numa revisão fixa do onnx-community (como são baixados, conferidos e
+ * guardados: `core/models.ts`). Quem não liga "Separar quem fala" nem escolhe "Alta precisão" não baixa esses modelos.
  */
-
-export interface ModelFile {
-  /** Caminho dentro do modelo, igual ao do repositório de origem. */
-  path: string
-  bytes: number
-  sha256: string
-}
-
-export interface ModelPack {
-  /** Pasta em `/modelos/`: muda junto com a revisão, para nunca misturar arquivos de versões diferentes no cache. */
-  id: string
-  repo: string
-  revision: string
-  files: readonly ModelFile[]
-}
+import type { ModelPack } from '../models.ts'
 
 /** O Whisper base (OpenAI, MIT), compactado em 8 bits: o padrão, que cabe no celular. */
 export const WHISPER_BASE: ModelPack = {
@@ -84,7 +68,7 @@ export const SPEAKER_EMBEDDING: ModelPack = {
   ],
 }
 
-export const MODEL_PACKS: readonly ModelPack[] = [WHISPER_BASE, WHISPER_SMALL, SPEECH_DETECTOR, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING]
+export const SPEECH_PACKS: readonly ModelPack[] = [WHISPER_BASE, WHISPER_SMALL, SPEECH_DETECTOR, SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING]
 
 export type TranscribePrecision = 'normal' | 'high'
 
@@ -92,10 +76,3 @@ export type TranscribePrecision = 'normal' | 'high'
 export function packsFor({ precision, speakers }: { precision: TranscribePrecision; speakers: boolean }): ModelPack[] {
   return [precision === 'high' ? WHISPER_SMALL : WHISPER_BASE, SPEECH_DETECTOR, ...(speakers ? [SPEAKER_SEGMENTATION, SPEAKER_EMBEDDING] : [])]
 }
-
-/** Onde o site serve os modelos (fora de `/assets/`: nem a instalação do service worker nem o cache das versões os guardam). */
-export const MODELS_PATH = '/modelos/'
-
-export const modelFileUrl = (pack: ModelPack, path: string) => `${MODELS_PATH}${pack.id}/${path}`
-
-export const packBytes = (pack: ModelPack) => pack.files.reduce((sum, file) => sum + file.bytes, 0)

@@ -24,13 +24,13 @@ export interface PrecacheManifest {
 }
 
 /**
- * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF, transcrição,
- * com o código do ONNX Runtime, que o Transformers.js e o detector de fala dividem)
- * e as fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 35 MB a mais).
+ * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF, transcrição
+ * e Remover fundo com IA, com o código do ONNX Runtime, que o Transformers.js, o detector de fala e o Remover fundo
+ * dividem) e as fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 35 MB a mais).
  */
-const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|ort[-.]wasm|transformers\.web|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools|transcribe)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
+const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|ort[-.]wasm|transformers\.web|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools|transcribe|background)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
 
-/** O modelo do Transcrever áudio (cerca de 80 MB): só com a confirmação da pessoa, num cache próprio (`model-build.ts`). */
+/** Os modelos do Transcrever áudio e do Remover fundo: só com a confirmação da pessoa, num cache próprio (`model-build.ts`). */
 const MODELS = /^modelos\//
 
 /** Fora do cache: o próprio service worker, mapas de código, os modelos e arquivos internos de ferramentas (ex.: `.vite/`). */

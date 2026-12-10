@@ -1,11 +1,12 @@
 /**
- * O que o Transcrever áudio baixa uma vez e guarda no aparelho: os modelos que a transcrição usa (servidos pelo site
- * em `/modelos/`) e o motor que os executa (ONNX Runtime em WebAssembly). Ficam num cache só deles, fora dos caches
- * das versões do site: um deploy novo não os apaga, e a pessoa não baixa tudo de novo. Usado pela página (falta baixar
- * algo?) e pelo Worker (baixar e ler). Nada da pessoa entra aqui: só arquivos do próprio site.
+ * O que as ferramentas com inteligência artificial (Transcrever áudio, Remover fundo) baixam uma vez e guardam no
+ * aparelho: os modelos (servidos pelo site em `/modelos/`) e o motor que os executa (ONNX Runtime em WebAssembly), o
+ * mesmo para todos. Ficam num cache só deles, fora dos caches das versões do site: um deploy novo não os apaga, e a
+ * pessoa não baixa tudo de novo. Usado pela página (falta baixar algo?) e pelos Workers (baixar e ler). Nada da pessoa
+ * entra aqui: só arquivos do próprio site.
  */
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
-import { MODEL_PACKS, modelFileUrl, type ModelPack } from '../../core/audio/speech-models'
+import { ALL_MODEL_PACKS, modelFileUrl, type ModelPack } from '../../core/models'
 import { UserError } from '../../core/user-error'
 
 /** Sem o prefixo `media-tools-` dos caches das versões, que o service worker apaga quando ficam velhos. */
@@ -28,11 +29,11 @@ export function downloadsFor(packs: readonly ModelPack[]): Download[] {
 }
 
 /** Tudo o que pode ficar guardado: o que não estiver aqui é de uma versão anterior e sai do cache. */
-export const ALL_DOWNLOADS: readonly Download[] = downloadsFor(MODEL_PACKS)
+export const ALL_DOWNLOADS: readonly Download[] = downloadsFor(ALL_MODEL_PACKS)
 
-const NO_SPACE = 'Falta espaço no aparelho para guardar o modelo de transcrição. Libere espaço e tente de novo.'
-const BROKEN = 'O modelo de transcrição não chegou inteiro. Confira a internet e tente de novo.'
-const OFFLINE = 'Não foi possível baixar o modelo de transcrição. Confira a internet e tente de novo.'
+const NO_SPACE = 'Falta espaço no aparelho para guardar o modelo. Libere espaço e tente de novo.'
+const BROKEN = 'O modelo não chegou inteiro. Confira a internet e tente de novo.'
+const OFFLINE = 'Não foi possível baixar o modelo. Confira a internet e tente de novo.'
 
 /** O cache dos modelos, ou `null` onde o navegador não deixa guardar (a janela anônima de alguns navegadores). */
 export async function openModelCache(): Promise<Cache | null> {

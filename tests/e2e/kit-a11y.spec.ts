@@ -48,7 +48,7 @@ interface Case {
 }
 
 const CASES: readonly Case[] = [
-  { path: '/imagens/remover-fundo', heading: 'Remover fundo', action: 'Remover fundo', files: async (page) => [await makeImage(page)] },
+  { path: '/imagens/remover-fundo', heading: 'Remover fundo', action: 'Remover fundo', confirm: 'Baixar e remover', files: async (page) => [await makeImage(page)] },
   { path: '/imagens/cores', heading: 'Extrair cores', action: 'Exportar paleta', files: async (page) => [await makeImage(page)] },
   { path: '/imagens/favicon', heading: 'Criar favicon', action: 'Criar ícones', files: async (page) => [await makeImage(page, 'icone.png', 512)] },
   { path: '/imagens/comparar', heading: 'Comparar imagens', action: 'Salvar diferenças', files: async (page) => [await makeImage(page, 'a.png'), await makeImage(page, 'b.png', 200)] },

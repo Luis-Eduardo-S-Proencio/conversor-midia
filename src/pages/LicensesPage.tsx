@@ -114,6 +114,20 @@ const SECTIONS: readonly LegalSection[] = [
     ),
   },
   {
+    id: 'remover-fundo',
+    title: 'Remover fundo com inteligência artificial',
+    content: (
+      <p>
+        O objeto principal da foto é achado pelo modelo ISNet, de Xuebin Qin e outros (DIS, Apache 2.0), na exportação do rembg (MIT),
+        compactada em 8 bits (Apache 2.0). Ele é executado no aparelho pelo ONNX Runtime, da Microsoft (MIT):{' '}
+        <a href="/licencas/remover-fundo.txt" className={LEGAL_LINK}>
+          textos das licenças
+        </a>
+        .
+      </p>
+    ),
+  },
+  {
     id: 'fontes-dos-documentos',
     title: 'Fontes dos documentos',
     content: (

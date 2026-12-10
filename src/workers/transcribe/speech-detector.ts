@@ -4,8 +4,9 @@
  * roda direto no ONNX Runtime (o mesmo motor, já configurado por `loadEngine`).
  */
 import { SpeechTimeline, VAD_CONTEXT, VAD_FRAME, VAD_RATE } from '../../core/audio/speech-activity'
-import { SPEECH_DETECTOR, modelFileUrl } from '../../core/audio/speech-models'
-import { readModelFile } from './model-store'
+import { SPEECH_DETECTOR } from '../../core/audio/speech-models'
+import { modelFileUrl } from '../../core/models'
+import { readModelFile } from '../models/model-store'
 
 /** O estado da rede do Silero v5: 2 × 1 × 128. */
 const STATE_SIZE = 2 * 128

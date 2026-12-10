@@ -36,6 +36,7 @@ test.describe('Sair sem baixar', () => {
   test('kit: "Sair sem baixar" sai mesmo assim', async ({ page }) => {
     await openImageTool(page, '/imagens/remover-fundo', 'Remover fundo')
     await fileInput(page).setInputFiles(fixture('quadrantes.png'))
+    await page.getByRole('radio', { name: 'Fundo liso' }).click()
     const start = page.getByRole('button', { name: 'Remover fundo', exact: true }).filter({ visible: true }).first()
     await expect(start).toBeEnabled()
     await start.click()
@@ -64,7 +65,7 @@ test.describe('Prévia presa no alto', () => {
     test.skip(testInfo.project.name === 'desktop', 'no computador as opções ficam ao lado da prévia')
     await openImageTool(page, '/imagens/remover-fundo', 'Remover fundo')
     await fileInput(page).setInputFiles(fixture('quadrantes.png'))
-    const preview = page.getByRole('img', { name: 'Prévia de quadrantes.png' })
+    const preview = page.getByRole('img', { name: 'Original: quadrantes.png' })
     await expect(preview).toBeVisible()
 
     await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
@@ -81,7 +82,7 @@ test.describe('Prévia presa no alto', () => {
     test.skip(testInfo.project.name !== 'desktop', 'só no computador')
     await openImageTool(page, '/imagens/remover-fundo', 'Remover fundo')
     await fileInput(page).setInputFiles(fixture('quadrantes.png'))
-    await expect(page.getByRole('img', { name: 'Prévia de quadrantes.png' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Original: quadrantes.png' })).toBeVisible()
     expect(await page.evaluate(() => getComputedStyle(document.documentElement).getPropertyValue('--stage-h'))).toBe('0px')
   })
 

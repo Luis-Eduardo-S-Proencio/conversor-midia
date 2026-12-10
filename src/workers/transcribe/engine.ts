@@ -3,8 +3,8 @@
  * site, onde não há cache) e o motor em WebAssembly já lido. Sem isso, ao carregar, o Transformers.js apontaria o
  * motor para o jsDelivr e os modelos para o Hugging Face.
  */
-import { MODELS_PATH } from '../../core/audio/speech-models'
-import { MODEL_CACHE, openModelCache, readEngine } from './model-store'
+import { MODELS_PATH } from '../../core/models'
+import { MODEL_CACHE, openModelCache, readEngine } from '../models/model-store'
 
 export type Transformers = typeof import('@huggingface/transformers')
 

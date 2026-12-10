@@ -3,11 +3,12 @@ import { mkdir, readFile, readdir, rename, rm, writeFile } from 'node:fs/promise
 import { dirname, join } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import type { Plugin } from 'vite'
-import { MODEL_PACKS, type ModelFile, type ModelPack } from '../src/core/audio/speech-models.ts'
+import { ALL_MODEL_PACKS, type ModelFile, type ModelPack } from '../src/core/models.ts'
 
 /**
- * Os modelos do Transcrever áudio ficam fora do repositório (cerca de 330 MB): antes de servir ou montar o site, este
- * plugin garante que `public/modelos/<id>/` tem exatamente os arquivos de cada pacote de `MODEL_PACKS`, baixando do
+ * Os modelos do Transcrever áudio e do Remover fundo ficam fora do repositório (cerca de 380 MB): antes de servir ou
+ * montar o site, este plugin garante que `public/modelos/<id>/` tem exatamente os arquivos de cada pacote de
+ * `ALL_MODEL_PACKS`, baixando do
  * Hugging Face (revisão fixa) o que faltar e conferindo a impressão digital (SHA-256) de cada um. Arquivo que não
  * confere não entra no site: o build para com o motivo. Pastas de revisões antigas são apagadas.
  */
@@ -47,7 +48,7 @@ async function download(pack: ModelPack, file: ModelFile, target: string): Promi
 }
 
 /** Deixa `<publicDir>/modelos/` só com os pacotes atuais, conferidos. */
-export async function ensureModels(publicDir: string, log: (message: string) => void = console.log, packs: readonly ModelPack[] = MODEL_PACKS): Promise<void> {
+export async function ensureModels(publicDir: string, log: (message: string) => void = console.log, packs: readonly ModelPack[] = ALL_MODEL_PACKS): Promise<void> {
   const root = join(publicDir, MODELS_DIR)
   for (const pack of packs) {
     for (const file of pack.files) {
@@ -64,10 +65,10 @@ export async function ensureModels(publicDir: string, log: (message: string) => 
 }
 
 /** No começo do servidor de desenvolvimento, dos testes e do build (antes de o Vite copiar `public/`). */
-export function speechModels(publicDir: URL): Plugin {
+export function siteModels(publicDir: URL): Plugin {
   const dir = fileURLToPath(publicDir)
   return {
-    name: 'media-tools:speech-models',
+    name: 'media-tools:models',
     async buildStart() {
       await ensureModels(dir, (message) => this.info(message))
     },

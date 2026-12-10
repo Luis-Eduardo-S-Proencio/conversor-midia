@@ -48,7 +48,7 @@ export const IMAGE_TOOLS: readonly ToolEntry[] = [
     ],
   },
   { id: 'image-collage', title: 'Criar colagem', description: 'Junte várias fotos numa só', icon: LayoutDashboard, media: 'image', to: '/imagens/colagem', keywords: 'juntar fotos montagem mosaico grade', minFiles: 2 },
-  { id: 'image-background', title: 'Remover fundo', description: 'Fundo liso vira transparente', icon: Eraser, media: 'image', to: '/imagens/remover-fundo', keywords: 'tirar fundo apagar fundo transparente recortar objeto fundo branco png', single: true },
+  { id: 'image-background', title: 'Remover fundo', description: 'Qualquer fundo vira transparente', icon: Eraser, media: 'image', to: '/imagens/remover-fundo', keywords: 'tirar fundo apagar fundo transparente recortar objeto pessoa produto fundo branco png inteligência artificial ia', single: true },
   { id: 'image-colors', title: 'Extrair cores', description: 'Paleta em HEX e RGB', icon: Palette, media: 'image', to: '/imagens/cores', keywords: 'paleta de cores hex rgb conta gotas identificar cor codigo', single: true },
   { id: 'image-favicon', title: 'Criar favicon', description: 'Ícones para site e app', icon: AppWindow, media: 'image', to: '/imagens/favicon', keywords: 'icone site ico favicon pwa apple touch', single: true },
   { id: 'image-compare', title: 'Comparar imagens', description: 'Duas fotos lado a lado', icon: Columns2, media: 'image', to: '/imagens/comparar', keywords: 'diferenca entre duas imagens antes e depois comparador', minFiles: 2 },

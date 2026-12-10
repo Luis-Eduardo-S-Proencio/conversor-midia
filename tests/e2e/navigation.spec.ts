@@ -118,7 +118,7 @@ test.describe('navegação', () => {
     await expect(page.getByRole('link', { name: 'licença LGPL', exact: true })).toHaveAttribute('href', '/licencas/lame-lgpl.txt')
     // Todo texto de licença citado existe e é texto mesmo (não a página do site).
     const texts = await page.getByRole('main').locator('a[href^="/licencas/"]').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
-    expect(texts).toHaveLength(7)
+    expect(texts).toHaveLength(8)
     for (const href of texts) expect((await page.request.get(href)).headers()['content-type'], href).toContain('text/plain')
     await expectNoAxeViolations(page)
   })

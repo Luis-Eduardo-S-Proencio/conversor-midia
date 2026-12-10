@@ -102,8 +102,9 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Remover fundo e Melhorar imagem usam inteligência artificial?',
     content: (
       <p>
-        Não. Remover fundo funciona com fundos de cor parecida, como parede lisa ou fundo branco, e Melhorar imagem amplia, realça e
-        limpa o que já existe na foto, sem criar detalhes novos.
+        Remover fundo, sim, no modo padrão: um modelo de inteligência artificial acha o objeto principal da foto, com qualquer fundo,
+        e roda no seu aparelho (é baixado uma vez, depois de você confirmar, e a foto não é enviada). A outra opção, Fundo liso, apaga
+        uma cor, sem baixar nada. Melhorar imagem não usa: amplia, realça e limpa o que já existe na foto, sem criar detalhes novos.
       </p>
     ),
   },

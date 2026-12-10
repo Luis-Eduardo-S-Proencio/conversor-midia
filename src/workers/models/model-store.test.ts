@@ -1,7 +1,9 @@
 import { statSync } from 'node:fs'
 import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
-import { MODEL_PACKS, packsFor, SPEECH_DETECTOR, WHISPER_BASE } from '../../core/audio/speech-models'
+import { packsFor, SPEECH_DETECTOR, WHISPER_BASE } from '../../core/audio/speech-models'
+import { BACKGROUND_MODEL } from '../../core/image/background-model'
+import { ALL_MODEL_PACKS } from '../../core/models'
 import { ALL_DOWNLOADS, downloadsFor, ORT_WASM_BYTES, ORT_WASM_URL } from './model-store'
 
 const require = createRequire(import.meta.url)
@@ -21,7 +23,7 @@ describe('o que o Transcrever áudio baixa', () => {
       ORT_WASM_URL,
     ])
     expect(ALL_DOWNLOADS.every((item) => item.url.startsWith('/'))).toBe(true)
-    expect(ALL_DOWNLOADS).toHaveLength(MODEL_PACKS.reduce((sum, pack) => sum + pack.files.length, 0) + 1)
+    expect(ALL_DOWNLOADS).toHaveLength(ALL_MODEL_PACKS.reduce((sum, pack) => sum + pack.files.length, 0) + 1)
   })
 
   it('os tamanhos que a tela e a política de privacidade prometem', () => {
@@ -29,5 +31,13 @@ describe('o que o Transcrever áudio baixa', () => {
     expect(mib(packsFor({ precision: 'normal', speakers: true })) - mib(packsFor({ precision: 'normal', speakers: false }))).toBeCloseTo(7.8, 1)
     expect(mib(packsFor({ precision: 'high', speakers: false }))).toBeCloseTo(255.9, 1)
     expect(mib(packsFor({ precision: 'high', speakers: true }))).toBeCloseTo(263.8, 1)
+  })
+
+  it('o Remover fundo baixa o próprio modelo e o mesmo motor', () => {
+    const downloads = downloadsFor([BACKGROUND_MODEL])
+    expect(downloads.map((item) => item.url)).toEqual([`/modelos/${BACKGROUND_MODEL.id}/onnx/model_quantized.onnx`, ORT_WASM_URL])
+    // Os dois guardados juntos: baixar um não apaga o outro do cache como se fosse de uma versão anterior.
+    for (const item of [...downloads, ...downloadsFor(packsFor({ precision: 'high', speakers: true }))]) expect(ALL_DOWNLOADS).toContainEqual(item)
+    expect(mib([BACKGROUND_MODEL])).toBeCloseTo(57.4, 1)
   })
 })

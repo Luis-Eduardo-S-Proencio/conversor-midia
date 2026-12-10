@@ -6,7 +6,7 @@
  */
 import type { WhisperTokenizer } from '@huggingface/transformers'
 import { WHISPER_RATE, type WindowChunk } from '../../core/audio/transcript'
-import type { ModelPack } from '../../core/audio/speech-models'
+import type { ModelPack } from '../../core/models'
 import type { Transformers } from './engine'
 
 /** O que o Whisper lembra de texto anterior: no máximo metade das 448 posições do decodificador, menos uma. */

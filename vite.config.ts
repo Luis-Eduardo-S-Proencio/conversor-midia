@@ -2,7 +2,7 @@ import { readFileSync } from 'node:fs'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
-import { speechModels } from './scripts/model-build.ts'
+import { siteModels } from './scripts/model-build.ts'
 import { serviceWorker } from './scripts/service-worker-build.ts'
 
 interface VercelHeaderRule {
@@ -48,7 +48,7 @@ const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.me
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), preloadFonts(), speechModels(new URL('./public/', import.meta.url)), serviceWorker(new URL('./src/service-worker/sw.ts', import.meta.url))],
+  plugins: [react(), tailwindcss(), preloadFonts(), siteModels(new URL('./public/', import.meta.url)), serviceWorker(new URL('./src/service-worker/sw.ts', import.meta.url))],
   resolve: {
     // O Transformers.js importa o ONNX Runtime com placa de vídeo (WebGPU), cujo motor tem 27 MB; o Transcrever áudio
     // usa só o processador (WebAssembly), com o motor de 14 MB, que roda em todo navegador suportado.

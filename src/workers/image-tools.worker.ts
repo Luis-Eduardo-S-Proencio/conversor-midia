@@ -5,6 +5,7 @@
 import { encodePngStream } from './png-stream'
 import { icoHeader } from '../core/image/encode/ico'
 import { isCropWithin } from '../core/image/crop'
+import { applyCutout, cutoutGuide, guideSize, type SubjectMask } from '../core/image/cutout'
 import { difference, palette, removeBackground, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
 import { inspectImageFile } from '../core/image/inspect'
 import { webpFallbackNote } from '../core/image/messages'
@@ -23,6 +24,8 @@ export type ImageFormatChoice = 'same' | 'jpeg' | 'png' | 'webp' | 'avif'
 
 export type ImageEdit =
   | ({ kind: 'background'; fill: string | null } & BackgroundSettings)
+  /** Remover fundo com IA: a máscara vem do Worker do modelo (`background.worker.ts`). */
+  | { kind: 'cutout'; mask: SubjectMask; fill: string | null }
   | { kind: 'limit'; side: number }
 
 interface EditInput {
@@ -37,6 +40,40 @@ const MAX_PIXELS = 100_000_000
 /** Nítida numa página da prévia do PDF na tela do computador, e leve: cerca de 80 KB e 2 MB decodificada. */
 const PAPER_THUMBNAIL_SIDE = 800
 
+/** Linhas de cada faixa do recorte pela máscara. */
+const CUTOUT_ROWS = 256
+
+/** O quadrado da máscara não passa disto (o modelo dá 1024). */
+const MAX_MASK_SIDE = 4096
+
+/**
+ * Recorta pela máscara do modelo: as cores do objeto e do fundo saem de uma cópia reduzida; a foto inteira é tratada
+ * em faixas. Devolve quanto da foto virou fundo (de 0 a 1).
+ */
+function cutSubject({ canvas, context }: Surface, mask: SubjectMask): number {
+  const valid = mask.data instanceof Uint8Array && Number.isInteger(mask.side) && mask.side > 1 && mask.side <= MAX_MASK_SIDE && mask.data.length === mask.side * mask.side
+  if (!valid) throw new Error('Máscara inválida.')
+  const size = guideSize(canvas.width, canvas.height)
+  const small = createCanvas(size.width, size.height)
+  drawScaled(canvas, small.context, { x: 0, y: 0, ...size }, createCanvas)
+  const guide = cutoutGuide(small.context.getImageData(0, 0, size.width, size.height), mask, size.width / canvas.width)
+  free(small)
+  let removed = 0
+  for (let top = 0; top < canvas.height; top += CUTOUT_ROWS) {
+    const band = context.getImageData(0, top, canvas.width, Math.min(CUTOUT_ROWS, canvas.height - top))
+    removed += applyCutout(band, top, canvas.height, mask, guide)
+    context.putImageData(band, 0, top)
+  }
+  return removed / (canvas.width * canvas.height)
+}
+
+function fillBehind({ canvas, context }: Surface, color: string): void {
+  context.globalCompositeOperation = 'destination-over'
+  context.fillStyle = color
+  context.fillRect(0, 0, canvas.width, canvas.height)
+  context.globalCompositeOperation = 'source-over'
+}
+
 /** A edição sobre a superfície; devolve a nova (ou a mesma). `share`: quanto a prévia é menor que a original. */
 async function apply(surface: Surface, edit: ImageEdit, share: number): Promise<{ surface: Surface; removed?: number }> {
   switch (edit.kind) {
@@ -45,12 +82,12 @@ async function apply(surface: Surface, edit: ImageEdit, share: number): Promise<
       withPixels(surface, (image) => {
         removed = removeBackground(image, { ...edit, feather: edit.feather * Math.max(0.5, share) })
       })
-      if (edit.fill) {
-        surface.context.globalCompositeOperation = 'destination-over'
-        surface.context.fillStyle = edit.fill
-        surface.context.fillRect(0, 0, surface.canvas.width, surface.canvas.height)
-        surface.context.globalCompositeOperation = 'source-over'
-      }
+      if (edit.fill) fillBehind(surface, edit.fill)
+      return { surface, removed }
+    }
+    case 'cutout': {
+      const removed = cutSubject(surface, edit.mask)
+      if (edit.fill) fillBehind(surface, edit.fill)
       return { surface, removed }
     }
     case 'limit': {
@@ -119,7 +156,7 @@ async function editImage({ file, edit, format, quality }: EditInput): Promise<{ 
   bitmap.close()
   const { surface, removed } = await apply(source, edit, 1)
   try {
-    const transparent = format === 'same' && (edit.kind === 'background' || mayBeTransparent(kind)) && hasTransparency(surface.context, surface.canvas.width, surface.canvas.height)
+    const transparent = format === 'same' && (edit.kind === 'background' || edit.kind === 'cutout' || mayBeTransparent(kind)) && hasTransparency(surface.context, surface.canvas.width, surface.canvas.height)
     const { blob, extension } = await encode(surface, await outputFormat(format, kind, transparent), await qualityFor(file, kind, quality, 0.6))
     return { blob, extension, width: surface.canvas.width, height: surface.canvas.height, kind, ...(removed !== undefined && { removed }) }
   } finally {

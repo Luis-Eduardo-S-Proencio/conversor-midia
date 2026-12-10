@@ -6,6 +6,7 @@ import { expect, test as base, type Page } from '@playwright/test'
 import { preview } from 'vite'
 import { PdfPage, buildPdf } from '../../src/test/pdf-builder.ts'
 import { button, download, expectImage, fileInput, fixture, openImageTool } from './image-tool.ts'
+import { action } from './kit-tool.ts'
 import { OPEN_TIMEOUT, audioSignature, probeAudio, trackCspViolations, videoFixture } from './video-tool.ts'
 
 const DIST = fileURLToPath(new URL('../../dist', import.meta.url))
@@ -154,6 +155,29 @@ test.describe('Sem internet', () => {
     expect(audioSignature(result.bytes)).toBe('mp3')
     expect((await probeAudio(result.bytes)).duration).toBeCloseTo(4, 1)
     expect(violations).toEqual([])
+  })
+
+  test('remove o fundo com IA depois de usar uma vez (o Worker do modelo, o modelo e o motor vêm dos caches)', async ({ page, site }, testInfo) => {
+    test.skip(!['desktop', 'firefox', 'webkit'].includes(testInfo.project.name), 'não depende da largura')
+    test.setTimeout(180_000)
+    await cacheApp(page)
+    const cut = async (confirm: boolean) => {
+      await openImageTool(page, '/imagens/remover-fundo', 'Remover fundo')
+      await fileInput(page).setInputFiles(fixture('quadrantes.png'))
+      const start = action(page, 'Remover fundo')
+      await expect(start).toBeEnabled({ timeout: OPEN_TIMEOUT })
+      await start.click()
+      const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de remover fundo?' })
+      if (confirm) await question.getByRole('button', { name: 'Baixar e remover' }).click()
+      const result = await download(page, action(page, 'Baixar'))
+      await expect(question).toHaveCount(0)
+      expect(result.name).toBe('quadrantes-sem-fundo.png')
+      expectImage(result.bytes, 'png', 64, 64)
+    }
+    // Com internet, a primeira vez baixa o modelo; o Worker do modelo, de uso raro, entra no cache ao abrir.
+    await cut(true)
+    await goOffline(site, page)
+    await cut(false)
   })
 })
 

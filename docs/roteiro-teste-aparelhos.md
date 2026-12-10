@@ -271,6 +271,15 @@ Ferramenta nova, no Áudio: a fala de uma gravação vira texto e legenda, no pr
 151. **Detectar sozinho e nomes**: escolha a gravação de voz, mude o idioma para "Detectar sozinho" e transcreva: o resultado mostra "Idioma detectado: Português". Volte o idioma para Português, escreva em "Nomes e palavras difíceis" dois nomes que aparecem na gravação (pessoas, ruas, empresas) e transcreva de novo: compare como os nomes saíram com e sem a lista. **Anote no Resultado**.
 152. **Vídeo e precisão alta**: na tela inicial, abra o vídeo curto da câmera: em "O que fazer com este arquivo?", aparece "Transcrever vídeo", que abre a transcrição já com ele. Opcional, só no Wi-Fi e num aparelho com bastante memória: escolha a precisão Alta e transcreva a gravação de voz (a janela pede cerca de 240 MB a mais). **Anote no Resultado** o tempo e se o texto melhorou ou se a página recarregou sozinha (falta de memória).
 
+### Remover fundo com inteligência artificial (transformação, 10/12/2026)
+
+Na primeira vez, a ferramenta baixa o modelo que acha o objeto principal da foto (57,4 MB com o motor; se o Transcrever áudio já foi usado neste aparelho, o motor já está guardado e baixa menos), só depois de perguntar. A foto não sai do aparelho. Faça com Wi-Fi e pelo endereço https.
+
+153. **Remover fundo** (`/imagens/remover-fundo`): escolha uma foto da câmera com uma pessoa ou um objeto na frente de um fundo comum (sala, rua). Em "Como separar", "Inteligência artificial" já vem marcada. Toque em "Remover fundo": abre a janela "Baixar o modelo de remover fundo?", com o tamanho. Toque em "Agora não": nada é baixado e a tela fica como estava.
+154. Toque em "Remover fundo" de novo e em "Baixar e remover". A barra mostra "Baixando o modelo" e depois "Separando o objeto". **Anote no Resultado** quanto tempo levou cada etapa. No fim, amplie o resultado: o objeto inteiro, sem pedaços do fundo, e o contorno sem uma borda da cor do fundo antigo. Cabelo solto e pelos podem sair menos precisos: anote como ficou.
+155. Toque em "Escolher outras imagens" e escolha 3 fotos de uma vez (um produto sobre a mesa, um animal e uma paisagem sem nada em destaque): a janela de baixar não aparece mais. Em "No lugar do fundo", escolha "Cor" e uma cor. Na paisagem, o resultado pode avisar que quase tudo (ou quase nada) virou fundo. **Anote no Resultado** o tempo das 3 e se a página recarregou sozinha (falta de memória).
+156. Ligue o modo avião, feche o site e abra de novo. Remova o fundo de uma foto: sem internet, a janela de baixar não aparece e funciona.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -300,6 +309,7 @@ Confirme se acontecem; não precisam ser tratados como erro.
 - Editar PDF: o que se põe entra por cima; o texto que já existe no PDF não é reescrito (para isso, PDF para Word). A Cobertura só tapa: o texto de baixo continua dentro do arquivo. A assinatura é um desenho, sem certificado digital (ICP-Brasil). Mudar as páginas (duplicar, excluir, mudar de lugar, pôr em branco) faz os campos do formulário virarem texto fixo, com aviso; só girar, não. Letras que não existem nas fontes padrão do PDF (emoji, alfabetos não latinos) viram "?", com aviso. O item novo entra no meio da página, no tamanho padrão: para mudar, arraste ou use os controles do grupo.
 - Editar áudio: reduzir ruído e tirar pausas são feitos por cálculo, sem inteligência artificial: vozes ao fundo, latidos e trânsito não saem. Ao ligar o ruído, o app mede o som de novo ("Medindo o som sem o ruído", alguns segundos num som longo), e Exportar espera. O WAV é bem maior que o MP3 (cerca de 10 MB por minuto). Ao ouvir, o som pode demorar um instante para começar depois de uma mudança.
 - Transcrever áudio: os modelos (91,7 MB; mais 7,8 MB para separar quem fala e cerca de 240 MB para a precisão alta) são baixados uma vez, só depois da sua confirmação, e ficam guardados no navegador; apagar os dados do site os apaga também. Numa janela anônima ou pelo http da rede local, o navegador não deixa guardar: a janela avisa, e eles são baixados a cada transcrição. No computador, a transcrição leva cerca de um terço do tempo da gravação (a precisão alta, quase o tempo todo da gravação, e precisa de cerca de 1,4 GB de memória); no celular, pode levar mais que a própria gravação. Nenhum reconhecimento acerta tudo: nomes, palavras raras e a pontuação ainda podem sair errados (a lista de nomes ajuda, sem garantir). Separar quem fala acerta mais com uma pessoa falando de cada vez; vozes parecidas ou falando juntas podem trocar de pessoa. Música e barulho sem fala ficam de fora, mas uma música cantada pode virar texto. O arquivo pode ter até 300 MB (um WAV de 2 horas costuma passar disso: use MP3 ou M4A). Num vídeo, só o som é usado.
+- Remover fundo com IA: o modelo (57,4 MB com o motor, que é o mesmo do Transcrever áudio) é baixado uma vez, depois da sua confirmação, e fica guardado no navegador; apagar os dados do site o apaga também. Ele acha o objeto principal: cabelo solto, pelos, grades e folhas finas podem sair com o contorno impreciso, e numa foto sem nada em destaque ele pode escolher outra coisa. No computador, cerca de 11 s numa foto de 12 MP; no celular, mais. A opção "Fundo liso" apaga uma cor, sem baixar nada.
 
 ## 5. Resultado
 
@@ -325,5 +335,6 @@ Converter PDF: PDF para Excel ___ s · Word para PDF ___ s · Imagens para PDF (
 OCR (PDF pesquisável): ___ páginas · ___ s · primeira vez ___ s
 Comprimir PDF (Forte): ___ MB → ___ MB · ___ s até o antes e depois
 Transcrever áudio: download dos modelos ___ s · gravação de ___ min transcrita em ___ s · som longo (opcional): ___ min transcrito em ___ min · esquentou, travou ou recarregou? ___ · quem fala certo? ___ · nomes com e sem a lista: ___ · precisão alta (opcional): ___ s, melhorou? ___
+Remover fundo com IA: download do modelo ___ s · uma foto ___ s · 3 fotos ___ s · contorno e cabelo: ___ · recarregou? ___
 Prints ou gravação de tela dos problemas
 ```

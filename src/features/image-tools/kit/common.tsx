@@ -72,27 +72,33 @@ async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo
   }
 }
 
-/** Prévia grande da imagem editada; com várias, dá para escolher qual ver. Toque para ver a original. */
-export function EditPreview({ files, edit, note }: { files: ReadonlyArray<KitFile<ImageInfo>>; edit: ImageEdit | null; note?: (removed: number | null) => string | null }) {
+/**
+ * Prévia grande da imagem editada; com várias, dá para escolher qual ver. Toque para ver a original. Sem edição
+ * (`null`), só a original, com `info` dizendo por quê.
+ */
+export function EditPreview({ files, edit, note, info }: { files: ReadonlyArray<KitFile<ImageInfo>>; edit: ImageEdit | null; note?: (removed: number | null) => string | null; info?: string }) {
   const [chosen, setChosen] = useState(0)
   const [view, setView] = useState<'edited' | 'original'>('edited')
   const item = files[Math.min(chosen, files.length - 1)]
-  const { url, error, removed } = useImagePreview(item?.file, view === 'edited' ? edit : null)
+  const edited = edit !== null && view === 'edited'
+  const { url, error, removed } = useImagePreview(item?.file, edited ? edit : null)
   const message = note?.(removed)
   return (
     <div className="grid gap-3">
       <div className="flex flex-wrap items-end justify-between gap-3">
-        <SegmentedControl
-          label="Mostrar"
-          hideLabel
-          compact
-          options={[
-            { value: 'edited', label: 'Como fica' },
-            { value: 'original', label: 'Original' },
-          ]}
-          value={view}
-          onChange={setView}
-        />
+        {edit !== null && (
+          <SegmentedControl
+            label="Mostrar"
+            hideLabel
+            compact
+            options={[
+              { value: 'edited', label: 'Como fica' },
+              { value: 'original', label: 'Original' },
+            ]}
+            value={view}
+            onChange={setView}
+          />
+        )}
         {files.length > 1 && (
           <label className="flex items-center gap-2 text-sm text-fg-muted">
             Imagem
@@ -108,8 +114,9 @@ export function EditPreview({ files, edit, note }: { files: ReadonlyArray<KitFil
       </div>
       {/* Presa no alto do celular (StickyStage), a prévia fica mais baixa: `--preview-max-h` e `--preview-min-h`. */}
       <div className="grid min-h-[var(--preview-min-h,16rem)] place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
-        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={view === 'edited' ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[var(--preview-max-h,55dvh)] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
+        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={edited ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[var(--preview-max-h,55dvh)] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
       </div>
+      {info && <p className="text-caption font-normal text-fg-muted">{info}</p>}
       {message && (
         <Alert variant="warning" title="Confira a prévia" live={false}>
           {message}

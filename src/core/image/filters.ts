@@ -7,7 +7,7 @@ export interface Pixels {
 }
 
 /** Média por caixas, em duas passadas (horizontal e vertical): borra sem pesar com o raio. Na borda, o último pixel se repete. */
-function boxBlur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
+export function boxBlur(source: Float32Array, width: number, height: number, radius: number): Float32Array {
   const side = Math.max(1, Math.round(radius))
   const total = 2 * side + 1
   const rows = new Float32Array(source.length)

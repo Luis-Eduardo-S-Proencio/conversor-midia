@@ -5,9 +5,10 @@ import inglesUrl from '../../tests/fixtures/audio/fala-ingles.wav?url'
 import longaUrl from '../../tests/fixtures/audio/fala-longa.wav?url'
 import nomesUrl from '../../tests/fixtures/audio/nomes.wav?url'
 import { speakerCount, transcriptText } from '../core/audio/transcript-files'
-import { SPEAKER_EMBEDDING, SPEAKER_SEGMENTATION, packBytes, packsFor } from '../core/audio/speech-models'
+import { SPEAKER_EMBEDDING, SPEAKER_SEGMENTATION, packsFor } from '../core/audio/speech-models'
+import { packBytes } from '../core/models'
 import { runTranscribe } from './transcribe-client'
-import { MODEL_CACHE, bytesToDownload } from './transcribe/model-store'
+import { MODEL_CACHE, bytesToDownload } from './models/model-store'
 import type { TranscribeInput } from './transcribe/transcribe'
 
 // O Transcrever áudio no Worker real, no Chromium, com os modelos de verdade (servidos de public/modelos, como no

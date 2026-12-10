@@ -105,7 +105,8 @@ function SvgImage({ svg, alt, className }: { svg: string; alt: string; className
 function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
   const result = useMemo(() => qrSvg(options), [options])
   return (
-    <div className="grid min-h-80 place-items-center rounded-lg border border-border bg-bg p-6">
+    // Vazio, o quadro fica baixo no celular: alto, empurrava o campo do conteúdo para fora da tela.
+    <div className={`grid place-items-center rounded-lg border border-border bg-bg p-6 ${result ? 'min-h-80' : 'min-h-28 md:min-h-80'}`}>
       {result ? <SvgImage svg={result.svg} alt="Prévia do QR Code" className="w-full max-w-80 rounded-md" /> : <p className="max-w-xs text-center text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>}
     </div>
   )
@@ -234,7 +235,7 @@ function barcodeSvg(o: BarcodeOptions): { svg: string; width: number; height: nu
 function BarcodeWorkspace({ options }: WorkspaceProps<BarcodeOptions, unknown>) {
   const result = useMemo(() => barcodeSvg(options), [options])
   return (
-    <div className="grid min-h-64 place-items-center rounded-lg border border-border bg-bg p-6 text-center">
+    <div className={`grid place-items-center rounded-lg border border-border bg-bg p-6 text-center ${'svg' in result ? 'min-h-64' : 'min-h-28 md:min-h-64'}`}>
       {'svg' in result ? (
         <SvgImage svg={result.svg} alt="Prévia do código de barras" className="w-full max-w-lg" />
       ) : (

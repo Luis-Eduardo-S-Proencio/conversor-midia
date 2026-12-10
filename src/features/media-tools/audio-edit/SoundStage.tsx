@@ -199,7 +199,8 @@ export function SoundStage({ label, info, duration, levels, status, cuts, silenc
             ))}
             <Ruler value={cursor} duration={total} disabled={disabled} onSeek={onSeek} timeAt={timeAt}>
               {ticks.map((time) => (
-                <span key={time} aria-hidden="true" className="absolute top-1.5 -translate-x-1/2 text-[11px] text-fg-subtle tabular-nums" style={{ left: x(time) }}>
+                // Por cima da linha de reprodução (z-20, com o fundo): parada num tempo da régua, ela não apaga o número.
+                <span key={time} aria-hidden="true" className="absolute top-1.5 z-20 -translate-x-1/2 rounded-sm bg-bg px-0.5 text-[11px] text-fg-subtle tabular-nums" style={{ left: x(time) }}>
                   {step >= 1 ? formatDuration(time) : formatTime(time)}
                 </span>
               ))}

@@ -1,4 +1,6 @@
+import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
 import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
 import { CORNERS, angleTo, elementBox, elementName, guidesFor, moveElementTo, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
@@ -48,6 +50,8 @@ interface PhotoStageProps {
   onGestureEnd: () => void
   /** A área de recorte em volta da foto, no modo de recortar. */
   renderCrop: (picture: ReactNode) => ReactNode
+  /** Maior lado em que a foto aparece, em px do aparelho: com zoom, a prévia precisa de mais detalhe. */
+  onDetail?: (side: number) => void
 }
 
 /** Foto pequena aparece maior, mas não a ponto de virar um borrão. */
@@ -56,6 +60,11 @@ const MAX_ZOOM = 8
 const DRAG_THRESHOLD = 4
 /** Distância (px da tela) em que o centro gruda numa guia. */
 const SNAP_DISTANCE = 6
+/** Paradas do zoom pelos botões, em px da tela por px do arquivo; 400% é o máximo. */
+const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]
+const MAX_REAL_ZOOM = 4
+
+const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
 
 function fitInside(content: Dimensions, room: Dimensions): Dimensions {
   const scale = Math.min(room.width / content.width, room.height / content.height, MAX_ZOOM)
@@ -252,16 +261,29 @@ function resizeMark(plan: FramePlan, { mark, stamp, box, from, proportion }: Ext
  * arrastar. Elementos e marca são desenhados na hora pela camada (`ElementLayer`): arrastar não espera o Worker, e cada
  * mudança vai ao estado no máximo uma vez por quadro da tela.
  */
-export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, pen, onSelect, onElement, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop }: PhotoStageProps) {
+export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, pen, onSelect, onElement, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail }: PhotoStageProps) {
   const { ref, room } = useRoom()
   const stage = useRef<HTMLDivElement>(null)
+  const scroller = useRef<HTMLDivElement>(null)
+  // Zoom: 1 é a foto inteira à vista. Ao mudar, o ponto que estava sob o ponteiro (ou no meio) fica onde estava.
+  const [magnify, setMagnify] = useState(1)
+  const anchor = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
+  const panning = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  const hovering = useRef(false)
+  const [spaceDown, setSpaceDown] = useState(false)
+  const [panActive, setPanActive] = useState(false)
+  const wheel = useRef<(event: WheelEvent) => void>(() => {})
   const gesture = useRef<Gesture | null>(null)
   const pressed = useRef<{ x: number; y: number; dragging: boolean }>({ x: 0, y: 0, dragging: false })
   const frame = useRef(0)
   const pending = useRef<(() => void) | null>(null)
   const [draft, setDraft] = useState<{ area?: Box; stroke?: readonly Point[] }>({})
   const [snapped, setSnapped] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
-  const size = fitInside(plan.output, room)
+  const fit = fitInside(plan.output, room)
+  const fitScale = fit.width / plan.output.width
+  const maxMagnify = Math.max(1, MAX_REAL_ZOOM / fitScale)
+  const view = mode === 'crop' ? 1 : Math.min(magnify, maxMagnify)
+  const size = { width: Math.round(fit.width * view), height: Math.round(fit.height * view) }
   const zoom = size.width / plan.output.width
   const mark = layer.watermark
   const markShown = mode === 'select' && watermarkApplies(mark) && mark.layout === 'single' && layer.art.proportion !== null
@@ -272,6 +294,99 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }, [selectedId])
 
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
+  function zoomTo(next: number, at?: { x: number; y: number }) {
+    const box = stage.current?.getBoundingClientRect()
+    const area = scroller.current?.getBoundingClientRect()
+    if (box && area && box.width > 0) {
+      const point = at ?? { x: area.left + area.width / 2, y: area.top + area.height / 2 }
+      anchor.current = { fx: (point.x - box.left) / box.width, fy: (point.y - box.top) / box.height, x: point.x, y: point.y }
+    }
+    setMagnify(clamp(next, 1, maxMagnify))
+  }
+
+  function zoomStep(direction: 1 | -1) {
+    const stop = direction > 0 ? ZOOM_STEPS.find((value) => value > zoom * 1.01) : ZOOM_STEPS.findLast((value) => value < zoom / 1.01)
+    zoomTo(stop === undefined ? (direction > 0 ? maxMagnify : 1) : stop / fitScale)
+  }
+
+  useLayoutEffect(() => {
+    const target = anchor.current
+    const box = stage.current?.getBoundingClientRect()
+    const area = scroller.current
+    anchor.current = null
+    if (!target || !box || !area) return
+    area.scrollLeft += box.left + target.fx * box.width - target.x
+    area.scrollTop += box.top + target.fy * box.height - target.y
+  }, [size.width, size.height])
+
+  useEffect(() => {
+    onDetail?.(Math.round(Math.max(size.width, size.height) * (window.devicePixelRatio || 1)))
+  }, [size.width, size.height, onDetail])
+
+  // Ctrl (ou ⌘) com a roda ou a pinça do touchpad: zoom no ponto do ponteiro. Precisa de ouvinte não passivo.
+  useEffect(() => {
+    wheel.current = (event) => {
+      if ((!event.ctrlKey && !event.metaKey) || mode === 'crop') return
+      event.preventDefault()
+      zoomTo(view * Math.exp(-event.deltaY * 0.0025), { x: event.clientX, y: event.clientY })
+    }
+  })
+  useEffect(() => {
+    const area = scroller.current
+    if (!area) return
+    const listen = (event: WheelEvent) => wheel.current(event)
+    area.addEventListener('wheel', listen, { passive: false })
+    return () => area.removeEventListener('wheel', listen)
+  }, [])
+
+  // Espaço segurado com o ponteiro sobre a foto: arrastar move a área, como nos programas de imagem.
+  useEffect(() => {
+    const down = (event: KeyboardEvent) => {
+      if (event.code !== 'Space' || !hovering.current || isTyping(event.target)) return
+      event.preventDefault()
+      setSpaceDown(true)
+    }
+    const up = (event: KeyboardEvent) => {
+      if (event.code === 'Space') setSpaceDown(false)
+    }
+    const reset = () => setSpaceDown(false)
+    window.addEventListener('keydown', down)
+    window.addEventListener('keyup', up)
+    window.addEventListener('blur', reset)
+    return () => {
+      window.removeEventListener('keydown', down)
+      window.removeEventListener('keyup', up)
+      window.removeEventListener('blur', reset)
+    }
+  }, [])
+
+  /** Botão do meio, ou Espaço e o botão principal: mover a área de trabalho (antes de qualquer gesto da foto). */
+  function handlePanDown(event: PointerEvent<HTMLDivElement>) {
+    const area = scroller.current
+    if (!area || !(event.button === 1 || (event.button === 0 && spaceDown))) return
+    event.preventDefault()
+    event.stopPropagation()
+    area.setPointerCapture(event.pointerId)
+    panning.current = { x: event.clientX, y: event.clientY, left: area.scrollLeft, top: area.scrollTop }
+    setPanActive(true)
+  }
+
+  function handlePanMove(event: PointerEvent<HTMLDivElement>) {
+    const start = panning.current
+    const area = scroller.current
+    if (!start || !area) return
+    event.stopPropagation()
+    area.scrollLeft = start.left - (event.clientX - start.x)
+    area.scrollTop = start.top - (event.clientY - start.y)
+  }
+
+  function handlePanUp(event: PointerEvent<HTMLDivElement>) {
+    if (!panning.current) return
+    event.stopPropagation()
+    panning.current = null
+    setPanActive(false)
+  }
 
   const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <p className="text-secondary text-fg-muted">Abrindo a prévia…</p>
   const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} /> : null
@@ -421,37 +536,62 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   // Lidas só ao começar a arrastar: as posições dos outros não mudam no meio do gesto.
   const guidesOf = (except: string | null) => () => guidesFor(plan, elements, except)
 
+  const percent = Math.round(zoom * 100)
+
   return (
-    <div ref={ref} className="relative grid size-full place-items-center">
-      {!picture ? (
-        placeholder
-      ) : mode === 'crop' ? (
-        renderCrop(picture)
-      ) : (
-        <div
-          ref={stage}
-          role="group"
-          aria-label={mode === 'hide' ? 'Foto com as áreas escondidas' : 'Foto editada'}
-          tabIndex={-1}
-          onPointerDown={handleDown}
-          onPointerMove={handleMove}
-          onPointerUp={handleUp}
-          onPointerCancel={handleUp}
-          className={cx('relative select-none focus:outline-none', (mode === 'hide' || mode === 'draw') && 'cursor-crosshair touch-none')}
-          style={size}
-        >
-          {picture}
-          {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={element.id === selectedId} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
-          {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
-          {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
-          {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}
-          {snapped.y !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: snapped.y * zoom }} />}
-          {draft.area && <div className="pointer-events-none absolute border-2 border-accent bg-accent-soft" style={boxStyle(draft.area, zoom)} />}
-          {draft.stroke && (
-            <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${plan.output.width} ${plan.output.height}`}>
-              <polyline points={draft.stroke.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={pen.color} strokeOpacity={pen.opacity} strokeWidth={Math.max(1, lengthInContent(plan, pen.thickness))} strokeLinecap="round" strokeLinejoin="round" />
-            </svg>
+    <div ref={ref} className="relative size-full">
+      <div
+        ref={scroller}
+        onPointerEnter={() => (hovering.current = true)}
+        onPointerLeave={() => (hovering.current = false)}
+        onPointerDownCapture={handlePanDown}
+        onPointerMoveCapture={handlePanMove}
+        onPointerUpCapture={handlePanUp}
+        onPointerCancelCapture={handlePanUp}
+        // Sem zoom, nada corta as alças que passam da foto (como antes); com zoom, a área rola, com folga para elas.
+        className={cx('absolute inset-0', view > 1 ? 'overflow-auto overscroll-contain' : 'overflow-visible', panActive ? 'cursor-grabbing' : spaceDown && 'cursor-grab')}
+      >
+        <div className={cx('grid min-h-full w-max min-w-full place-items-center', view > 1 && 'p-8')}>
+          {!picture ? (
+            placeholder
+          ) : mode === 'crop' ? (
+            renderCrop(picture)
+          ) : (
+            <div
+              ref={stage}
+              role="group"
+              aria-label={mode === 'hide' ? 'Foto com as áreas escondidas' : 'Foto editada'}
+              tabIndex={-1}
+              onPointerDown={handleDown}
+              onPointerMove={handleMove}
+              onPointerUp={handleUp}
+              onPointerCancel={handleUp}
+              className={cx('relative select-none focus:outline-none', (mode === 'hide' || mode === 'draw') && 'cursor-crosshair touch-none')}
+              style={size}
+            >
+              {picture}
+              {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={element.id === selectedId} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
+              {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
+              {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
+              {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}
+              {snapped.y !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: snapped.y * zoom }} />}
+              {draft.area && <div className="pointer-events-none absolute border-2 border-accent bg-accent-soft" style={boxStyle(draft.area, zoom)} />}
+              {draft.stroke && (
+                <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${plan.output.width} ${plan.output.height}`}>
+                  <polyline points={draft.stroke.map(({ x, y }) => `${x},${y}`).join(' ')} fill="none" stroke={pen.color} strokeOpacity={pen.opacity} strokeWidth={Math.max(1, lengthInContent(plan, pen.thickness))} strokeLinecap="round" strokeLinejoin="round" />
+                </svg>
+              )}
+            </div>
           )}
+        </div>
+      </div>
+      {picture && mode !== 'crop' && (
+        <div role="group" aria-label="Zoom" className="absolute right-2 bottom-2 z-10 flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5 shadow-sm">
+          <IconButton icon={ZoomOut} label="Diminuir zoom" tooltipSide="above" disabled={view <= 1} onClick={() => zoomStep(-1)} className="rounded-full" />
+          <button type="button" aria-label={`Zoom de ${percent}%. Ajustar à tela`} disabled={view <= 1} onClick={() => zoomTo(1)} className="pressable h-11 min-w-14 rounded-full px-2 text-secondary font-medium tabular-nums text-fg hover:bg-surface-hover disabled:text-fg-muted disabled:hover:bg-transparent">
+            {percent}%
+          </button>
+          <IconButton icon={ZoomIn} label="Aumentar zoom" tooltipSide="above" tooltipAlign="end" disabled={view >= maxMagnify} onClick={() => zoomStep(1)} className="rounded-full" />
         </div>
       )}
       {picture && error && (

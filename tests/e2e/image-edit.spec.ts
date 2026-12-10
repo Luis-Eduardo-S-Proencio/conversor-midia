@@ -569,6 +569,38 @@ test.describe('texto e elementos', () => {
   })
 })
 
+test('zoom: aumentar, rolar a área, Ctrl e a roda no ponteiro, e voltar à foto inteira', async ({ page }, testInfo) => {
+  const image = await makeImage(page, { width: 1600, height: 1000 })
+  await openEditor(page, [image])
+  const photo = preview(page, 'alvo.png')
+  const before = await photo.boundingBox()
+  if (!before) throw new Error('prévia ausente')
+  const zoom = page.getByRole('group', { name: 'Zoom' })
+  const fit = zoom.getByRole('button', { name: /^Zoom de \d+%\. Ajustar à tela$/ })
+  await expect(fit).toBeDisabled()
+  await expect(zoom.getByRole('button', { name: 'Diminuir zoom' })).toBeDisabled()
+  await zoom.getByRole('button', { name: 'Aumentar zoom' }).click()
+  await zoom.getByRole('button', { name: 'Aumentar zoom' }).click()
+  await expect.poll(async () => (await photo.boundingBox())?.width ?? 0).toBeGreaterThan(before.width * 1.4)
+  // Maior que a área: dá para rolar até a outra ponta.
+  const scroller = page.getByRole('group', { name: 'Foto editada' }).locator('xpath=ancestor::div[contains(@class, "overflow-auto")][1]')
+  expect(await scroller.evaluate((element) => element.scrollWidth > element.clientWidth)).toBe(true)
+  await expect(fit).toBeEnabled()
+  if (testInfo.project.name === 'desktop') {
+    const zoomed = (await photo.boundingBox())?.width ?? 0
+    const area = await scroller.boundingBox()
+    if (!area) throw new Error('sem área')
+    await page.mouse.move(area.x + area.width / 2, area.y + area.height / 2)
+    await page.keyboard.down('Control')
+    await page.mouse.wheel(0, 200)
+    await page.keyboard.up('Control')
+    await expect.poll(async () => (await photo.boundingBox())?.width ?? 0).toBeLessThan(zoomed * 0.9)
+  }
+  await fit.click()
+  await expect.poll(async () => Math.round((await photo.boundingBox())?.width ?? 0)).toBe(Math.round(before.width))
+  await expect(fit).toBeDisabled()
+})
+
 test('bordas: cantos redondos ficam transparentes, e JPG vira PNG', async ({ page }) => {
   const image = await makeImage(page, { type: 'image/jpeg' })
   await openEditor(page, [image], '?painel=bordas')

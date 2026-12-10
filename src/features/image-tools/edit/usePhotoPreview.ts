@@ -3,9 +3,11 @@ import type { PhotoEdit } from '../../../core/image/photo-edit'
 import { UserError, isAbort } from '../../../core/user-error'
 import { openImageSession } from '../../../workers/image-tools-client'
 
-/** Maior lado da prévia e da cópia da foto que fica aberta (com folga, para o recorte não borrar). */
+/** Maior lado da prévia e da cópia da foto que fica aberta (com folga, para o recorte não borrar). Com zoom, a prévia
+ * cresce até a cópia (`detail`), em passos de 200 px para não refazer a cada pixel de diferença. */
 const PREVIEW_SIDE = 1400
 const SOURCE_SIDE = 2000
+const sideFor = (detail: number) => Math.min(SOURCE_SIDE, Math.max(PREVIEW_SIDE, Math.ceil(detail / 200) * 200))
 
 export interface PhotoPreview {
   bitmap: ImageBitmap | null
@@ -17,7 +19,7 @@ export interface PhotoPreview {
 const EMPTY: PhotoPreview = { bitmap: null, shown: null, error: '' }
 
 interface Renderer {
-  draw: (edit: PhotoEdit) => void
+  draw: (edit: PhotoEdit, side: number) => void
   dispose: () => void
 }
 
@@ -25,7 +27,7 @@ interface Renderer {
 function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit) => void, fail: (message: string) => void): Renderer {
   const session = openImageSession()
   const opening = session.call('open', { file, side: SOURCE_SIDE })
-  let wanted: PhotoEdit | null = null
+  let wanted: { edit: PhotoEdit; side: number } | null = null
   let busy = false
   let disposed = false
 
@@ -34,9 +36,9 @@ function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit)
     try {
       await opening
       while (wanted && !disposed) {
-        const edit = wanted
+        const { edit, side } = wanted
         wanted = null
-        const { bitmap } = await session.call('previewPhoto', { edit, side: PREVIEW_SIDE })
+        const { bitmap } = await session.call('previewPhoto', { edit, side })
         if (disposed) bitmap.close()
         else show(bitmap, edit)
       }
@@ -48,8 +50,8 @@ function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit)
   }
 
   return {
-    draw(edit) {
-      wanted = edit
+    draw(edit, side) {
+      wanted = { edit, side }
       if (!busy) void run()
     },
     dispose() {
@@ -59,8 +61,9 @@ function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit)
   }
 }
 
-/** Prévia da foto editada, pelo mesmo motor do arquivo final, na foto reduzida. */
-export function usePhotoPreview(file: File, edit: PhotoEdit): PhotoPreview {
+/** Prévia da foto editada, pelo mesmo motor do arquivo final, na foto reduzida. `detail`: maior lado em que aparece. */
+export function usePhotoPreview(file: File, edit: PhotoEdit, detail = 0): PhotoPreview {
+  const side = sideFor(detail)
   const [preview, setPreview] = useState(EMPTY)
   const renderer = useRef<Renderer | null>(null)
 
@@ -83,7 +86,7 @@ export function usePhotoPreview(file: File, edit: PhotoEdit): PhotoPreview {
     }
   }, [file])
 
-  useEffect(() => renderer.current?.draw(edit), [file, edit])
+  useEffect(() => renderer.current?.draw(edit, side), [file, edit, side])
 
   return preview
 }

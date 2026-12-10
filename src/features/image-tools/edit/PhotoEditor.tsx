@@ -112,7 +112,8 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   // não muda esta receita, então não pede outra prévia ao Worker.
   const { orientation, size: sizeEdit, look, blur, border, crop, regions, strength } = stageEdit
   const baseEdit = useMemo<PhotoEdit>(() => ({ orientation, size: sizeEdit, look, blur, border, crop, regions, strength, elements: [], watermark: NO_WATERMARK }), [orientation, sizeEdit, look, blur, border, crop, regions, strength])
-  const { bitmap, shown, error } = usePhotoPreview(photo.file, baseEdit)
+  const [detail, setDetail] = useState(0)
+  const { bitmap, shown, error } = usePhotoPreview(photo.file, baseEdit, detail)
   const art = useWatermarkArt(stageEdit.watermark, stageEdit.elements)
   // As medidas na tela são as da receita já desenhada: a de agora chega um instante depois.
   const stagePlan = framePlan(size, shown ?? stageEdit)
@@ -294,6 +295,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               onSelect={select}
               onElement={(next) => updateElement(next, `gesto-${gestureKey.current}`)}
               onWatermark={(next) => updateWatermark(next, `gesto-${gestureKey.current}`)}
+              onDetail={setDetail}
               onRegion={(next) => updateRegion(next, `gesto-${gestureKey.current}`)}
               onAddRegion={addRegion}
               onAddStroke={(points) => changePhoto(({ elements }) => ({ elements: [...elements, { id: nextId(), kind: 'draw', points, ...pen }] }))}

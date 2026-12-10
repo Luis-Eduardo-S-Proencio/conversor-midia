@@ -222,62 +222,151 @@ export function borderColor({ width, height, data }: Pixels): [number, number, n
 
 const parseHex = (hex: string): [number, number, number] => [1, 3, 5].map((from) => Number.parseInt(hex.slice(from, from + 2), 16)) as [number, number, number]
 
+/** Quantos pixels depois do fundo certo ainda podem ser mistura de fundo e objeto (suavização, borrão do JPG). */
+const EDGE_DEPTH = 3
+/** Até onde procurar a cor de verdade do objeto e a do fundo em volta de um pixel do contorno. */
+const LOOK_AROUND = 5
+
 /**
- * Apaga um fundo de cor lisa. Os pixels parecidos com a cor do fundo (e ligados às bordas) ficam transparentes;
- * os do contorno, em parte, e perdem a cor do fundo que tinham misturada. Devolve a parte apagada (0 a 1).
+ * Apaga um fundo de cor lisa, em três passos:
+ * 1. fundo certo: os pixels parecidos com a cor do fundo (e ligados às bordas, se pedido) somem;
+ * 2. contorno: os pixels até `EDGE_DEPTH` dali são misturas. Para cada um, a cor do objeto é a do pixel de dentro mais
+ *    próximo e a do fundo, a média do fundo em volta (vale para fundo com leve degradê); a transparência é quanto do
+ *    caminho entre as duas o pixel andou, e a cor do fundo sai dele (sem halo). Sem objeto por perto (ruído do JPG,
+ *    sombra fraca), o pixel vale pela distância à cor do fundo;
+ * 3. suavizar, se pedido: o contorno fica mais transparente só para dentro, e o fundo não volta.
+ * Devolve a parte apagada (0 a 1).
  */
 export function removeBackground(pixels: Pixels, settings: BackgroundSettings): number {
   const { width, height, data } = pixels
-  const [br, bg, bb] = settings.color ? parseHex(settings.color) : borderColor(pixels)
-  const limit = 8 + (settings.tolerance / 100) * 260
+  const back = settings.color ? parseHex(settings.color) : borderColor(pixels)
+  const [br, bg, bb] = back
+  const low = 8 + (settings.tolerance / 100) * 260
   const total = width * height
-  const near = new Uint8Array(total)
-  for (let pixel = 0; pixel < total; pixel += 1) {
+  // Memória: cerca de 10 bytes por pixel (12 MP, 120 MB), como antes; a distância é refeita onde precisa.
+  const farOf = (pixel: number) => {
     const at = pixel * 4
-    if ((data[at + 3] ?? 0) < 8 || distance(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0, br, bg, bb) <= limit) near[pixel] = 1
+    return (data[at + 3] ?? 0) < 8 ? 0 : distance(data[at] ?? 0, data[at + 1] ?? 0, data[at + 2] ?? 0, br, bg, bb)
   }
-  const mask = settings.connected ? new Uint8Array(total) : near
-  if (settings.connected) {
-    const stack: number[] = []
-    const push = (pixel: number) => {
-      if (near[pixel] === 1 && mask[pixel] === 0) {
-        mask[pixel] = 1
-        stack.push(pixel)
-      }
+  const near = new Uint8Array(total)
+  for (let pixel = 0; pixel < total; pixel += 1) if (farOf(pixel) <= low) near[pixel] = 1
+
+  // 1. O fundo certo. 2 = fundo; 1 = contorno; 0 = objeto.
+  const zone = new Uint8Array(total)
+  const queue = new Int32Array(total)
+  let head = 0
+  let tail = 0
+  const reach = (pixel: number) => {
+    if (near[pixel] === 1 && zone[pixel] === 0) {
+      zone[pixel] = 2
+      queue[tail++] = pixel
     }
+  }
+  if (settings.connected) {
     for (let x = 0; x < width; x += 1) {
-      push(x)
-      push((height - 1) * width + x)
+      reach(x)
+      reach((height - 1) * width + x)
     }
     for (let y = 0; y < height; y += 1) {
-      push(y * width)
-      push(y * width + width - 1)
+      reach(y * width)
+      reach(y * width + width - 1)
     }
-    for (let pixel = stack.pop(); pixel !== undefined; pixel = stack.pop()) {
+    while (head < tail) {
+      const pixel = queue[head++] ?? 0
       const x = pixel % width
-      if (x > 0) push(pixel - 1)
-      if (x < width - 1) push(pixel + 1)
-      if (pixel >= width) push(pixel - width)
-      if (pixel < total - width) push(pixel + width)
+      if (x > 0) reach(pixel - 1)
+      if (x < width - 1) reach(pixel + 1)
+      if (pixel >= width) reach(pixel - width)
+      if (pixel < total - width) reach(pixel + width)
     }
+  } else {
+    for (let pixel = 0; pixel < total; pixel += 1) reach(pixel)
   }
-  let removed = 0
-  const alpha = new Float32Array(total)
-  for (let pixel = 0; pixel < total; pixel += 1) {
-    alpha[pixel] = mask[pixel] === 1 ? 0 : 1
-    if (mask[pixel] === 1) removed += 1
+  const removed = tail
+
+  // 2. O contorno: em camadas a partir do fundo, até `EDGE_DEPTH` pixels (vizinhança de 8).
+  let layer = queue.subarray(0, tail)
+  for (let step = 1; step <= EDGE_DEPTH && layer.length > 0; step += 1) {
+    const next: number[] = []
+    for (const pixel of layer) {
+      const x = pixel % width
+      const y = (pixel - x) / width
+      for (let dy = -1; dy <= 1; dy += 1) {
+        for (let dx = -1; dx <= 1; dx += 1) {
+          const [nx, ny] = [x + dx, y + dy]
+          if (nx < 0 || ny < 0 || nx >= width || ny >= height) continue
+          const other = ny * width + nx
+          if (zone[other] !== 0) continue
+          zone[other] = 1
+          next.push(other)
+        }
+      }
+    }
+    layer = Int32Array.from(next)
   }
-  const soft = settings.feather > 0 ? boxBlur(alpha, width, height, settings.feather) : alpha
+
+  const alpha = new Float32Array(total).fill(1)
+  // Sem objeto por perto, até aqui a cor ainda é do fundo (ruído, sombra fraca); daqui para cima, é objeto.
+  const solid = low * 2.5 + 30
   for (let pixel = 0; pixel < total; pixel += 1) {
+    if (zone[pixel] === 2) {
+      alpha[pixel] = 0
+      continue
+    }
+    if (zone[pixel] !== 1) continue
+    const x = pixel % width
+    const y = (pixel - x) / width
+    let inside = -1
+    let insideGap = Infinity
+    let [sr, sg, sb] = [0, 0, 0]
+    let backs = 0
+    for (let dy = -LOOK_AROUND; dy <= LOOK_AROUND; dy += 1) {
+      const ny = y + dy
+      if (ny < 0 || ny >= height) continue
+      for (let dx = -LOOK_AROUND; dx <= LOOK_AROUND; dx += 1) {
+        const nx = x + dx
+        if (nx < 0 || nx >= width) continue
+        const other = ny * width + nx
+        if (zone[other] === 2) {
+          const at = other * 4
+          sr += data[at] ?? 0
+          sg += data[at + 1] ?? 0
+          sb += data[at + 2] ?? 0
+          backs += 1
+        } else if (zone[other] === 0 && dx * dx + dy * dy < insideGap) {
+          inside = other
+          insideGap = dx * dx + dy * dy
+        }
+      }
+    }
+    const [lr, lg, lb] = backs > 0 ? [sr / backs, sg / backs, sb / backs] : back
     const at = pixel * 4
-    // O contorno só fica mais transparente para dentro do objeto: o fundo não volta.
-    const keep = Math.min(alpha[pixel] ?? 0, Math.max(0, ((soft[pixel] ?? 0) - 0.5) * 2 + (soft[pixel] === alpha[pixel] ? 1 : 0)))
-    if (keep > 0 && keep < 1) {
-      data[at] = ((data[at] ?? 0) - br * (1 - keep)) / keep
-      data[at + 1] = ((data[at + 1] ?? 0) - bg * (1 - keep)) / keep
-      data[at + 2] = ((data[at + 2] ?? 0) - bb * (1 - keep)) / keep
+    const [r = 0, g = 0, b = 0] = [data[at], data[at + 1], data[at + 2]]
+    let share: number
+    if (inside >= 0) {
+      const from = inside * 4
+      const [fr, fg, fb] = [(data[from] ?? 0) - lr, (data[from + 1] ?? 0) - lg, (data[from + 2] ?? 0) - lb]
+      const span = fr * fr + fg * fg + fb * fb
+      share = span < 1 ? 1 : ((r - lr) * fr + (g - lg) * fg + (b - lb) * fb) / span
+    } else {
+      share = (farOf(pixel) - low) / (solid - low)
     }
-    data[at + 3] = (data[at + 3] ?? 0) * keep
+    share = Math.min(1, Math.max(0, share))
+    alpha[pixel] = share
+    // O que o pixel tem de fundo sai da cor: sobra só a do objeto.
+    if (share > 0 && share < 1) {
+      data[at] = lr + (r - lr) / share
+      data[at + 1] = lg + (g - lg) / share
+      data[at + 2] = lb + (b - lb) / share
+    }
+  }
+
+  // 3. Suavizar: só tira, nunca devolve o fundo.
+  const soft = settings.feather > 0 ? boxBlur(alpha, width, height, settings.feather) : null
+  for (let pixel = 0; pixel < total; pixel += 1) {
+    const own = alpha[pixel] ?? 0
+    const keep = soft ? Math.min(own, Math.max(0, Math.min(1, (soft[pixel] ?? 0) * 2 - 0.5))) : own
+    data[pixel * 4 + 3] = (data[pixel * 4 + 3] ?? 0) * keep
   }
   return removed / total
 }

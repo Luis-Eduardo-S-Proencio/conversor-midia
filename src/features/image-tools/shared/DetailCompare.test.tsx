@@ -67,10 +67,11 @@ describe('DetailCompare', () => {
     ;(marker.element() as HTMLElement).focus()
     for (let step = 0; step < 4; step += 1) await userEvent.keyboard('{ArrowRight}')
     await expect.poll(() => colorIn(after.element(), 2, 50)).toEqual([0, 0, 255])
-    // Além da borda ela para: voltar uma vez já mexe.
+    // Além da borda ela para: voltar já mexe. Cada seta anda meio pedaço, e o pedaço é mais baixo abaixo de 1024 px
+    // (preso no alto, `--tile-h`): três passos saem da faixa verde (150 px) nas duas alturas.
     for (let step = 0; step < 30; step += 1) await userEvent.keyboard('{ArrowUp}')
     await expect.poll(() => colorIn(after.element(), 2, 2)).toEqual([0, 255, 0])
-    for (let step = 0; step < 2; step += 1) await userEvent.keyboard('{ArrowDown}')
+    for (let step = 0; step < 3; step += 1) await userEvent.keyboard('{ArrowDown}')
     await expect.poll(() => colorIn(after.element(), 2, 2)).toEqual([0, 0, 255])
   })
 

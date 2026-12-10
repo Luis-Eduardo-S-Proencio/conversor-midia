@@ -23,6 +23,11 @@ export function peekHandOff(kind: MediaKind): readonly File[] | null {
   return pending?.kind === kind ? pending.files : null
 }
 
+/** Há arquivos a caminho da próxima ferramenta ("Usar em outra ferramenta", troca de ferramenta)? */
+export function isHandingOff(): boolean {
+  return pending !== null
+}
+
 /** Retira os arquivos entregues (só se ainda forem os mesmos). */
 export function clearHandOff(files: readonly File[]): void {
   if (pending?.files === files) pending = null

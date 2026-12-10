@@ -16,13 +16,14 @@ interface FilePreviewProps {
 
 export function FilePreview({ src, alt, backdrop, onError, className }: FilePreviewProps) {
   return (
-    <div className={cx('grid min-h-48 place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3', className)}>
+    // Presa no alto do celular (StickyStage), a prévia fica mais baixa: `--preview-max-h` e `--preview-min-h`.
+    <div className={cx('grid min-h-[var(--preview-min-h,12rem)] place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3', className)}>
       <img
         src={src}
         alt={alt}
         decoding="async"
         onError={onError}
-        className={cx('max-h-[50dvh] w-auto max-w-full object-contain', !backdrop && 'bg-checker')}
+        className={cx('max-h-[var(--preview-max-h,50dvh)] w-auto max-w-full object-contain', !backdrop && 'bg-checker')}
         style={backdrop ? { backgroundColor: backdrop } : undefined}
       />
     </div>

@@ -92,8 +92,8 @@ const CASES: readonly Case[] = [
 ]
 
 /**
- * Percorre a tela com Tab: o controle focado nunca fica coberto, nem em parte, pela barra de ação fixa do celular
- * nem pelo cabeçalho (WCAG 2.4.11). Devolve os que ficaram.
+ * Percorre a tela com Tab: o controle focado nunca fica coberto, nem em parte, pela barra de ação fixa do celular,
+ * pelo cabeçalho nem pela prévia presa no alto (`StickyStage`) (WCAG 2.4.11). Devolve os que ficaram.
  */
 async function focusUnderBars(page: Page): Promise<string[]> {
   await page.evaluate(() => {
@@ -110,7 +110,7 @@ async function focusUnderBars(page: Page): Promise<string[]> {
       const rect = active.getBoundingClientRect()
       // Coberto = no pedaço em que as caixas se cruzam, o que aparece por cima é a barra (o "Pular para o conteúdo"
       // fica por cima do cabeçalho de propósito).
-      const covered = [document.querySelector('[data-action-bar]'), document.querySelector('header')].some((cover) => {
+      const covered = [document.querySelector('[data-action-bar]'), document.querySelector('header'), document.querySelector('[data-sticky-stage]')].some((cover) => {
         if (!cover || cover.contains(active)) return false
         const box = cover.getBoundingClientRect()
         const top = Math.max(rect.top, box.top) + 1

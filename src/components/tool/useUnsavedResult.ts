@@ -1,0 +1,26 @@
+import { useCallback, useState } from 'react'
+
+/** Textos do aviso de sair com o resultado ainda não baixado (`LeaveGuard`). */
+export const LEAVE_UNSAVED = {
+  title: 'Sair sem baixar?',
+  description: 'O resultado ainda não foi baixado. Se sair agora, ele se perde e será preciso fazer de novo.',
+  confirmLabel: 'Sair sem baixar',
+  cancelLabel: 'Continuar aqui',
+} as const
+
+/**
+ * Resultado pronto que ainda não foi baixado nem compartilhado: sair da tela o perderia. `markSaved` vai no
+ * `onSaved` do `DownloadActions` (e dos downloads de um arquivo só); um resultado novo (o anterior descartado e
+ * outro feito) volta a contar como não baixado.
+ */
+export function useUnsavedResult(hasResult: boolean): { unsaved: boolean; markSaved: () => void } {
+  const [saved, setSaved] = useState(false)
+  const [previous, setPrevious] = useState(hasResult)
+  // Durante o desenho, não num efeito: o aviso não pode piscar ligado no primeiro desenho de um resultado novo.
+  if (previous !== hasResult) {
+    setPrevious(hasResult)
+    if (!hasResult) setSaved(false)
+  }
+  const markSaved = useCallback(() => setSaved(true), [])
+  return { unsaved: hasResult && !saved, markSaved }
+}

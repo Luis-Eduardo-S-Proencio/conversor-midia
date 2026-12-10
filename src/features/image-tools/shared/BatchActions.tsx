@@ -20,13 +20,15 @@ interface BatchActionsProps {
   bundle: () => Promise<{ blob: Blob; name: string }>
   /** Tempo que falta, pelo ritmo do lote ("cerca de 30 s"). */
   remaining?: string
+  /** O resultado foi baixado ou compartilhado (`useUnsavedResult`). */
+  onSaved?: () => void
 }
 
 /**
  * Ação principal de cada fase: começar, cancelar ou baixar. Usada no painel e na barra do celular (`lg`), onde o
  * resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`BatchFollowUps`).
  */
-export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, getFiles, bundle, remaining }: BatchActionsProps) {
+export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, getFiles, bundle, remaining, onSaved }: BatchActionsProps) {
   if (summary.isProcessing) {
     return (
       <div className="grid gap-2">
@@ -57,6 +59,7 @@ export function BatchActions({ summary, progress, labels, icon, size, problem, o
           size={size}
           stacked={size === 'md'}
           inline={size === 'lg'}
+          onSaved={onSaved}
         />
       </div>
     )

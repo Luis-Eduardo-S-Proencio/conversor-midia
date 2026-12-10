@@ -1,5 +1,6 @@
 import { useEffect } from 'react'
 import { useBlocker } from 'react-router'
+import { isHandingOff } from '../../features/shared/file-handoff'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
 
 interface LeaveGuardProps {
@@ -11,6 +12,11 @@ interface LeaveGuardProps {
   confirmLabel: string
   /** Texto do botão de ficar ("Continuar aqui", "Continuar editando"). */
   cancelLabel: string
+  /**
+   * Ir para outra ferramenta levando arquivos ("Usar em outra ferramenta", troca de ferramenta) não pergunta: vale
+   * para o resultado não baixado, que segue junto, não para o processamento, que seria cancelado.
+   */
+  letHandOffThrough?: boolean
 }
 
 /**
@@ -18,8 +24,10 @@ interface LeaveGuardProps {
  * lateral, gesto do Android), um diálogo próprio; ao fechar ou recarregar a aba, o aviso do navegador.
  * Painéis no mesmo endereço (que empilham um passo no histórico) não contam como sair.
  */
-export function LeaveGuard({ active, title, description, confirmLabel, cancelLabel }: LeaveGuardProps) {
-  const blocker = useBlocker(({ currentLocation, nextLocation }) => active && currentLocation.pathname !== nextLocation.pathname)
+export function LeaveGuard({ active, title, description, confirmLabel, cancelLabel, letHandOffThrough = false }: LeaveGuardProps) {
+  const blocker = useBlocker(
+    ({ currentLocation, nextLocation }) => active && currentLocation.pathname !== nextLocation.pathname && !(letHandOffThrough && isHandingOff()),
+  )
 
   useEffect(() => {
     if (!active) return

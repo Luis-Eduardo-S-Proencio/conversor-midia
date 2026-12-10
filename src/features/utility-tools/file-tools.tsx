@@ -353,6 +353,7 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
 
 export const units: ToolDefinition<UnitOptions, unknown> = {
   id: 'util-units',
+  disposableResult: true,
   lead: 'Converta comprimento, peso, temperatura, área, volume, velocidade, dados e mais.',
   stageTitle: 'Conversão',
   Workspace: UnitsWorkspace,

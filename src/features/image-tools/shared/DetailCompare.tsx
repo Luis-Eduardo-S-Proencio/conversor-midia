@@ -1,5 +1,6 @@
 import { useState, type ReactNode } from 'react'
 import { DetailMap, DetailTile, type Center } from '../../../components/tool/DetailParts'
+import { StickyStage } from '../../../components/tool/StickyStage'
 import { useTileSize } from '../../../components/tool/useTileSize'
 import { DETAIL_CENTER, clampCenter, detailArea, type DetailView } from '../../../core/image/detail'
 import type { Dimensions } from '../../../core/image/resize'
@@ -33,7 +34,9 @@ export function DetailCompare({ photo, name, file, previewUrl, backdrop, size, r
   const area = view ? detailArea(size, view) : { x: 0, y: 0, ...size }
 
   return (
-    <div className="grid min-w-0 gap-3">
+    // Até 1024 px, a caixa some (`contents`) e o resumo com os dois pedaços ficam presos no alto (StickyStage) enquanto
+    // as opções que os mudam rolam embaixo; a foto inteira, maior, rola junto com a página.
+    <div className="grid min-w-0 gap-3 max-lg:contents">
       <DetailMap
         src={previewUrl}
         alt={`Pré-visualização de ${name}`}
@@ -43,11 +46,13 @@ export function DetailCompare({ photo, name, file, previewUrl, backdrop, size, r
         center={center}
         onMove={(next) => setCenter(clampCenter(next, size, area))}
       />
-      {summary?.(state)}
-      <div ref={ref} role="group" aria-label="Antes e depois em tamanho real" aria-busy={busy} className="grid grid-cols-2 gap-2">
-        <DetailTile title="Antes" label={`Antes: detalhe de ${name}`} bitmap={detail?.before} stale={false} />
-        <DetailTile title={stale && detail ? 'Depois (atualizando…)' : 'Depois'} label={`Depois: detalhe de ${name}`} bitmap={detail?.after} stale={stale} />
-      </div>
+      <StickyStage className="grid gap-3">
+        {summary?.(state)}
+        <div ref={ref} role="group" aria-label="Antes e depois em tamanho real" aria-busy={busy} className="grid grid-cols-2 gap-2">
+          <DetailTile title="Antes" label={`Antes: detalhe de ${name}`} bitmap={detail?.before} stale={false} />
+          <DetailTile title={stale && detail ? 'Depois (atualizando…)' : 'Depois'} label={`Depois: detalhe de ${name}`} bitmap={detail?.after} stale={stale} />
+        </div>
+      </StickyStage>
       {error && !stale ? (
         <p className="text-sm text-danger">{error}</p>
       ) : (

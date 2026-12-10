@@ -15,6 +15,8 @@ interface DownloadActionsProps {
   stacked?: boolean
   /** Uma linha só (barra fixa do celular): Baixar na largura e Compartilhar só com o ícone ao lado. */
   inline?: boolean
+  /** O resultado foi baixado ou compartilhado: sair da tela já não perde nada (`useUnsavedResult`). */
+  onSaved?: () => void
 }
 
 /** O navegador compartilha arquivos (Web Share com arquivos)? Conferido uma vez, com um arquivo de teste. */
@@ -31,7 +33,7 @@ function supportsFileSharing(): boolean {
  * Baixar e, onde o navegador permite, "Compartilhar" o próprio arquivo (WhatsApp, e-mail, galeria).
  * No iPhone o download vai para o app Arquivos; a galeria só é alcançada pelo compartilhamento.
  */
-export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', size = 'md', stacked = false, inline = false }: DownloadActionsProps) {
+export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', size = 'md', stacked = false, inline = false, onSaved }: DownloadActionsProps) {
   const [busy, setBusy] = useState(false)
   const [error, setError] = useState<string | null>(null)
   const [showShare] = useState(supportsFileSharing)
@@ -42,6 +44,7 @@ export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', si
     const [first] = files
     if (files.length === 1 && first) {
       saveBlob(first, first.name)
+      onSaved?.()
       return
     }
     if (!bundle) return
@@ -49,6 +52,7 @@ export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', si
     try {
       const { blob, name } = await bundle()
       saveBlob(blob, name)
+      onSaved?.()
     } catch {
       setError('Não foi possível montar o arquivo para baixar. Baixe os arquivos um a um.')
     } finally {
@@ -65,6 +69,7 @@ export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', si
     }
     try {
       await shareFiles(files)
+      onSaved?.()
     } catch {
       setError('Não foi possível abrir o compartilhamento. Use o botão Baixar.')
     }

@@ -10,10 +10,12 @@ import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { LeaveGuard } from '../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../components/tool/PageDropOverlay'
 import { ResultSummary } from '../../components/tool/ResultSummary'
+import { StickyStage } from '../../components/tool/StickyStage'
 import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
 import { useRemainingTime, useWakeLock } from '../../components/tool/processing'
 import { usePageFileDrop } from '../../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../../components/tool/usePasteFiles'
+import { LEAVE_UNSAVED, useUnsavedResult } from '../../components/tool/useUnsavedResult'
 import { Alert } from '../../components/ui/Alert'
 import { Button, IconButton } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
@@ -57,7 +59,6 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const kit = useKitTool(tool)
   const { files, phase, result } = kit
   const { input } = tool
-  const filesId = useId()
   const optionsId = useId()
   const resultHeading = useRef<HTMLHeadingElement>(null)
   const pickerButton = useRef<HTMLButtonElement>(null)
@@ -112,6 +113,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
 
   const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
+  const { unsaved, markSaved } = useUnsavedResult(done && result.files.length > 0 && !tool.disposableResult)
 
   async function bundle() {
     setZipping(true)
@@ -147,6 +149,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
           size={size}
           stacked={size === 'md'}
           inline={size === 'lg'}
+          onSaved={markSaved}
         />
       )
     }
@@ -193,11 +196,13 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
           </div>
         ) : (
           <>
-            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
-            <div className="min-w-0">
-              <section aria-labelledby={filesId} className="grid min-w-0 gap-4">
+            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
+                Até 1024 px, as duas caixas somem (`contents`): a prévia presa (`StickyStage`) precisa da grade da página
+                inteira como pai, para continuar presa enquanto as opções passam embaixo dela. */}
+            <div className="min-w-0 max-lg:contents">
+              <div className="grid min-w-0 gap-4 max-lg:contents">
                 <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 id={filesId} className="text-lg font-bold tracking-tight first-letter:uppercase">
+                  <h2 className="text-lg font-bold tracking-tight first-letter:uppercase">
                     {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : (tool.stageTitle ?? 'Prévia')}
                   </h2>
                   {input && (
@@ -221,12 +226,18 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 )}
 
                 {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
-                {showWorkspace && Workspace && (
+                {showWorkspace &&
+                  Workspace &&
                   // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
-                  <div className={done ? 'hidden' : undefined}>
-                    <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
-                  </div>
-                )}
+                  (tool.stickyWorkspace ? (
+                    <StickyStage className={done ? 'hidden' : undefined}>
+                      <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+                    </StickyStage>
+                  ) : (
+                    <div className={cx('min-w-0', done && 'hidden')}>
+                      <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+                    </div>
+                  ))}
 
                 {files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
                   <ul aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
@@ -261,7 +272,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                     })}
                   </ul>
                 )}
-              </section>
+              </div>
             </div>
 
             <section
@@ -345,7 +356,11 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
         }}
         onCancel={() => setConfirming(null)}
       />
-      <LeaveGuard active={busy} title="Parar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele é cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+      {busy ? (
+        <LeaveGuard active title="Parar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele é cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+      ) : (
+        <LeaveGuard active={unsaved} letHandOffThrough {...LEAVE_UNSAVED} />
+      )}
     </>
   )
 }

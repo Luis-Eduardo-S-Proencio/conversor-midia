@@ -106,8 +106,9 @@ export function EditPreview({ files, edit, note }: { files: ReadonlyArray<KitFil
           </label>
         )}
       </div>
-      <div className="grid min-h-64 place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
-        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={view === 'edited' ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[55dvh] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
+      {/* Presa no alto do celular (StickyStage), a prévia fica mais baixa: `--preview-max-h` e `--preview-min-h`. */}
+      <div className="grid min-h-[var(--preview-min-h,16rem)] place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
+        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={view === 'edited' ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[var(--preview-max-h,55dvh)] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
       </div>
       {message && (
         <Alert variant="warning" title="Confira a prévia" live={false}>
@@ -147,6 +148,7 @@ export function editTool<O extends FormatOptions>(spec: EditToolSpec<O>): ToolDe
     input: imageInput(spec.max ?? 20),
     inspect: inspectImage,
     Workspace,
+    stickyWorkspace: true,
     defaults: spec.defaults,
     fields: [...spec.fields, ...formatFields<O>()],
     caveat: spec.caveat,

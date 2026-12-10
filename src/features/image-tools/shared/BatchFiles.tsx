@@ -6,6 +6,7 @@ import { FileListItem, type FileItemState, type MessageTone } from '../../../com
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { FilePreview } from '../../../components/tool/FilePreview'
 import { ResultImage } from '../../../components/tool/ResultMedia'
+import { StickyStage } from '../../../components/tool/StickyStage'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { FILE_KINDS } from '../../../core/file-kind'
@@ -109,7 +110,6 @@ export function BatchFiles({
   onClear,
   onDownload,
 }: BatchFilesProps) {
-  const headingId = useId()
   const viewingHeadingId = useId()
   const viewingHeading = useRef<HTMLHeadingElement>(null)
   const [viewingId, setViewingId] = useState<string>()
@@ -124,10 +124,13 @@ export function BatchFiles({
 
   const previewOf = (item: BatchItem) =>
     item.previewUrl &&
+    // A prévia própria (Comprimir, Melhorar) decide o que fica preso no alto do celular; a simples fica inteira.
     (item.status === 'ready' && renderPreview ? (
       renderPreview(item)
     ) : (
-      <FilePreview src={item.previewUrl} alt={`Pré-visualização de ${item.name}`} backdrop={item.image?.hasAlpha ? backdrop : undefined} />
+      <StickyStage>
+        <FilePreview src={item.previewUrl} alt={`Pré-visualização de ${item.name}`} backdrop={item.image?.hasAlpha ? backdrop : undefined} />
+      </StickyStage>
     ))
 
   useEffect(() => {
@@ -171,9 +174,10 @@ export function BatchFiles({
   )
 
   return (
-    <section aria-labelledby={headingId} className="grid min-w-0 gap-4">
+    // Até 1024 px, a caixa some (`contents`): a prévia presa (StickyStage) precisa da grade da página inteira como pai.
+    <div className="grid min-w-0 gap-4 max-lg:contents">
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <h2 id={headingId} ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
+        <h2 ref={headingRef} tabIndex={-1} className="text-lg font-semibold tracking-tight">
           {/* O mesmo título das outras ferramentas: o que está aberto e, depois de processar, o resultado. */}
           {items.some((item) => item.status === 'done') ? 'Resultado' : several ? 'Imagens' : 'Imagem'}
         </h2>
@@ -212,6 +216,6 @@ export function BatchFiles({
       )}
 
       {!listFirst && list}
-    </section>
+    </div>
   )
 }

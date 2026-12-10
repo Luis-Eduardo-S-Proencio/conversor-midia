@@ -9,6 +9,7 @@ import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { useRemainingTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
+import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
 import { supportsImageWorker } from '../../../workers/image-client'
@@ -81,6 +82,7 @@ export function ImageToolPage({
   const remaining = useRemainingTime(progressShare, busy)
   // Indo para outra ferramenta de imagem ("Outras ferramentas"), as imagens abertas vão junto.
   useOpenFilesSource('image', batch.getOriginalFiles)
+  const { unsaved, markSaved } = useUnsavedResult(summary.hasResults)
 
   // Ao terminar, leva o foco ao resultado, onde estão os botões de download.
   useEffect(() => {
@@ -119,7 +121,9 @@ export function ImageToolPage({
 
   function handleDownload(id: string) {
     const file = batch.getResultFile(id)
-    if (file) saveBlob(file, file.name)
+    if (!file) return
+    saveBlob(file, file.name)
+    markSaved()
   }
 
   const actions = (size: 'md' | 'lg') => (
@@ -135,6 +139,7 @@ export function ImageToolPage({
       getFiles={batch.getResultFiles}
       bundle={() => batch.createZip(zipName)}
       remaining={remaining}
+      onSaved={markSaved}
     />
   )
 
@@ -169,8 +174,9 @@ export function ImageToolPage({
           </div>
         ) : (
           <>
-            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
-            <div className="min-w-0">
+            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
+                Até 1024 px, a caixa some (`contents`): a prévia presa (StickyStage) precisa da grade da página como pai. */}
+            <div className="min-w-0 max-lg:contents">
               <BatchFiles
                 items={items}
                 busy={summary.isProcessing}
@@ -234,13 +240,17 @@ export function ImageToolPage({
         {batch.announcement}
       </p>
       <PageDropOverlay active={dragging} label="Solte as imagens para abrir" />
-      <LeaveGuard
-        active={busy}
-        title="Parar o processamento?"
-        description="As imagens ainda estão sendo processadas. Se sair agora, o processamento é cancelado."
-        confirmLabel="Sair e cancelar"
-        cancelLabel="Continuar aqui"
-      />
+      {busy ? (
+        <LeaveGuard
+          active
+          title="Parar o processamento?"
+          description="As imagens ainda estão sendo processadas. Se sair agora, o processamento é cancelado."
+          confirmLabel="Sair e cancelar"
+          cancelLabel="Continuar aqui"
+        />
+      ) : (
+        <LeaveGuard active={unsaved} letHandOffThrough {...LEAVE_UNSAVED} />
+      )}
     </>
   )
 }

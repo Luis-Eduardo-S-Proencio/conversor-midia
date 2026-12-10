@@ -17,13 +17,15 @@ interface VideoActionsProps {
   getFile: () => File | null
   /** Tempo que falta, pelo ritmo do progresso ("cerca de 30 s"). */
   remaining?: string
+  /** O resultado foi baixado ou compartilhado (`useUnsavedResult`). */
+  onSaved?: () => void
 }
 
 /**
  * Ação principal de cada fase: começar, acompanhar e cancelar, ou baixar. Usada no painel e na barra do celular (`lg`),
  * onde o resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`VideoFollowUps`).
  */
-export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, getFile, remaining }: VideoActionsProps) {
+export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, getFile, remaining, onSaved }: VideoActionsProps) {
   const texts = outputTexts(labels)
   if (state.phase === 'processing') {
     return (
@@ -42,7 +44,7 @@ export function VideoActions({ state, labels, icon, size, canStart, onStart, onC
   }
 
   if (state.phase === 'done') {
-    return <DownloadActions getFiles={() => filesOf(getFile)} downloadLabel={texts.download} size={size} stacked={size === 'md'} inline={size === 'lg'} />
+    return <DownloadActions getFiles={() => filesOf(getFile)} downloadLabel={texts.download} size={size} stacked={size === 'md'} inline={size === 'lg'} onSaved={onSaved} />
   }
 
   const ready = state.phase === 'ready' || state.phase === 'failed'

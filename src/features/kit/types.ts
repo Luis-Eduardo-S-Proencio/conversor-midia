@@ -156,6 +156,17 @@ export interface ToolDefinition<O extends object, I = unknown> {
   stageTitle?: string
   /** Área de trabalho no lugar da prévia simples (ex.: organizar páginas). */
   Workspace?: ComponentType<WorkspaceProps<O, I>>
+  /**
+   * A área de trabalho é uma prévia que as opções mudam (Remover fundo): no celular e no tablet, fica presa no alto
+   * enquanto as opções rolam embaixo dela (`StickyStage`). Não serve para áreas que rolam ou que são grandes por
+   * natureza (o quadro de páginas do Organizar).
+   */
+  stickyWorkspace?: boolean
+  /**
+   * O resultado se refaz na hora, sem arquivo da pessoa (QR Code, senhas, unidades): sair sem baixar não pergunta.
+   * Nas outras, sair com um resultado que não foi baixado nem compartilhado pede confirmação (`useUnsavedResult`).
+   */
+  disposableResult?: boolean
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */
   hideFileList?: boolean | ((files: ReadonlyArray<KitFile<I>>) => boolean)
   /**

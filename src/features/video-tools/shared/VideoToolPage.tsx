@@ -14,6 +14,7 @@ import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { useRemainingTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
+import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
@@ -95,6 +96,7 @@ export function VideoToolPage({
   const texts = outputTexts(labels)
   const ResultMedia = labels.output === 'audio' ? ResultAudio : labels.output === 'gif' ? ResultGif : ResultVideo
   const busy = state.phase === 'processing'
+  const { unsaved, markSaved } = useUnsavedResult(state.phase === 'done' && state.result !== null)
   const opened = state.phase === 'ready' || state.phase === 'processing' || state.phase === 'done' || state.phase === 'failed'
 
   const dragging = usePageFileDrop(tool.selectFiles, supported && !busy)
@@ -134,7 +136,9 @@ export function VideoToolPage({
 
   function handleDownload() {
     const file = tool.getResultFile()
-    if (file) saveBlob(file, file.name)
+    if (!file) return
+    saveBlob(file, file.name)
+    markSaved()
   }
 
   const actions = (size: 'md' | 'lg') => (
@@ -148,6 +152,7 @@ export function VideoToolPage({
       onCancel={tool.cancel}
       getFile={tool.getResultFile}
       remaining={remaining}
+      onSaved={markSaved}
     />
   )
 
@@ -288,13 +293,17 @@ export function VideoToolPage({
         {tool.announcement}
       </p>
       <PageDropOverlay active={dragging} label="Solte o vídeo para abrir" />
-      <LeaveGuard
-        active={busy}
-        title="Parar o processamento?"
-        description={`O vídeo ainda está sendo processado. Se sair agora, o processamento é cancelado.`}
-        confirmLabel="Sair e cancelar"
-        cancelLabel="Continuar aqui"
-      />
+      {busy ? (
+        <LeaveGuard
+          active
+          title="Parar o processamento?"
+          description="O vídeo ainda está sendo processado. Se sair agora, o processamento é cancelado."
+          confirmLabel="Sair e cancelar"
+          cancelLabel="Continuar aqui"
+        />
+      ) : (
+        <LeaveGuard active={unsaved} letHandOffThrough {...LEAVE_UNSAVED} />
+      )}
     </>
   )
 }

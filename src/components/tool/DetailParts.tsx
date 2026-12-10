@@ -122,7 +122,8 @@ export function DetailTile({ title, label, bitmap, stale }: { title: string; lab
   return (
     <figure className="grid min-w-0 gap-1.5">
       <figcaption className="text-caption text-fg-muted">{title}</figcaption>
-      <div className="grid h-44 place-items-center overflow-hidden rounded-md border border-border bg-bg md:h-56">
+      {/* Presos no alto do celular (StickyStage), os pedaços ficam mais baixos: `--tile-h`. */}
+      <div className="grid h-[var(--tile-h,11rem)] place-items-center overflow-hidden rounded-md border border-border bg-bg md:h-[var(--tile-h,14rem)]">
         {bitmap ? (
           <canvas ref={ref} role="img" aria-label={label} className={cx('block max-w-full bg-checker transition-opacity duration-(--dur-2)', stale && 'opacity-60')} />
         ) : (

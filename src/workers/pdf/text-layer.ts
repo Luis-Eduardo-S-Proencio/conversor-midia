@@ -15,7 +15,7 @@ export interface TextLayerInput {
 }
 
 export async function addTextLayer({ source, pages }: TextLayerInput, context: TaskContext): Promise<Blob> {
-  const file = source.kind === 'pdf' ? source.file : await imagesToPdf({ files: source.files, size: 'image', orientation: 'auto', margin: 0 }, { progress: () => {} })
+  const file = source.kind === 'pdf' ? source.file : await imagesToPdf({ files: source.files, size: 'image', orientation: 'auto', margin: 0, fit: 'contain', perPage: 1, gap: 0, numbers: false }, { progress: () => {} })
   const doc = await loadPdf(file)
   const font = await new Fonts(doc).get('sans')
   for (const [index, ocr] of pages.entries()) {

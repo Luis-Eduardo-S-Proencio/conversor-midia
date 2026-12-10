@@ -16,9 +16,9 @@ describe('Converter PDF: o que foi aberto', () => {
     expect(sourceOf(['zip'])).toBe('mixed')
   })
 
-  it('com um PDF ou um documento aberto cabe um só (o próximo toma o lugar); fotos, até 60', () => {
+  it('com um PDF ou um documento aberto cabe um só (o próximo toma o lugar); fotos, até 200', () => {
     expect(maxFilesFor([])).toBe(MAX_IMAGES)
-    expect(maxFilesFor(['jpeg', 'png'])).toBe(60)
+    expect(maxFilesFor(['jpeg', 'png'])).toBe(200)
     expect(maxFilesFor(['pdf'])).toBe(1)
     expect(maxFilesFor(['pptx'])).toBe(1)
   })

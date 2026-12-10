@@ -1,15 +1,17 @@
 import { PDF_LIMITS } from '../../../core/document/inspect'
 import { IMAGE_KINDS, type FileKind } from '../../../core/file-kind'
-import { formatBytes } from '../../../core/format'
-import { MAX_IMAGES, convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
+import { formatBytes, formatDimensions } from '../../../core/format'
+import { IMAGES_TOTAL_BYTES, MAX_IMAGES, convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
 import { documentErrorMessage } from '../../../core/document/messages'
 import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
+import { runImageTool } from '../../../workers/image-tools-client'
 import { PdfWorkspace } from '../../kit/PdfWorkspace'
 import type { FieldSpec, InputSpec, Inspected, KitFile, ToolDefinition, WorkspaceProps } from '../../kit/types'
 import { pagesLabel } from '../common'
 import { ConvertResult } from './ConvertResult'
-import { imagePagesProblem, imagesToPdf, officeToPdf, toExcel, toImages, toPowerPoint, toWord, type ConvertInfo, type ConvertSettings } from './conversions'
+import { imagePagesProblem, imagesToPdf, officeToPdf, pdfInfoOf, toExcel, toImages, toPowerPoint, toWord, type ConvertInfo, type ConvertSettings } from './conversions'
+import { ImagePagesPreview } from './ImagePagesPreview'
 
 /*
  * Converter PDF: PDF para Word, Excel, PowerPoint e imagem; Word, Excel, PowerPoint e imagens para PDF. O arquivo
@@ -119,9 +121,10 @@ const INPUT: InputSpec = {
   max: MAX_IMAGES,
   maxFor: maxFilesFor,
   maxBytes: PDF_LIMITS.maxFileBytes,
+  maxTotalBytes: IMAGES_TOTAL_BYTES,
   noun: { one: 'arquivo', many: 'arquivos' },
   ordered: true,
-  summary: `PDF de até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas, documento do Word, Excel ou PowerPoint de até ${formatBytes(OFFICE_BYTES)}, ou até ${MAX_IMAGES} imagens de até ${formatBytes(IMAGE_BYTES)} cada`,
+  summary: `PDF de até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas, documento do Word, Excel ou PowerPoint de até ${formatBytes(OFFICE_BYTES)}, ou até ${MAX_IMAGES} imagens de até ${formatBytes(IMAGE_BYTES)} cada, ${formatBytes(IMAGES_TOTAL_BYTES)} juntas`,
 }
 
 /**
@@ -138,14 +141,20 @@ async function inspectPdf(file: File, signal: AbortSignal): Promise<Inspected<Co
   }
 }
 
-/** O PDF é lido (páginas, texto); o resto só tem o tamanho conferido, com o limite que cada ferramenta tinha. */
+/**
+ * O PDF é lido (páginas, texto); o documento do Office só tem o tamanho conferido. A imagem é aberta no Worker de
+ * imagens, que dá as medidas já em pé (a página é montada com elas, na prévia e no arquivo) e uma miniatura de 800 px
+ * sobre branco, nítida na prévia da página e leve com muitas fotos abertas (também HEIC e TIFF).
+ */
 async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<ConvertInfo>> {
   if (kind === 'pdf') return inspectPdf(file, signal)
   if (!canDraw()) throw new UserError(NO_CANVAS)
   const image = IMAGE_KINDS.includes(kind)
   const limit = image ? IMAGE_BYTES : OFFICE_BYTES
   if (file.size > limit) throw new UserError(`O arquivo tem mais de ${formatBytes(limit)}, o limite por arquivo.`)
-  return { info: null, ...(image && file.type.startsWith('image/') && !/hei[cf]|tiff/.test(file.type) && { thumbnail: file }) }
+  if (!image) return { info: null }
+  const { width, height, thumbnail } = await runImageTool('inspect', { file, onPaper: true }, { signal })
+  return { info: { width, height }, meta: [{ label: 'Medidas', value: formatDimensions(width, height) }], thumbnail }
 }
 
 /**
@@ -154,9 +163,13 @@ async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise
  */
 function ConvertWorkspace(props: WorkspaceProps<ConvertOptions, ConvertInfo>) {
   const { files, options } = props
+  if (isImages(files)) return <ImagePagesPreview {...props} />
   if (!canDraw() || options.target === 'word' || files.length !== 1 || files[0]?.kind !== 'pdf') return null
   return <PdfWorkspace {...props} />
 }
+
+const toMillimeters = (points: number) => `${Math.round((points * 25.4) / 72)} mm`
+const isImages = (files: ReadonlyArray<KitFile<ConvertInfo>>) => files.length > 0 && sourceOf(kindsOf(files)) === 'images'
 
 const ORIENTATIONS = [
   { value: 'auto', label: 'Automática' },
@@ -234,13 +247,37 @@ const FIELDS: Partial<Record<Conversion, readonly FieldSpec<ConvertOptions>[]>> 
       key: 'pageSize',
       label: 'Página',
       options: [
-        { value: 'a4', label: 'A4' },
-        { value: 'letter', label: 'Carta' },
+        { value: 'a4', label: 'A4 (210 × 297 mm)' },
+        { value: 'a5', label: 'A5 (148 × 210 mm)' },
+        { value: 'a3', label: 'A3 (297 × 420 mm)' },
+        { value: 'letter', label: 'Carta (216 × 279 mm)' },
+        { value: 'legal', label: 'Ofício (216 × 356 mm)' },
         { value: 'image', label: 'Do tamanho da imagem' },
       ],
     },
     { type: 'segmented', key: 'pageOrientation', label: 'Posição', columns: 3, when: (o) => o.pageSize !== 'image', options: ORIENTATIONS },
-    { type: 'slider', key: 'margin', label: 'Margem', min: 0, max: 72, step: 2, format: (v) => `${Math.round((v * 25.4) / 72)} mm` },
+    {
+      type: 'segmented',
+      key: 'perPage',
+      label: 'Imagens por página',
+      when: (o) => o.pageSize !== 'image' && !o.separate,
+      options: ['1', '2', '4', '6', '9'].map((value) => ({ value, label: value })),
+    },
+    {
+      type: 'segmented',
+      key: 'fit',
+      label: 'Encaixe',
+      columns: 2,
+      when: (o) => o.pageSize !== 'image',
+      options: [
+        { value: 'contain', label: 'Inteira' },
+        { value: 'cover', label: 'Preencher' },
+      ],
+      hint: (o) => (o.fit === 'cover' ? 'Preencher ocupa o espaço todo e corta as bordas que não cabem.' : 'A imagem aparece inteira; sobra espaço em volta quando a proporção é outra.'),
+    },
+    { type: 'slider', key: 'margin', label: 'Margem', min: 0, max: 72, step: 2, format: toMillimeters },
+    { type: 'slider', key: 'gap', label: 'Espaço entre as imagens', min: 0, max: 36, step: 2, format: toMillimeters, when: (o) => o.pageSize !== 'image' && !o.separate && o.perPage !== '1' },
+    { type: 'toggle', key: 'numbers', label: 'Números das páginas', when: (o) => !o.separate },
     { type: 'toggle', key: 'separate', label: 'Um PDF para cada imagem' },
   ],
 }
@@ -255,7 +292,7 @@ function fields({ options, files }: { options: ConvertOptions; files: ReadonlyAr
 function validate(options: ConvertOptions, files: ReadonlyArray<KitFile<ConvertInfo>>): string | null {
   const source = sourceOf(kindsOf(files))
   const [item] = files
-  const pdf = item?.info ?? undefined
+  const pdf = pdfInfoOf(item?.info)
   const problem = convertProblem({ source, count: files.length, target: options.target, ...(pdf && { pdf }) })
   if (problem || source !== 'pdf') return problem
   if (options.target !== 'word' && !canDraw()) return ONLY_WORD
@@ -272,6 +309,8 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
   // O PDF para Word só precisa do Worker; o que desenha ou monta PDF confere o canvas ao abrir o arquivo.
   supported: () => typeof Worker !== 'undefined',
   Workspace: ConvertWorkspace,
+  // A prévia das páginas fica à vista enquanto as opções mudam; o quadro de páginas do PDF, não (é grande).
+  stickyWorkspace: (_options, files) => isImages(files),
   defaults: {
     target: 'word',
     expected: '',
@@ -286,6 +325,10 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
     pageSize: 'a4',
     pageOrientation: 'auto',
     margin: 0,
+    fit: 'contain',
+    perPage: '1',
+    gap: 12,
+    numbers: false,
     separate: false,
   },
   fromAddress(params) {

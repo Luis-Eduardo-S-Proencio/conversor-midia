@@ -179,7 +179,8 @@ function fields({ options, files }: { options: OrganizeOptions; files: ReadonlyA
 export const tool: ToolDefinition<OrganizeOptions, PdfInfo> = {
   id: 'pdf-organize',
   lead: 'Junte PDFs, mude a ordem, gire, duplique, extraia ou exclua páginas, ou divida um PDF em vários.',
-  input: { ...PDF_INPUT, max: 30, ordered: true },
+  // Unir monta um PDF só na memória: vale a soma dos arquivos, não quantos são.
+  input: { ...PDF_INPUT, max: 100, maxTotalBytes: 250 * 1024 * 1024, ordered: true },
   inspect: inspectPdf,
   Workspace: OrganizeWorkspace,
   // Com um PDF só, o quadro já mostra tudo; com vários, a lista muda a ordem dos arquivos.

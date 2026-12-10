@@ -16,7 +16,6 @@ export const background = editTool<BackgroundOptions>({
   id: 'image-background',
   lead: 'Apague um fundo de cor lisa e fique com o objeto em PNG transparente, ou troque a cor do fundo.',
   defaults: { ...FORMAT_DEFAULTS, auto: true, color: '#ffffff', tolerance: 18, connected: true, feather: 1, result: 'transparent', fill: '#ffffff' },
-  max: 10,
   fields: [
     { type: 'slider', key: 'tolerance', label: 'Tolerância', min: 1, max: 100, format: (v) => `${v}%`, hint: 'Aumente se sobrar fundo; diminua se comer o objeto.' },
     { type: 'toggle', key: 'connected', label: 'Só o fundo em volta', hint: 'Desligado, apaga a cor também dentro do objeto.' },

@@ -229,7 +229,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 {showWorkspace &&
                   Workspace &&
                   // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
-                  (tool.stickyWorkspace ? (
+                  ((typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
                     <StickyStage className={done ? 'hidden' : undefined}>
                       <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
                     </StickyStage>

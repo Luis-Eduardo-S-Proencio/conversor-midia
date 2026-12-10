@@ -13,6 +13,7 @@ import { orientationOf, readMetadata, stripMetadata, type MetadataFormat, type P
 import { detectFileKind, type FileKind } from '../core/file-kind'
 import { UserError } from '../core/user-error'
 import { createCanvas, decodeImage, hasTransparency } from './decode-image'
+import { drawScaled } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { serveTasks, type TaskContext } from './rpc-host'
 import { renderPhoto } from './photo/render'
@@ -33,6 +34,8 @@ interface EditInput {
 }
 
 const MAX_PIXELS = 100_000_000
+/** Nítida numa página da prévia do PDF na tela do computador, e leve: cerca de 80 KB e 2 MB decodificada. */
+const PAPER_THUMBNAIL_SIDE = 800
 
 /** A edição sobre a superfície; devolve a nova (ou a mesma). `share`: quanto a prévia é menor que a original. */
 async function apply(surface: Surface, edit: ImageEdit, share: number): Promise<{ surface: Surface; removed?: number }> {
@@ -242,14 +245,25 @@ const tasks = {
 
   previewPhoto: ({ edit, side }: { edit: PhotoEdit; side: number }) => previewPhoto(edit, side),
 
-  /** Miniatura e medidas, para a lista de arquivos. */
-  async inspect({ file }: { file: Blob }): Promise<{ width: number; height: number; thumbnail: Blob }> {
+  /**
+   * Miniatura e medidas, para a lista de arquivos. `onPaper`: uma cópia maior em JPG sobre branco, como a foto fica na
+   * página do PDF (a prévia das páginas mostra várias de uma vez: a foto original, decodificada inteira em cada uma,
+   * pesaria centenas de MB com muitas fotos).
+   */
+  async inspect({ file, onPaper = false }: { file: Blob; onPaper?: boolean }): Promise<{ width: number; height: number; thumbnail: Blob }> {
     const bitmap = await decodeImage(file)
     const { width, height } = bitmap
-    const scale = Math.min(1, 96 / Math.max(width, height))
-    const { canvas } = surfaceFrom(bitmap, width * scale, height * scale)
+    const scale = Math.min(1, (onPaper ? PAPER_THUMBNAIL_SIDE : 96) / Math.max(width, height))
+    const surface = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
+    if (onPaper) {
+      surface.context.fillStyle = '#ffffff'
+      surface.context.fillRect(0, 0, surface.canvas.width, surface.canvas.height)
+    }
+    drawScaled(bitmap, surface.context, { x: 0, y: 0, width: surface.canvas.width, height: surface.canvas.height }, createCanvas)
     bitmap.close()
-    return { width, height, thumbnail: await canvas.convertToBlob({ type: 'image/png' }) }
+    const thumbnail = await surface.canvas.convertToBlob(onPaper ? { type: 'image/jpeg', quality: 0.85 } : { type: 'image/png' })
+    free(surface)
+    return { width, height, thumbnail }
   },
 
   async palette({ file, count }: { file: Blob; count: number }): Promise<PaletteColor[]> {

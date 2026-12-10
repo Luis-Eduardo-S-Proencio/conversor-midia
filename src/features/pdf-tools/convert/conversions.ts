@@ -1,6 +1,7 @@
 import { conversionNotes, documentErrorMessage } from '../../../core/document/messages'
 import { docxOutputName } from '../../../core/document/output-name'
 import type { XlsxOptions } from '../../../core/office/xlsx-layout'
+import { planImagePages, type ImageFit, type ImagePageSize, type ImagePagesOptions, type PerPage } from '../../../core/pdf/image-pages'
 import { parsePages } from '../../../core/pdf/page-ranges'
 import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
@@ -15,7 +16,6 @@ import { baseName, firstFile, pagesLabel } from '../common'
 
 export type ImageFormat = 'jpeg' | 'png' | 'webp'
 export type SheetMode = 'pages' | 'single' | 'tables'
-export type PageSize = 'image' | 'a4' | 'letter'
 export type Orientation = 'auto' | 'portrait' | 'landscape'
 
 export interface ConvertSettings {
@@ -30,19 +30,51 @@ export interface ConvertSettings {
   fitWidth: boolean
   gridLines: boolean
   titles: boolean
-  /** Imagens para PDF. */
-  pageSize: PageSize
+  /** Imagens para PDF (o plano das páginas: `core/pdf/image-pages.ts`). */
+  pageSize: ImagePageSize
   pageOrientation: Orientation
   margin: number
+  fit: ImageFit
+  /** Texto, como sai do controle: '1', '2', '4', '6' ou '9'. */
+  perPage: `${PerPage}`
+  gap: number
+  numbers: boolean
   separate: boolean
 }
 
 /** O que se sabe de cada arquivo aberto: do PDF, as páginas e se tem texto; dos outros, nada. */
-export type ConvertInfo = { pages: number; hasText: boolean } | null
+export type ConvertInfo = { pages: number; hasText: boolean } | ImageSize | null
+
+/** Medidas de uma imagem aberta, já em pé (a página é montada com elas). */
+export interface ImageSize {
+  width: number
+  height: number
+}
+
+export const isImageSize = (info: ConvertInfo | undefined): info is ImageSize => info !== null && info !== undefined && 'width' in info
+export const pdfInfoOf = (info: ConvertInfo | undefined) => (info && 'pages' in info ? info : undefined)
+
+/** As opções da tela no formato do plano. Um PDF por imagem: uma por página. */
+export const imagePagesOptions = (options: ConvertSettings): ImagePagesOptions => ({
+  size: options.pageSize,
+  orientation: options.pageOrientation,
+  margin: options.margin,
+  fit: options.fit,
+  perPage: options.separate ? 1 : (Number(options.perPage) as PerPage),
+  gap: options.gap,
+  numbers: options.numbers && !options.separate,
+})
+
+/** As páginas que sairão, pelas medidas das imagens abertas (as que ainda abrem ficam de fora). */
+export const imagePlan = (options: ConvertSettings, files: ReadonlyArray<KitFile<ConvertInfo>>) =>
+  planImagePages(
+    files.flatMap((item) => (isImageSize(item.info) ? [item.info] : [])),
+    imagePagesOptions(options),
+  )
 
 type Context = Pick<RunContext<ConvertSettings, ConvertInfo>, 'files' | 'options' | 'signal' | 'onProgress'>
 
-const pagesOf = (item: KitFile<ConvertInfo> | undefined): number => item?.info?.pages ?? 0
+const pagesOf = (item: KitFile<ConvertInfo> | undefined): number => pdfInfoOf(item?.info)?.pages ?? 0
 
 /** O que a prévia do Word precisa: o começo do documento e as figuras dele (URLs liberadas com o resultado). */
 export interface WordPreview {
@@ -128,12 +160,12 @@ export async function officeToPdf(kind: 'docx' | 'xlsx' | 'pptx', { files, optio
   }
 }
 
-/** Imagens para PDF: na ordem da lista; o JPG entra como está. */
+/** Imagens para PDF: na ordem da lista, pelo plano das páginas (o da prévia); o JPG entra como está. */
 export async function imagesToPdf({ files, options, signal, onProgress }: Context): Promise<RunResult> {
-  const settings = { size: options.pageSize, orientation: options.pageOrientation, margin: options.margin }
+  const settings = imagePagesOptions(options)
   if (!options.separate) {
     const blob = await runPdf('imagesToPdf', { files: files.map((item) => item.file), ...settings }, { signal, onProgress })
-    return { files: [{ name: `${baseName(firstFile(files).file, 'imagens')}.pdf`, blob }], details: [{ label: 'Páginas', value: pagesLabel(files.length) }] }
+    return { files: [{ name: `${baseName(firstFile(files).file, 'imagens')}.pdf`, blob }], details: [{ label: 'Páginas', value: pagesLabel(imagePlan(options, files).length) }] }
   }
   const outputs: RunResult['files'] = []
   for (const [index, item] of files.entries()) {

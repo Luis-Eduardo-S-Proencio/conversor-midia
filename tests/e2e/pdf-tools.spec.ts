@@ -262,6 +262,27 @@ test.describe('Converter PDF', () => {
     expect([Math.round(Math.min(width, height)), Math.round(Math.max(width, height))]).toEqual([595, 842])
   })
 
+  test('imagens para PDF: a prévia da página muda com as opções, e o PDF sai igual a ela', async ({ page }) => {
+    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
+    const photos = [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('foto.jpg'), fixture('quadrantes.png'), fixture('foto.jpg')]
+    await chooseFiles(page, photos)
+    const counter = page.getByText(/^Página \d+ de \d+$/).filter({ visible: true })
+    await expect(counter).toHaveText('Página 1 de 5', { timeout: 30_000 })
+    await page.getByRole('radio', { name: '4', exact: true }).click()
+    await expect(counter).toHaveText('Página 1 de 2')
+    await expect(page.getByRole('img', { name: /^Página 1 de 2: 4 imagens, A4/ })).toBeVisible()
+    await page.getByRole('switch', { name: 'Números das páginas' }).click()
+    await page.getByRole('radio', { name: 'Preencher' }).click()
+    await page.getByLabel('Página', { exact: true }).selectOption('a5')
+    await page.getByRole('button', { name: 'Próxima página' }).click()
+    await expect(counter).toHaveText('Página 2 de 2')
+    await expect(page.getByRole('img', { name: /^Página 2 de 2: 1 imagem, A5/ })).toBeVisible()
+    const doc = await loadPdf((await process(page, 'Criar PDF')).bytes)
+    expect(doc.getPageCount()).toBe(2)
+    const { width, height } = doc.getPage(0).getSize()
+    expect([Math.round(Math.min(width, height)), Math.round(Math.max(width, height))]).toEqual([420, 595])
+  })
+
   test('imagens para PDF: o lugar e o aparelho guardados na foto não vão para o PDF', async ({ page }) => {
     const photo = await readFile(fixture('foto.jpg'))
     const secret = Buffer.from('\xff\xe1\x00\x20Exif\0\0MM\0*SEGREDO-DO-GPS-0000', 'latin1')

@@ -13,6 +13,11 @@ export interface InputSpec {
   /** Quantos são precisos para começar (padrão: 1). */
   min?: number
   maxBytes: number
+  /**
+   * Soma dos arquivos abertos juntos, quando todos vão para um arquivo só na memória (unir PDFs, imagens num PDF): é
+   * isso que pesa, não quantos são. O que passaria dela fica de fora, com aviso.
+   */
+  maxTotalBytes?: number
   /** Nome do que se escolhe: "PDF", "imagem". */
   noun: { one: string; many: string; female?: boolean }
   /** A ordem dos arquivos importa (unir): mostra os botões de mudar a ordem. */
@@ -159,9 +164,10 @@ export interface ToolDefinition<O extends object, I = unknown> {
   /**
    * A área de trabalho é uma prévia que as opções mudam (Remover fundo): no celular e no tablet, fica presa no alto
    * enquanto as opções rolam embaixo dela (`StickyStage`). Não serve para áreas que rolam ou que são grandes por
-   * natureza (o quadro de páginas do Organizar).
+   * natureza (o quadro de páginas do Organizar). Pode depender do que está aberto (Converter PDF: só a prévia das
+   * páginas das imagens).
    */
-  stickyWorkspace?: boolean
+  stickyWorkspace?: boolean | ((options: O, files: ReadonlyArray<KitFile<I>>) => boolean)
   /**
    * O resultado se refaz na hora, sem arquivo da pessoa (QR Code, senhas, unidades): sair sem baixar não pergunta.
    * Nas outras, sair com um resultado que não foi baixado nem compartilhado pede confirmação (`useUnsavedResult`).

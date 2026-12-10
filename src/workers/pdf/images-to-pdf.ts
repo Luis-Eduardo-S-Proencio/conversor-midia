@@ -1,41 +1,44 @@
-import { PDFDocument } from '@cantoo/pdf-lib'
+import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, type PDFImage } from '@cantoo/pdf-lib'
+import { NUMBER_GRAY, NUMBER_SIZE, numberBaseline, planImagePages, type ImagePagesOptions } from '../../core/pdf/image-pages'
 import { toEmbeddable } from '../decode-image'
 import type { TaskContext } from '../rpc-host'
 import { savePdf } from './load'
 
-export interface ImagesToPdfInput {
+export interface ImagesToPdfInput extends ImagePagesOptions {
   files: Blob[]
-  size: 'image' | 'a4' | 'letter'
-  orientation: 'auto' | 'portrait' | 'landscape'
-  /** Em pontos. */
-  margin: number
 }
 
-const SIZES = { a4: [595.28, 841.89], letter: [612, 792] } as const
-
-/** Pixels por ponto ao ajustar a página à imagem (96 pontos por polegada, como na tela). */
-const IMAGE_SCALE = 0.75
-/** Maior lado de página que os leitores abrem. */
-const MAX_SIDE = 14_000
-
-export async function imagesToPdf({ files, size, orientation, margin }: ImagesToPdfInput, context: TaskContext): Promise<Blob> {
+/**
+ * As imagens entram uma vez cada (o JPG como chega, sem os metadados) e são postas nas páginas pelo plano comum
+ * (`planImagePages`), o mesmo da prévia. "Preencher" corta pela célula com um recorte do próprio PDF: a imagem
+ * continua inteira no arquivo.
+ */
+export async function imagesToPdf({ files, ...options }: ImagesToPdfInput, context: TaskContext): Promise<Blob> {
   const doc = await PDFDocument.create({ updateMetadata: false })
+  const embedded: PDFImage[] = []
   for (const [index, file] of files.entries()) {
     const { bytes, type } = await toEmbeddable(file)
-    const image = type === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes)
-    if (size === 'image') {
-      const scale = Math.min(IMAGE_SCALE, (MAX_SIDE - 2 * margin) / Math.max(image.width, image.height))
-      const [width, height] = [image.width * scale, image.height * scale]
-      doc.addPage([width + 2 * margin, height + 2 * margin]).drawImage(image, { x: margin, y: margin, width, height })
-    } else {
-      const [short, long] = SIZES[size]
-      const landscape = orientation === 'landscape' || (orientation === 'auto' && image.width > image.height)
-      const [pageWidth, pageHeight] = landscape ? [long, short] : [short, long]
-      const scale = Math.min((pageWidth - 2 * margin) / image.width, (pageHeight - 2 * margin) / image.height)
-      const [width, height] = [image.width * scale, image.height * scale]
-      doc.addPage([pageWidth, pageHeight]).drawImage(image, { x: (pageWidth - width) / 2, y: (pageHeight - height) / 2, width, height })
-    }
-    context.progress((index + 1) / files.length)
+    embedded.push(type === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes))
+    context.progress(((index + 1) / files.length) * 0.9)
   }
+  const font = options.numbers ? await doc.embedFont(StandardFonts.Helvetica) : null
+  for (const plan of planImagePages(embedded, options)) {
+    const page = doc.addPage([plan.width, plan.height])
+    // O PDF conta de baixo para cima; o plano, de cima para baixo.
+    const flip = (y: number, height: number) => plan.height - y - height
+    for (const { index, cell, image } of plan.images) {
+      const picture = embedded[index]
+      if (!picture) continue
+      const cut = options.fit === 'cover' && (image.width > cell.width + 0.01 || image.height > cell.height + 0.01)
+      if (cut) page.pushOperators(pushGraphicsState(), rectangle(cell.x, flip(cell.y, cell.height), cell.width, cell.height), clip(), endPath())
+      page.drawImage(picture, { x: image.x, y: flip(image.y, image.height), width: image.width, height: image.height })
+      if (cut) page.pushOperators(popGraphicsState())
+    }
+    if (font && plan.number !== null) {
+      const text = String(plan.number)
+      page.drawText(text, { x: (plan.width - font.widthOfTextAtSize(text, NUMBER_SIZE)) / 2, y: plan.height - numberBaseline(plan, options.margin), size: NUMBER_SIZE, font, color: rgb(NUMBER_GRAY, NUMBER_GRAY, NUMBER_GRAY) })
+    }
+  }
+  context.progress(1)
   return savePdf(doc)
 }

@@ -17,7 +17,9 @@ import { baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './com
 /** Nitidez em que as páginas são desenhadas para o reconhecimento. */
 const OCR_DPI = 300
 const MAX_OCR_PAGES = 100
-const MAX_IMAGES = 30
+const MAX_IMAGES = 100
+// As fotos viram um PDF só, na memória: vale a soma delas, não quantas são.
+const IMAGES_TOTAL_BYTES = 250 * 1024 * 1024
 
 type Info = PdfInfo | null
 
@@ -46,6 +48,7 @@ const OCR_INPUT: InputSpec = {
   // Um PDF por vez; o próximo toma o lugar dele. Fotos, várias.
   maxFor: (open) => (open.includes('pdf') ? 1 : MAX_IMAGES),
   maxBytes: PDF_LIMITS.maxFileBytes,
+  maxTotalBytes: IMAGES_TOTAL_BYTES,
   noun: { one: 'arquivo', many: 'arquivos' },
   ordered: true,
   hint: `Um PDF (até ${MAX_OCR_PAGES} páginas para reconhecer o texto) ou várias fotos`,

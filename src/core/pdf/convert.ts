@@ -11,7 +11,9 @@ export type PdfTarget = 'word' | 'excel' | 'powerpoint' | 'imagem'
 export const PDF_TARGETS: readonly PdfTarget[] = ['word', 'excel', 'powerpoint', 'imagem']
 
 /** Fotos juntas num PDF, de uma vez. */
-export const MAX_IMAGES = 60
+export const MAX_IMAGES = 200
+/** Imagens num PDF só: a soma é o que pesa na memória do Worker (as imagens e o PDF montado ficam lá juntos). */
+export const IMAGES_TOTAL_BYTES = 250 * 1024 * 1024
 
 /** Quem converte um por vez. */
 const SINGLE: Partial<Record<FileKind, ConvertSource>> = { pdf: 'pdf', docx: 'docx', xlsx: 'xlsx', pptx: 'pptx' }

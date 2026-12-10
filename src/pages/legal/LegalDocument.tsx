@@ -111,7 +111,7 @@ export const LEGAL_CONTACT = 'luis.eduardo.proencio@gmail.com'
 
 /** Data da versão atual de cada documento. */
 export const TERMS_UPDATED = '30 de novembro de 2026'
-export const PRIVACY_UPDATED = '7 de dezembro de 2026'
+export const PRIVACY_UPDATED = '10 de dezembro de 2026'
 
 export function ContactLink() {
   return (

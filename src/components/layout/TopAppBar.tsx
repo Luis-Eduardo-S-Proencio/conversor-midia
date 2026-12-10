@@ -1,10 +1,9 @@
-import { ArrowLeft } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { useLocation } from 'react-router'
 import { toolByPath } from '../../app/tool-catalog'
-import { IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { ToolIcon } from '../ui/ToolIcon'
+import { BackButton } from './BackButton'
 import { useBack } from './useBack'
 import { useScrolled } from './useScrolled'
 
@@ -37,9 +36,9 @@ export function TopAppBar({ title, backTo, actions, className }: TopAppBarProps)
       )}
     >
       <div className="mx-auto flex h-(--header-h) w-full max-w-editor items-center gap-1 px-(--gutter)">
-        {/* O ícone (20 px num botão de 44) alinha com a margem do conteúdo. */}
-        <IconButton icon={ArrowLeft} label="Voltar" tooltipAlign="start" onClick={back} className="-ml-3" />
-        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" className="ml-1" />}
+        {/* O botão (com fundo) alinha com a margem do conteúdo. */}
+        <BackButton onClick={back} className="mr-2" />
+        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" />}
         <h1 className="min-w-0 flex-1 truncate pl-1 text-label font-semibold text-fg md:pl-2 md:text-lg">{title}</h1>
         {actions && <div className="-mr-3 flex shrink-0 items-center gap-1">{actions}</div>}
       </div>

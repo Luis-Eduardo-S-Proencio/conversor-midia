@@ -92,7 +92,7 @@ function EditorSpotlight({ tool, index }: { tool: ToolEntry; index: number }) {
             </span>
           ))}
         </span>
-        <span className="flex items-center gap-1.5 text-secondary font-semibold text-accent">
+        <span className="flex items-center gap-1.5 text-secondary font-semibold text-tone">
           Abrir o editor
           <Icon icon={ArrowRight} size="sm" className="nudge-arrow" />
         </span>

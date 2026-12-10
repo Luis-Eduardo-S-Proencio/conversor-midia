@@ -1,8 +1,10 @@
-import { ChevronLeft, ChevronRight, Download, Share2, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Moon, Share2, Sun, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { useTheme, type Theme } from '../../app/theme'
 import { Logo } from '../brand/Logo'
 import { Button, IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
+import { SegmentedControl } from '../ui/SegmentedControl'
 import { useToast } from '../ui/toast-context'
 import { useModalDialog } from '../ui/useModalDialog'
 import { installPlatform, requestInstall, useInstallMode } from './install-app'
@@ -23,6 +25,11 @@ function RowContent({ icon, children }: { icon: LucideIcon; children: ReactNode 
   )
 }
 
+const THEMES: ReadonlyArray<{ value: Theme; label: ReactNode }> = [
+  { value: 'dark', label: <span className="flex items-center gap-2"><Icon icon={Moon} size="sm" />Escuro</span> },
+  { value: 'light', label: <span className="flex items-center gap-2"><Icon icon={Sun} size="sm" />Claro</span> },
+]
+
 const FOOTER_LINK =
   '-mx-1 flex min-h-11 items-center rounded-sm px-1 text-secondary text-fg-muted underline-offset-4 hover:text-fg hover:underline'
 
@@ -38,8 +45,8 @@ interface MenuDrawerProps {
 }
 
 /**
- * Menu (☰): gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado) e
- * "Compartilhar app" (folha do sistema; sem ela, copia o link); no rodapé,
+ * Menu (☰): gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado),
+ * "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
  * Sobre o Media Tools, Termos de uso e Política de privacidade. Sem o pedido de instalação
  * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro da própria gaveta.
  * Os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
@@ -50,6 +57,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const [view, setView] = useState<'menu' | 'install'>('menu')
   const [wasOpen, setWasOpen] = useState(open)
   const installMode = useInstallMode()
+  const [theme, setTheme] = useTheme()
   const toast = useToast()
   const { ref, onCancel, onClick } = useModalDialog(open, onClose)
   const installRow = useRef<HTMLButtonElement>(null)
@@ -142,6 +150,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                   </button>
                 </li>
               </ul>
+              <SegmentedControl label="Tema" options={THEMES} value={theme} onChange={setTheme} className="mt-5 px-1" />
             </div>
             <nav aria-label="Sobre e documentos" className="mt-auto px-5 pt-6 pb-5">
               <ul className="grid justify-items-start gap-0.5">

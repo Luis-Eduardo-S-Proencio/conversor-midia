@@ -44,7 +44,7 @@ export function DropPanel({ onFiles, dragging, className }: DropPanelProps) {
                 className="fan-card absolute grid h-26 w-20 content-between justify-items-start rounded-lg border border-border-strong bg-surface-2 p-2.5 shadow-2"
               >
                 <ToolIcon icon={file.icon} tone={file.tone} size="sm" />
-                <span className="text-caption font-semibold tracking-wide text-accent">{file.label}</span>
+                <span className="text-caption font-semibold tracking-wide text-tone">{file.label}</span>
               </span>
             ))}
           </span>

@@ -29,9 +29,9 @@ export function BottomNav() {
                 <>
                   <span
                     aria-hidden="true"
-                    className={cx('absolute top-0 h-0.5 w-6 rounded-full bg-accent transition-[opacity,scale] duration-(--dur-2)', isActive ? 'opacity-100' : 'scale-x-50 opacity-0')}
+                    className={cx('absolute top-0 h-0.5 w-6 rounded-full bg-tone transition-[opacity,scale] duration-(--dur-2)', isActive ? 'opacity-100' : 'scale-x-50 opacity-0')}
                   />
-                  <Icon icon={item.icon} filled={isActive} className={cx('transition-colors duration-(--dur-2)', isActive && 'text-accent')} />
+                  <Icon icon={item.icon} filled={isActive} className={cx('transition-colors duration-(--dur-2)', isActive && 'text-tone')} />
                   {item.short}
                 </>
               )}

@@ -71,7 +71,7 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
     ],
   },
   {
-    title: 'Acento (neutro fora das categorias) e marca',
+    title: 'Acento (o roxo da marca) e marca',
     tokens: [
       { name: 'accent', value: '#F5F5F7' },
       { name: 'accent-solid', value: '#F5F5F7' },
@@ -81,7 +81,7 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
     ],
   },
   {
-    title: 'Categorias (o acento dentro de cada uma)',
+    title: 'Categorias (só para identificar o tipo)',
     tokens: [
       { name: 'tone-image', alias: 'Imagens', value: '#A78BFA' },
       { name: 'tone-video', alias: 'Vídeos', value: '#38BDF8' },
@@ -175,7 +175,7 @@ function DropTargetDemo() {
   )
 }
 
-/** Cada categoria: o mesmo conjunto de componentes, com o acento trocado pelo tom dela (`data-tone`). */
+/** Cada categoria: o ícone na cor dela (`data-tone`); botão, progresso e seleção continuam no roxo da marca. */
 function ToneDemos() {
   return (
     <ul className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
@@ -326,7 +326,7 @@ export function DesignPage() {
           </Card>
         </Section>
 
-        <Section title="Cores" description="Fundo quase preto, cinzas neutros em camadas e um acento neutro. Dentro de cada categoria, a cor dela toma o lugar do acento: ícones, seleção, progresso, foco e a ação principal.">
+        <Section title="Cores" description="Fundo quase preto (ou, no tema claro, superfícies brancas sobre cinza-claro), cinzas em camadas e o roxo da marca na ação principal, na seleção, no progresso e no foco. Cada categoria tem uma cor só para identificar o tipo: ícones, o ponto da navegação e o brilho dos cartões.">
           <div className="grid gap-6">
             {COLOR_GROUPS.map((group) => (
               <div key={group.title} className="grid gap-2">
@@ -498,7 +498,7 @@ export function DesignPage() {
           </Card>
         </Section>
 
-        <Section title="Tons das categorias" description="Os mesmos componentes em cada categoria: só a cor muda.">
+        <Section title="Tons das categorias" description="Os mesmos componentes em cada categoria: o ícone fica na cor dela; botão, progresso e seleção continuam roxos.">
           <ToneDemos />
         </Section>
 

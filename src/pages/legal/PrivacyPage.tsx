@@ -99,7 +99,8 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <p>
         O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só a lista das ferramentas que
-        você abriu e quantas vezes, para mostrar no Início as usadas recentemente, e, até você fechar a aba, as opções
+        você abriu e quantas vezes, para mostrar no Início as usadas recentemente, o tema que você escolheu (claro ou
+        escuro) e, até você fechar a aba, as opções
         escolhidas nos editores, como formato e qualidade; nada disso sai do seu aparelho nem diz algo sobre os arquivos.
         Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes,
         ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Se você usar o

@@ -5,6 +5,7 @@ import { shortcutLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { MenuDrawer } from './MenuDrawer'
+import { ThemeToggle } from './ThemeToggle'
 import { TAB_ITEMS } from './nav-items'
 import { useOpenSearch } from './search-palette-context'
 import { TransitionLink, TransitionNavLink } from './TransitionLink'
@@ -12,7 +13,7 @@ import { useScrolled } from './useScrolled'
 
 /**
  * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca, a navegação principal
- * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e a pesquisa à direita, que abre o painel
+ * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e, à direita, o tema e a pesquisa, que abre o painel
  * de pesquisa (também pelo Ctrl+K). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
  * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
@@ -48,7 +49,7 @@ export function AppHeader() {
                   {item.category && (
                     <span
                       aria-hidden="true"
-                      className="size-1.5 shrink-0 rounded-full bg-accent opacity-0 transition-[opacity,scale] duration-(--dur-2) group-hover:opacity-50 group-aria-[current=page]:scale-125 group-aria-[current=page]:opacity-100 max-lg:hidden"
+                      className="size-1.5 shrink-0 rounded-full bg-tone opacity-0 transition-[opacity,scale] duration-(--dur-2) group-hover:opacity-50 group-aria-[current=page]:scale-125 group-aria-[current=page]:opacity-100 max-lg:hidden"
                     />
                   )}
                   <span className="lg:hidden">{item.short}</span>
@@ -58,7 +59,8 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
-        <IconButton icon={Search} label="Pesquisar" shortcut={`${shortcutLabel()}+K`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 ml-auto md:ml-0 lg:hidden" />
+        <ThemeToggle className="ml-auto md:ml-0 lg:mr-1" />
+        <IconButton icon={Search} label="Pesquisar" shortcut={`${shortcutLabel()}+K`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />
         <button
           type="button"
           aria-haspopup="dialog"

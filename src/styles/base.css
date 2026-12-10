@@ -51,6 +51,20 @@
     color: var(--color-fg);
   }
 
+  /*
+   * Troca de tema (src/app/theme.ts): durante 320 ms, as cores de tudo passam de um tema ao outro juntas, em vez
+   * de piscar. Só cores e sombras; a classe sai sozinha no fim. Com "reduzir movimento", a classe nem entra.
+   */
+  .theme-switching,
+  .theme-switching *,
+  .theme-switching ::before,
+  .theme-switching ::after {
+    transition-property: background-color, border-color, color, fill, stroke, outline-color, box-shadow, text-decoration-color !important;
+    transition-duration: var(--dur-3) !important;
+    transition-timing-function: var(--ease-out) !important;
+    transition-delay: 0s !important;
+  }
+
   @media (prefers-reduced-motion: reduce) {
     *,
     ::before,
@@ -95,7 +109,7 @@
     z-index: -1;
     border-radius: inherit;
     pointer-events: none;
-    background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-accent) 10%, transparent), transparent 62%);
+    background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-tone) 10%, transparent), transparent 62%);
     opacity: 0;
     transition: opacity var(--dur-2) var(--ease-out);
   }
@@ -103,7 +117,7 @@
   @media (hover: hover) and (pointer: fine) {
     &:hover {
       translate: 0 -2px;
-      border-color: color-mix(in oklab, var(--color-accent) 40%, transparent);
+      border-color: color-mix(in oklab, var(--color-tone) 40%, transparent);
       box-shadow: var(--shadow-lift);
     }
 
@@ -127,16 +141,16 @@
  * ícone na cor dela e um fio interno, também nela, que define o contorno no fundo escuro.
  */
 @utility tone-tile {
-  background-color: color-mix(in oklab, var(--color-accent) 14%, var(--color-surface-2));
-  color: var(--color-accent);
-  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 22%, transparent);
+  background-color: color-mix(in oklab, var(--color-tone) 14%, var(--color-surface-2));
+  color: var(--color-tone);
+  box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-tone) 22%, transparent);
   transition:
     background-color var(--dur-2) var(--ease-out),
     box-shadow var(--dur-2) var(--ease-out);
 
   :where(.group):hover & {
-    background-color: color-mix(in oklab, var(--color-accent) 20%, var(--color-surface-2));
-    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-accent) 34%, transparent);
+    background-color: color-mix(in oklab, var(--color-tone) 20%, var(--color-surface-2));
+    box-shadow: inset 0 0 0 1px color-mix(in oklab, var(--color-tone) 34%, transparent);
   }
 
   @media (forced-colors: active) {
@@ -151,7 +165,7 @@
   z-index: -1;
   border-radius: inherit;
   pointer-events: none;
-  background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-accent) 13%, transparent), transparent 72%);
+  background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-tone) 13%, transparent), transparent 72%);
 }
 
 /* Seta de "ir para": anda 2 px para a direita quando o cartão (group) está sob o ponteiro ou focado. */
@@ -163,7 +177,7 @@
   :where(.group):hover &,
   :where(.group):focus-visible & {
     translate: 2px 0;
-    color: var(--color-accent);
+    color: var(--color-tone);
   }
 }
 
@@ -246,7 +260,7 @@
   z-index: -1;
   height: 36rem;
   pointer-events: none;
-  background: radial-gradient(56% 64% at 50% 0%, rgb(255 255 255 / 0.055), transparent 72%);
+  background: radial-gradient(56% 64% at 50% 0%, var(--stage-light), transparent 72%);
 }
 
 /* Fundo quadriculado para pré-visualizar transparência */
@@ -310,7 +324,7 @@
   background: linear-gradient(
       100deg,
       transparent 30%,
-      rgb(255 255 255 / 0.06) 50%,
+      var(--shimmer) 50%,
       transparent 70%
     )
     0 0 / 200% 100% no-repeat,
@@ -324,7 +338,7 @@
  */
 @utility drop-target {
   background:
-    radial-gradient(70% 55% at 50% 0%, color-mix(in oklab, var(--color-accent) 7%, transparent), transparent 72%),
+    radial-gradient(70% 55% at 50% 0%, color-mix(in oklab, var(--color-tone) 7%, transparent), transparent 72%),
     var(--color-surface-1);
   border: 1px solid var(--color-border-strong);
   transition:
@@ -334,7 +348,7 @@
 
   @media (hover: hover) and (pointer: fine) {
     &:hover {
-      border-color: color-mix(in oklab, var(--color-accent) 32%, var(--color-border-strong));
+      border-color: color-mix(in oklab, var(--color-tone) 32%, var(--color-border-strong));
     }
   }
 
@@ -405,8 +419,8 @@
     margin-top: -8px;
     border: 0;
     border-radius: 9999px;
-    background: var(--color-fg);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+    background: var(--color-knob);
+    box-shadow: var(--knob-shadow);
     transition: scale var(--dur-1) var(--ease-out);
   }
 
@@ -415,8 +429,8 @@
     height: 20px;
     border: 0;
     border-radius: 9999px;
-    background: var(--color-fg);
-    box-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
+    background: var(--color-knob);
+    box-shadow: var(--knob-shadow);
   }
 
   .slider:active::-webkit-slider-thumb {

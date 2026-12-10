@@ -1,4 +1,4 @@
-import { ArrowLeft, Download, Eye, Redo2, Undo2 } from 'lucide-react'
+import { Download, Eye, Redo2, Undo2 } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { EXPORT_PANEL } from '../../app/catalog/homes'
@@ -6,6 +6,7 @@ import { toolByPath } from '../../app/tool-catalog'
 import { useBack } from '../../components/layout/useBack'
 import { LeaveGuard } from '../../components/tool/LeaveGuard'
 import { BottomSheet } from '../../components/ui/BottomSheet'
+import { BackButton } from '../../components/layout/BackButton'
 import { Button, IconButton } from '../../components/ui/Button'
 import { cx } from '../../components/ui/cx'
 import { Icon } from '../../components/ui/Icon'
@@ -127,7 +128,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
     <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
       <title>{`${title} · Media Tools`}</title>
       <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
-        <IconButton icon={ArrowLeft} label="Voltar" tooltipAlign="start" onClick={back} />
+        <BackButton onClick={back} className="mr-2 ml-1" />
         {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" className="mr-1.5 max-sm:hidden" />}
         <div className="grid min-w-0 flex-1 max-sm:sr-only">
           <h1 className="truncate text-label font-semibold text-fg">{title}</h1>

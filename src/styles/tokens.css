@@ -5,9 +5,11 @@
  * Os padrões do Tailwind são removidos (`initial`) para que só existam valores
  * da marca: uma classe como `bg-blue-500` simplesmente não compila.
  *
- * Identidade v3 (07/12/2026): grafite profundo em camadas e uma cor por categoria (o "tom").
- * O acento (`accent`) é neutro nas telas gerais e ganha a cor da categoria dentro de `[data-tone]`
- * (ver o fim do arquivo): botão principal, seleção, foco, controles e progresso mudam sozinhos.
+ * Identidade (10/12/2026, sobre a v3): grafite profundo em camadas, **roxo como cor da marca** em todas as
+ * telas (botão principal, seleção, foco, controles e progresso) e uma cor por categoria só para identificar
+ * o tipo (`tone`: ícones, ponto da navegação, brilho dos cartões), trocada por `[data-tone]` no fim do arquivo.
+ * Dois temas: o escuro (padrão, estes valores) e o claro (`:root[data-theme="light"]`, no fim do arquivo),
+ * com composição própria: superfícies brancas sobre cinza-claro, não o escuro invertido.
  *
  * Nomes do Tailwind ↔ nomes curtos (as variáveis curtas ficam em :root, abaixo):
  *   bg = --bg · surface-1/2/3 = --surface-1/2/3 · fg / fg-muted / fg-subtle = --text-1/2/3
@@ -43,17 +45,25 @@
   --color-brand-end: #ec4899;
 
   /*
-   * Acento das telas gerais (Início, Sobre): neutro, quase branco, com texto escuro no botão.
-   * Dentro de uma categoria, `[data-tone]` troca estes valores pela cor dela.
+   * Acento: o roxo da marca, em todas as telas, com texto escuro no botão (no tema escuro).
    * O fundo suave é de 10%: com mais, o texto do acento sobre ele, em cima da surface-3, ficaria
-   * abaixo de 4,5:1 (no violeta das imagens).
+   * abaixo de 4,5:1.
    */
-  --color-accent: #f5f5f7;
-  --color-accent-solid: #f5f5f7;
-  --color-accent-solid-hover: #e4e4e7;
-  --color-accent-solid-active: #d4d4d8;
+  --color-accent: #a78bfa;
+  --color-accent-solid: #a78bfa;
+  --color-accent-solid-hover: #b9a3fc;
+  --color-accent-solid-active: #9579f2;
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
   --color-on-accent: #0b0b0d;
+
+  /* Alça do controle deslizante */
+  --color-knob: #f5f5f7;
+
+  /*
+   * O tom: a cor que identifica a categoria (ícone, ponto da navegação, brilho do cartão). Fora de uma
+   * categoria, é o roxo; `[data-tone]` troca. Nunca em botão, foco ou seleção: esses são sempre o acento.
+   */
+  --color-tone: var(--color-accent);
 
   /* Cores das categorias (as mesmas dos tons abaixo): ícones, indicadores e detalhes */
   --color-tone-image: #a78bfa;
@@ -220,6 +230,15 @@
     }
   }
 
+  /* Ícone que acabou de trocar (sol e lua do tema): entra girando um quarto de volta */
+  --animate-turn-in: turn-in 320ms cubic-bezier(0.2, 0.8, 0.2, 1) both;
+  @keyframes turn-in {
+    from {
+      opacity: 0;
+      transform: rotate(-90deg) scale(0.6);
+    }
+  }
+
   --animate-spin: spin 0.8s linear infinite;
   @keyframes spin {
     to {
@@ -246,6 +265,11 @@
   --accent: var(--color-accent);
   --accent-solid: var(--color-accent-solid);
   --accent-soft: var(--color-accent-soft);
+
+  /* Efeitos de luz do tema escuro (o claro tem os seus, no fim do arquivo) */
+  --stage-light: rgb(255 255 255 / 0.055);
+  --shimmer: rgb(255 255 255 / 0.06);
+  --knob-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
 
   --s-1: 4px;
   --s-2: 8px;
@@ -287,50 +311,88 @@
 }
 
 /*
- * Tons por categoria. Qualquer elemento com `data-tone` passa a usar a cor da categoria como acento: a
- * casca do app o põe na página de cada categoria e nas ferramentas dela; cartões e ícones o põem em si mesmos
- * (o cartão de Vídeos é azul mesmo no Início). O texto sobre o botão continua escuro (`on-accent`).
- * Os derivados (fundo suave, brilho) são declarados de novo aqui: uma variável calculada no :root não
- * acompanha a troca feita mais abaixo na árvore.
+ * Tema claro: composição própria, não o escuro invertido. Superfícies brancas sobre um cinza-claro frio, bordas
+ * de tinta escura a poucos por cento, roxo mais fundo (o claro do escuro não passaria 4,5:1 sobre o branco) e
+ * botão roxo com texto branco. Sombras mais leves e curtas: no claro, a sombra define a camada; no escuro, a borda.
+ * Escolhido pela pessoa (botão do tema); o padrão é o escuro. Contraste verificado em tokens.test.ts.
  */
-[data-tone] {
-  --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
-  --accent: var(--color-accent);
-  --accent-solid: var(--color-accent-solid);
-  --accent-soft: var(--color-accent-soft);
+:root[data-theme="light"] {
+  color-scheme: light;
+
+  --color-bg: #f5f5f7;
+  --color-bg-subtle: #ededf1;
+  --color-surface-1: #ffffff;
+  --color-surface-2: #f4f4f6;
+  --color-surface-3: #ebebef;
+  --color-surface-hover: #e2e2e8;
+  --color-stage: #e4e4e9;
+
+  --color-border: rgb(16 16 24 / 0.08);
+  --color-border-strong: rgb(16 16 24 / 0.14);
+  --color-stroke: #7a7a84;
+
+  --color-fg: #17171c;
+  --color-fg-muted: #4c4c55;
+  --color-fg-subtle: #5f5f69;
+
+  --color-accent: #6d28d9;
+  --color-accent-solid: #7c3aed;
+  --color-accent-solid-hover: #6d28d9;
+  --color-accent-solid-active: #5b21b6;
+  --color-on-accent: #ffffff;
+
+  --color-knob: #ffffff;
+
+  --color-tone-image: #6d28d9;
+  --color-tone-video: #0369a1;
+  --color-tone-document: #9a4608;
+  --color-tone-audio: #046b4c;
+  --color-tone-utility: #475569;
+
+  --color-success: #0f6b37;
+  --color-success-subtle: #e7f5ec;
+  --color-warning: #8a5100;
+  --color-warning-subtle: #fbf1df;
+  --color-danger: #b91c1c;
+  --color-danger-subtle: #fdeaea;
+
+  --color-scrim: rgb(20 20 28 / 0.38);
+  --color-checker-a: #ffffff;
+  --color-checker-b: #e9e9ee;
+
+  --shadow-1: 0 1px 2px rgb(16 16 24 / 0.08);
+  --shadow-2: 0 10px 28px -6px rgb(16 16 24 / 0.16), 0 0 0 1px rgb(16 16 24 / 0.05);
+  --shadow-3: 0 24px 56px -12px rgb(16 16 24 / 0.22), 0 0 0 1px rgb(16 16 24 / 0.06);
+  --shadow-lift: 0 12px 28px -14px rgb(16 16 24 / 0.28);
+  --shadow-sheet: 0 -10px 32px rgb(16 16 24 / 0.14);
+
+  /* Efeitos que, no escuro, são luz branca: no claro, uma sombra de tinta muito leve faz o mesmo papel. */
+  --stage-light: rgb(109 40 217 / 0.05);
+  --shimmer: rgb(255 255 255 / 0.7);
+  --knob-shadow: 0 1px 3px rgb(16 16 24 / 0.3), 0 0 0 1px rgb(16 16 24 / 0.08);
 }
 
+/*
+ * Tons por categoria: qualquer elemento com `data-tone` troca a cor que identifica o tipo (`--color-tone`).
+ * A casca do app o põe na página de cada categoria e nas ferramentas dela; cartões e ícones o põem em si
+ * mesmos (o cartão de Vídeos é azul mesmo no Início). Botões, foco e seleção continuam no roxo da marca.
+ */
 [data-tone="image"] {
-  --color-accent: #a78bfa;
-  --color-accent-solid: #a78bfa;
-  --color-accent-solid-hover: #b9a3fc;
-  --color-accent-solid-active: #9579f2;
+  --color-tone: var(--color-tone-image);
 }
 
 [data-tone="video"] {
-  --color-accent: #38bdf8;
-  --color-accent-solid: #38bdf8;
-  --color-accent-solid-hover: #60cbfa;
-  --color-accent-solid-active: #1ea8e4;
+  --color-tone: var(--color-tone-video);
 }
 
 [data-tone="document"] {
-  --color-accent: #f59e0b;
-  --color-accent-solid: #f59e0b;
-  --color-accent-solid-hover: #f7b03f;
-  --color-accent-solid-active: #db8b07;
+  --color-tone: var(--color-tone-document);
 }
 
 [data-tone="audio"] {
-  --color-accent: #34d399;
-  --color-accent-solid: #34d399;
-  --color-accent-solid-hover: #5edcad;
-  --color-accent-solid-active: #21bb83;
+  --color-tone: var(--color-tone-audio);
 }
 
 [data-tone="utility"] {
-  --color-accent: #94a3b8;
-  --color-accent-solid: #94a3b8;
-  --color-accent-solid-hover: #aab7c8;
-  --color-accent-solid-active: #7f8ea4;
+  --color-tone: var(--color-tone-utility);
 }

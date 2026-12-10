@@ -567,6 +567,69 @@ test.describe('texto e elementos', () => {
     expect(Math.abs((after?.x ?? 0) - before.x)).toBeLessThan(1)
     expect(Math.abs((after?.y ?? 0) - before.y)).toBeLessThan(1)
   })
+
+  test('vários de uma vez: escolher, alinhar, arrastar juntos, duplicar e excluir', async ({ page }) => {
+    const image = await makeImage(page, { width: 600, height: 400 })
+    await openEditor(page, [image], '?painel=texto')
+    // Duas formas azuis de 60 × 40 px, em alturas diferentes: centros em (120, 100) e (420, 300).
+    for (const [kind, x, y] of [['retângulo', '20', '25'], ['elipse', '70', '75']] as const) {
+      await page.getByRole('button', { name: `Adicionar ${kind}` }).click()
+      await field(page, 'Cor').fill('#0000ff')
+      await page.getByRole('switch', { name: 'Pintar por dentro' }).click()
+      await page.getByRole('slider', { name: 'Largura' }).fill('10')
+      await page.getByRole('slider', { name: 'Altura' }).fill('10')
+      await page.getByRole('slider', { name: 'Posição horizontal' }).fill(x)
+      await page.getByRole('slider', { name: 'Posição vertical' }).fill(y)
+    }
+    const photo = page.getByRole('group', { name: 'Foto editada' })
+    const rect = photo.getByRole('button', { name: 'Retângulo', exact: true })
+    const ellipse = photo.getByRole('button', { name: 'Elipse', exact: true })
+    const group = page.getByRole('region', { name: 'Elementos escolhidos' })
+    const items = page.getByRole('list', { name: 'Elementos da foto' }).getByRole('listitem')
+
+    // A elipse (a última) está escolhida; o retângulo entra junto: com Shift no computador, por "Escolher vários" no toque.
+    if (isWide(page)) await rect.click({ modifiers: ['Shift'] })
+    else {
+      await page.getByRole('button', { name: 'Escolher vários' }).click()
+      await closePanel(page)
+      await rect.click()
+      await openPanel(page, 'Texto e elementos')
+    }
+    await expect(group).toContainText('2 elementos escolhidos')
+    await group.getByRole('group', { name: 'Alinhar entre eles' }).getByRole('button', { name: 'Alinhar em cima' }).click()
+    await expect.poll(async () => Math.abs(((await ellipse.boundingBox())?.y ?? 0) - ((await rect.boundingBox())?.y ?? 99))).toBeLessThan(1)
+
+    // Arrastar a elipse leva o retângulo: 40% da altura para baixo (centros em 260).
+    await closePanel(page)
+    const stage = await photo.boundingBox()
+    const start = await ellipse.boundingBox()
+    const rectStart = await rect.boundingBox()
+    if (!stage || !start || !rectStart) throw new Error('prévia ausente')
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2 + stage.height * 0.4, { steps: 10 })
+    await page.mouse.up()
+    await expect.poll(async () => (await rect.boundingBox())?.y ?? 0).toBeGreaterThan(rectStart.y + stage.height * 0.35)
+
+    // Duplicar copia os dois (e as cópias ficam escolhidas); Excluir tira as cópias.
+    await openPanel(page, 'Texto e elementos')
+    await expect(group).toContainText('2 elementos escolhidos')
+    await group.getByRole('button', { name: 'Duplicar' }).click()
+    await expect(items).toHaveCount(4)
+    await expect(group).toContainText('2 elementos escolhidos')
+    await group.getByRole('button', { name: 'Excluir' }).click()
+    await expect(items).toHaveCount(2)
+    await expect(group).toHaveCount(0)
+
+    // Um só alinha na foto: o retângulo vai para a beirada esquerda.
+    await items.getByRole('button', { name: 'Retângulo', exact: true }).click()
+    await page.getByRole('group', { name: 'Alinhar na foto' }).getByRole('button', { name: 'Alinhar à esquerda' }).click()
+
+    const { bytes } = await exportImage(page)
+    expect(await countPixels(page, bytes, [5, 245, 40, 30], 'blue')).toBeGreaterThan(500)
+    expect(await countPixels(page, bytes, [400, 245, 40, 30], 'blue')).toBeGreaterThan(500)
+    expect(await countPixels(page, bytes, [0, 0, 600, 220], 'blue')).toBe(0)
+  })
 })
 
 test('zoom: aumentar, rolar a área, Ctrl e a roda no ponteiro, e voltar à foto inteira', async ({ page }, testInfo) => {

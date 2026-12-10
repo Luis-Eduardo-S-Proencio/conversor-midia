@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NEUTRAL_EDIT, NO_BORDER, framePlan, type LineElement, type PhotoElement } from './photo-edit'
-import { ANGLE_STEP, angleTo, duplicateElement, elementBox, elementName, guidesFor, lineFromBox, moveElementTo, moveEnd, moveLayer, moveRegionTo, newLine, newRegionArea, newShape, newText, normalizeAngle, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box } from './photo-elements'
+import { ANGLE_STEP, alignElements, angleTo, boxBounds, duplicateElement, elementBox, elementName, guidesFor, lineFromBox, moveElementTo, moveElementsBy, moveEnd, moveLayer, moveRegionTo, newLine, newRegionArea, newShape, newText, normalizeAngle, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box } from './photo-elements'
 
 const PLAN = framePlan({ width: 400, height: 200 }, NEUTRAL_EDIT)
 const CROPPED = framePlan({ width: 400, height: 200 }, { ...NEUTRAL_EDIT, crop: { x: 200, y: 100, width: 100, height: 100 }, border: { ...NO_BORDER, width: 10 } })
@@ -169,5 +169,52 @@ describe('duplicar e camadas', () => {
     expect(order('c', 'forward')).toBe('abc')
     expect(order('a', 'backward')).toBe('abc')
     expect(order('x', 'front')).toBe('abc')
+  })
+})
+
+describe('vários de uma vez', () => {
+  const at = (id: string, x: number, y: number, rotation = 0): PhotoElement => moveElementTo(PLAN, { ...newShape(PLAN, id, 'rect', '#ff0000'), rotation }, { x, y })
+  const sides = (element: PhotoElement | undefined) => {
+    if (!element) throw new Error('sem elemento')
+    const { left, right, top, bottom } = boxBounds(elementBox(PLAN, element))
+    return { left: Math.round(left), right: Math.round(right), top: Math.round(top), bottom: Math.round(bottom) }
+  }
+
+  it('mover juntos: todos andam o mesmo tanto', () => {
+    const [a, b] = moveElementsBy(PLAN, [at('a', 100, 50), at('b', 300, 150)], 20, -10)
+    expect(elementBox(PLAN, a as PhotoElement)).toMatchObject({ x: 120, y: 40 })
+    expect(elementBox(PLAN, b as PhotoElement)).toMatchObject({ x: 320, y: 140 })
+  })
+
+  it('a caixa girada ocupa outro retângulo em pé', () => {
+    expect(boxBounds({ x: 100, y: 100, width: 80, height: 20, rotation: 90 })).toEqual({ left: 90, right: 110, top: 60, bottom: 140 })
+    const diagonal = boxBounds({ x: 0, y: 0, width: 10, height: 10, rotation: 45 })
+    expect(diagonal.right).toBeCloseTo(Math.SQRT2 * 5)
+  })
+
+  it('um só vai às pontas e ao meio da foto', () => {
+    const one = [at('a', 120, 70)]
+    expect(sides(alignElements(PLAN, one, 'left')[0]).left).toBe(0)
+    expect(sides(alignElements(PLAN, one, 'right')[0]).right).toBe(400)
+    expect(sides(alignElements(PLAN, one, 'top')[0]).top).toBe(0)
+    expect(sides(alignElements(PLAN, one, 'bottom')[0]).bottom).toBe(200)
+    const centered = alignElements(PLAN, one, 'center')[0]
+    expect(Math.round(elementBox(PLAN, centered as PhotoElement).x)).toBe(200)
+    expect(Math.round(elementBox(PLAN, alignElements(PLAN, one, 'middle')[0] as PhotoElement).y)).toBe(100)
+  })
+
+  it('vários se alinham entre eles, contando o giro; o travado fica e conta', () => {
+    const items = [at('a', 100, 60), at('b', 250, 120, 90), { ...at('c', 320, 150), locked: true }]
+    const before = items.map(sides)
+    const left = alignElements(PLAN, items, 'left')
+    const leftmost = Math.min(...before.map((side) => side.left))
+    expect(left.slice(0, 2).map((item) => sides(item).left)).toEqual([leftmost, leftmost])
+    expect(left[2]).toBe(items[2])
+    const bottom = alignElements(PLAN, items, 'bottom')
+    const lowest = Math.max(...before.map((side) => side.bottom))
+    expect(bottom.slice(0, 2).map((item) => sides(item).bottom)).toEqual([lowest, lowest])
+    // No meio do conjunto, na vertical: os centros ficam na mesma altura.
+    const middle = alignElements(PLAN, items, 'middle').slice(0, 2).map((item) => Math.round(elementBox(PLAN, item).y))
+    expect(middle[0]).toBe(middle[1])
   })
 })

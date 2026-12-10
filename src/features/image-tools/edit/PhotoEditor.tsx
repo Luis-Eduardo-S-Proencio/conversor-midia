@@ -1,5 +1,5 @@
 import { Check, Crop, EyeOff, Frame, SlidersHorizontal, Sparkles, Type, X, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router'
 import { HOMES } from '../../../app/catalog/homes'
 import { toolById } from '../../../app/tool-catalog'
@@ -15,7 +15,7 @@ import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
 import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { PEN_SHARE, duplicateElement, elementBox, moveElementTo, moveLayer, moveRegionTo, regionBox, type LayerMove } from '../../../core/image/photo-elements'
+import { PEN_SHARE, alignElements, duplicateElement, elementBox, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
 import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
 import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
@@ -81,7 +81,15 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>('all')
   const [original, setOriginal] = useState(false)
-  const [selectedId, setSelectedId] = useState<string | null>(null)
+  // O escolhido principal (o dos ajustes) e, só entre elementos, os outros escolhidos junto: andam, alinham, duplicam e
+  // saem juntos.
+  const [selectedId, setPrimary] = useState<string | null>(null)
+  const [others, setOthers] = useState<readonly string[]>([])
+  const [picking, setPicking] = useState(false)
+  const setSelectedId = useCallback((next: SetStateAction<string | null>) => {
+    setPrimary(next)
+    setOthers([])
+  }, [])
   const [panelOpen, setPanelOpen] = useState(false)
   const [focusPanel, setFocusPanel] = useState<string | null>(null)
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
@@ -103,6 +111,11 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
 
   const edit = useMemo(() => editOf(state, photo.id), [state, photo.id])
   const plan = framePlan(size, edit)
+  const elementIds = new Set(edit.elements.map(({ id }) => id))
+  // Desfazer pode tirar um dos escolhidos: ele sai da escolha.
+  const selectedIds = selectedId === null ? [] : [selectedId, ...others.filter((id) => id !== selectedId && elementIds.has(id))]
+  const chosen = edit.elements.filter(({ id }) => selectedIds.includes(id))
+  const grouped = chosen.length > 1
   const pen = penChoice ?? { color: DRAW_COLOR, thickness: lengthForContent(plan, PEN_SHARE), opacity: 1 }
 
   const mode: StageMode = original ? 'view' : focusPanel === 'recorte' && cropTab === 'crop' ? 'crop' : focusPanel === 'privacidade' ? 'hide' : focusPanel === 'texto' && drawing ? 'draw' : 'select'
@@ -128,6 +141,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
 
   const updateElement = (next: PhotoElement, group?: string) => changePhoto(({ elements }) => ({ elements: elements.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
   const updateWatermark = (next: WatermarkEdit, group?: string) => changeSharedEdit({ watermark: next }, group && `watermark-${group}`)
+  const updateElements = (list: readonly PhotoElement[], group?: string) => {
+    const byId = new Map(list.map((item) => [item.id, item]))
+    changePhoto(({ elements }) => ({ elements: elements.map((item) => byId.get(item.id) ?? item) }), group && `grupo-${group}`)
+  }
   const updateRegion = (next: HideRegion, group?: string) => changePhoto(({ regions }) => ({ regions: regions.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
 
   function addElement(element: PhotoElement) {
@@ -152,10 +169,31 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setSelectedId(null)
   }
 
-  function duplicate(id: string) {
-    const element = edit.elements.find((item) => item.id === id)
-    if (element) addElement(duplicateElement(plan, element, nextId()))
+  function removeMany(ids: readonly string[]) {
+    changePhoto(({ elements }) => ({ elements: elements.filter((item) => !ids.includes(item.id)) }))
+    setSelectedId(null)
   }
+
+  /** Copia cada um (na ordem das camadas), e as cópias ficam escolhidas no lugar deles. */
+  function duplicate(ids: readonly string[]) {
+    const copies = edit.elements.filter(({ id }) => ids.includes(id)).map((element) => duplicateElement(plan, element, nextId()))
+    if (copies.length === 0) return
+    changePhoto(({ elements }) => ({ elements: [...elements, ...copies] }))
+    choose(copies.map(({ id }) => id))
+  }
+
+  function choose(ids: readonly string[]) {
+    setPrimary(ids[0] ?? null)
+    setOthers(ids.slice(1))
+  }
+
+  /** Põe ou tira da escolha, sem desfazer a dos outros (Shift, Ctrl ou ⌘, ou "Escolher vários"). Só entre elementos. */
+  function toggle(id: string) {
+    if (!elementIds.has(id) || selectedId === null || !elementIds.has(selectedId)) return select(id)
+    choose(selectedIds.includes(id) ? selectedIds.filter((item) => item !== id) : [...selectedIds, id])
+  }
+
+  const align = (edge: AlignEdge) => updateElements(alignElements(plan, chosen, edge))
 
   const reorder = (id: string, move: LayerMove) => changePhoto(({ elements }) => ({ elements: moveLayer(elements, id, move) }))
 
@@ -170,12 +208,14 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   }
 
   function select(id: string | null) {
-    setSelectedId(id)
+    // Tocar num dos escolhidos (para arrastar todos) não desfaz a escolha.
+    if (id === null || !selectedIds.includes(id)) setSelectedId(id)
     // No computador, tocar num elemento abre os ajustes dele.
     if (id !== null && mode === 'select' && focusPanel !== 'texto') setPanelRequest({ panel: 'texto' })
   }
 
   function nudge(dx: number, dy: number) {
+    if (grouped) return updateElements(moveElementsBy(plan, movable, dx * NUDGE * plan.output.width, dy * NUDGE * plan.output.height), 'setas')
     const step = (box: { x: number; y: number }) => ({ x: box.x + dx * NUDGE * plan.output.width, y: box.y + dy * NUDGE * plan.output.height })
     const element = edit.elements.find((item) => item.id === selectedId)
     if (element) updateElement(moveElementTo(plan, element, step(elementBox(plan, element))), 'setas')
@@ -188,8 +228,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     }
   }
 
+  const movable = chosen.filter((element) => !element.locked)
   const markSelected = selectedId === WATERMARK_ID && mode === 'select' && watermarkApplies(edit.watermark) && edit.watermark.layout === 'single'
-  const canNudge = markSelected || (selectedId !== null && (mode === 'select' || mode === 'hide') && [...edit.elements, ...edit.regions].some((item) => item.id === selectedId && !('locked' in item && item.locked)))
+  const canNudge = grouped ? mode === 'select' && movable.length > 0 : markSelected || (selectedId !== null && (mode === 'select' || mode === 'hide') && [...edit.elements, ...edit.regions].some((item) => item.id === selectedId && !('locked' in item && item.locked)))
+  const deleteSelected = grouped ? (mode === 'select' ? () => removeMany(selectedIds) : undefined) : canNudge && selectedId !== null ? () => remove(selectedId) : undefined
 
   /* Exportação */
 
@@ -221,7 +263,27 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       </div>
     ),
     recorte: <CropPanel key={photo.id} {...context} tab={cropTab} onTab={setCropTab} aspect={aspectChoice} onAspect={(choice) => setAspect({ id: photo.id, choice })} onCrop={changeCrop} onTurn={turn} scope={scopeField} />,
-    texto: <ElementsPanel {...context} {...penProps} selectedId={selectedId} onSelect={setSelectedId} onAdd={addElement} onUpdate={updateElement} onRemove={remove} onDuplicate={duplicate} onLayer={reorder} scope={scopeField} />,
+    texto: (
+      <ElementsPanel
+        {...context}
+        {...penProps}
+        selectedId={selectedId}
+        selectedIds={selectedIds}
+        onSelect={setSelectedId}
+        picking={picking}
+        onPicking={setPicking}
+        onToggle={toggle}
+        onSelectAll={() => choose(edit.elements.map(({ id }) => id))}
+        onAlign={align}
+        onAdd={addElement}
+        onUpdate={updateElement}
+        onRemove={remove}
+        onRemoveMany={removeMany}
+        onDuplicate={duplicate}
+        onLayer={reorder}
+        scope={scopeField}
+      />
+    ),
     efeitos: (
       <div className="grid gap-5">
         {scopeField}
@@ -242,14 +304,19 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setPanelOpen(id !== null)
     if (id === null) return
     // Trocar de grupo muda o que se pode tocar na prévia: a escolha de antes não vale.
-    if (id !== focusPanel) setSelectedId((current) => (id === 'texto' && (current === WATERMARK_ID || edit.elements.some((item) => item.id === current)) ? current : null))
-    if (id !== 'texto') setDrawing(false)
+    // Para o Texto, os elementos escolhidos continuam (os outros escolhidos junto também).
+    if (id !== focusPanel) setPrimary((current) => (id === 'texto' && (current === WATERMARK_ID || edit.elements.some((item) => item.id === current)) ? current : null))
+    if (id !== 'texto') {
+      setDrawing(false)
+      setPicking(false)
+    }
     setFocusPanel(id)
   }
 
   function finishMode() {
     setFocusPanel(null)
     setDrawing(false)
+    setPicking(false)
     setSelectedId(null)
   }
 
@@ -266,7 +333,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       actions={<ToolMenuButton media="image" />}
       onPanelChange={handlePanel}
       panelRequest={panelRequest}
-      onDelete={canNudge && selectedId !== null ? () => remove(selectedId) : undefined}
+      onDelete={deleteSelected}
       onNudge={canNudge ? nudge : undefined}
       preview={
         <div className="flex size-full flex-col gap-2">
@@ -291,9 +358,13 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               elements={edit.elements}
               regions={edit.regions}
               selectedId={selectedId}
+              selectedIds={selectedIds}
+              picking={picking && mode === 'select'}
               pen={pen}
               onSelect={select}
+              onToggle={toggle}
               onElement={(next) => updateElement(next, `gesto-${gestureKey.current}`)}
+              onElements={(list) => updateElements(list, `gesto-${gestureKey.current}`)}
               onWatermark={(next) => updateWatermark(next, `gesto-${gestureKey.current}`)}
               onDetail={setDetail}
               onRegion={(next) => updateRegion(next, `gesto-${gestureKey.current}`)}

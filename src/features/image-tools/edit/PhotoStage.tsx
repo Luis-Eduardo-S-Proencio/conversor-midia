@@ -3,7 +3,7 @@ import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type R
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
 import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { CORNERS, angleTo, elementBox, elementName, guidesFor, moveElementTo, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
+import { CORNERS, angleTo, elementBox, elementName, guidesFor, moveElementTo, moveElementsBy, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
 import type { Dimensions } from '../../../core/image/resize'
 import { placeFromCenter, stampCenter, stampSize, type Stamp } from '../../../core/image/watermark'
 import { ElementLayer } from './ElementLayer'
@@ -39,9 +39,17 @@ interface PhotoStageProps {
   elements: readonly PhotoElement[]
   regions: readonly HideRegion[]
   selectedId: string | null
+  /** Todos os escolhidos (o `selectedId` e os que vieram junto): arrastar um deles leva todos. */
+  selectedIds: readonly string[]
+  /** "Escolher vários" ligado: tocar num elemento junta ou tira da escolha, como com Shift, Ctrl ou ⌘. */
+  picking: boolean
   pen: Pen
   onSelect: (id: string | null) => void
+  /** Junta à escolha ou tira dela. */
+  onToggle: (id: string) => void
   onElement: (element: PhotoElement) => void
+  /** Vários elementos mudados de uma vez (arrastar o grupo): um passo só de desfazer. */
+  onElements: (elements: PhotoElement[]) => void
   onWatermark: (watermark: WatermarkEdit) => void
   onRegion: (region: HideRegion) => void
   onAddRegion: (area: Pick<HideRegion, 'x' | 'y' | 'width' | 'height'>) => void
@@ -105,7 +113,8 @@ function Picture({ bitmap, label, size, plan, layer }: { bitmap: ImageBitmap; la
 }
 
 type Gesture =
-  | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides }
+  /** `toggle`: escolhendo vários, um toque sem arrastar põe ou tira o elemento da escolha. */
+  | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides; group: readonly PhotoElement[]; toggle: boolean }
   | { kind: 'resize'; element: PhotoElement; box: Box; corner: Corner; from: Point }
   | { kind: 'rotate'; element: TextElement | ShapeElement; box: Box }
   | { kind: 'end'; element: PhotoElement; end: 1 | 2 }
@@ -140,6 +149,8 @@ interface ItemProps {
 
 interface StageItemProps extends Pick<ItemProps, 'name' | 'zoom' | 'selected'> {
   box: Box
+  /** Alças de mudar o tamanho e de girar: só no principal dos escolhidos. */
+  handles?: boolean
   onFocus: () => void
   onPointerDown: (event: PointerEvent) => void
   round?: boolean
@@ -149,7 +160,7 @@ interface StageItemProps extends Pick<ItemProps, 'name' | 'zoom' | 'selected'> {
   children: ReactNode
 }
 
-function StageItem({ name, zoom, selected, box, onFocus, onPointerDown, round = false, marked = false, locked = false, children }: StageItemProps) {
+function StageItem({ name, zoom, selected, box, handles = selected, onFocus, onPointerDown, round = false, marked = false, locked = false, children }: StageItemProps) {
   return (
     <div
       role="button"
@@ -166,7 +177,7 @@ function StageItem({ name, zoom, selected, box, onFocus, onPointerDown, round = 
       )}
       style={boxStyle(box, zoom, marked ? 0 : MIN_TARGET)}
     >
-      {selected && !locked && children}
+      {handles && !locked && children}
     </div>
   )
 }
@@ -183,19 +194,41 @@ function RotateHandle({ onPointerDown }: { onPointerDown: (event: PointerEvent) 
 
 const END_PLACE = { 1: '-left-2', 2: '-right-2' } as const
 
-function ElementItem({ element, plan, onSelect, onBegin, guides, ...item }: ItemProps & { element: PhotoElement; guides: () => Guides }) {
+interface ElementItemProps extends ItemProps {
+  element: PhotoElement
+  guides: () => Guides
+  /** Escolhido sozinho: tem as alças (com vários, arrastar move todos). */
+  primary: boolean
+  /** Os outros escolhidos que andam junto, lidos ao começar a arrastar. */
+  group: () => readonly PhotoElement[]
+  picking: boolean
+  onToggle: (id: string) => void
+}
+
+function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group, picking, onToggle, ...item }: ElementItemProps) {
   const box = elementBox(plan, element)
   const corners: readonly Corner[] = element.kind === 'text' ? ['se'] : element.kind === 'rect' || element.kind === 'ellipse' ? CORNERS : []
   const ends: ReadonlyArray<1 | 2> = element.kind === 'line' || element.kind === 'arrow' ? [1, 2] : []
   const turnable = element.kind === 'text' || element.kind === 'rect' || element.kind === 'ellipse' ? element : null
   function handleDown(event: PointerEvent) {
-    if (!element.locked) return onBegin(event, (from) => ({ kind: 'move', element, box, from, guides: guides() }))
+    if (event.button !== 0) return
+    // Sem o foco, que escolheria só este.
+    if (picking) event.preventDefault()
+    if (event.shiftKey || event.ctrlKey || event.metaKey || (picking && element.locked)) {
+      event.preventDefault()
+      // O toque não chega à foto, que tiraria a escolha.
+      event.stopPropagation()
+      onToggle(element.id)
+      return
+    }
+    // Escolhendo vários, arrastar ainda move (o grupo, se ele está nele); só o toque parado escolhe.
+    if (!element.locked) return onBegin(event, (from) => ({ kind: 'move', element, box, from, guides: guides(), group: group(), toggle: picking }))
     // Travado: só escolhe (e o toque não chega à foto, que tiraria a escolha).
     event.stopPropagation()
     onSelect(element.id)
   }
   return (
-    <StageItem {...item} box={box} locked={element.locked} onFocus={() => onSelect(element.id)} onPointerDown={handleDown}>
+    <StageItem {...item} box={box} handles={primary} locked={element.locked} onFocus={() => onSelect(element.id)} onPointerDown={handleDown}>
       {corners.map((corner) => (
         <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'resize', element, box, corner, from }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
       ))}
@@ -261,7 +294,7 @@ function resizeMark(plan: FramePlan, { mark, stamp, box, from, proportion }: Ext
  * arrastar. Elementos e marca são desenhados na hora pela camada (`ElementLayer`): arrastar não espera o Worker, e cada
  * mudança vai ao estado no máximo uma vez por quadro da tela.
  */
-export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, pen, onSelect, onElement, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail }: PhotoStageProps) {
+export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, selectedIds, picking, pen, onSelect, onToggle, onElement, onElements, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail }: PhotoStageProps) {
   const { ref, room } = useRoom()
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -521,7 +554,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     switch (current.kind) {
       case 'move': {
         const target = { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }
-        schedule(() => onElement(moveElementTo(plan, current.element, snap(target, current.guides, altKey))))
+        const place = snap(target, current.guides, altKey)
+        const { element, box, group } = current
+        if (group.length === 0) schedule(() => onElement(moveElementTo(plan, element, place)))
+        else schedule(() => onElements([moveElementTo(plan, element, place), ...moveElementsBy(plan, group, place.x - box.x, place.y - box.y)]))
         break
       }
       case 'resize':
@@ -591,11 +627,14 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
       )
     }
     setDraft({})
+    if (current.kind === 'move' && current.toggle && !pressed.current.dragging) onToggle(current.element.id)
     onGestureEnd()
   }
 
   // Lidas só ao começar a arrastar: as posições dos outros não mudam no meio do gesto.
-  const guidesOf = (except: string | null) => () => guidesFor(plan, elements, except)
+  // Arrastando um grupo, as guias são só as dos que ficam parados.
+  const guidesOf = (except: string | null) => () => guidesFor(plan, except !== null && selectedIds.includes(except) ? elements.filter(({ id }) => id === except || !selectedIds.includes(id)) : elements, except)
+  const groupOf = (id: string) => () => (selectedIds.includes(id) ? elements.filter((element) => element.id !== id && selectedIds.includes(element.id) && !element.locked) : [])
 
   const percent = Math.round(zoom * 100)
 
@@ -633,7 +672,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
               style={size}
             >
               {picture}
-              {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={element.id === selectedId} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
+              {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={selectedIds.includes(element.id)} primary={element.id === selectedId && selectedIds.length < 2} group={groupOf(element.id)} picking={picking} onToggle={onToggle} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
               {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
               {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
               {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}

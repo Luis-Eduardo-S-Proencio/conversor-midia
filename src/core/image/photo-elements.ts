@@ -253,6 +253,54 @@ export function moveLayer<E extends { id: string }>(items: readonly E[], id: str
   return rest
 }
 
+/* Vários de uma vez */
+
+/** Move todos juntos o mesmo tanto (pixels do arquivo); cada centro continua dentro do quadro. */
+export function moveElementsBy(plan: FramePlan, elements: readonly PhotoElement[], dx: number, dy: number): PhotoElement[] {
+  return elements.map((element) => {
+    const box = elementBox(plan, element)
+    return moveElementTo(plan, element, { x: box.x + dx, y: box.y + dy })
+  })
+}
+
+export type AlignEdge = 'left' | 'center' | 'right' | 'top' | 'middle' | 'bottom'
+
+interface Bounds {
+  left: number
+  right: number
+  top: number
+  bottom: number
+}
+
+/** O retângulo em pé que cobre a caixa, girada ou não (pixels do arquivo). */
+export function boxBounds({ x, y, width, height, rotation }: Box): Bounds {
+  const angle = (rotation * Math.PI) / 180
+  const [cos, sin] = [Math.abs(Math.cos(angle)), Math.abs(Math.sin(angle))]
+  const halfWidth = (width * cos + height * sin) / 2
+  const halfHeight = (width * sin + height * cos) / 2
+  return { left: x - halfWidth, right: x + halfWidth, top: y - halfHeight, bottom: y + halfHeight }
+}
+
+/**
+ * Alinhar: um elemento vai à ponta ou ao meio do quadro; vários, às pontas ou ao meio do conjunto (como nos programas
+ * de desenho). Os travados ficam onde estão, mas contam no conjunto.
+ */
+export function alignElements(plan: FramePlan, elements: readonly PhotoElement[], edge: AlignEdge): PhotoElement[] {
+  const all = elements.map((element) => ({ element, box: elementBox(plan, element) }))
+  const sides = all.map(({ box }) => boxBounds(box))
+  const frame: Bounds =
+    all.length === 1
+      ? { left: 0, right: plan.output.width, top: 0, bottom: plan.output.height }
+      : { left: Math.min(...sides.map(({ left }) => left)), right: Math.max(...sides.map(({ right }) => right)), top: Math.min(...sides.map(({ top }) => top)), bottom: Math.max(...sides.map(({ bottom }) => bottom)) }
+  return all.map(({ element, box }, index) => {
+    const own = sides[index]
+    if (element.locked || !own) return element
+    const dx = edge === 'left' ? frame.left - own.left : edge === 'right' ? frame.right - own.right : edge === 'center' ? (frame.left + frame.right - own.left - own.right) / 2 : 0
+    const dy = edge === 'top' ? frame.top - own.top : edge === 'bottom' ? frame.bottom - own.bottom : edge === 'middle' ? (frame.top + frame.bottom - own.top - own.bottom) / 2 : 0
+    return moveElementTo(plan, element, { x: box.x + dx, y: box.y + dy })
+  })
+}
+
 /* Nomes, para a lista e o leitor de tela */
 
 const KIND_NAMES: Record<Exclude<PhotoElement['kind'], 'text'>, string> = { rect: 'Retângulo', ellipse: 'Elipse', line: 'Linha', arrow: 'Seta', draw: 'Desenho' }

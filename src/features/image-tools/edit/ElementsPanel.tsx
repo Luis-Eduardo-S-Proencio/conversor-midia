@@ -1,6 +1,6 @@
-import { ArrowUpRight, BringToFront, Circle, Copy, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, BoxSelect, BringToFront, Circle, Copy, ListChecks, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { Button } from '../../../components/ui/Button'
+import { Button, IconButton } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
 import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
@@ -10,7 +10,7 @@ import { Tabs } from '../../../components/ui/Tabs'
 import { TextArea } from '../../../components/ui/TextArea'
 import { Toggle } from '../../../components/ui/Toggle'
 import { lengthForContent, shareOfContent, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox, type LayerMove } from '../../../core/image/photo-elements'
+import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { WATERMARK_PLACES } from '../../../core/image/watermark'
 import { TEXT_FONTS, type TextFontId } from '../../../core/video/text'
 import { OptionFields } from '../../kit/OptionFields'
@@ -156,15 +156,47 @@ function WatermarkPlaces({ value, onChange }: { value: Pick<WatermarkEdit, 'x' |
   )
 }
 
+const ALIGN_EDGES: ReadonlyArray<{ edge: AlignEdge; label: string; icon: LucideIcon }> = [
+  { edge: 'left', label: 'Alinhar à esquerda', icon: AlignStartVertical },
+  { edge: 'center', label: 'Centralizar na horizontal', icon: AlignCenterVertical },
+  { edge: 'right', label: 'Alinhar à direita', icon: AlignEndVertical },
+  { edge: 'top', label: 'Alinhar em cima', icon: AlignStartHorizontal },
+  { edge: 'middle', label: 'Centralizar na vertical', icon: AlignCenterHorizontal },
+  { edge: 'bottom', label: 'Alinhar embaixo', icon: AlignEndHorizontal },
+]
+
+function AlignButtons({ label, onAlign }: { label: string; onAlign: (edge: AlignEdge) => void }) {
+  return (
+    <div role="group" aria-label={label} className="grid gap-2">
+      <p className="text-sm font-medium text-fg">{label}</p>
+      <div className="flex flex-wrap gap-1">
+        {ALIGN_EDGES.map(({ edge, label: name, icon }, index) => (
+          <IconButton key={edge} icon={icon} label={name} variant="secondary" tooltipSide="above" tooltipAlign={index === 0 ? 'start' : index === ALIGN_EDGES.length - 1 ? 'end' : 'center'} onClick={() => onAlign(edge)} />
+        ))}
+      </div>
+    </div>
+  )
+}
+
 type ElementsTab = 'elements' | 'watermark'
 
 interface ElementsPanelProps extends PanelContext {
   selectedId: string | null
+  /** Os escolhidos, o principal primeiro. */
+  selectedIds: readonly string[]
   onSelect: (id: string | null) => void
+  /** "Escolher vários": tocar põe ou tira da escolha. */
+  picking: boolean
+  onPicking: (picking: boolean) => void
+  onToggle: (id: string) => void
+  onSelectAll: () => void
+  /** Os escolhidos entre eles; um só, na foto. */
+  onAlign: (edge: AlignEdge) => void
   onAdd: (element: PhotoElement) => void
   onUpdate: (element: PhotoElement, group?: string) => void
   onRemove: (id: string) => void
-  onDuplicate: (id: string) => void
+  onRemoveMany: (ids: readonly string[]) => void
+  onDuplicate: (ids: readonly string[]) => void
   onLayer: (id: string, move: LayerMove) => void
   drawing: boolean
   onDrawing: (drawing: boolean) => void
@@ -207,11 +239,13 @@ export function ElementsPanel(props: ElementsPanelProps) {
   )
 }
 
-function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate, onRemove, onDuplicate, onLayer, drawing, onDrawing, pen, onPen, scope }: ElementsPanelProps) {
+function ElementsTabContent(props: ElementsPanelProps) {
+  const { edit, plan, selectedId, selectedIds, onSelect, picking, onPicking, onToggle, onSelectAll, onAlign, onAdd, onUpdate, onRemove, onRemoveMany, onDuplicate, onLayer, drawing, onDrawing, pen, onPen, scope } = props
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const settings = useRef<HTMLElement>(null)
   const { elements } = edit
-  const selected = elements.find((element) => element.id === selectedId)
+  const chosen = elements.filter(({ id }) => selectedIds.includes(id))
+  const selected = chosen.length > 1 ? undefined : elements.find((element) => element.id === selectedId)
   const layer = selected ? elements.indexOf(selected) : -1
 
   function add(element: PhotoElement) {
@@ -258,7 +292,35 @@ function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate,
         </section>
       )}
 
-      <PickList label="Elementos da foto" items={elements.map((element) => ({ id: element.id, name: elementName(element, elements) }))} selectedId={selectedId} onSelect={onSelect} onRemove={onRemove} />
+      {elements.length > 1 && (
+        <div role="group" aria-label="Escolher" className="grid grid-cols-2 gap-2">
+          <Button icon={ListChecks} aria-pressed={picking} onClick={() => onPicking(!picking)} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
+            Escolher vários
+          </Button>
+          <Button icon={BoxSelect} disabled={chosen.length === elements.length} onClick={onSelectAll} className="px-2">
+            Selecionar todos
+          </Button>
+        </div>
+      )}
+      {picking && elements.length > 1 && <p className="text-caption font-normal text-fg-subtle">Toque nos elementos, aqui ou na prévia, para pôr ou tirar da escolha.</p>}
+
+      <PickList label="Elementos da foto" items={elements.map((element) => ({ id: element.id, name: elementName(element, elements) }))} selectedId={selectedId} selectedIds={selectedIds} onSelect={onSelect} onToggle={onToggle} toggling={picking} onRemove={onRemove} />
+
+      {chosen.length > 1 && (
+        <section aria-label="Elementos escolhidos" className="grid gap-4">
+          <p className="text-sm font-semibold text-fg">{chosen.length} elementos escolhidos</p>
+          <AlignButtons label="Alinhar entre eles" onAlign={onAlign} />
+          <div role="group" aria-label="Organizar" className="grid grid-cols-2 gap-2">
+            <Button icon={Copy} onClick={() => onDuplicate(selectedIds)} className="px-2">
+              Duplicar
+            </Button>
+            <Button variant="danger" icon={Trash2} onClick={() => onRemoveMany(selectedIds)} className="px-2">
+              Excluir
+            </Button>
+          </div>
+          <p className="text-xs text-fg-subtle">Arraste um deles na prévia para mover todos; as setas do teclado também movem. Os travados ficam no lugar.</p>
+        </section>
+      )}
 
       {selected && (
         <section ref={settings} aria-label={selected.kind === 'text' ? 'Ajustes do texto' : 'Ajustes do elemento'} className="grid scroll-mt-2 gap-4">
@@ -278,8 +340,9 @@ function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate,
             onMove={(to, group) => onUpdate(moveElementTo(plan, selected, to), group)}
             onResize={selected.kind === 'rect' || selected.kind === 'ellipse' ? (box, group) => onUpdate(shapeFromBox(plan, selected, box), group) : undefined}
           />
+          {!selected.locked && <AlignButtons label="Alinhar na foto" onAlign={onAlign} />}
           <div role="group" aria-label="Organizar" className="grid grid-cols-2 gap-2">
-            <Button icon={Copy} onClick={() => onDuplicate(selected.id)} className="px-2">
+            <Button icon={Copy} onClick={() => onDuplicate([selected.id])} className="px-2">
               Duplicar
             </Button>
             <Button icon={Lock} aria-pressed={selected.locked === true} onClick={() => onUpdate({ ...selected, locked: !selected.locked })} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">

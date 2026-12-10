@@ -279,6 +279,8 @@ test.describe('Converter PDF', () => {
     await expect(page.getByRole('img', { name: /^Página 2 de 2: 1 imagem, A5/ })).toBeVisible()
     const doc = await loadPdf((await process(page, 'Criar PDF')).bytes)
     expect(doc.getPageCount()).toBe(2)
+    // O resultado mostra as páginas pelo mesmo plano (sem desenhar o PDF, que decodificaria cada foto inteira).
+    await expect(page.getByRole('img', { name: /^Página 1 de 2: 4 imagens, A5/ })).toBeVisible()
     const { width, height } = doc.getPage(0).getSize()
     expect([Math.round(Math.min(width, height)), Math.round(Math.max(width, height))]).toEqual([420, 595])
   })

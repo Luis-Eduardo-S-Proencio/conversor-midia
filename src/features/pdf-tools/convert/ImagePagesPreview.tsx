@@ -61,7 +61,7 @@ function PageView({ page, images, margin, label }: PageViewProps) {
  * Imagens para PDF: a página que vai sair, desenhada pelo plano do arquivo (`planImagePages`), que muda na hora com as
  * opções. Uma página por vez, com anterior e próxima; no celular, fica presa no alto enquanto as opções rolam.
  */
-export function ImagePagesPreview<O extends ConvertSettings>({ files, options }: WorkspaceProps<O, ConvertInfo>) {
+export function ImagePagesPreview<O extends ConvertSettings>({ files, options }: Pick<WorkspaceProps<O, ConvertInfo>, 'files' | 'options'>) {
   const [wanted, setWanted] = useState(0)
   const images = files.filter((item): item is KitFile<ConvertInfo> & { info: ImageSize } => isImageSize(item.info))
   const settings = imagePagesOptions(options)

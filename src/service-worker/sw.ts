@@ -112,7 +112,9 @@ async function file(request: Request, event: FetchEvent): Promise<Response> {
   if (current) return current
   const response = (await caches.match(request, MATCH)) ?? (await fetch(request))
   const asset = new URL(request.url).pathname.startsWith('/assets/')
-  // Pedido de um pedaço (Range) responde 206: não é o arquivo inteiro.
-  if (asset && response.status === 200 && !response.redirected) event.waitUntil(cache.put(request, response.clone()))
+  // Pedido de um pedaço (Range) responde 206: não é o arquivo inteiro. Um HTML no lugar é a página do app que um
+  // servidor devolve para um arquivo que não existe mais (aba com o código de antes de uma versão nova): não se guarda.
+  const page = response.headers.get('content-type')?.startsWith('text/html') ?? false
+  if (asset && response.status === 200 && !response.redirected && !page) event.waitUntil(cache.put(request, response.clone()))
   return response
 }

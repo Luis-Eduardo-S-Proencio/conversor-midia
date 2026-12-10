@@ -1,7 +1,7 @@
 {
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "ONNXRUNTIME_NODE_INSTALL=skip npm install",
-  "rewrites": [{ "source": "/((?!modelos/).*)", "destination": "/index.html" }],
+  "rewrites": [{ "source": "/((?!modelos/|assets/).*)", "destination": "/index.html" }],
   "headers": [
     {
       "source": "/(.*)",

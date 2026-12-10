@@ -1,5 +1,6 @@
 import { UserError, abortError } from '../core/user-error'
 import type { RpcRequest, RpcResponse } from './rpc-host'
+import { siteState } from './site-version'
 
 export interface CallOptions {
   signal?: AbortSignal
@@ -19,6 +20,8 @@ export interface TaskSession<T> {
 }
 
 const INTERRUPTED = 'O processamento foi interrompido. Pode ter faltado memória: tente com um arquivo menor.'
+const UPDATED = 'O Media Tools foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.'
+const UNREACHABLE = 'Não foi possível abrir esta ferramenta. Confira a internet e tente de novo.'
 const NO_WORKER = 'Este navegador não consegue processar arquivos em segundo plano. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
 
 interface Pending {
@@ -35,15 +38,30 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
   let last = 0
   let disposed = false
 
-  function failAll(error: unknown) {
+  /** Encerra o Worker e devolve os pedidos que estavam com ele. */
+  function detach(): Pending[] {
     worker?.terminate()
     worker = null
     const items = [...pending.values()]
     pending.clear()
-    for (const item of items) {
-      item.cleanup()
-      item.reject(error)
-    }
+    for (const item of items) item.cleanup()
+    return items
+  }
+
+  function failAll(error: unknown) {
+    for (const item of detach()) item.reject(error)
+  }
+
+  /**
+   * O Worker caiu ou nem abriu. Numa aba de antes de uma versão nova, o arquivo dele já não existe no servidor:
+   * a culpa não é do arquivo da pessoa, e recarregar a página resolve.
+   */
+  function crash() {
+    const items = detach()
+    void siteState().then((state) => {
+      const error = new UserError(state === 'updated' ? UPDATED : state === 'unreachable' ? UNREACHABLE : INTERRUPTED)
+      for (const item of items) item.reject(error)
+    })
   }
 
   function handle({ data }: MessageEvent<RpcResponse>) {
@@ -65,7 +83,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
     created.addEventListener('message', handle)
     created.addEventListener('error', (event) => {
       event.preventDefault()
-      failAll(new UserError(INTERRUPTED))
+      crash()
     })
     created.addEventListener('messageerror', () => failAll(new UserError(INTERRUPTED)))
     worker = created

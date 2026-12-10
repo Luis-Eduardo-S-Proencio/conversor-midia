@@ -601,6 +601,31 @@ test('zoom: aumentar, rolar a área, Ctrl e a roda no ponteiro, e voltar à foto
   await expect(fit).toBeDisabled()
 })
 
+test('pinça: dois dedos ampliam no meio deles, e um dedo move a foto ampliada', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'toque de verdade pelo protocolo do Chromium, no celular')
+  const image = await makeImage(page, { width: 1600, height: 1000 })
+  await openEditor(page, [image])
+  const photo = preview(page, 'alvo.png')
+  const before = await photo.boundingBox()
+  if (!before) throw new Error('prévia ausente')
+  const cdp = await page.context().newCDPSession(page)
+  const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: Array<[number, number]>) => cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([x, y], id) => ({ x, y, id })) })
+  const [cx, cy] = [before.x + before.width / 2, before.y + before.height / 2]
+  await touch('touchStart', [[cx - 20, cy], [cx + 20, cy]])
+  for (let step = 1; step <= 10; step += 1) await touch('touchMove', [[cx - 20 - step * 8, cy], [cx + 20 + step * 8, cy]])
+  await touch('touchEnd', [])
+  // De 40 para 200 px entre os dedos: a foto fica bem maior, e o zoom deixa de ser o da foto inteira.
+  await expect.poll(async () => (await photo.boundingBox())?.width ?? 0).toBeGreaterThan(before.width * 2)
+  await expect(page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: /^Zoom de \d+%\. Ajustar à tela$/ })).toBeEnabled()
+  const scroller = page.getByRole('group', { name: 'Foto editada' }).locator('xpath=ancestor::div[contains(@class, "overflow-auto")][1]')
+  const scrolled = await scroller.evaluate((element) => element.scrollLeft)
+  await touch('touchStart', [[cx, cy]])
+  for (let step = 1; step <= 8; step += 1) await touch('touchMove', [[cx - step * 10, cy]])
+  await touch('touchEnd', [])
+  // O dedo foi para a esquerda: a foto vai junto, e a área rola para a direita.
+  await expect.poll(() => scroller.evaluate((element) => element.scrollLeft)).toBeGreaterThan(scrolled + 40)
+})
+
 test('bordas: cantos redondos ficam transparentes, e JPG vira PNG', async ({ page }) => {
   const image = await makeImage(page, { type: 'image/jpeg' })
   await openEditor(page, [image], '?painel=bordas')

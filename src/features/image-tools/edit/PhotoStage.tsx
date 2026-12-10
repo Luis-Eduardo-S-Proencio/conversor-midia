@@ -269,6 +269,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const [magnify, setMagnify] = useState(1)
   const anchor = useRef<{ fx: number; fy: number; x: number; y: number } | null>(null)
   const panning = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
+  // Toque: os dedos na área e, com dois, a pinça (distância e zoom do começo e o ponto da foto entre os dedos).
+  const touches = useRef(new Map<number, { x: number; y: number }>())
+  const pinch = useRef<{ distance: number; view: number; fx: number; fy: number } | null>(null)
   const hovering = useRef(false)
   const [spaceDown, setSpaceDown] = useState(false)
   const [panActive, setPanActive] = useState(false)
@@ -310,7 +313,8 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     zoomTo(stop === undefined ? (direction > 0 ? maxMagnify : 1) : stop / fitScale)
   }
 
-  useLayoutEffect(() => {
+  /** Rola a área até o ponto guardado da foto (`fx`, `fy`) ficar na tela onde estava o ponteiro ou o meio dos dedos. */
+  function applyAnchor() {
     const target = anchor.current
     const box = stage.current?.getBoundingClientRect()
     const area = scroller.current
@@ -318,7 +322,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     if (!target || !box || !area) return
     area.scrollLeft += box.left + target.fx * box.width - target.x
     area.scrollTop += box.top + target.fy * box.height - target.y
-  }, [size.width, size.height])
+  }
+
+  useLayoutEffect(applyAnchor, [size.width, size.height])
 
   useEffect(() => {
     onDetail?.(Math.round(Math.max(size.width, size.height) * (window.devicePixelRatio || 1)))
@@ -361,9 +367,44 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     }
   }, [])
 
+  const fingers = () => [...touches.current.values()]
+  const middleOf = ([a, b]: Array<{ x: number; y: number }>) => ({ x: ((a?.x ?? 0) + (b?.x ?? 0)) / 2, y: ((a?.y ?? 0) + (b?.y ?? 0)) / 2 })
+  const spread = ([a, b]: Array<{ x: number; y: number }>) => Math.hypot((a?.x ?? 0) - (b?.x ?? 0), (a?.y ?? 0) - (b?.y ?? 0))
+
+  /** Dois dedos: o gesto do primeiro (mover um elemento, desenhar) termina onde estava, e começa a pinça. */
+  function startPinch() {
+    const area = scroller.current
+    const box = stage.current?.getBoundingClientRect()
+    if (!area || !box || box.width === 0) return
+    handleUp()
+    panning.current = null
+    for (const id of touches.current.keys()) if (!area.hasPointerCapture(id)) area.setPointerCapture(id)
+    const points = fingers()
+    const middle = middleOf(points)
+    pinch.current = { distance: Math.max(1, spread(points)), view, fx: (middle.x - box.left) / box.width, fy: (middle.y - box.top) / box.height }
+  }
+
+  /** A foto cresce com a distância entre os dedos, e o ponto que estava entre eles segue o meio deles (também move). */
+  function movePinch(start: NonNullable<typeof pinch.current>) {
+    const points = fingers()
+    const middle = middleOf(points)
+    const next = clamp((start.view * spread(points)) / start.distance, 1, maxMagnify)
+    anchor.current = { fx: start.fx, fy: start.fy, x: middle.x, y: middle.y }
+    if (Math.round(fit.width * next) === size.width) applyAnchor()
+    else setMagnify(next)
+  }
+
   /** Botão do meio, ou Espaço e o botão principal: mover a área de trabalho (antes de qualquer gesto da foto). */
   function handlePanDown(event: PointerEvent<HTMLDivElement>) {
     const area = scroller.current
+    if (event.pointerType === 'touch') {
+      touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      if (touches.current.size === 2 && mode !== 'crop') {
+        event.stopPropagation()
+        startPinch()
+        return
+      }
+    }
     if (!area || !(event.button === 1 || (event.button === 0 && spaceDown))) return
     event.preventDefault()
     event.stopPropagation()
@@ -372,7 +413,21 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     setPanActive(true)
   }
 
+  /** Um dedo no fundo da foto ampliada (nenhum elemento pegou o toque): move a área, como rolar. */
+  function handleTouchPan(event: PointerEvent<HTMLDivElement>) {
+    const area = scroller.current
+    if (event.pointerType !== 'touch' || !area || view <= 1 || gesture.current || pinch.current || touches.current.size !== 1) return
+    area.setPointerCapture(event.pointerId)
+    panning.current = { x: event.clientX, y: event.clientY, left: area.scrollLeft, top: area.scrollTop }
+  }
+
   function handlePanMove(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch' && touches.current.has(event.pointerId)) touches.current.set(event.pointerId, { x: event.clientX, y: event.clientY })
+    if (pinch.current) {
+      event.stopPropagation()
+      movePinch(pinch.current)
+      return
+    }
     const start = panning.current
     const area = scroller.current
     if (!start || !area) return
@@ -382,6 +437,12 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }
 
   function handlePanUp(event: PointerEvent<HTMLDivElement>) {
+    if (event.pointerType === 'touch') touches.current.delete(event.pointerId)
+    if (pinch.current) {
+      event.stopPropagation()
+      if (touches.current.size < 2) pinch.current = null
+      return
+    }
     if (!panning.current) return
     event.stopPropagation()
     panning.current = null
@@ -545,11 +606,13 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
         onPointerEnter={() => (hovering.current = true)}
         onPointerLeave={() => (hovering.current = false)}
         onPointerDownCapture={handlePanDown}
+        onPointerDown={handleTouchPan}
         onPointerMoveCapture={handlePanMove}
         onPointerUpCapture={handlePanUp}
         onPointerCancelCapture={handlePanUp}
         // Sem zoom, nada corta as alças que passam da foto (como antes); com zoom, a área rola, com folga para elas.
-        className={cx('absolute inset-0', view > 1 ? 'overflow-auto overscroll-contain' : 'overflow-visible', panActive ? 'cursor-grabbing' : spaceDown && 'cursor-grab')}
+        // Toque: a pinça e o arraste com um dedo são do palco (o navegador não amplia a página inteira por cima).
+        className={cx('absolute inset-0', view > 1 ? 'overflow-auto overscroll-contain' : 'overflow-visible', mode !== 'crop' && 'touch-none', panActive ? 'cursor-grabbing' : spaceDown && 'cursor-grab')}
       >
         <div className={cx('grid min-h-full w-max min-w-full place-items-center', view > 1 && 'p-8')}>
           {!picture ? (

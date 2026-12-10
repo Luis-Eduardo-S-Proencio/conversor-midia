@@ -240,12 +240,30 @@ describe('elementos', () => {
 
   it('marca d’água em texto e em logo, no canto pedido', async () => {
     const black = await makeImage(400, 200, solid('#000000'))
-    const { pixel } = await inspect((await save(black, { watermark: { ...NO_WATERMARK, on: true, mark: 'image', image: new File([await makeImage(20, 10, solid('#00ff00'))], 'logo.png'), opacity: 100, scale: 25, place: 'top-left' } })).blob)
+    const { pixel } = await inspect((await save(black, { watermark: { ...NO_WATERMARK, on: true, mark: 'image', image: new File([await makeImage(20, 10, solid('#00ff00'))], 'logo.png'), opacity: 100, scale: 25, x: 0, y: 0 } })).blob)
     expect(pixel(20, 20)).toEqual(GREEN)
     expect(pixel(380, 180)).toEqual([0, 0, 0, 255])
     const text = await inspect((await save(black, { watermark: { ...NO_WATERMARK, on: true, text: 'MARCA', opacity: 100 } })).blob)
     expect(Math.max(...text.row(180))).toBeGreaterThan(200)
     expect(Math.max(...text.row(30))).toBe(0)
+  })
+  it('marca d’água em qualquer lugar, com a altura solta e inclinada (positivo sobe)', async () => {
+    const black = await makeImage(400, 200, solid('#000000'))
+    const logo = new File([await makeImage(40, 4, solid('#00ff00'))], 'logo.png')
+    const mark = { ...NO_WATERMARK, on: true, mark: 'image' as const, image: logo, opacity: 100, scale: 50, x: 50, y: 50 }
+    // 200 × 20 no meio: de 100 a 300 na largura, de 90 a 110 na altura.
+    const middle = await inspect((await save(black, { watermark: mark })).blob)
+    expect(middle.pixel(200, 100)).toEqual(GREEN)
+    expect(middle.pixel(200, 80)).toEqual([0, 0, 0, 255])
+    // Altura 300% da natural: 60 px, de 70 a 130.
+    const tall = await inspect((await save(black, { watermark: { ...mark, keepRatio: false, stretch: 300 } })).blob)
+    expect(tall.pixel(200, 75)).toEqual(GREEN)
+    // 30°: a ponta direita sobe, a esquerda desce.
+    const turned = await inspect((await save(black, { watermark: { ...mark, rotation: 30 } })).blob)
+    const along = (distance: number) => [Math.round(200 + distance * Math.cos(Math.PI / 6)), Math.round(100 - distance * Math.sin(Math.PI / 6))] as const
+    expect(turned.pixel(...along(80))).toEqual(GREEN)
+    expect(turned.pixel(...along(-80))).toEqual(GREEN)
+    expect(turned.pixel(278, 145)).toEqual([0, 0, 0, 255])
   })
 })
 

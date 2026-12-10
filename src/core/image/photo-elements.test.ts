@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NEUTRAL_EDIT, NO_BORDER, framePlan, type LineElement, type PhotoElement } from './photo-edit'
-import { elementBox, elementName, lineFromBox, moveElementTo, moveEnd, moveRegionTo, newLine, newRegionArea, newShape, newText, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, type Box } from './photo-elements'
+import { ANGLE_STEP, angleTo, duplicateElement, elementBox, elementName, guidesFor, lineFromBox, moveElementTo, moveEnd, moveLayer, moveRegionTo, newLine, newRegionArea, newShape, newText, normalizeAngle, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box } from './photo-elements'
 
 const PLAN = framePlan({ width: 400, height: 200 }, NEUTRAL_EDIT)
 const CROPPED = framePlan({ width: 400, height: 200 }, { ...NEUTRAL_EDIT, crop: { x: 200, y: 100, width: 100, height: 100 }, border: { ...NO_BORDER, width: 10 } })
@@ -93,5 +93,81 @@ describe('nomes', () => {
     expect(elementName(b, [a, b])).toBe('Retângulo 2')
     expect(elementName(text, [text])).toBe('Texto: Duas linhas')
     expect(elementName({ ...text, text: '' }, [])).toBe('Texto: vazio')
+    // Mudar a ordem das camadas não troca os números.
+    expect(elementName(b, [b, a])).toBe('Retângulo 2')
+    const tenth = newShape(PLAN, 'elemento-10', 'rect', '#ff0000')
+    expect(elementName(tenth, [tenth, { ...a, id: 'elemento-9' }])).toBe('Retângulo 2')
+  })
+})
+
+describe('girar pela alça', () => {
+  const around = (degrees: number) => {
+    const angle = ((degrees - 90) * Math.PI) / 180
+    return { x: Math.cos(angle) * 100, y: Math.sin(angle) * 100 }
+  }
+  const CENTER = { x: 0, y: 0 }
+
+  it('a alça em cima é 0°; à direita, 90°; embaixo, 180°; à esquerda, −90°', () => {
+    expect(angleTo(CENTER, { x: 0, y: -50 })).toBe(0)
+    expect(angleTo(CENTER, { x: 50, y: 0 })).toBe(90)
+    expect(angleTo(CENTER, { x: 0, y: 50 })).toBe(180)
+    expect(angleTo(CENTER, { x: -50, y: 0 })).toBe(-90)
+  })
+
+  it('perto de um ângulo reto, gruda nele; fora disso, de grau em grau', () => {
+    expect(angleTo(CENTER, around(3))).toBe(0)
+    expect(angleTo(CENTER, around(-87))).toBe(-90)
+    expect(angleTo(CENTER, around(37.4))).toBe(37)
+  })
+
+  it('com Shift, de 15 em 15 graus', () => {
+    expect(ANGLE_STEP).toBe(15)
+    expect(angleTo(CENTER, around(22), true)).toBe(15)
+    expect(angleTo(CENTER, around(-53), true)).toBe(-60)
+  })
+
+  it('qualquer giro vira um ângulo de −180 a 180, sem −0', () => {
+    expect(normalizeAngle(540)).toBe(180)
+    expect(normalizeAngle(-180)).toBe(180)
+    expect(normalizeAngle(190)).toBe(-170)
+    expect(Object.is(normalizeAngle(-360), 0)).toBe(true)
+  })
+})
+
+describe('guias de alinhamento', () => {
+  it('o centro gruda na guia mais próxima, só dentro da tolerância', () => {
+    const guides = { x: [100, 103], y: [50] }
+    expect(snapToGuides({ x: 102.4, y: 52 }, guides, 3)).toEqual({ point: { x: 103, y: 50 }, x: 103, y: 50 })
+    expect(snapToGuides({ x: 90, y: 60 }, guides, 3)).toEqual({ point: { x: 90, y: 60 }, x: null, y: null })
+  })
+
+  it('o meio do quadro e o centro dos outros elementos, menos o que está sendo arrastado', () => {
+    const a = moveElementTo(PLAN, newShape(PLAN, 'a', 'rect', '#ff0000'), { x: 100, y: 50 })
+    const b = newText(PLAN, 'b')
+    const guides = guidesFor(PLAN, [a, b], 'b')
+    expect(guides.x.map(Math.round)).toEqual([200, 100])
+    expect(guides.y.map(Math.round)).toEqual([100, 50])
+  })
+})
+
+describe('duplicar e camadas', () => {
+  it('a cópia é igual, um pouco abaixo e à direita, com outro nome e destravada', () => {
+    const original = { ...newShape(PLAN, 'a', 'ellipse', '#00ff00'), locked: true }
+    const copy = duplicateElement(PLAN, original, 'b')
+    expect(copy).toMatchObject({ id: 'b', kind: 'ellipse', color: '#00ff00', locked: false })
+    expect(centerOf(copy)).toEqual([208, 108])
+    expect(elementBox(PLAN, copy).width).toBeCloseTo(elementBox(PLAN, original).width)
+  })
+
+  it('para a frente e para trás andam um lugar; topo e fundo vão até a ponta', () => {
+    const items = ['a', 'b', 'c'].map((id) => ({ id }))
+    const order = (id: string, move: Parameters<typeof moveLayer>[2]) => moveLayer(items, id, move).map((item) => item.id).join('')
+    expect(order('b', 'forward')).toBe('acb')
+    expect(order('b', 'backward')).toBe('bac')
+    expect(order('a', 'front')).toBe('bca')
+    expect(order('c', 'back')).toBe('cab')
+    expect(order('c', 'forward')).toBe('abc')
+    expect(order('a', 'backward')).toBe('abc')
+    expect(order('x', 'front')).toBe('abc')
   })
 })

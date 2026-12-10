@@ -480,6 +480,93 @@ test.describe('texto e elementos', () => {
     expect(await countPixels(page, bytes, [400, 340, 200, 60], 'blue')).toBeGreaterThan(100)
     expect(await countPixels(page, bytes, [0, 0, 600, 100], 'blue')).toBe(0)
   })
+
+  test('marca d’água: a alça de cima inclina e arrastar muda o lugar, na hora; o arquivo sai como a prévia', async ({ page }) => {
+    const image = await makeImage(page, { width: 600, height: 400 })
+    await openEditor(page, [image], '?painel=texto')
+    await page.getByRole('tab', { name: 'Marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+    await page.getByLabel('Texto da marca').fill('MARCA')
+    await field(page, 'Cor').fill('#0000ff')
+    await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
+    await closePanel(page)
+    const photo = page.getByRole('group', { name: 'Foto editada' })
+    const mark = photo.getByRole('button', { name: 'Marca d’água' })
+    await mark.click()
+    const stage = await photo.boundingBox()
+    const start = await mark.boundingBox()
+    if (!stage || !start) throw new Error('prévia ausente')
+    expect(start.x).toBeGreaterThan(stage.x + stage.width / 2) // começa embaixo, à direita
+
+    // A alça de cima levada para a direita do centro: um quarto de volta no sentido do relógio.
+    const handle = await mark.locator('.cursor-grab').boundingBox()
+    if (!handle) throw new Error('sem alça de girar')
+    const center = { x: start.x + start.width / 2, y: start.y + start.height / 2 }
+    await page.mouse.move(handle.x + handle.width / 2, handle.y + handle.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(center.x + 60, center.y - 30, { steps: 6 })
+    await page.mouse.move(center.x + 80, center.y, { steps: 6 })
+    await page.mouse.up()
+    await expect.poll(async () => (await mark.boundingBox())?.height ?? 0).toBeGreaterThan(start.height * 2)
+
+    // Arrastada até o canto de cima, à esquerda.
+    const turned = await mark.boundingBox()
+    if (!turned) throw new Error('marca sumiu')
+    await page.mouse.move(turned.x + turned.width / 2, turned.y + turned.height / 2)
+    await page.mouse.down()
+    await page.mouse.move(stage.x + 4, stage.y + 4, { steps: 12 })
+    await page.mouse.up()
+    await expect.poll(async () => (await mark.boundingBox())?.x ?? 0).toBeLessThan(stage.x + stage.width / 4)
+    // A camada da tela já desenhou a marca no lugar novo, sem esperar o Worker.
+    const blueInLayer = () =>
+      photo.locator('canvas[aria-hidden="true"]').evaluate((canvas: HTMLCanvasElement) => {
+        const { data } = canvas.getContext('2d')?.getImageData(0, 0, canvas.width / 4, canvas.height) ?? { data: [] }
+        let found = 0
+        for (let index = 0; index < data.length; index += 4) if ((data[index + 2] ?? 0) > 200 && (data[index] ?? 0) < 60 && (data[index + 3] ?? 0) > 200) found += 1
+        return found
+      })
+    await expect.poll(blueInLayer).toBeGreaterThan(30)
+
+    // Os controles do painel mostram o mesmo: a marca escolhida abre os ajustes dela.
+    if (!isWide(page)) await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name: 'Texto e elementos', exact: true }).click()
+    await expect(page.getByRole('slider', { name: 'Inclinação' })).toHaveValue('-90')
+    await expect(page.getByRole('slider', { name: 'Posição horizontal' })).toHaveValue('0')
+    await expect(page.getByRole('slider', { name: 'Posição vertical' })).toHaveValue('0')
+    await closePanel(page)
+
+    // Em pé, de 12 a cerca de 57 px na largura, colada no alto.
+    const { bytes } = await exportImage(page)
+    expect(await countPixels(page, bytes, [0, 0, 100, 240], 'blue')).toBeGreaterThan(100)
+    expect(await countPixels(page, bytes, [100, 0, 500, 400], 'blue')).toBe(0)
+  })
+
+  test('duplicar, mudar a ordem das camadas e travar no lugar', async ({ page }) => {
+    await openEditor(page, [fixture('foto.jpg')], '?painel=texto')
+    await page.getByRole('button', { name: 'Adicionar retângulo' }).click()
+    await page.getByRole('button', { name: 'Duplicar' }).click()
+    const list = page.getByRole('list', { name: 'Elementos da foto' })
+    await expect(list.getByRole('listitem')).toHaveCount(2)
+    // A cópia entra por cima e já escolhida.
+    await expect(page.getByRole('button', { name: 'Para a frente' })).toBeDisabled()
+    await page.getByRole('button', { name: 'Para trás' }).click()
+    await expect(page.getByRole('button', { name: 'Para trás' })).toBeDisabled()
+    await expect(list.getByRole('listitem').first()).toContainText('Retângulo 2')
+
+    await page.getByRole('button', { name: 'Travar' }).click()
+    await expect(page.getByRole('button', { name: 'Travar' })).toHaveAttribute('aria-pressed', 'true')
+    await closePanel(page)
+    const locked = page.getByRole('group', { name: 'Foto editada' }).getByRole('button', { name: 'Retângulo 2 (travado)' })
+    const before = await locked.boundingBox()
+    if (!before) throw new Error('elemento ausente')
+    // O de baixo, travado, fica fora do alcance do de cima: pega-se pela ponta que sobra.
+    await page.mouse.move(before.x + before.width - 3, before.y + before.height - 3)
+    await page.mouse.down()
+    await page.mouse.move(before.x - 80, before.y - 60, { steps: 10 })
+    await page.mouse.up()
+    const after = await locked.boundingBox()
+    expect(Math.abs((after?.x ?? 0) - before.x)).toBeLessThan(1)
+    expect(Math.abs((after?.y ?? 0) - before.y)).toBeLessThan(1)
+  })
 })
 
 test('bordas: cantos redondos ficam transparentes, e JPG vira PNG', async ({ page }) => {

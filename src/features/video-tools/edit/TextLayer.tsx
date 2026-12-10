@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEve
 import { cx } from '../../../components/ui/cx'
 import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas, type TextLayout, type VideoText } from '../../../core/video/text'
 import type { StageRect } from './FrameStage'
-import { useFontsReady } from './text-fonts'
+import { useFontsReady } from '../../shared/text-fonts'
 
 /** Área mínima de pegar um texto, em px da tela: um texto pequeno (ou ainda vazio) num player de celular fica menor que um dedo. Cresce em volta do texto, sem mudar o lugar dele. */
 const MIN_TARGET = 44

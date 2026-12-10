@@ -44,6 +44,8 @@ export interface TextElement {
   background: string | null
   rotation: number
   opacity: number
+  /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
+  locked?: boolean
 }
 
 export interface ShapeElement {
@@ -61,6 +63,8 @@ export interface ShapeElement {
   thickness: number
   rotation: number
   opacity: number
+  /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
+  locked?: boolean
 }
 
 export interface LineElement {
@@ -73,6 +77,8 @@ export interface LineElement {
   color: string
   thickness: number
   opacity: number
+  /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
+  locked?: boolean
 }
 
 export interface DrawElement {
@@ -83,6 +89,8 @@ export interface DrawElement {
   color: string
   thickness: number
   opacity: number
+  /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
+  locked?: boolean
 }
 
 export type PhotoElement = TextElement | ShapeElement | LineElement | DrawElement
@@ -107,10 +115,18 @@ export interface WatermarkEdit {
   opacity: number
   /** Largura, em % da foto. */
   scale: number
+  /** Manter a proporção do texto ou do logo; desligado, a altura é `stretch`% da natural. */
+  keepRatio: boolean
+  stretch: number
+  /** Inclinação em graus, de −180 a 180; positiva sobe para a direita. */
   rotation: number
   layout: 'single' | 'tile'
-  /** "bottom-right", "middle-center"... */
-  place: string
+  /**
+   * Onde fica, uma vez só: de 0 a 100 no espaço que sobra em volta dela, dentro da margem (0 encosta na esquerda ou
+   * no alto, 100 na direita ou embaixo). Assim, mudar o tamanho ou a inclinação não a tira da foto nem do canto.
+   */
+  x: number
+  y: number
 }
 
 /** O que pode valer para uma foto ou para todas. */
@@ -138,7 +154,7 @@ export interface PhotoEdit extends SharedEdit, PhotoContent {}
 
 export const NO_BORDER: BorderEdit = { shape: 'rect', radius: 12, width: 0, color: '#ffffff' }
 
-export const NO_WATERMARK: WatermarkEdit = { on: false, mark: 'text', text: '© Seu nome', image: null, font: 'inter', color: '#ffffff', opacity: 60, scale: 30, rotation: 0, layout: 'single', place: 'bottom-right' }
+export const NO_WATERMARK: WatermarkEdit = { on: false, mark: 'text', text: '© Seu nome', image: null, font: 'inter', color: '#ffffff', opacity: 60, scale: 30, keepRatio: true, stretch: 100, rotation: 0, layout: 'single', x: 100, y: 100 }
 
 export const NEUTRAL_SHARED: SharedEdit = { orientation: UPRIGHT, size: ORIGINAL_SIZE, look: NEUTRAL_LOOK, blur: 0, watermark: NO_WATERMARK, border: NO_BORDER }
 

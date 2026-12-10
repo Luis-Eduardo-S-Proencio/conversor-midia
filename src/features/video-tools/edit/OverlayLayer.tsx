@@ -2,7 +2,7 @@ import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
 import { cuesAt, drawImage, drawMark, drawSubtitles, imageShownAt, markLayout, type OverlayCanvas, type VideoImage, type VideoMark, type VideoSubtitles } from '../../../core/video/overlays'
 import type { Cue } from '../../../core/video/subtitles'
 import type { StageRect } from './FrameStage'
-import { useFontsReady } from './text-fonts'
+import { useFontsReady } from '../../shared/text-fonts'
 
 /** As imagens abertas como bitmaps, uma vez cada; liberadas quando saem do projeto ou ao sair da tela. */
 function useBitmaps(images: readonly VideoImage[]): ReadonlyMap<number, ImageBitmap> {

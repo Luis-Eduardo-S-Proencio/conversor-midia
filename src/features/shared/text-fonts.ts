@@ -1,6 +1,6 @@
 import { useEffect, useState } from 'react'
-import type { TextFontId } from '../../../core/video/text'
-import { textFontLoader } from '../../../workers/text-font-files'
+import type { TextFontId } from '../../core/video/text'
+import { textFontLoader } from '../../workers/text-font-files'
 
 const loadOther = typeof document === 'undefined' ? undefined : textFontLoader(document.fonts)
 

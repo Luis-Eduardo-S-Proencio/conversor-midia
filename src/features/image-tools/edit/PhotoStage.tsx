@@ -1,16 +1,29 @@
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { cx } from '../../../components/ui/cx'
-import { lengthInContent, pointFromOutput, type FramePlan, type HideRegion, type PhotoElement } from '../../../core/image/photo-edit'
-import { CORNERS, elementBox, elementName, moveElementTo, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, type Box, type Corner, type Point } from '../../../core/image/photo-elements'
+import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { CORNERS, angleTo, elementBox, elementName, guidesFor, moveElementTo, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
 import type { Dimensions } from '../../../core/image/resize'
+import { placeFromCenter, stampCenter, stampSize, type Stamp } from '../../../core/image/watermark'
+import { ElementLayer } from './ElementLayer'
+import type { WatermarkArt } from './useWatermarkArt'
 
 /** `view`: só mostra; `select`: mexer nos elementos; `hide`: marcar áreas; `draw`: desenhar; `crop`: recortar. */
 export type StageMode = 'view' | 'select' | 'hide' | 'draw' | 'crop'
+
+/** A marca d'água, quando escolhida na prévia (não é um elemento: vale para todas as fotos). */
+export const WATERMARK_ID = 'marca-dagua'
 
 export interface Pen {
   color: string
   thickness: number
   opacity: number
+}
+
+/** O que a camada desenha por cima da foto (pode ser outra receita que a dos elementos que se pegam: o original). */
+export interface StageLayer {
+  elements: readonly PhotoElement[]
+  watermark: WatermarkEdit
+  art: WatermarkArt
 }
 
 interface PhotoStageProps {
@@ -20,12 +33,14 @@ interface PhotoStageProps {
   label: string
   plan: FramePlan
   mode: StageMode
+  layer: StageLayer
   elements: readonly PhotoElement[]
   regions: readonly HideRegion[]
   selectedId: string | null
   pen: Pen
   onSelect: (id: string | null) => void
   onElement: (element: PhotoElement) => void
+  onWatermark: (watermark: WatermarkEdit) => void
   onRegion: (region: HideRegion) => void
   onAddRegion: (area: Pick<HideRegion, 'x' | 'y' | 'width' | 'height'>) => void
   onAddStroke: (points: number[]) => void
@@ -39,6 +54,8 @@ interface PhotoStageProps {
 const MAX_ZOOM = 8
 /** Um tremido do dedo não é arrasto (px da tela). */
 const DRAG_THRESHOLD = 4
+/** Distância (px da tela) em que o centro gruda numa guia. */
+const SNAP_DISTANCE = 6
 
 function fitInside(content: Dimensions, room: Dimensions): Dimensions {
   const scale = Math.min(room.width / content.width, room.height / content.height, MAX_ZOOM)
@@ -60,8 +77,8 @@ function useRoom() {
   return { ref, room }
 }
 
-/** A prévia num canvas: sem passar por um arquivo, acompanha o controle deslizante. */
-function Picture({ bitmap, label, size }: { bitmap: ImageBitmap; label: string; size: Dimensions }) {
+/** A foto (do Worker) num canvas e, por cima, a camada dos elementos e da marca (desenhada aqui, na hora). */
+function Picture({ bitmap, label, size, plan, layer }: { bitmap: ImageBitmap; label: string; size: Dimensions; plan: FramePlan; layer: StageLayer }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current
@@ -70,13 +87,22 @@ function Picture({ bitmap, label, size }: { bitmap: ImageBitmap; label: string; 
     canvas.height = bitmap.height
     canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
   }, [bitmap])
-  return <canvas ref={ref} role="img" aria-label={label} className="block bg-checker" style={size} />
+  return (
+    <div className="relative" style={size}>
+      <canvas ref={ref} role="img" aria-label={label} className="block bg-checker" style={size} />
+      <ElementLayer plan={plan} size={size} elements={layer.elements} watermark={layer.watermark} art={layer.art} />
+    </div>
+  )
 }
 
 type Gesture =
-  | { kind: 'move'; element: PhotoElement; box: Box; from: Point }
+  | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides }
   | { kind: 'resize'; element: PhotoElement; box: Box; corner: Corner; from: Point }
+  | { kind: 'rotate'; element: TextElement | ShapeElement; box: Box }
   | { kind: 'end'; element: PhotoElement; end: 1 | 2 }
+  | { kind: 'mark-move'; mark: WatermarkEdit; stamp: Stamp; box: Box; from: Point; guides: Guides }
+  | { kind: 'mark-resize'; mark: WatermarkEdit; stamp: Stamp; box: Box; from: Point; proportion: number }
+  | { kind: 'mark-rotate'; mark: WatermarkEdit; box: Box }
   | { kind: 'move-region'; region: HideRegion; box: Box; from: Point }
   | { kind: 'resize-region'; region: HideRegion; box: Box; corner: Corner }
   | { kind: 'area'; from: Point }
@@ -110,44 +136,81 @@ interface StageItemProps extends Pick<ItemProps, 'name' | 'zoom' | 'selected'> {
   round?: boolean
   /** Contorno sempre à vista (áreas escondidas); sem isso, só ao passar o mouse. */
   marked?: boolean
+  locked?: boolean
   children: ReactNode
 }
 
-function StageItem({ name, zoom, selected, box, onFocus, onPointerDown, round = false, marked = false, children }: StageItemProps) {
+function StageItem({ name, zoom, selected, box, onFocus, onPointerDown, round = false, marked = false, locked = false, children }: StageItemProps) {
   return (
     <div
       role="button"
       tabIndex={0}
-      aria-label={name}
+      aria-label={locked ? `${name} (travado)` : name}
       aria-pressed={selected}
       onFocus={onFocus}
       onPointerDown={onPointerDown}
       className={cx(
-        'absolute cursor-move touch-none',
+        'absolute touch-none',
+        locked ? 'cursor-default' : 'cursor-move',
         round && 'rounded-[50%]',
-        selected ? 'outline-2 outline-accent' : marked ? 'outline-1 outline-fg/70 outline-dashed' : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
+        selected ? (locked ? 'outline-2 outline-accent outline-dashed' : 'outline-2 outline-accent') : marked ? 'outline-1 outline-fg/70 outline-dashed' : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
       )}
       style={boxStyle(box, zoom, marked ? 0 : MIN_TARGET)}
     >
-      {selected && children}
+      {selected && !locked && children}
     </div>
+  )
+}
+
+/** Alça de girar, acima do meio da caixa, com a haste até ela. */
+function RotateHandle({ onPointerDown }: { onPointerDown: (event: PointerEvent) => void }) {
+  return (
+    <>
+      <span aria-hidden="true" className="pointer-events-none absolute -top-6 left-1/2 h-6 w-px -translate-x-1/2 bg-accent" />
+      <span aria-hidden="true" onPointerDown={onPointerDown} className={cx(HANDLE, '-top-8 left-1/2 -translate-x-1/2 cursor-grab')} />
+    </>
   )
 }
 
 const END_PLACE = { 1: '-left-2', 2: '-right-2' } as const
 
-function ElementItem({ element, plan, onSelect, onBegin, ...item }: ItemProps & { element: PhotoElement }) {
+function ElementItem({ element, plan, onSelect, onBegin, guides, ...item }: ItemProps & { element: PhotoElement; guides: () => Guides }) {
   const box = elementBox(plan, element)
   const corners: readonly Corner[] = element.kind === 'text' ? ['se'] : element.kind === 'rect' || element.kind === 'ellipse' ? CORNERS : []
   const ends: ReadonlyArray<1 | 2> = element.kind === 'line' || element.kind === 'arrow' ? [1, 2] : []
+  const turnable = element.kind === 'text' || element.kind === 'rect' || element.kind === 'ellipse' ? element : null
+  function handleDown(event: PointerEvent) {
+    if (!element.locked) return onBegin(event, (from) => ({ kind: 'move', element, box, from, guides: guides() }))
+    // Travado: só escolhe (e o toque não chega à foto, que tiraria a escolha).
+    event.stopPropagation()
+    onSelect(element.id)
+  }
   return (
-    <StageItem {...item} box={box} onFocus={() => onSelect(element.id)} onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'move', element, box, from }))}>
+    <StageItem {...item} box={box} locked={element.locked} onFocus={() => onSelect(element.id)} onPointerDown={handleDown}>
       {corners.map((corner) => (
         <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'resize', element, box, corner, from }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
       ))}
       {ends.map((end) => (
         <span key={end} aria-hidden="true" onPointerDown={(event) => onBegin(event, () => ({ kind: 'end', element, end }))} className={cx(HANDLE, 'top-1/2 -translate-y-1/2 cursor-crosshair', END_PLACE[end])} />
       ))}
+      {turnable && <RotateHandle onPointerDown={(event) => onBegin(event, () => ({ kind: 'rotate', element: turnable, box }))} />}
+    </StageItem>
+  )
+}
+
+/** Onde a marca (posta uma vez) está, em pixels do arquivo. */
+function markGeometry(plan: FramePlan, mark: WatermarkEdit, proportion: number): { stamp: Stamp; box: Box } {
+  const stamp = stampSize(plan.content, mark, proportion)
+  const center = stampCenter(plan.content, mark, stamp)
+  return { stamp, box: { x: center.x + (plan.border?.x ?? 0), y: center.y + (plan.border?.y ?? 0), width: stamp.width, height: stamp.height, rotation: -mark.rotation } }
+}
+
+function WatermarkItem({ mark, proportion, plan, onSelect, onBegin, guides, ...item }: Omit<ItemProps, 'name'> & { mark: WatermarkEdit; proportion: number; guides: () => Guides }) {
+  const { stamp, box } = markGeometry(plan, mark, proportion)
+  return (
+    <StageItem {...item} name="Marca d’água" box={box} onFocus={() => onSelect(WATERMARK_ID)} onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-move', mark, stamp, box, from, guides: guides() }))}>
+      <span aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-resize', mark, stamp, box, from, proportion }))} className={cx(HANDLE, CORNER_PLACE.se)} />
+      <RotateHandle onPointerDown={(event) => onBegin(event, () => ({ kind: 'mark-rotate', mark, box }))} />
     </StageItem>
   )
 }
@@ -163,31 +226,80 @@ function RegionItem({ region, plan, onSelect, onBegin, ...item }: ItemProps & { 
   )
 }
 
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** A marca puxada pela alça do canto: proporção mantida, cresce com a distância ao centro; livre, cada lado anda. */
+function resizeMark(plan: FramePlan, { mark, stamp, box, from, proportion }: Extract<Gesture, { kind: 'mark-resize' }>, to: Point): WatermarkEdit {
+  if (mark.keepRatio) {
+    const before = Math.hypot(from.x - box.x, from.y - box.y)
+    if (before < 1) return mark
+    const factor = Math.hypot(to.x - box.x, to.y - box.y) / before
+    return { ...mark, scale: Math.round(clamp(mark.scale * factor, 5, 100) * 10) / 10 }
+  }
+  // No giro da marca: quanto o ponto se afasta do centro em cada direção dela.
+  const angle = (box.rotation * Math.PI) / 180
+  const [dx, dy] = [to.x - box.x, to.y - box.y]
+  const width = clamp(Math.abs(dx * Math.cos(angle) + dy * Math.sin(angle)) * 2, 1, plan.content.width)
+  const height = Math.max(1, Math.abs(dy * Math.cos(angle) - dx * Math.sin(angle)) * 2)
+  const scale = clamp((width / plan.content.width) * 100, 5, 100)
+  const natural = ((scale / 100) * plan.content.width * proportion) || stamp.height
+  return { ...mark, scale: Math.round(scale * 10) / 10, stretch: Math.round(clamp((height / natural) * 100, 20, 400)) }
+}
+
 /**
- * A foto editada e, por cima dela, o que se pode pegar: elementos, áreas escondidas, desenho e recorte. Mouse e
- * toque aqui; teclado (setas, Delete) pelo casco do editor, e os controles do painel fazem o mesmo sem arrastar.
+ * A foto editada e, por cima dela, o que se pode pegar: elementos, marca d'água, áreas escondidas, desenho e recorte.
+ * Mouse e toque aqui; teclado (setas, Delete) pelo casco do editor, e os controles do painel fazem o mesmo sem
+ * arrastar. Elementos e marca são desenhados na hora pela camada (`ElementLayer`): arrastar não espera o Worker, e cada
+ * mudança vai ao estado no máximo uma vez por quadro da tela.
  */
-export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions, selectedId, pen, onSelect, onElement, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop }: PhotoStageProps) {
+export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, pen, onSelect, onElement, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop }: PhotoStageProps) {
   const { ref, room } = useRoom()
   const stage = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
   const pressed = useRef<{ x: number; y: number; dragging: boolean }>({ x: 0, y: 0, dragging: false })
+  const frame = useRef(0)
+  const pending = useRef<(() => void) | null>(null)
   const [draft, setDraft] = useState<{ area?: Box; stroke?: readonly Point[] }>({})
+  const [snapped, setSnapped] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
   const size = fitInside(plan.output, room)
   const zoom = size.width / plan.output.width
+  const mark = layer.watermark
+  const markShown = mode === 'select' && watermarkApplies(mark) && mark.layout === 'single' && layer.art.proportion !== null
 
   // O que tinha o foco foi apagado: o foco fica na prévia, e não no topo da página.
   useEffect(() => {
     if (selectedId === null && document.activeElement === document.body) stage.current?.focus({ preventScroll: true })
   }, [selectedId])
 
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
   const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <p className="text-secondary text-fg-muted">Abrindo a prévia…</p>
-  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} /> : null
+  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} /> : null
 
   function pointOf(event: PointerEvent): Point {
     const rect = stage.current?.getBoundingClientRect()
     if (!rect || rect.width === 0) return { x: 0, y: 0 }
     return { x: ((event.clientX - rect.left) / rect.width) * plan.output.width, y: ((event.clientY - rect.top) / rect.height) * plan.output.height }
+  }
+
+  /** A última mudança espera o próximo quadro da tela: o ponteiro manda mais eventos do que a tela mostra. */
+  function schedule(apply: () => void) {
+    pending.current = apply
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      const run = pending.current
+      pending.current = null
+      run?.()
+    })
+  }
+
+  function flush() {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    const run = pending.current
+    pending.current = null
+    run?.()
   }
 
   function begin(event: PointerEvent, next: Gesture | ((from: Point) => Gesture)) {
@@ -209,6 +321,17 @@ export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions
     }
   }
 
+  /** O centro levado pelo arraste, grudando nas guias (Alt solta). */
+  function snap(target: Point, guides: Guides, free: boolean): Point {
+    if (free) {
+      setSnapped({ x: null, y: null })
+      return target
+    }
+    const found = snapToGuides(target, guides, SNAP_DISTANCE / zoom)
+    setSnapped((current) => (current.x === found.x && current.y === found.y ? current : { x: found.x, y: found.y }))
+    return found.point
+  }
+
   function handleMove(event: PointerEvent) {
     const current = gesture.current
     if (!current) return
@@ -218,22 +341,52 @@ export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions
       start.dragging = true
     }
     const to = pointOf(event)
+    const { shiftKey, altKey } = event
     switch (current.kind) {
-      case 'move':
-        onElement(moveElementTo(plan, current.element, { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }))
+      case 'move': {
+        const target = { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }
+        schedule(() => onElement(moveElementTo(plan, current.element, snap(target, current.guides, altKey))))
         break
+      }
       case 'resize':
-        if (current.element.kind === 'text') onElement(scaleText(plan, current.element, current.from, to))
-        else if (current.element.kind === 'rect' || current.element.kind === 'ellipse') onElement(shapeFromBox(plan, current.element, resizeBox(current.box, current.corner, to)))
+        if (current.element.kind === 'text') {
+          const text = current.element
+          schedule(() => onElement(scaleText(plan, text, current.from, to)))
+        } else if (current.element.kind === 'rect' || current.element.kind === 'ellipse') {
+          const shape = current.element
+          schedule(() => onElement(shapeFromBox(plan, shape, resizeBox(current.box, current.corner, to))))
+        }
+        break
+      case 'rotate':
+        schedule(() => onElement({ ...current.element, rotation: angleTo(current.box, to, shiftKey) }))
         break
       case 'end':
-        if (current.element.kind === 'line' || current.element.kind === 'arrow') onElement(moveEnd(plan, current.element, current.end, to))
+        if (current.element.kind === 'line' || current.element.kind === 'arrow') {
+          const line = current.element
+          schedule(() => onElement(moveEnd(plan, line, current.end, to)))
+        }
+        break
+      case 'mark-move': {
+        const target = { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }
+        schedule(() => {
+          const center = snap(target, current.guides, altKey)
+          const place = placeFromCenter(plan.content, current.stamp, { x: center.x - (plan.border?.x ?? 0), y: center.y - (plan.border?.y ?? 0) })
+          onWatermark({ ...current.mark, x: Math.round(place.x * 10) / 10, y: Math.round(place.y * 10) / 10 })
+        })
+        break
+      }
+      case 'mark-resize':
+        schedule(() => onWatermark(resizeMark(plan, current, to)))
+        break
+      case 'mark-rotate':
+        // A caixa gira no sentido do relógio; a marca guarda a inclinação ao contrário (positiva sobe).
+        schedule(() => onWatermark({ ...current.mark, rotation: -angleTo(current.box, to, shiftKey) || 0 }))
         break
       case 'move-region':
-        onRegion(moveRegionTo(plan, current.region, { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }))
+        schedule(() => onRegion(moveRegionTo(plan, current.region, { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y })))
         break
       case 'resize-region':
-        onRegion({ ...current.region, ...regionFromBox(plan, resizeBox(current.box, current.corner, to)) })
+        schedule(() => onRegion({ ...current.region, ...regionFromBox(plan, resizeBox(current.box, current.corner, to)) }))
         break
       case 'area': {
         const end = { x: Math.min(plan.output.width, Math.max(0, to.x)), y: Math.min(plan.output.height, Math.max(0, to.y)) }
@@ -250,6 +403,8 @@ export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions
     const current = gesture.current
     gesture.current = null
     if (!current) return
+    flush()
+    setSnapped({ x: null, y: null })
     if (current.kind === 'area' && draft.area && draft.area.width > 2 && draft.area.height > 2) onAddRegion(regionFromBox(plan, draft.area))
     if (current.kind === 'stroke' && draft.stroke) {
       onAddStroke(
@@ -262,6 +417,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions
     setDraft({})
     onGestureEnd()
   }
+
+  // Lidas só ao começar a arrastar: as posições dos outros não mudam no meio do gesto.
+  const guidesOf = (except: string | null) => () => guidesFor(plan, elements, except)
 
   return (
     <div ref={ref} className="relative grid size-full place-items-center">
@@ -283,8 +441,11 @@ export function PhotoStage({ bitmap, error, label, plan, mode, elements, regions
           style={size}
         >
           {picture}
-          {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={element.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
+          {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={element.id === selectedId} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
+          {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
           {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
+          {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}
+          {snapped.y !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: snapped.y * zoom }} />}
           {draft.area && <div className="pointer-events-none absolute border-2 border-accent bg-accent-soft" style={boxStyle(draft.area, zoom)} />}
           {draft.stroke && (
             <svg aria-hidden="true" className="pointer-events-none absolute inset-0 size-full" viewBox={`0 0 ${plan.output.width} ${plan.output.height}`}>

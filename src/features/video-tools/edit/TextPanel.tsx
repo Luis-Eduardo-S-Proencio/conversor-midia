@@ -7,7 +7,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
 import { Tabs } from '../../../components/ui/Tabs'
 import { formatTime } from '../../../core/video/time'
-import { ensureTextFont } from './text-fonts'
+import { ensureTextFont } from '../../shared/text-fonts'
 import {
   TEXT_COLORS,
   TEXT_FONTS,

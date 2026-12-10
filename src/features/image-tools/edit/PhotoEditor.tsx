@@ -14,8 +14,8 @@ import { Slider } from '../../../components/ui/Slider'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
-import { NEUTRAL_EDIT, NO_BORDER, framePlan, lengthForContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoElement, type SharedEdit } from '../../../core/image/photo-edit'
-import { PEN_SHARE, elementBox, moveElementTo, moveRegionTo, regionBox } from '../../../core/image/photo-elements'
+import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { PEN_SHARE, duplicateElement, elementBox, moveElementTo, moveLayer, moveRegionTo, regionBox, type LayerMove } from '../../../core/image/photo-elements'
 import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
 import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
 import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
@@ -32,10 +32,11 @@ import { ElementsPanel } from './ElementsPanel'
 import { EXPORT_CHECKS, EXPORT_DEFAULTS, FORMAT_CHOICES, QUALITY_RANGE, exportPhotos, keepsOriginal, type PhotoFile } from './export-photos'
 import { AdjustPanel, BorderPanel, EffectsPanel } from './LookPanels'
 import type { PanelContext } from './panel-context'
-import { PhotoStage, type Pen, type StageMode } from './PhotoStage'
+import { PhotoStage, WATERMARK_ID, type Pen, type StageMode } from './PhotoStage'
 import { PhotoStrip } from './PhotoStrip'
 import { PrivacyPanel } from './PrivacyPanel'
 import { usePhotoPreview } from './usePhotoPreview'
+import { useWatermarkArt } from './useWatermarkArt'
 
 const TOOL = toolById('image-edit')
 
@@ -107,7 +108,12 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   const mode: StageMode = original ? 'view' : focusPanel === 'recorte' && cropTab === 'crop' ? 'crop' : focusPanel === 'privacidade' ? 'hide' : focusPanel === 'texto' && drawing ? 'draw' : 'select'
 
   const stageEdit = useMemo(() => (original ? NEUTRAL_EDIT : mode === 'crop' ? uncropped(edit) : edit), [original, mode, edit])
-  const { bitmap, shown, error } = usePhotoPreview(photo.file, stageEdit)
+  // O Worker refaz só a foto; elementos e marca d'água são desenhados na tela, na hora (ElementLayer). Mexer neles
+  // não muda esta receita, então não pede outra prévia ao Worker.
+  const { orientation, size: sizeEdit, look, blur, border, crop, regions, strength } = stageEdit
+  const baseEdit = useMemo<PhotoEdit>(() => ({ orientation, size: sizeEdit, look, blur, border, crop, regions, strength, elements: [], watermark: NO_WATERMARK }), [orientation, sizeEdit, look, blur, border, crop, regions, strength])
+  const { bitmap, shown, error } = usePhotoPreview(photo.file, baseEdit)
+  const art = useWatermarkArt(stageEdit.watermark, stageEdit.elements)
   // As medidas na tela são as da receita já desenhada: a de agora chega um instante depois.
   const stagePlan = framePlan(size, shown ?? stageEdit)
   const isWhole = shown !== null && shown.crop === null && shown.size === ORIGINAL_SIZE && shown.border === NO_BORDER
@@ -120,6 +126,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     change((present) => changeContent(present, photo.id, typeof changes === 'function' ? changes(editOf(present, photo.id)) : changes), group && `${photo.id}-${group}`)
 
   const updateElement = (next: PhotoElement, group?: string) => changePhoto(({ elements }) => ({ elements: elements.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
+  const updateWatermark = (next: WatermarkEdit, group?: string) => changeSharedEdit({ watermark: next }, group && `watermark-${group}`)
   const updateRegion = (next: HideRegion, group?: string) => changePhoto(({ regions }) => ({ regions: regions.map((item) => (item.id === next.id ? next : item)) }), group && `${next.id}-${group}`)
 
   function addElement(element: PhotoElement) {
@@ -135,9 +142,21 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   }
 
   function remove(id: string) {
+    if (id === WATERMARK_ID) {
+      updateWatermark({ ...edit.watermark, on: false })
+      setSelectedId(null)
+      return
+    }
     changePhoto(({ elements, regions }) => ({ elements: elements.filter((item) => item.id !== id), regions: regions.filter((item) => item.id !== id) }))
     setSelectedId(null)
   }
+
+  function duplicate(id: string) {
+    const element = edit.elements.find((item) => item.id === id)
+    if (element) addElement(duplicateElement(plan, element, nextId()))
+  }
+
+  const reorder = (id: string, move: LayerMove) => changePhoto(({ elements }) => ({ elements: moveLayer(elements, id, move) }))
 
   function changeCrop(crop: CropRect, group?: string) {
     changePhoto({ crop: isFullCrop(crop, plan.oriented) ? null : crop }, group)
@@ -161,9 +180,15 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     if (element) updateElement(moveElementTo(plan, element, step(elementBox(plan, element))), 'setas')
     const region = edit.regions.find((item) => item.id === selectedId)
     if (region) updateRegion(moveRegionTo(plan, region, step(regionBox(plan, region))), 'setas')
+    // A marca anda no espaço livre dela (de 0 a 100): meio ponto por toque, cinco com Shift.
+    if (selectedId === WATERMARK_ID) {
+      const { x, y } = edit.watermark
+      updateWatermark({ ...edit.watermark, x: Math.min(100, Math.max(0, x + dx * 0.5)), y: Math.min(100, Math.max(0, y + dy * 0.5)) }, 'setas')
+    }
   }
 
-  const canNudge = selectedId !== null && (mode === 'select' || mode === 'hide') && [...edit.elements, ...edit.regions].some((item) => item.id === selectedId)
+  const markSelected = selectedId === WATERMARK_ID && mode === 'select' && watermarkApplies(edit.watermark) && edit.watermark.layout === 'single'
+  const canNudge = markSelected || (selectedId !== null && (mode === 'select' || mode === 'hide') && [...edit.elements, ...edit.regions].some((item) => item.id === selectedId && !('locked' in item && item.locked)))
 
   /* Exportação */
 
@@ -195,7 +220,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       </div>
     ),
     recorte: <CropPanel key={photo.id} {...context} tab={cropTab} onTab={setCropTab} aspect={aspectChoice} onAspect={(choice) => setAspect({ id: photo.id, choice })} onCrop={changeCrop} onTurn={turn} scope={scopeField} />,
-    texto: <ElementsPanel {...context} {...penProps} selectedId={selectedId} onSelect={setSelectedId} onAdd={addElement} onUpdate={updateElement} onRemove={remove} scope={scopeField} />,
+    texto: <ElementsPanel {...context} {...penProps} selectedId={selectedId} onSelect={setSelectedId} onAdd={addElement} onUpdate={updateElement} onRemove={remove} onDuplicate={duplicate} onLayer={reorder} scope={scopeField} />,
     efeitos: (
       <div className="grid gap-5">
         {scopeField}
@@ -216,7 +241,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setPanelOpen(id !== null)
     if (id === null) return
     // Trocar de grupo muda o que se pode tocar na prévia: a escolha de antes não vale.
-    if (id !== focusPanel) setSelectedId((current) => (id === 'texto' && edit.elements.some((item) => item.id === current) ? current : null))
+    if (id !== focusPanel) setSelectedId((current) => (id === 'texto' && (current === WATERMARK_ID || edit.elements.some((item) => item.id === current)) ? current : null))
     if (id !== 'texto') setDrawing(false)
     setFocusPanel(id)
   }
@@ -261,12 +286,14 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               label={`${original ? 'Original' : 'Prévia'}: ${photo.file.name}`}
               plan={stagePlan}
               mode={stageMode}
+              layer={{ elements: stageEdit.elements, watermark: stageEdit.watermark, art }}
               elements={edit.elements}
               regions={edit.regions}
               selectedId={selectedId}
               pen={pen}
               onSelect={select}
               onElement={(next) => updateElement(next, `gesto-${gestureKey.current}`)}
+              onWatermark={(next) => updateWatermark(next, `gesto-${gestureKey.current}`)}
               onRegion={(next) => updateRegion(next, `gesto-${gestureKey.current}`)}
               onAddRegion={addRegion}
               onAddStroke={(points) => changePhoto(({ elements }) => ({ elements: [...elements, { id: nextId(), kind: 'draw', points, ...pen }] }))}

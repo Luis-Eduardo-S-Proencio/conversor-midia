@@ -1,4 +1,4 @@
-import { ArrowUpRight, Circle, Pencil, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { ArrowUpRight, BringToFront, Circle, Copy, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
@@ -10,18 +10,19 @@ import { Tabs } from '../../../components/ui/Tabs'
 import { TextArea } from '../../../components/ui/TextArea'
 import { Toggle } from '../../../components/ui/Toggle'
 import { lengthForContent, shareOfContent, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox } from '../../../core/image/photo-elements'
+import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox, type LayerMove } from '../../../core/image/photo-elements'
+import { WATERMARK_PLACES } from '../../../core/image/watermark'
 import { TEXT_FONTS, type TextFontId } from '../../../core/video/text'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
 import { nextId } from './edit-state'
 import type { PanelContext } from './panel-context'
-import type { Pen } from './PhotoStage'
+import { WATERMARK_ID, type Pen } from './PhotoStage'
 import { PickList } from '../../../components/tool/PickList'
 import { PlaceFields } from './PlaceFields'
 
 const FONTS = TEXT_FONTS.map((font) => ({ value: font.id, label: font.name }))
-const percent = (value: number) => `${value}%`
+const percent = (value: number) => `${Math.round(value)}%`
 const degrees = (value: number) => `${value}°`
 
 const ALIGN: ReadonlyArray<{ value: TextElement['align']; label: string }> = [
@@ -111,8 +112,10 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
   { type: 'color', key: 'color', label: 'Cor', when: ({ on, mark }) => on && mark === 'text' },
   { type: 'file', key: 'image', label: 'Logo', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher logo', hint: 'PNG com fundo transparente fica melhor.', when: ({ on, mark }) => on && mark === 'image' },
   { type: 'slider', key: 'scale', label: 'Tamanho', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
+  { type: 'toggle', key: 'keepRatio', label: 'Manter a proporção', when: ({ on }) => on },
+  { type: 'slider', key: 'stretch', label: 'Altura', min: 20, max: 400, format: (value) => `${value}% da natural`, when: ({ on, keepRatio }) => on && !keepRatio },
   { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
-  { type: 'slider', key: 'rotation', label: 'Inclinação', min: -90, max: 90, step: 5, format: degrees, when: ({ on }) => on },
+  { type: 'slider', key: 'rotation', label: 'Inclinação', min: -180, max: 180, step: 1, format: degrees, when: ({ on }) => on },
   {
     type: 'segmented',
     key: 'layout',
@@ -123,22 +126,35 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
     ],
     when: ({ on }) => on,
   },
-  {
-    type: 'select',
-    key: 'place',
-    label: 'Lugar',
-    options: [
-      { value: 'bottom-right', label: 'Embaixo, à direita' },
-      { value: 'bottom-left', label: 'Embaixo, à esquerda' },
-      { value: 'bottom-center', label: 'Embaixo, no centro' },
-      { value: 'middle-center', label: 'No centro' },
-      { value: 'top-right', label: 'Em cima, à direita' },
-      { value: 'top-left', label: 'Em cima, à esquerda' },
-      { value: 'top-center', label: 'Em cima, no centro' },
-    ],
-    when: ({ on, layout }) => on && layout === 'single',
-  },
+  { type: 'slider', key: 'x', label: 'Posição horizontal', min: 0, max: 100, format: percent, when: ({ on, layout }) => on && layout === 'single' },
+  { type: 'slider', key: 'y', label: 'Posição vertical', min: 0, max: 100, format: percent, when: ({ on, layout }) => on && layout === 'single' },
 ]
+
+/** Atalhos de lugar da marca d'água: a grade de 3 × 3 dos programas de imagem. Arrastar na prévia é o jeito livre. */
+function WatermarkPlaces({ value, onChange }: { value: Pick<WatermarkEdit, 'x' | 'y'>; onChange: (place: Pick<WatermarkEdit, 'x' | 'y'>) => void }) {
+  return (
+    <div role="group" aria-label="Alinhar a marca d’água" className="grid gap-2">
+      <span className="text-sm font-medium text-fg">Alinhar</span>
+      <div className="grid w-max grid-cols-3 gap-1 rounded-lg border border-border bg-surface-2 p-1">
+        {WATERMARK_PLACES.map((place) => {
+          const current = Math.round(value.x) === place.x && Math.round(value.y) === place.y
+          return (
+            <button
+              key={place.label}
+              type="button"
+              aria-label={place.label}
+              aria-pressed={current}
+              onClick={() => onChange({ x: place.x, y: place.y })}
+              className="pressable grid size-11 place-items-center rounded-md text-fg-subtle hover:bg-surface-hover hover:text-fg aria-pressed:bg-accent-soft aria-pressed:text-accent"
+            >
+              <span aria-hidden="true" className="size-2.5 rounded-full bg-current" />
+            </button>
+          )
+        })}
+      </div>
+    </div>
+  )
+}
 
 type ElementsTab = 'elements' | 'watermark'
 
@@ -148,6 +164,8 @@ interface ElementsPanelProps extends PanelContext {
   onAdd: (element: PhotoElement) => void
   onUpdate: (element: PhotoElement, group?: string) => void
   onRemove: (id: string) => void
+  onDuplicate: (id: string) => void
+  onLayer: (id: string, move: LayerMove) => void
   drawing: boolean
   onDrawing: (drawing: boolean) => void
   pen: Pen
@@ -157,8 +175,14 @@ interface ElementsPanelProps extends PanelContext {
 }
 
 export function ElementsPanel(props: ElementsPanelProps) {
-  const [tab, setTab] = useState<ElementsTab>('elements')
-  const { edit, changeShared, scope } = props
+  const { edit, changeShared, scope, selectedId } = props
+  const [tab, setTab] = useState<ElementsTab>(selectedId === WATERMARK_ID ? 'watermark' : 'elements')
+  // Tocar na marca d'água na prévia abre os ajustes dela; tocar num elemento, os dele.
+  const [shownId, setShownId] = useState(selectedId)
+  if (shownId !== selectedId) {
+    setShownId(selectedId)
+    if (selectedId !== null) setTab(selectedId === WATERMARK_ID ? 'watermark' : 'elements')
+  }
   return (
     <Tabs<ElementsTab>
       label="Texto e elementos"
@@ -173,6 +197,8 @@ export function ElementsPanel(props: ElementsPanelProps) {
             <div className="grid gap-5">
               {scope}
               <OptionFields fields={WATERMARK_FIELDS} options={edit.watermark} disabled={false} onChange={(changes) => changeShared({ watermark: { ...edit.watermark, ...changes } }, `watermark-${Object.keys(changes).join()}`)} />
+              {edit.watermark.on && edit.watermark.layout === 'single' && <WatermarkPlaces value={edit.watermark} onChange={(place) => changeShared({ watermark: { ...edit.watermark, ...place } })} />}
+              {edit.watermark.on && edit.watermark.layout === 'single' && <p className="text-xs text-fg-subtle">Arraste a marca na prévia para pôr onde quiser; a alça de cima gira.</p>}
             </div>
           ),
         },
@@ -181,11 +207,12 @@ export function ElementsPanel(props: ElementsPanelProps) {
   )
 }
 
-function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate, onRemove, drawing, onDrawing, pen, onPen, scope }: ElementsPanelProps) {
+function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate, onRemove, onDuplicate, onLayer, drawing, onDrawing, pen, onPen, scope }: ElementsPanelProps) {
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const settings = useRef<HTMLElement>(null)
   const { elements } = edit
   const selected = elements.find((element) => element.id === selectedId)
+  const layer = selected ? elements.indexOf(selected) : -1
 
   function add(element: PhotoElement) {
     onDrawing(false)
@@ -251,6 +278,21 @@ function ElementsTabContent({ edit, plan, selectedId, onSelect, onAdd, onUpdate,
             onMove={(to, group) => onUpdate(moveElementTo(plan, selected, to), group)}
             onResize={selected.kind === 'rect' || selected.kind === 'ellipse' ? (box, group) => onUpdate(shapeFromBox(plan, selected, box), group) : undefined}
           />
+          <div role="group" aria-label="Organizar" className="grid grid-cols-2 gap-2">
+            <Button icon={Copy} onClick={() => onDuplicate(selected.id)} className="px-2">
+              Duplicar
+            </Button>
+            <Button icon={Lock} aria-pressed={selected.locked === true} onClick={() => onUpdate({ ...selected, locked: !selected.locked })} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
+              Travar
+            </Button>
+            <Button icon={BringToFront} disabled={layer === elements.length - 1} onClick={() => onLayer(selected.id, 'forward')} className="px-2">
+              Para a frente
+            </Button>
+            <Button icon={SendToBack} disabled={layer === 0} onClick={() => onLayer(selected.id, 'backward')} className="px-2">
+              Para trás
+            </Button>
+          </div>
+          {selected.locked && <p className="text-xs text-fg-subtle">Travado: não sai do lugar ao arrastar na prévia. Os ajustes daqui continuam valendo.</p>}
           <Button variant="danger" icon={Trash2} onClick={() => onRemove(selected.id)} className="justify-self-start">
             {selected.kind === 'text' ? 'Excluir texto' : 'Excluir elemento'}
           </Button>

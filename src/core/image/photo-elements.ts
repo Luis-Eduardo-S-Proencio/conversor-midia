@@ -174,12 +174,92 @@ export function lineFromBox(plan: FramePlan, element: LineElement, { x, y, width
   return { ...element, x1: from.x, y1: from.y, x2: to.x, y2: to.y }
 }
 
+/* Girar pela alça */
+
+/** Ângulos em que o giro gruda sozinho (graus), e a distância até eles. */
+const ANGLE_STOPS = [-180, -90, 0, 90, 180]
+const ANGLE_PULL = 4
+/** Com Shift, de quanto em quanto. */
+export const ANGLE_STEP = 15
+
+/** O giro (graus, positivo no sentido do relógio) da alça que fica acima do centro e foi levada até `to`. */
+export function angleTo(center: Point, to: Point, stepped = false): number {
+  const raw = (Math.atan2(to.y - center.y, to.x - center.x) * 180) / Math.PI + 90
+  const angle = ((((raw + 180) % 360) + 360) % 360) - 180
+  if (stepped) return normalizeAngle(Math.round(angle / ANGLE_STEP) * ANGLE_STEP)
+  const stop = ANGLE_STOPS.find((value) => Math.abs(angle - value) <= ANGLE_PULL)
+  return normalizeAngle(stop ?? Math.round(angle))
+}
+
+/** De −180 a 180, sem −0 (180 e −180 são o mesmo giro: fica 180). */
+export function normalizeAngle(angle: number): number {
+  const value = ((((angle + 180) % 360) + 360) % 360) - 180
+  return value === -180 ? 180 : value === 0 ? 0 : value
+}
+
+/* Guias: ao arrastar, o centro gruda no meio do quadro e no centro dos outros */
+
+export interface Guides {
+  /** Posições (pixels do arquivo) das linhas verticais e horizontais que atraem o centro. */
+  x: readonly number[]
+  y: readonly number[]
+}
+
+export interface Snapped {
+  point: Point
+  /** As guias em que o ponto grudou, para mostrar na tela. */
+  x: number | null
+  y: number | null
+}
+
+function nearest(value: number, lines: readonly number[], tolerance: number): number | null {
+  let best: number | null = null
+  for (const line of lines) if (Math.abs(line - value) <= tolerance && (best === null || Math.abs(line - value) < Math.abs(best - value))) best = line
+  return best
+}
+
+/** `tolerance` em pixels do arquivo (quem chama converte a distância da tela pelo zoom). */
+export function snapToGuides(point: Point, guides: Guides, tolerance: number): Snapped {
+  const x = nearest(point.x, guides.x, tolerance)
+  const y = nearest(point.y, guides.y, tolerance)
+  return { point: { x: x ?? point.x, y: y ?? point.y }, x, y }
+}
+
+/** O meio do quadro e o centro de cada outro elemento. */
+export function guidesFor(plan: FramePlan, elements: readonly PhotoElement[], except: string | null): Guides {
+  const centers = elements.filter((element) => element.id !== except).map((element) => elementBox(plan, element))
+  return { x: [plan.output.width / 2, ...centers.map(({ x }) => x)], y: [plan.output.height / 2, ...centers.map(({ y }) => y)] }
+}
+
+/* Duplicar e ordem das camadas */
+
+/** Cópia um pouco abaixo e à direita, para se ver que são dois; nunca travada. */
+export function duplicateElement(plan: FramePlan, element: PhotoElement, id: string): PhotoElement {
+  const box = elementBox(plan, element)
+  const step = Math.min(plan.output.width, plan.output.height) * 0.04
+  return moveElementTo(plan, { ...element, id, locked: false }, { x: box.x + step, y: box.y + step })
+}
+
+export type LayerMove = 'forward' | 'backward' | 'front' | 'back'
+
+/** O último da lista fica por cima: "para a frente" anda um lugar para o fim; "para o topo", até o fim. */
+export function moveLayer<E extends { id: string }>(items: readonly E[], id: string, move: LayerMove): E[] {
+  const index = items.findIndex((item) => item.id === id)
+  const item = items[index]
+  if (!item) return [...items]
+  const rest = items.filter((other) => other.id !== id)
+  const target = { forward: index + 1, backward: index - 1, front: rest.length, back: 0 }[move]
+  rest.splice(Math.min(rest.length, Math.max(0, target)), 0, item)
+  return rest
+}
+
 /* Nomes, para a lista e o leitor de tela */
 
 const KIND_NAMES: Record<Exclude<PhotoElement['kind'], 'text'>, string> = { rect: 'Retângulo', ellipse: 'Elipse', line: 'Linha', arrow: 'Seta', draw: 'Desenho' }
 
 export function elementName(element: PhotoElement, all: readonly PhotoElement[]): string {
   if (element.kind === 'text') return `Texto: ${element.text.replaceAll('\n', ' ').slice(0, 40) || 'vazio'}`
-  const same = all.filter((item) => item.kind === element.kind)
-  return same.length > 1 ? `${KIND_NAMES[element.kind]} ${same.indexOf(element) + 1}` : KIND_NAMES[element.kind]
+  // Pela ordem de criação (os nomes de id crescem), não pela das camadas: mudar a ordem não troca o nome de ninguém.
+  const same = all.filter((item) => item.kind === element.kind).sort((a, b) => a.id.localeCompare(b.id, 'en', { numeric: true }))
+  return same.length > 1 ? `${KIND_NAMES[element.kind]} ${same.findIndex((item) => item.id === element.id) + 1}` : KIND_NAMES[element.kind]
 }

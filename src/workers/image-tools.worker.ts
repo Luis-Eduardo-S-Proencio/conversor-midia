@@ -9,7 +9,7 @@ import { applyCutout, cutoutGuide, guideSize, type SubjectMask } from '../core/i
 import { difference, palette, removeBackground, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
 import { IMAGE_LIMITS, inspectImageFile } from '../core/image/inspect'
 import { webpFallbackNote } from '../core/image/messages'
-import { framePlan, scalePlan, type PhotoEdit } from '../core/image/photo-edit'
+import { PREVIEW_MAX_PIXELS, framePlan, previewScale, previewSourceShare, scalePlan, type PhotoEdit } from '../core/image/photo-edit'
 import { orientationOf, readMetadata, stripMetadata, type MetadataFormat, type PhotoMetadata } from '../core/image/exif'
 import { detectFileKind, type FileKind } from '../core/file-kind'
 import { UserError } from '../core/user-error'
@@ -210,7 +210,21 @@ async function exportPhoto({ file, edit, format, quality }: PhotoInput): Promise
 
 /* Prévia: a imagem fica aberta, e cada mudança redesenha a cópia reduzida. */
 
-let opened: { source: Surface; width: number; height: number; share: number } | null = null
+let opened: { file: Blob; source: Surface; width: number; height: number; share: number } | null = null
+
+/** A maior cópia que vale guardar aberta: a foto inteira, até a área máxima da prévia. */
+const fullShare = (width: number, height: number) => Math.min(1, Math.sqrt(PREVIEW_MAX_PIXELS / (width * height)))
+
+/** Abre (ou abre de novo, maior) a cópia da foto em `share` das medidas dela. */
+async function openAt(file: Blob, side: number | null): Promise<{ width: number; height: number }> {
+  const bitmap = await decodeImage(file)
+  const { width, height } = bitmap
+  const share = Math.min(fullShare(width, height), side === null ? 1 : side / Math.max(width, height))
+  if (opened) free(opened.source)
+  opened = { file, source: surfaceFrom(bitmap, width * share, height * share), width, height, share }
+  bitmap.close()
+  return { width, height }
+}
 
 async function preview(edit: ImageEdit | null): Promise<{ blob: Blob; removed?: number }> {
   if (!opened) throw new Error('Nenhuma imagem aberta')
@@ -227,7 +241,10 @@ async function previewPhoto(edit: PhotoEdit, side: number): Promise<{ bitmap: Im
   if (!opened) throw new Error('Nenhuma imagem aberta')
   const size = { width: opened.width, height: opened.height }
   const plan = framePlan(size, edit)
-  const scale = Math.min(1, side / Math.max(plan.output.width, plan.output.height))
+  const scale = previewScale(plan, side)
+  // Zoom ou recorte pequeno pedem mais detalhe que a cópia aberta: abre de novo, já na maior que vale guardar (uma vez só).
+  const full = fullShare(opened.width, opened.height)
+  if (Math.min(full, previewSourceShare(plan, scale)) > opened.share * 1.05) await openAt(opened.file, null)
   const surface = await renderPhoto({ image: opened.source.canvas, size }, edit, scalePlan(plan, scale))
   const bitmap = surface.canvas.transferToImageBitmap()
   free(surface)
@@ -267,15 +284,7 @@ const metadataFormat = (kind: FileKind): MetadataFormat => (kind === 'jpeg' || k
 const tasks = {
   edit: editImage,
 
-  async open({ file, side }: { file: Blob; side: number }): Promise<{ width: number; height: number }> {
-    const bitmap = await decodeImage(file)
-    const { width, height } = bitmap
-    const share = Math.min(1, side / Math.max(width, height))
-    if (opened) free(opened.source)
-    opened = { source: surfaceFrom(bitmap, width * share, height * share), width, height, share }
-    bitmap.close()
-    return { width, height }
-  },
+  open: ({ file, side }: { file: Blob; side: number }) => openAt(file, side),
 
   preview: ({ edit }: { edit: ImageEdit | null }) => preview(edit),
 

@@ -3,11 +3,17 @@ import type { PhotoEdit } from '../../../core/image/photo-edit'
 import { UserError, isAbort } from '../../../core/user-error'
 import { openImageSession } from '../../../workers/image-tools-client'
 
-/** Maior lado da prévia e da cópia da foto que fica aberta (com folga, para o recorte não borrar). Com zoom, a prévia
- * cresce até a cópia (`detail`), em passos de 200 px para não refazer a cada pixel de diferença. */
+/**
+ * Maior lado da prévia e da cópia da foto que fica aberta ao começar (com folga, para o recorte não borrar). Com zoom,
+ * a prévia cresce com o que aparece na tela (`detail`), em passos de 200 px para não refazer a cada pixel de diferença,
+ * até a resolução da própria foto: o Worker abre a foto de novo, maior, quando precisa (`previewSourceShare`).
+ */
 const PREVIEW_SIDE = 1400
 const SOURCE_SIDE = 2000
-const sideFor = (detail: number) => Math.min(SOURCE_SIDE, Math.max(PREVIEW_SIDE, Math.ceil(detail / 200) * 200))
+const sideFor = (detail: number) => Math.max(PREVIEW_SIDE, Math.ceil(detail / 200) * 200)
+
+/** Na pinça, o tamanho muda a cada quadro: a prévia nova é pedida quando ele para. */
+const SIDE_DELAY = 250
 
 export interface PhotoPreview {
   bitmap: ImageBitmap | null
@@ -63,7 +69,8 @@ function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit)
 
 /** Prévia da foto editada, pelo mesmo motor do arquivo final, na foto reduzida. `detail`: maior lado em que aparece. */
 export function usePhotoPreview(file: File, edit: PhotoEdit, detail = 0): PhotoPreview {
-  const side = sideFor(detail)
+  const wanted = sideFor(detail)
+  const [side, setSide] = useState(wanted)
   const [preview, setPreview] = useState(EMPTY)
   const renderer = useRef<Renderer | null>(null)
 
@@ -85,6 +92,12 @@ export function usePhotoPreview(file: File, edit: PhotoEdit, detail = 0): PhotoP
       setPreview(EMPTY)
     }
   }, [file])
+
+  useEffect(() => {
+    if (wanted === side) return
+    const timer = setTimeout(() => setSide(wanted), SIDE_DELAY)
+    return () => clearTimeout(timer)
+  }, [wanted, side])
 
   useEffect(() => renderer.current?.draw(edit, side), [file, edit, side])
 

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyStep, orientedDimensions, type Orientation, type OrientationStep } from './orientation'
-import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, framePlan, isUntouched, lengthForContent, pointFromOutput, pointInContent, scalePlan, shareOfContent, turnContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type TextElement } from './photo-edit'
+import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, PREVIEW_MAX_PIXELS, framePlan, isUntouched, lengthForContent, pointFromOutput, pointInContent, previewScale, previewSourceShare, scalePlan, shareOfContent, turnContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type TextElement } from './photo-edit'
 import { NEUTRAL_LOOK } from './look'
 import { ORIGINAL_SIZE } from './size-edit'
 
@@ -43,6 +43,29 @@ describe('plano do arquivo', () => {
     expect(small.output).toEqual({ width: 1076, height: 826 })
     expect(small.crop).toEqual(plan.crop)
     expect(scalePlan(plan, 1)).toBe(plan)
+  })
+
+  it('com zoom, a prévia vai até a resolução da foto, sem passar da área que o Safari do iPhone desenha', () => {
+    const photo = framePlan({ width: 4000, height: 3000 }, NEUTRAL_EDIT)
+    expect(previewScale(photo, 1400)).toBeCloseTo(0.35)
+    expect(previewScale(photo, 4000)).toBe(1)
+    expect(previewScale(photo, 9000)).toBe(1)
+    const large = framePlan({ width: 8000, height: 6000 }, NEUTRAL_EDIT)
+    const scale = previewScale(large, 8000)
+    expect(8000 * scale * 6000 * scale).toBeLessThanOrEqual(PREVIEW_MAX_PIXELS + 1)
+    expect(scale).toBeCloseTo(0.59, 2)
+  })
+
+  it('a cópia aberta precisa de mais resolução num recorte pequeno do que na foto inteira', () => {
+    const whole = framePlan({ width: 4000, height: 3000 }, NEUTRAL_EDIT)
+    expect(previewSourceShare(whole, 0.5)).toBeCloseTo(0.5)
+    // Um quarto da largura, mostrado com 1400 px: a foto original inteira teria de estar aberta com 5600 px.
+    const cropped = framePlan({ width: 4000, height: 3000 }, edit({ crop: { x: 0, y: 0, width: 1000, height: 750 } }))
+    expect(previewSourceShare(cropped, previewScale(cropped, 1400))).toBe(1)
+    expect(previewSourceShare(cropped, 0.5)).toBeCloseTo(0.5)
+    // Diminuída à metade no Tamanho: a prévia em tamanho cheio do arquivo usa metade da foto.
+    const halved = framePlan({ width: 4000, height: 3000 }, edit({ size: { ...ORIGINAL_SIZE, mode: 'percent', percent: 50 } }))
+    expect(previewSourceShare(halved, 1)).toBeCloseTo(0.5)
   })
 
   it('letra nova tem o mesmo tamanho na tela, com a foto inteira ou muito recortada', () => {

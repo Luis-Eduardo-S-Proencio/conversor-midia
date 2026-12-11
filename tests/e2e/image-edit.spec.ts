@@ -664,6 +664,23 @@ test('zoom: aumentar, rolar a área, Ctrl e a roda no ponteiro, e voltar à foto
   await expect(fit).toBeDisabled()
 })
 
+test('dois cliques no fundo da foto: tamanho real, nítido como a foto; de novo, a foto inteira', async ({ page }) => {
+  // Maior que a cópia de 2000 px aberta no começo: no tamanho real, a prévia passa a ter as medidas da foto.
+  const image = await makeImage(page, { width: 3000, height: 2000 })
+  await openEditor(page, [image])
+  const photo = preview(page, 'alvo.png')
+  const before = await photo.boundingBox()
+  if (!before) throw new Error('prévia ausente')
+  expect(await photo.evaluate((canvas: HTMLCanvasElement) => canvas.width)).toBeLessThanOrEqual(2000)
+  const fit = page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: /^Zoom de \d+%\. Ajustar à tela$/ })
+  await page.getByRole('group', { name: 'Foto editada' }).dblclick({ position: { x: before.width / 2, y: before.height / 2 } })
+  await expect(page.getByRole('group', { name: 'Zoom' }).getByRole('button', { name: 'Zoom de 100%. Ajustar à tela' })).toBeVisible()
+  await expect.poll(() => photo.evaluate((canvas: HTMLCanvasElement) => canvas.width), { timeout: 15_000 }).toBe(3000)
+  await page.getByRole('group', { name: 'Foto editada' }).dblclick({ position: { x: 200, y: 200 } })
+  await expect(fit).toBeDisabled()
+  await expect.poll(async () => Math.round((await photo.boundingBox())?.width ?? 0)).toBe(Math.round(before.width))
+})
+
 test('pinça: dois dedos ampliam no meio deles, e um dedo move a foto ampliada', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'toque de verdade pelo protocolo do Chromium, no celular')
   const image = await makeImage(page, { width: 1600, height: 1000 })

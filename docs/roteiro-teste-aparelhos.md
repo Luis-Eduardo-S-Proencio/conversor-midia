@@ -285,7 +285,7 @@ Na primeira vez, a ferramenta baixa o modelo que acha o objeto principal da foto
 157. Abra o Início no celular: no alto, só "Media Tools", a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
 158. No computador, abra o Início: a pesquisa e "Abrir arquivo" ficam na mesma linha. Aperte Ctrl+Espaço (no Mac, Control+Espaço): o cursor vai para a pesquisa. Abra uma categoria e aperte de novo: a pesquisa abre por cima. **Anote no Resultado** se, no Mac, o sistema trocou o idioma do teclado em vez de abrir a pesquisa (acontece com mais de um idioma instalado; lá a tecla "/" faz o mesmo).
 
-### Sem limite de tamanho, Ampliar com IA e documentos legais (11/12/2026)
+### Sem limite de tamanho, Ampliar com IA, zoom e documentos legais (11/12/2026)
 
 O app não limita mais o tamanho nem a quantidade dos arquivos: quem decide é a memória do aparelho. No celular, quando a memória acaba, o navegador pode recarregar a página sem aviso. Estes itens medem até onde o seu aparelho vai. Faça com Wi-Fi e pelo endereço https.
 
@@ -296,6 +296,7 @@ O app não limita mais o tamanho nem a quantidade dos arquivos: quem decide é a
 163. Toque em Melhorar de novo e em "Baixar e ampliar". A barra mostra "Baixando o modelo" e depois anda conforme a foto é ampliada. No fim, compare com a original ampliada no celular: contornos mais firmes, menos ruído e menos quadradinhos de compressão. **Anote no Resultado** o tamanho da foto (em pixels, que aparece na lista), o tempo e se algum detalhe saiu inventado (letras, rostos).
 164. Escolha uma foto da câmera (12 MP): aparece o aviso "Foto grande", que diz que leva vários minutos. Troque para "Cálculo": o aviso some, e o antes e depois em tamanho real volta. Não precisa ampliar essa com IA (no computador, leva uns 20 minutos).
 165. **Termos de uso e Política de privacidade**: abra os dois pelo menu (☰). Cada um mostra o título, a data, um sumário numerado e as seções numeradas, só texto. Toque num item do sumário: a página desce até a seção. Nada passa da largura da tela, e o texto é fácil de ler no celular.
+166. **Zoom no Editar imagem**: abra uma foto da câmera e toque duas vezes rápido no fundo da foto: ela aparece em tamanho real no ponto tocado (o zoom diz 100%). Espere um instante: os detalhes ficam tão nítidos quanto na foto de verdade (antes, ficavam borrados ao ampliar muito). Arraste com um dedo para ver outras partes; toque duas vezes de novo: volta a foto inteira. Faça a pinça com dois dedos: amplia no meio deles, sem a página inteira crescer junto. **Anote no Resultado** se a página recarregou sozinha numa foto de 48 ou 50 MP.
 
 ## 4. Comportamentos já conhecidos
 
@@ -355,5 +356,6 @@ Transcrever áudio: download dos modelos ___ s · gravação de ___ min transcri
 Remover fundo com IA: download do modelo ___ s · uma foto ___ s · 3 fotos ___ s · contorno e cabelo: ___ · recarregou? ___
 Sem limite: foto de ___ MP convertida em ___ s · 30 fotos comprimidas em ___ s · 30 fotos num PDF em ___ s · vídeo de ___ GB: terminou? ___ · recarregou? ___
 Ampliar com IA: download ___ s · foto de ___ × ___ px ampliada 2× em ___ s · ficou melhor? ___ · detalhe inventado? ___
+Zoom do Editar imagem: dois toques funcionam? ___ · nítido em tamanho real? ___ · foto de ___ MP recarregou? ___
 Prints ou gravação de tela dos problemas
 ```

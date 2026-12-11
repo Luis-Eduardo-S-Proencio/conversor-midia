@@ -199,6 +199,25 @@ export function framePlan(source: Dimensions, edit: Pick<PhotoEdit, 'orientation
   }
 }
 
+/**
+ * Maior área (em pixels) de uma prévia do Editar imagem e da cópia da foto que fica aberta para ela: o Safari do
+ * iPhone não desenha canvas maiores que isto, e uma foto de 12 MP cabe inteira.
+ */
+export const PREVIEW_MAX_PIXELS = 16_777_216
+
+/** Escala da prévia: o maior lado até `side`, nunca maior que o arquivo nem acima da área máxima. */
+export function previewScale({ output }: FramePlan, side: number): number {
+  return Math.min(1, side / Math.max(output.width, output.height), Math.sqrt(PREVIEW_MAX_PIXELS / (output.width * output.height)))
+}
+
+/**
+ * Quanto da resolução da foto original (de 0 a 1) a prévia nesta escala usa: abaixo disso, a cópia aberta seria
+ * ampliada e a prévia borraria (no zoom, ou num recorte pequeno).
+ */
+export function previewSourceShare(plan: FramePlan, scale: number): number {
+  return Math.min(1, scale * Math.max(plan.picture.width / plan.crop.width, plan.picture.height / plan.crop.height))
+}
+
 /** O mesmo plano numa prévia menor: as contas não mudam, só a escala. */
 export function scalePlan(plan: FramePlan, scale: number): FramePlan {
   if (scale === 1) return plan

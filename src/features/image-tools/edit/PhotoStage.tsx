@@ -71,6 +71,9 @@ const SNAP_DISTANCE = 6
 /** Paradas do zoom pelos botões, em px da tela por px do arquivo; 400% é o máximo. */
 const ZOOM_STEPS = [0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, 3, 4]
 const MAX_REAL_ZOOM = 4
+/** Dois toques (ou clique duplo) contam como um gesto só até este tempo (ms) e esta distância (px da tela). */
+const DOUBLE_TAP_MS = 350
+const DOUBLE_TAP_DISTANCE = 24
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
 
@@ -311,6 +314,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const wheel = useRef<(event: WheelEvent) => void>(() => {})
   const gesture = useRef<Gesture | null>(null)
   const pressed = useRef<{ x: number; y: number; dragging: boolean }>({ x: 0, y: 0, dragging: false })
+  // Dois toques: onde o primeiro começou e onde ele terminou (só um toque limpo: sem arrastar, sem pinça).
+  const tapStart = useRef<{ id: number; x: number; y: number } | null>(null)
+  const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
   const frame = useRef(0)
   const pending = useRef<(() => void) | null>(null)
   const [draft, setDraft] = useState<{ area?: Box; stroke?: readonly Point[] }>({})
@@ -411,6 +417,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     if (!area || !box || box.width === 0) return
     handleUp()
     panning.current = null
+    tapStart.current = null
     for (const id of touches.current.keys()) if (!area.hasPointerCapture(id)) area.setPointerCapture(id)
     const points = fingers()
     const middle = middleOf(points)
@@ -471,6 +478,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
 
   function handlePanUp(event: PointerEvent<HTMLDivElement>) {
     if (event.pointerType === 'touch') touches.current.delete(event.pointerId)
+    noteTap(event)
     if (pinch.current) {
       event.stopPropagation()
       if (touches.current.size < 2) pinch.current = null
@@ -519,8 +527,34 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     gesture.current = typeof next === 'function' ? next(pointOf(event)) : next
   }
 
+  /** Soltou perto de onde apertou o fundo, sem pinça no meio: vale como o primeiro de dois toques. */
+  function noteTap(event: PointerEvent) {
+    const start = tapStart.current
+    tapStart.current = null
+    if (event.type !== 'pointerup' || !start || start.id !== event.pointerId) return
+    if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DOUBLE_TAP_DISTANCE) lastTap.current = { time: event.timeStamp, x: event.clientX, y: event.clientY }
+  }
+
+  /** O segundo toque (ou clique) no fundo da foto, logo depois do primeiro e no mesmo lugar, com um dedo só. */
+  function isSecondTap(event: PointerEvent): boolean {
+    const last = lastTap.current
+    lastTap.current = null
+    return last !== null && touches.current.size <= 1 && event.timeStamp - last.time < DOUBLE_TAP_MS && Math.hypot(event.clientX - last.x, event.clientY - last.y) < DOUBLE_TAP_DISTANCE
+  }
+
+  /** Dois toques: a foto em tamanho real (ou o dobro, se ela já aparece quase assim) no ponto tocado; de novo, inteira. */
+  function toggleZoom(at: { x: number; y: number }) {
+    zoomTo(view > 1 ? 1 : Math.max(2, 1 / fitScale), at)
+  }
+
   function handleDown(event: PointerEvent) {
     if (event.button !== 0) return
+    if (mode === 'select' && isSecondTap(event)) {
+      event.stopPropagation()
+      toggleZoom({ x: event.clientX, y: event.clientY })
+      return
+    }
+    if (mode === 'select') tapStart.current = { id: event.pointerId, x: event.clientX, y: event.clientY }
     if (mode === 'select' || mode === 'hide') onSelect(null)
     const from = pointOf(event)
     if (mode === 'hide') begin(event, { kind: 'area', from })

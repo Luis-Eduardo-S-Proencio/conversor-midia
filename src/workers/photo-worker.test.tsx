@@ -350,6 +350,22 @@ describe('prévia', () => {
     for (const [x, y] of [[5, 5], [60, 60], [200, 100], [500, 100], [200, 350]] as const) expect(small.pixel(x, y), `${x},${y}`).toEqual(full.pixel(Math.round(x * scale), Math.round(y * scale)))
   })
 
+  it('com zoom, sai na resolução da foto: a cópia aberta é refeita maior, sem borrar o detalhe fino', async () => {
+    // Colunas de 1 px pretas e brancas: ampliadas de uma cópia de 2000 px, virariam cinza.
+    const columns: Draw = (context, width, height) => {
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, width, height)
+      context.fillStyle = '#000000'
+      for (let x = 0; x < width; x += 2) context.fillRect(x, 0, 1, height)
+    }
+    const file = await makeImage(3000, 1000, columns)
+    await session.call('open', { file, side: 2000 })
+    const { bitmap } = await session.call('previewPhoto', { edit: NEUTRAL_EDIT, side: 3000 })
+    const { size, row } = await inspect(bitmap)
+    expect(size).toEqual([3000, 1000])
+    expect(row(500).slice(1000, 1006)).toEqual([0, 255, 0, 255, 0, 255])
+  })
+
   it('sem foto aberta, avisa em vez de travar', async () => {
     const empty = openImageSession()
     await expect(empty.call('previewPhoto', { edit: NEUTRAL_EDIT, side: 100 })).rejects.toThrow()

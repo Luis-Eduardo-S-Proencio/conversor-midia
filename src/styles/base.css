@@ -214,6 +214,66 @@
   }
 }
 
+/*
+ * Documento legal (Termos e Privacidade): cada parágrafo de uma seção é uma cláusula, numerada pela seção (1.1,
+ * 1.2), e cada item de lista é uma alínea (a, b, c), como nos contratos.
+ */
+@utility legal-clauses {
+  counter-reset: legal-section;
+
+  & > section {
+    counter-increment: legal-section;
+    counter-reset: legal-clause;
+  }
+
+  & .legal-body > p {
+    counter-increment: legal-clause;
+  }
+
+  & .legal-body > p::before {
+    content: counter(legal-section) "." counter(legal-clause);
+    margin-right: 0.5rem;
+    color: var(--color-fg-subtle);
+    font-variant-numeric: tabular-nums;
+  }
+
+  & .legal-list {
+    counter-reset: legal-item;
+    list-style: none;
+    padding-left: 0;
+  }
+
+  & .legal-list > li {
+    counter-increment: legal-item;
+    position: relative;
+    padding-left: 1.75rem;
+  }
+
+  & .legal-list > li::before {
+    content: counter(legal-item, lower-alpha) ")";
+    position: absolute;
+    left: 0;
+    color: var(--color-fg-subtle);
+  }
+
+  /* A partir de 640 px, o número fica num recuo à esquerda; no celular, na linha, para o texto ter a largura toda. */
+  @media (width >= 40rem) {
+    & .legal-body > p {
+      position: relative;
+      padding-left: 2.75rem;
+    }
+
+    & .legal-body > p::before {
+      position: absolute;
+      left: 0;
+    }
+
+    & .legal-list {
+      padding-left: 2.75rem;
+    }
+  }
+}
+
 /* Tecla de atalho (Ctrl Espaço) dentro de um campo ou botão. */
 @utility kbd {
   display: inline-flex;

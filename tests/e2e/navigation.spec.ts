@@ -97,12 +97,16 @@ test.describe('navegação', () => {
 
   test('documento legal: o índice leva à seção, e o contato é um e-mail', async ({ page }) => {
     await page.goto('/termos')
-    const toc = page.getByRole('navigation', { name: 'Neste documento' })
+    const toc = page.getByRole('navigation', { name: 'Sumário' })
     await expect(toc.getByRole('listitem')).toHaveCount(13)
     await toc.getByRole('link', { name: /Contato/ }).click()
     await expect(page).toHaveURL(/\/termos#contato$/)
     const contact = page.getByRole('region', { name: /Contato/ })
     await expect(contact).toBeInViewport()
+    // O sumário marca a seção em leitura, inclusive a última, curta demais para chegar ao alto da tela.
+    await expect(toc.getByRole('link', { name: /Contato/ })).toHaveAttribute('aria-current', 'true')
+    // Cada parágrafo é uma cláusula numerada pela seção (o navegador não informa o número já calculado).
+    expect(await contact.locator('p').first().evaluate((element) => getComputedStyle(element, '::before').content)).toBe('counter(legal-section) "." counter(legal-clause)')
     // O link de contato abre o e-mail mostrado no texto.
     const mail = contact.getByRole('link', { name: /@/ })
     await expect(mail).toHaveAttribute('href', `mailto:${await mail.textContent()}`)

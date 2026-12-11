@@ -4,7 +4,7 @@ import type { Block, TableBlock } from './blocks'
 import { clusterValues } from './geometry'
 import type { PageLayout } from './layout'
 import { lineSpans, segmentText } from './lines'
-import type { ParagraphBlock } from './paragraphs'
+import { pageAlign, type ParagraphBlock } from './paragraphs'
 import { blocksText, paragraphPlainText } from './plain-text'
 
 export interface SheetCell extends CellValue {
@@ -42,7 +42,8 @@ const isBold = (blocks: readonly Block[]): boolean => {
 
 function cellAlign(blocks: readonly Block[]): SheetCell['align'] {
   const first = blocks.find((block): block is ParagraphBlock => block.kind === 'paragraph')
-  return first?.align === 'center' || first?.align === 'right' ? first.align : undefined
+  const align = first ? pageAlign(first) : undefined
+  return align === 'center' || align === 'right' ? align : undefined
 }
 
 class SheetBuilder {

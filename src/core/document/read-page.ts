@@ -2,8 +2,8 @@
  * Lê a lista de desenho de uma página do PDF (a que o pdf.js entrega) e devolve o que há nela: pedaços de
  * texto com posição e aparência, linhas retas, fundos, imagens e áreas com desenho. Não desenha nada.
  */
-import { resolveFont, type ResolvedFont } from './fonts'
-import { cleanGlyph, composeAccent, isAccent, isSpace } from './glyphs'
+import { isMathFont, resolveFont, type ResolvedFont } from './fonts'
+import { cleanGlyph, composeAccent, inPageOrder, isAccent, isSpace } from './glyphs'
 import { IDENTITY, applyMatrix, multiply, transformRect, type Matrix, type Rect } from './geometry'
 import type { Fill, ImageSource, LinkArea, PageContent, PlacedImage, RotatedText, Rule, TextRun, TextStyle } from './page-content'
 import { MIN_RULE_LENGTH, isDot, isRule, readRing, readShapes, type Shape } from './shapes'
@@ -210,6 +210,7 @@ interface OpenRun {
   mark: Mark | undefined
   /** Espaços escritos desde a última letra. */
   spaces: number
+  math: boolean
 }
 
 class PageReader {
@@ -459,6 +460,7 @@ class PageReader {
     let resolved = this.fonts.get(id)
     if (!resolved) {
       resolved = font ? resolveFont(font.name, font) : DEFAULT_FONT
+      if (font && isMathFont(font.name)) resolved = { ...resolved, math: true }
       if (font?.bold) resolved = { ...resolved, bold: true }
       if (font?.italic) resolved = { ...resolved, italic: true }
       this.fonts.set(id, resolved)
@@ -518,7 +520,7 @@ class PageReader {
       const width = glyph.width * state.fontSize * font.widthScale
       const raw = glyph.unicode ?? ''
       const space = isSpace(raw)
-      const text = space ? ' ' : cleanGlyph(raw)
+      const text = space ? ' ' : inPageOrder(cleanGlyph(raw))
       if (drawn && text !== '') {
         const [startX, startY] = applyMatrix(base, state.x + x * scale, state.y + state.rise)
         const [endX, endY] = applyMatrix(base, state.x + (x + width) * scale, state.y + state.rise)
@@ -569,7 +571,7 @@ class PageReader {
     }
     if (open && this.composeWith(open, text, x0, x1, y)) return
     const mark = this.marks.at(-1)
-    const key = `${style.font}|${style.size}|${style.bold}|${style.italic}|${style.color}|${hidden}|${mark?.id ?? ''}|${mark?.artifact ?? ''}`
+    const key = `${style.font}|${style.size}|${style.bold}|${style.italic}|${style.color}|${hidden}|${mark?.id ?? ''}|${mark?.artifact ?? ''}|${this.state.resolved.math === true}`
     if (open && open.key === key && Math.abs(open.y - y) < style.size * 0.05) {
       const gap = (x0 - open.x1) / style.size
       const limit = open.spaces === 1 || open.spaces === 2 ? JUSTIFIED_GAP : BREAK_GAP
@@ -593,7 +595,7 @@ class PageReader {
     this.closeRun()
     const xs: number[] = []
     for (let index = 0; index < text.length; index += 1) xs.push(x0 + ((x1 - x0) * index) / text.length)
-    this.open = { text, xs, x0, x1, y, style: { ...style }, key, hidden, mark, spaces: 0 }
+    this.open = { text, xs, x0, x1, y, style: { ...style }, key, hidden, mark, spaces: 0, math: this.state.resolved.math === true }
   }
 
   /** Acento por cima da letra vizinha (antes ou depois dela): os dois viram uma letra só. */
@@ -630,6 +632,7 @@ class PageReader {
       xs: open.xs,
       artifact: open.mark?.artifact ?? false,
       ...(open.mark?.id !== undefined && { markId: open.mark.id }),
+      ...(open.math && { math: true }),
     }
     if (open.hidden) content.hiddenRuns.push(run)
     else content.runs.push(run)

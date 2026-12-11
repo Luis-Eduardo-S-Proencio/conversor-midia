@@ -5,6 +5,7 @@ import { centerInside, median, overlap, unionOf, type Rect } from './geometry'
 import type { Border, CellBorders, Grid } from './grid'
 import { groupByBaseline, spanRect, splitSpanAt, type Segment } from './lines'
 import type { Fill, Rule } from './page-content'
+import { swapSides } from './paragraphs'
 import { cellSample, shadeAt } from './shading'
 
 /** Monta o conteúdo de uma célula dentro do retângulo dela. */
@@ -73,11 +74,14 @@ function alignColumns(table: TableBlock): TableBlock {
     const align = lefts < 2 ? 'left' : rights < 2 ? 'right' : centers < 2 ? 'center' : null
     if (align === null) continue
     for (const { cell, block } of single) {
-      block.align = align
       block.firstLine = 0
-      block.left = align === 'left' ? Math.max(0, block.x0 - cell.x0 - table.padding) : 0
+      const leftGap = align === 'left' ? Math.max(0, block.x0 - cell.x0 - table.padding) : 0
       // À direita, a folga até a borda da célula vira recuo.
-      block.right = align === 'right' ? Math.max(0, cell.x1 - table.paddingRight - block.x1) : 0
+      const rightGap = align === 'right' ? Math.max(0, cell.x1 - table.paddingRight - block.x1) : 0
+      // Da direita para a esquerda, o começo do parágrafo é o lado direito: os dois lados trocam de nome.
+      block.align = block.rtl ? swapSides(align) : align
+      block.left = block.rtl ? rightGap : leftGap
+      block.right = block.rtl ? leftGap : rightGap
     }
   }
   return table

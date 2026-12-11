@@ -25,6 +25,8 @@ export interface TextRun {
   markId?: string
   /** Etiquetado como enfeite da página (cabeçalho, rodapé, número da página). */
   artifact: boolean
+  /** Escrito com fonte de fórmulas (ver `isMathFont`). */
+  math?: true
 }
 
 /** Texto girado (marca d'água, título em pé na margem): fica fora da montagem das linhas. */

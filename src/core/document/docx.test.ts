@@ -80,6 +80,13 @@ describe('texto', () => {
     expect(xml).toContain('<w:tabs><w:tab w:val="right" w:leader="dot" w:pos="2000"/></w:tabs><w:spacing w:before="240" w:line="360" w:lineRule="auto"/><w:ind w:left="720" w:hanging="360"/><w:jc w:val="both"/>')
   })
 
+  it('da direita para a esquerda: o parágrafo e o texto marcados, cada marca no lugar que o Word exige', () => {
+    const xml = body(doc([paragraph([text('שלום', { rtl: true, vertical: 'super' }), text(' 2026')], { rtl: true, before: 12, tabs: [{ at: 100, align: 'left' }] })]))
+    expect(xml).toContain('<w:tabs><w:tab w:val="left" w:pos="2000"/></w:tabs><w:bidi/><w:spacing w:before="240"/>')
+    expect(xml).toContain('<w:rPr><w:vertAlign w:val="superscript"/><w:rtl/></w:rPr><w:t xml:space="preserve">שלום</w:t>')
+    expect(xml).toContain('<w:r><w:t xml:space="preserve"> 2026</w:t></w:r>')
+  })
+
   it('título usa o estilo, que leva a aparência mais comum dele', () => {
     const files = parts(doc([paragraph([text('Título', { bold: true, size: 16 })], { heading: 1 })]))
     expect(files.get('word/document.xml')).toContain('<w:pStyle w:val="Heading1"/></w:pPr><w:r><w:t')

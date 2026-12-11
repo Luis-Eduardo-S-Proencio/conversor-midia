@@ -108,6 +108,7 @@ class PartWriter {
     if (props.underline) parts.push('<w:u w:val="single"/>')
     if (props.shade !== undefined) parts.push(`<w:shd w:val="clear" w:color="auto" w:fill="${props.shade}"/>`)
     if (props.vertical) parts.push(`<w:vertAlign w:val="${props.vertical === 'super' ? 'superscript' : 'subscript'}"/>`)
+    if (props.rtl) parts.push('<w:rtl/>')
     return parts.length === 0 ? '' : `<w:rPr>${parts.join('')}</w:rPr>`
   }
 
@@ -184,6 +185,7 @@ class PartWriter {
       const stops = paragraph.tabs.map((tab) => `<w:tab w:val="${tab.align}"${tab.leader ? ` w:leader="${tab.leader}"` : ''} w:pos="${twips(tab.at)}"/>`)
       properties.push(`<w:tabs>${stops.join('')}</w:tabs>`)
     }
+    if (paragraph.rtl) properties.push('<w:bidi/>')
     const empty = paragraph.children.length === 0
     const size = empty ? (options.emptySize ?? (paragraph.before > 0 || paragraph.rule || options.section ? 1 : this.doc.base.size)) : null
     const spacing = [

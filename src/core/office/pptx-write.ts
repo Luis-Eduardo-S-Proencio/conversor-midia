@@ -40,7 +40,9 @@ function runXml(run: SlideRun, relations: Relations): string {
 }
 
 function paragraphXml(paragraph: SlideParagraph, relations: Relations): string {
-  return `<a:p><a:pPr algn="${ALIGN[paragraph.align]}"><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:buNone/></a:pPr>${paragraph.runs.map((run) => runXml(run, relations)).join('')}</a:p>`
+  // Justificado da direita para a esquerda: a última linha encosta no começo, à direita.
+  const align = paragraph.rtl && paragraph.align === 'both' ? 'r' : ALIGN[paragraph.align]
+  return `<a:p><a:pPr algn="${align}"${paragraph.rtl ? ' rtl="1"' : ''}><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:buNone/></a:pPr>${paragraph.runs.map((run) => runXml(run, relations)).join('')}</a:p>`
 }
 
 const bodyParagraphs = (paragraphs: readonly SlideParagraph[], relations: Relations) => paragraphs.map((paragraph) => paragraphXml(paragraph, relations)).join('') || '<a:p><a:endParaRPr lang="pt-BR"/></a:p>'

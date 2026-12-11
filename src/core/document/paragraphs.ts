@@ -1,9 +1,16 @@
 /** Das linhas aos parágrafos: onde um acaba e o outro começa, alinhamento, recuos e marcadores de lista. */
+import { lineDirections, mirrorLine, readLine } from './bidi'
 import { heaviest, median, weightedMode, type Rect } from './geometry'
 import { firstWordWidth, lineSpans, lineText, makeLine, splitSpan, type Line, type Segment, type Span } from './lines'
 import { isWeakBullet, parseMarker, type Marker } from './markers'
 
 export type Align = 'left' | 'center' | 'right' | 'both'
+
+/** Esquerda vira direita e vice-versa: o começo de um parágrafo da direita para a esquerda é o lado direito. */
+export const swapSides = (align: Align): Align => (align === 'left' ? 'right' : align === 'right' ? 'left' : align)
+
+/** O alinhamento como se vê na página (o do parágrafo da direita para a esquerda conta do começo dele). */
+export const pageAlign = (block: { align: Align; rtl?: true }): Align => (block.rtl ? swapSides(block.align) : block.align)
 
 export interface ParagraphBlock extends Rect {
   kind: 'paragraph'
@@ -22,6 +29,11 @@ export interface ParagraphBlock extends Rect {
   full: boolean
   /** Elemento do PDF etiquetado a que o parágrafo pertence. */
   tag?: string
+  /**
+   * Da direita para a esquerda: as linhas estão na ordem de leitura e espelhadas (ver `bidi.ts`), e o
+   * alinhamento e os recuos contam do começo delas, à direita na página. O retângulo continua o da página.
+   */
+  rtl?: true
 }
 
 export interface ParagraphMarker extends Marker {
@@ -359,8 +371,33 @@ export const LEADER = /\s*(?:[.·…_]\s?){5,}\s*/
 
 const hasLeader = (line: Line) => LEADER.test(lineText(line))
 
-/** Agrupa linhas seguidas (sem tabelas nem figuras no meio) em parágrafos. */
+/**
+ * Agrupa linhas seguidas (sem tabelas nem figuras no meio) em parágrafos. As linhas da direita para a
+ * esquerda vão juntas, espelhadas em volta do meio da região, e voltam marcadas (`rtl`).
+ */
 export function buildParagraphs(lines: readonly Line[], context: FlowContext): ParagraphBlock[] {
+  const directions = lineDirections(lines)
+  if (!directions.includes(true)) return buildFlow(lines.map(readLine), context)
+  const blocks: ParagraphBlock[] = []
+  let start = 0
+  for (let index = 1; index <= lines.length; index += 1) {
+    if (index < lines.length && directions[index] === directions[start]) continue
+    const group = lines.slice(start, index)
+    blocks.push(...(directions[start] ? buildMirrored(group, context) : buildFlow(group.map(readLine), context)))
+    start = index
+  }
+  return blocks
+}
+
+function buildMirrored(lines: readonly Line[], context: FlowContext): ParagraphBlock[] {
+  const axis = context.left + context.right
+  const mirrored = lines.map((line) => mirrorLine(line, axis))
+  // Até onde as linhas chegam, do lado em que terminam (o esquerdo, na página), como em `reachOf`.
+  const reach = lines.length < 4 ? context.right : Math.min(context.right, Math.max(...mirrored.map((line) => line.x1)))
+  return buildFlow(mirrored, { ...context, reach }).map((block) => ({ ...block, rtl: true, x0: axis - block.x1, x1: axis - block.x0 }))
+}
+
+function buildFlow(lines: readonly Line[], context: FlowContext): ParagraphBlock[] {
   const leadings = commonLeading(lines)
   const justified = isJustified(lines, context.reach)
   const blocks: ParagraphBlock[] = []
@@ -386,6 +423,7 @@ const ENDS_SENTENCE = /[.!?:;…]["”’)\]]?$/
 
 /** O parágrafo `next` (no alto da página ou coluna) continua `previous` (no pé da anterior)? */
 export function continues(previous: ParagraphBlock, next: ParagraphBlock): boolean {
+  if (previous.rtl !== next.rtl) return false
   if (next.marker || next.firstLine > next.size * 0.5) return false
   if (previous.size !== next.size || !previous.full) return false
   if (previous.align !== next.align && previous.lines.length > 1 && next.lines.length > 1) return false

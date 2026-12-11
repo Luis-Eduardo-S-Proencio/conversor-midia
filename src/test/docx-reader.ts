@@ -11,6 +11,8 @@ export interface DocxRun {
   underline: boolean
   color: string | null
   size: number | null
+  /** Marcado como da direita para a esquerda (`w:rtl`). */
+  rtl: boolean
 }
 
 export interface DocxParagraph {
@@ -19,6 +21,8 @@ export interface DocxParagraph {
   style: string | null
   align: string | null
   numbering: string | null
+  /** Parágrafo da direita para a esquerda (`w:bidi`). */
+  bidi: boolean
 }
 
 export interface DocxContent {
@@ -49,7 +53,7 @@ function readParagraph(paragraph: Element): DocxParagraph {
   const runs = all(paragraph, 'r').map((run): DocxRun => {
     const rPr = child(run, 'rPr')
     const size = value(rPr && child(rPr, 'sz'))
-    return { text: runText(run), bold: isOn(rPr, 'b'), italic: isOn(rPr, 'i'), underline: isOn(rPr, 'u'), color: value(rPr && child(rPr, 'color')), size: size === null ? null : Number(size) / 2 }
+    return { text: runText(run), bold: isOn(rPr, 'b'), italic: isOn(rPr, 'i'), underline: isOn(rPr, 'u'), color: value(rPr && child(rPr, 'color')), size: size === null ? null : Number(size) / 2, rtl: isOn(rPr, 'rtl') }
   })
   const numbering = properties && child(properties, 'numPr')
   return {
@@ -58,6 +62,7 @@ function readParagraph(paragraph: Element): DocxParagraph {
     style: value(properties && child(properties, 'pStyle')),
     align: value(properties && child(properties, 'jc')),
     numbering: value(numbering && child(numbering, 'numId')),
+    bidi: isOn(properties, 'bidi'),
   }
 }
 

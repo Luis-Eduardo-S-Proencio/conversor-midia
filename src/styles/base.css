@@ -214,26 +214,7 @@
   }
 }
 
-/*
- * Cartão do leque de arquivos (área de soltar do Início): cada um com o próprio deslocamento (--x) e giro (--r);
- * sob o ponteiro, com o foco ou com um arquivo arrastado (data-dragover no grupo), o leque se abre e sobe.
- */
-@utility fan-card {
-  translate: var(--x, 0) 0;
-  rotate: var(--r, 0deg);
-  transition:
-    translate var(--dur-3) var(--ease-emph),
-    rotate var(--dur-3) var(--ease-emph);
-
-  :where(.group):hover &,
-  :where(.group):focus-visible &,
-  :where(.group)[data-dragover] & {
-    translate: calc(var(--x, 0) * 1.28) -6px;
-    rotate: calc(var(--r, 0deg) * 1.45);
-  }
-}
-
-/* Tecla de atalho (Ctrl K) dentro de um campo ou botão. */
+/* Tecla de atalho (Ctrl Espaço) dentro de um campo ou botão. */
 @utility kbd {
   display: inline-flex;
   align-items: center;
@@ -578,7 +559,7 @@
   }
 
   /*
-   * Painel de pesquisa (Ctrl+K): no alto da tela, centralizado, como as paletas de comando dos editores; no
+   * Painel de pesquisa (Ctrl+Espaço): no alto da tela, centralizado, como as paletas de comando dos editores; no
    * celular, ocupa a largura toda com uma margem. Entra descendo 8 px e aparecendo.
    */
   .palette-dialog {

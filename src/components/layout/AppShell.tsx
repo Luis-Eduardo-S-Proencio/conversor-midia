@@ -2,6 +2,7 @@ import { useCallback, useEffect, useRef, useState } from 'react'
 import { Outlet, ScrollRestoration, useLocation, useMatches } from 'react-router'
 import { rememberTool } from '../../app/recent-tools'
 import { toolByPath } from '../../app/tool-catalog'
+import { isSearchShortcut } from '../tool/shortcut-label'
 import { cx } from '../ui/cx'
 import { ToastProvider } from '../ui/Toast'
 import { AppHeader } from './AppHeader'
@@ -28,14 +29,14 @@ function isTyping(target: EventTarget | null): boolean {
 }
 
 /**
- * Ctrl+K (⌘K no Mac) ou "/" abrem o painel de pesquisa, menos nos editores (as teclas lá são da edição), com um
- * painel já aberto, e onde a página tem a própria pesquisa (o Início: o atalho leva o foco a ela).
+ * Ctrl+Espaço (Control também no Mac) ou "/" abrem o painel de pesquisa, menos nos editores (as teclas lá são da
+ * edição), com um painel já aberto, e onde a página tem a própria pesquisa (o Início: o atalho leva o foco a ela).
  */
 function useSearchShortcut(enabled: boolean, openSearch: () => void) {
   useEffect(() => {
     if (!enabled) return
     function handleKey(event: KeyboardEvent) {
-      const palette = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey) && !event.altKey && !event.shiftKey
+      const palette = isSearchShortcut(event)
       const slash = event.key === '/' && !isTyping(event.target)
       if (!palette && !slash) return
       if (document.querySelector('[data-search-shortcut], dialog[open]')) return

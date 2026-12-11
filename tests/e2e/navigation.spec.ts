@@ -5,7 +5,7 @@ import { horizontalOverflow } from './video-tool.ts'
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
-const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
+const HOME_TITLE = 'Media Tools'
 
 const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' })
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
@@ -67,7 +67,7 @@ test.describe('navegação', () => {
 
     // O Sobre tomou o lugar do menu no histórico: voltar leva ao início, com o menu fechado.
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
@@ -137,7 +137,7 @@ test.describe('navegação', () => {
   test('o Sobre tem voltar: aberto por link direto, volta ao início', async ({ page }) => {
     await page.goto('/sobre')
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
   })
 
@@ -162,7 +162,7 @@ test.describe('navegação', () => {
     expect(await scrollY(page)).toBe(0)
 
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
     await expect.poll(() => scrollY(page)).toBe(before)
   })
 
@@ -208,7 +208,7 @@ test.describe('instalar o app', () => {
       // Voltar do navegador (ou o gesto do Android) fecha o menu antes de sair do início.
       await page.goBack()
       await expect(guide).toBeHidden()
-      await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
 
       const again = await openMenu(page)
       await again.getByRole('button', { name: 'Instalar app' }).click()

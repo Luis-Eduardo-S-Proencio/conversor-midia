@@ -192,14 +192,14 @@ describe('AppShell e foco', () => {
   })
 })
 
-describe('AppShell e a pesquisa (Ctrl+K)', () => {
-  it('Ctrl+K abre a pesquisa por cima, já no campo; a escolhida abre a ferramenta no lugar do painel', async () => {
+describe('AppShell e a pesquisa (Ctrl+Espaço)', () => {
+  it('Ctrl+Espaço abre a pesquisa por cima, já no campo; a escolhida abre a ferramenta no lugar do painel', async () => {
     await page.viewport(1280, 800)
     const { router, screenPromise } = renderShell('/imagens')
     const screen = await screenPromise
     await expect.element(screen.getByRole('heading', { name: 'Imagens' })).toBeVisible()
 
-    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('{Control>}[Space]{/Control}')
     const dialog = screen.getByRole('dialog', { name: 'Pesquisar ferramentas' })
     await expect.element(dialog).toBeVisible()
     const field = dialog.getByRole('combobox', { name: 'Pesquisar ferramentas' })
@@ -234,13 +234,13 @@ describe('AppShell e a pesquisa (Ctrl+K)', () => {
     await page.viewport(1280, 800)
     const editor = await renderShell('/editor').screenPromise
     await expect.element(editor.getByRole('heading', { name: 'Editor' })).toBeVisible()
-    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('{Control>}[Space]{/Control}')
     expect(editor.getByRole('dialog').elements()).toHaveLength(0)
     await editor.unmount()
 
     const own = await renderShell('/busca-propria').screenPromise
     await expect.element(own.getByRole('textbox', { name: 'Pesquisa da página' })).toBeVisible()
-    await userEvent.keyboard('{Control>}k{/Control}')
+    await userEvent.keyboard('{Control>}[Space]{/Control}')
     expect(own.getByRole('dialog').elements()).toHaveLength(0)
   })
 })

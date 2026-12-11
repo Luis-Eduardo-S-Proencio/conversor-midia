@@ -1,6 +1,6 @@
 /** Páginas públicas verificadas em todas as larguras. */
 export const PUBLIC_ROUTES = [
-  { path: '/', heading: 'Todas as ferramentas para seus arquivos' },
+  { path: '/', heading: 'Media Tools' },
   { path: '/imagens', heading: 'Imagens' },
   { path: '/videos', heading: 'Vídeos' },
   { path: '/documentos', heading: 'PDF e documentos' },

@@ -74,7 +74,7 @@ Feito com o código e com capturas das telas reais (build de produção, 1280, 7
 
 ## Situação ao fim da transformação (10/12/2026)
 
-**Feito e testado**: fases 1 a 9 acima e, depois delas, a seleção de vários no Editar imagem e o Remover fundo com IA, cada parte num commit na branch `feat/transformacao` (nada na `main`, nada publicado).
+**Feito e testado**: fases 1 a 9 acima e, depois delas, a seleção de vários no Editar imagem e o Remover fundo com IA, cada parte num commit na branch `feat/transformacao`, publicada na `main` e no site em 10/12/2026, a pedido.
 
 **Pendente**:
 - **Remover fundo com IA, no aparelho de verdade**: tempo e memória medidos só no computador; cabelo solto, pelos e objetos vazados podem sair com o contorno impreciso (limite do modelo, dito na tela).

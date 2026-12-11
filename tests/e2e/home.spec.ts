@@ -3,13 +3,13 @@ import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
-// O Início: pesquisa, "Abrir arquivo" (e, no computador, a área de soltar e o Colar), o painel "O que fazer
-// com este arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias, os destaques e as
-// ferramentas da própria pessoa neste aparelho.
+// O Início: pesquisa e "Abrir arquivo" (soltar e colar em qualquer ponto), o painel "O que fazer com este
+// arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias, os destaques e as ferramentas da
+// própria pessoa neste aparelho.
 
 const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
-const HOME_TITLE = 'Todas as ferramentas para seus arquivos'
+const HOME_TITLE = 'Media Tools'
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
 /** Seletor de "Abrir arquivo", que aceita vários de uma vez. */
@@ -50,7 +50,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
 
     // A ferramenta tomou o lugar do painel no histórico: voltar leva ao início, sem o painel.
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
@@ -167,7 +167,7 @@ test.describe('Início: ferramentas', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
     await expect(page.getByRole('main').getByRole('region').getByRole('link')).toHaveCount(count)
     await page.goBack()
-    // Os dois editores em cartões grandes e mais seis; nada da própria pessoa num aparelho sem uso.
+    // Os dois editores primeiro e mais seis; nada da própria pessoa num aparelho sem uso.
     const featured = page.getByRole('region', { name: 'Em destaque', exact: true }).getByRole('link')
     await expect(featured).toHaveCount(8)
     await expect(featured.first()).toHaveText(/^Editar imagem/)
@@ -191,6 +191,14 @@ test.describe('Início: ferramentas', () => {
   test('a pesquisa entende pedidos comuns e abre a ferramenta pelo teclado', async ({ page }) => {
     await page.goto('/')
     const search = page.getByRole('combobox')
+    // Ctrl+Espaço (ou "/") leva à pesquisa da página, sem abrir a de cima.
+    await page.keyboard.press('Control+Space')
+    await expect(search).toBeFocused()
+    await search.blur()
+    await page.keyboard.press('/')
+    await expect(search).toBeFocused()
+    await expect(search).toHaveValue('')
+    await expect(page.getByRole('dialog')).toHaveCount(0)
     const first = page.getByRole('option').first()
     for (const [query, tool] of [
       ['transformar PDF em Word', 'PDF para Word'],

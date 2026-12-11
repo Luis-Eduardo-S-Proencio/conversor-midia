@@ -280,6 +280,11 @@ Na primeira vez, a ferramenta baixa o modelo que acha o objeto principal da foto
 155. Toque em "Escolher outras imagens" e escolha 3 fotos de uma vez (um produto sobre a mesa, um animal e uma paisagem sem nada em destaque): a janela de baixar não aparece mais. Em "No lugar do fundo", escolha "Cor" e uma cor. Na paisagem, o resultado pode avisar que quase tudo (ou quase nada) virou fundo. **Anote no Resultado** o tempo das 3 e se a página recarregou sozinha (falta de memória).
 156. Ligue o modo avião, feche o site e abra de novo. Remova o fundo de uma foto: sem internet, a janela de baixar não aparece e funciona.
 
+### Início novo e o atalho da pesquisa (11/12/2026)
+
+157. Abra o Início no celular: no alto, só "Media Tools", a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
+158. No computador, abra o Início: a pesquisa e "Abrir arquivo" ficam na mesma linha. Aperte Ctrl+Espaço (no Mac, Control+Espaço): o cursor vai para a pesquisa. Abra uma categoria e aperte de novo: a pesquisa abre por cima. **Anote no Resultado** se, no Mac, o sistema trocou o idioma do teclado em vez de abrir a pesquisa (acontece com mais de um idioma instalado; lá a tecla "/" faz o mesmo).
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.

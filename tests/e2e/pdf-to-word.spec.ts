@@ -204,7 +204,7 @@ test('sair no meio da conversão pede confirmação', async ({ page, browserName
   const dialog = page.getByRole('alertdialog', { name: 'Parar o processamento?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Sair e cancelar' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Todas as ferramentas para seus arquivos' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Media Tools', exact: true })).toBeVisible()
 })
 
 test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page }) => {

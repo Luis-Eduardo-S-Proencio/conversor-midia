@@ -1,7 +1,7 @@
 import { Menu, Search } from 'lucide-react'
 import { useState } from 'react'
 import { Logo } from '../brand/Logo'
-import { shortcutLabel } from '../tool/shortcut-label'
+import { controlLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
 import { MenuDrawer } from './MenuDrawer'
@@ -14,7 +14,7 @@ import { useScrolled } from './useScrolled'
 /**
  * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca, a navegação principal
  * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e, à direita, o tema e a pesquisa, que abre o painel
- * de pesquisa (também pelo Ctrl+K). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * de pesquisa (também pelo Ctrl+Espaço). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
  * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
@@ -52,26 +52,28 @@ export function AppHeader() {
                       className="size-1.5 shrink-0 rounded-full bg-tone opacity-0 transition-[opacity,scale] duration-(--dur-2) group-hover:opacity-50 group-aria-[current=page]:scale-125 group-aria-[current=page]:opacity-100 max-lg:hidden"
                     />
                   )}
-                  <span className="lg:hidden">{item.short}</span>
-                  <span className="max-lg:hidden">{item.label}</span>
+                  {/* Os nomes inteiros só a partir de 1280 px: em 1024, "PDF e documentos" empurrava Utilitários para baixo do tema. */}
+                  <span className="xl:hidden">{item.short}</span>
+                  <span className="max-xl:hidden">{item.label}</span>
                 </TransitionNavLink>
               </li>
             ))}
           </ul>
         </nav>
         <ThemeToggle className="ml-auto md:ml-0 lg:mr-1" />
-        <IconButton icon={Search} label="Pesquisar" shortcut={`${shortcutLabel()}+K`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />
+        <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />
         <button
           type="button"
           aria-haspopup="dialog"
-          aria-keyshortcuts="Control+K Meta+K"
+          aria-keyshortcuts="Control+Space"
           onClick={openSearch}
-          className="pressable hidden h-10 w-48 shrink-0 items-center gap-2.5 rounded-full border border-border-strong bg-surface-1 pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-60"
+          className="pressable hidden h-10 w-48 shrink-0 items-center gap-2.5 rounded-full border border-border-strong bg-surface-1 pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-64"
         >
           <Icon icon={Search} size="sm" />
           <span className="flex-1 text-left">Pesquisar</span>
-          <span aria-hidden="true" className="kbd">
-            {shortcutLabel()} K
+          {/* Entre 1024 e 1280 px, a tecla não cabe ao lado da navegação (o campo do Início continua a mostrá-la). */}
+          <span aria-hidden="true" className="kbd max-xl:hidden">
+            {controlLabel()} Espaço
           </span>
         </button>
       </div>

@@ -142,6 +142,7 @@ test('ampliar 3× (endereço antigo) com nitidez e ruído juntos: uma gravação
   await fileInput(page).setInputFiles(fixture('quadrantes.png'))
   await expect(page.getByRole('radio', { name: '2×' })).toBeChecked()
   await page.getByRole('radio', { name: '3×' }).click()
+  await page.getByRole('radio', { name: 'Cálculo' }).click()
   await page.getByRole('slider', { name: 'Nitidez' }).fill('60')
   await page.getByRole('slider', { name: 'Reduzir ruído' }).fill('20')
   await expect(page.getByText('De 64 × 64 para 192 × 192')).toBeVisible()
@@ -179,13 +180,13 @@ test('antes e depois em tamanho real: a marca anda, e o detalhe é o do arquivo'
 
 test('nada ligado: o botão explica; aumento grande demais também', async ({ page }) => {
   await openTool(page)
-  await chooseLarge(page, 4200, 3000)
+  await chooseLarge(page, 5000, 3500)
   await ready(page)
   await page.getByRole('slider', { name: 'Nitidez' }).fill('0')
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await expect(page.getByText('Escolha a nitidez, a redução de ruído ou um tamanho maior.').filter({ visible: true })).toBeVisible()
   await page.getByRole('radio', { name: '4×' }).click()
-  await expect(page.getByText(/passaria de 100 megapixels/).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(/passaria de 268 megapixels/).filter({ visible: true })).toBeVisible()
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await page.getByRole('radio', { name: '1,5×' }).click()
   await expect(button(page, 'Melhorar')).toBeEnabled()
@@ -218,6 +219,7 @@ test('lote: estragada recusada, as outras num ZIP; mudar as opções refaz; nada
 
   await button(page, 'Alterar opções').click()
   await page.getByRole('radio', { name: '2×' }).click()
+  await page.getByRole('radio', { name: 'Cálculo' }).click()
   await button(page, 'Melhorar 2 imagens').click()
   const larger = unzipSync((await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))).bytes)
   expectImage(larger['a-melhorada.jpg']!, 'jpeg', 800, 600)
@@ -249,6 +251,53 @@ test('foto de 48 megapixels: nitidez e ruído terminam', async ({ page }, testIn
   expectImage(result.bytes, 'jpeg', 8000, 6000)
 })
 
+test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, não baixa de novo, e nada vem de fora do site', async ({ page, baseURL }, testInfo) => {
+  test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'o modelo é o mesmo em todas as larguras: conferido no Chromium e no Firefox')
+  test.setTimeout(180_000)
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  const models = () => requests.filter((url) => url.includes('/modelos/')).length
+  await openTool(page, '/imagens/melhorar?modo=ampliar')
+  test.skip(!(await hasOffscreenCanvas(page)), 'motor sem OffscreenCanvas')
+  await fileInput(page).setInputFiles(await photo(page, { width: 120, height: 90 }))
+  await expect(page.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
+  await expect(page.getByText('De 120 × 90 para 240 × 180')).toBeVisible()
+  await expect(compare(page)).toHaveCount(0)
+
+  // "Agora não" não baixa nada.
+  await button(page, 'Melhorar').click()
+  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de ampliar?' })
+  await expect(question).toContainText('18,2 MB')
+  await expect(question).toContainText('A sua foto não é enviada')
+  await question.getByRole('button', { name: 'Agora não' }).click()
+  await expect(question).toHaveCount(0)
+  expect(models()).toBe(0)
+
+  await button(page, 'Melhorar').click()
+  await question.getByRole('button', { name: 'Baixar e ampliar' }).click()
+  await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 120_000 })
+  const result = await download(page, button(page, 'Baixar imagem'))
+  expect(result.name).toBe('alvo-melhorada.png')
+  expectImage(result.bytes, 'png', 240, 180)
+  const line = await row(page, result.bytes, 90)
+  expect(Math.abs((line[20] ?? 0) - 190)).toBeLessThanOrEqual(8)
+  expect(Math.abs((line[120] ?? 0) - 60)).toBeLessThanOrEqual(8)
+  // O quadrado começa no pixel 72 (36 no original): o modelo deixa a borda em até 2 pixels; o cálculo, em mais.
+  expect(line.slice(60, 84).filter((value) => value > 85 && value < 165).length).toBeLessThanOrEqual(2)
+  expect(models()).toBeGreaterThan(0)
+
+  // Guardado no aparelho: a próxima não pergunta nem baixa de novo.
+  const before = models()
+  await button(page, 'Alterar opções').click()
+  await page.getByRole('radio', { name: '4×' }).click()
+  await button(page, 'Melhorar').click()
+  await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 120_000 })
+  await expect(question).toHaveCount(0)
+  expectImage((await download(page, button(page, 'Baixar imagem'))).bytes, 'png', 480, 360)
+  expect(models()).toBe(before)
+  expect(requests.filter((url) => !url.startsWith(baseURL ?? '') && !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([])
+})
+
 test('acessibilidade, rolagem lateral e alvos de toque', async ({ page }, testInfo) => {
   test.skip(!['desktop', 'tablet', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium nas três larguras')
   await openTool(page)
@@ -256,6 +305,11 @@ test('acessibilidade, rolagem lateral e alvos de toque', async ({ page }, testIn
   await fileInput(page).setInputFiles([await photo(page, { name: 'a.png', width: 1600, height: 1200 }), await photo(page, { name: 'b.png' })])
   await ready(page)
   await page.getByRole('radio', { name: '2×' }).click()
+  // Com a inteligência artificial (o padrão ao ampliar), sem o antes e depois; com o cálculo, ele volta.
+  await expect(page.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
+  await expectNoAxeViolations(page)
+  expect(await horizontalOverflow(page)).toBe(0)
+  await page.getByRole('radio', { name: 'Cálculo' }).click()
   await ready(page)
   await expectNoAxeViolations(page)
   expect(await horizontalOverflow(page)).toBe(0)

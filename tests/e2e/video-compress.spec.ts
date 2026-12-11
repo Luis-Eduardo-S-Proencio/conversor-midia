@@ -388,7 +388,7 @@ test.describe('Comprimir vídeo: Avançado (era FPS e bitrate)', () => {
 test.describe('Comprimir vídeo: arquivos, telas e acessibilidade', () => {
   test('arquivo que não é vídeo ou vazio: recusado com a explicação (MKV entre os aceitos)', async ({ page }) => {
     await openTool(page)
-    await expect(page.getByText('MP4, MOV, WEBM ou MKV, até 1 GB')).toBeVisible()
+    await expect(page.getByText('MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible()
     await fileInput(page).setInputFiles(videoFixture('texto.mp4'))
     // Texto exato: o anúncio para leitor de tela repete a mensagem dentro de uma frase maior.
     await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })

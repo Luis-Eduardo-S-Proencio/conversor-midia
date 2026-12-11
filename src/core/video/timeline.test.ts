@@ -1,7 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
   canRemoveSelection,
-  canReverse,
   canSplitAt,
   editedDuration,
   editedSpans,
@@ -207,11 +206,6 @@ describe('ao contrário', () => {
       [6, 10],
       [0, 3],
     ])
-  })
-
-  it('só pedaços de até 3 minutos', () => {
-    expect(canReverse(initialEdit(180).pieces[0] as Piece)).toBe(true)
-    expect(canReverse(initialEdit(181).pieces[0] as Piece)).toBe(false)
   })
 
   it('onde um trecho do original aparece no editado, num pedaço invertido', () => {

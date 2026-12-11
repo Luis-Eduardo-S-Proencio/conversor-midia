@@ -1,6 +1,5 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FILE_KINDS, acceptOf, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
-import { formatBytes } from '../../core/format'
 import { UserError, isAbort } from '../../core/user-error'
 import type { InputSpec, Inspected, KitFile } from './types'
 
@@ -12,39 +11,29 @@ export const acceptFor = (input: InputSpec): string => (input.anyFile ? '' : acc
 /** Frase com ponto final; a dica, quando há, vira outra frase. */
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
 
+/** "várias imagens de uma vez", "até 2 imagens de uma vez"; nada quando é um por vez. */
+function howMany(max: number, noun: InputSpec['noun']): string[] {
+  if (max <= 1) return []
+  return [Number.isFinite(max) ? `até ${max} ${noun.many} de uma vez` : `${noun.female ? 'várias' : 'vários'} de uma vez`]
+}
+
 /**
- * "JPG, PNG ou WEBP, até 50 MB cada, até 20 imagens de uma vez.": a mesma pontuação em todas as áreas de abrir
- * (antes saía "…cada. até 20 imagens", com minúscula depois do ponto).
+ * "JPG, PNG ou WEBP, várias de uma vez.": a mesma pontuação em todas as áreas de abrir. Sem tamanho máximo: não há
+ * (decisão do usuário em 11/12/2026).
  */
-export function inputHint({ kinds, max = 1, maxBytes, maxTotalBytes, noun, hint, anyFile, summary }: InputSpec): string {
+export function inputHint({ kinds, max = 1, noun, hint, anyFile, summary }: InputSpec): string {
   if (summary) return sentence(summary)
-  const together = maxTotalBytes !== undefined && max > 1 ? [`${formatBytes(maxTotalBytes)} ${noun.female ? 'juntas' : 'juntos'}`] : []
-  const limits = [`até ${formatBytes(maxBytes)}${max > 1 ? ' cada' : ''}`, ...(max > 1 ? [`até ${max} ${noun.many} de uma vez`] : []), ...together]
-  return [sentence(`${anyFile ? 'Qualquer arquivo' : kindList(kinds)}, ${limits.join(', ')}`), ...(hint ? [sentence(hint)] : [])].join(' ')
+  return [sentence([anyFile ? 'Qualquer arquivo' : kindList(kinds), ...howMany(max, noun)].join(', ')), ...(hint ? [sentence(hint)] : [])].join(' ')
 }
 
 /** Quantos arquivos cabem, conforme o que já está aberto. */
 export const maxFiles = (input: InputSpec, files: ReadonlyArray<Pick<KitFile, 'kind'>>): number => input.maxFor?.(files.map((item) => item.kind)) ?? input.max ?? 1
-
-/** Os que chegam e cabem, na ordem, sem a soma com os abertos passar de `limit`. */
-export function fitTotal(incoming: readonly File[], open: ReadonlyArray<Pick<KitFile, 'file'>>, limit: number | undefined): File[] {
-  if (limit === undefined) return [...incoming]
-  let total = open.reduce((sum, item) => sum + item.file.size, 0)
-  const fitting: File[] = []
-  for (const file of incoming) {
-    if (total + file.size > limit) break
-    total += file.size
-    fitting.push(file)
-  }
-  return fitting
-}
 
 /** "uma imagem", "um PDF"; quem abre arquivos de vários tipos diz só que o tipo não é aceito. */
 const whatItShouldBe = (noun: InputSpec['noun']): string => (noun.one === 'arquivo' ? 'de um tipo aceito' : `${noun.female ? 'uma' : 'um'} ${noun.one}`)
 
 function rejection(file: File, kind: FileKind, input: InputSpec): string | null {
   if (file.size === 0) return 'O arquivo está vazio.'
-  if (file.size > input.maxBytes) return `O arquivo tem mais de ${formatBytes(input.maxBytes)}, o limite por arquivo.`
   if (input.kinds.includes(kind)) return null
   const expected = `Escolha ${kindList(input.kinds)}.`
   if (kind === 'legacy-office') return 'É um documento do Office no formato antigo (.doc, .xls, .ppt) ou com senha. Salve uma cópia no formato atual, sem senha, e escolha a cópia.'
@@ -179,12 +168,10 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
       }
       const max = maxFiles(input, current)
       const counted = incoming.slice(0, Math.max(0, max - current.length))
-      const fitting = fitTotal(counted, current, input.maxTotalBytes)
-      const accepted = fitting.map((file) => ({ id: `item-${++lastId}`, file, kind: 'unknown' as FileKind, status: 'opening' as const }))
+      const accepted = counted.map((file) => ({ id: `item-${++lastId}`, file, kind: 'unknown' as FileKind, status: 'opening' as const }))
       const left = incoming.length - accepted.length
-      const byTotal = fitting.length < counted.length && input.maxTotalBytes !== undefined
       const many = `${left === 1 ? '1 arquivo ficou' : `${left} arquivos ficaram`} de fora`
-      setNotice(left === 0 ? '' : max === 1 ? 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um por vez.' : byTotal ? `${many}: juntos, os arquivos passariam de ${formatBytes(input.maxTotalBytes ?? 0)}, o que cabe na memória para montar um arquivo só.` : `${many}: o limite é de ${max} por vez.`)
+      setNotice(left === 0 ? '' : max === 1 ? 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um por vez.' : `${many}: esta ferramenta trabalha com ${max} por vez.`)
       commit([...current, ...accepted])
       callbacks.current.announce('Abrindo…')
       for (const item of accepted) void open(item.id, item.file)

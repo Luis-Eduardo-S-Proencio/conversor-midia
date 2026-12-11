@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COMMON_VIDEO_INPUT, type VideoInput } from '../../../core/video/formats'
-import { VIDEO_LIMITS, checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
+import { checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
 import { videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
 import type { ProcessingJob, ThumbnailsJob, VideoInfo, VideoOutputFor } from '../../../workers/video-protocol'
@@ -155,7 +155,7 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
 
       let check: VideoCheck | null
       try {
-        check = await checkVideoFile(chosen, VIDEO_LIMITS, input.formats)
+        check = await checkVideoFile(chosen, input.formats)
       } catch {
         check = null // arquivo ilegível (ex.: removido do disco depois de escolhido)
       }

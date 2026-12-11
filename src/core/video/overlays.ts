@@ -210,7 +210,7 @@ export interface VideoImage {
 }
 
 export const IMAGE_DEFAULTS = { scale: 25, opacity: 100, place: 'bottom-right' } as const satisfies Pick<VideoImage, 'scale' | 'opacity' | 'place'>
-export const IMAGE_LIMITS = { maxImages: 10, scale: { min: 5, max: 100 }, opacity: { min: 10, max: 100 }, maxBytes: 20 * 1024 * 1024 } as const
+export const IMAGE_LIMITS = { maxImages: 10, scale: { min: 5, max: 100 }, opacity: { min: 10, max: 100 } } as const
 
 /** A imagem aparece num instante do original. */
 export const imageShownAt = (image: Pick<VideoImage, 'range'>, sourceTime: number) => !image.range || (sourceTime >= image.range.start && sourceTime < image.range.end)

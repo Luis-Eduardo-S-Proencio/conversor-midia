@@ -4,16 +4,13 @@ import { PROCESSING_ERROR_CODES, batchLimitMessage, processingErrorMessage, reje
 describe('rejectionMessage', () => {
   it('explica cada motivo de recusa em linguagem simples', () => {
     expect(rejectionMessage({ code: 'empty' })).toBe('O arquivo está vazio.')
-    expect(rejectionMessage({ code: 'too-large', maxBytes: 50 * 1024 * 1024 })).toBe(
-      'O arquivo tem mais de 50 MB, o limite por arquivo.',
-    )
     expect(rejectionMessage({ code: 'unsupported-format', formatName: 'SVG' })).toBe(
       'SVG não é aceito. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.',
     )
     expect(rejectionMessage({ code: 'unsupported-format' })).toBe('Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')
     expect(rejectionMessage({ code: 'corrupt' })).toBe('Não foi possível ler a imagem. O arquivo pode estar corrompido.')
-    expect(rejectionMessage({ code: 'too-many-pixels', megapixels: 64.24, maxMegapixels: 50 })).toBe(
-      'A imagem tem 64,2 megapixels; o limite é 50.',
+    expect(rejectionMessage({ code: 'too-many-pixels', megapixels: 400, maxMegapixels: 268.435456 })).toBe(
+      'A imagem tem 400 megapixels, mais do que um navegador consegue abrir (268,4 megapixels).',
     )
   })
 })
@@ -33,9 +30,9 @@ describe('processingErrorMessage', () => {
 })
 
 describe('batchLimitMessage', () => {
-  it('diz quantos ficaram de fora e por quê', () => {
-    expect(batchLimitMessage(1, 20)).toBe('1 arquivo ficou de fora: o limite é de 20 arquivos por vez.')
-    expect(batchLimitMessage(3, 20)).toBe('3 arquivos ficaram de fora: o limite é de 20 arquivos por vez.')
+  it('diz quantos ficaram de fora e quantos a ferramenta usa', () => {
+    expect(batchLimitMessage(1, 9)).toBe('1 arquivo ficou de fora: esta ferramenta trabalha com 9 por vez.')
+    expect(batchLimitMessage(3, 9)).toBe('3 arquivos ficaram de fora: esta ferramenta trabalha com 9 por vez.')
   })
 })
 

@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { detectFileKind, type FileKind } from '../../../core/file-kind'
 import type { SourceFormat } from '../../../core/image/formats'
-import { IMAGE_LIMITS, checkBytes, checkPixels, inspectImageFile, type Inspection } from '../../../core/image/inspect'
+import { checkPixels, inspectImageFile, type Inspection } from '../../../core/image/inspect'
 import { batchLimitMessage, processingErrorMessage, rejectionMessage, type RejectionReason } from '../../../core/image/messages'
 import { uniqueFileNames } from '../../../core/image/output-name'
 import { ImageJobError, createImageWorkerClient, isAbortError, type ImageWorkerClient } from '../../../workers/image-client'
@@ -20,7 +20,7 @@ const isHeaderless = (kind: FileKind) => kind === 'heic' || kind === 'avif' || k
 
 /** O formato, quando é um dos sem leitor de cabeçalho; o resto (inclusive o arquivo ilegível) a inspeção explica. */
 async function headerlessFormat(file: File): Promise<SourceFormat | undefined> {
-  if (checkBytes(file.size)) return undefined
+  if (file.size === 0) return undefined
   try {
     const kind = await detectFileKind(file)
     return isHeaderless(kind) ? (kind as SourceFormat) : undefined
@@ -55,10 +55,10 @@ function finishedAnnouncement(succeeded: number, total: number, labels: BatchLab
  * Base de toda ferramenta de imagens em lote: valida, gera prévias, processa um arquivo por vez
  * e entrega os resultados. Arquivos, resultados e URLs temporárias ficam em referências (fora do
  * estado do React) e são liberados ao remover, recomeçar ou sair da tela.
- * `labels` deve ser uma constante do módulo da ferramenta. `maxFiles` limita quantas imagens a ferramenta
- * aceita (ex.: a colagem, até 9).
+ * `labels` deve ser uma constante do módulo da ferramenta. `maxFiles` limita quantas imagens a ferramenta usa
+ * (a colagem, até 9); sem ele, não há número máximo (decisão do usuário em 11/12/2026).
  */
-export function useImageBatch(labels: BatchLabels, { maxFiles = IMAGE_LIMITS.maxFiles }: { maxFiles?: number } = {}) {
+export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_INFINITY }: { maxFiles?: number } = {}) {
   const [state, dispatch] = useReducer(batchReducer, INITIAL_BATCH_STATE)
   const [webpSupported, setWebpSupported] = useState<boolean>()
   const [announcement, setAnnouncement] = useState('')
@@ -218,7 +218,8 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = IMAGE_LIMITS.max
         }
         dispatch({ type: 'processing', id: item.id })
         try {
-          const output = await process(file, item, { client: worker, signal: controller.signal })
+          const onProgress = (share: number, stage?: string) => dispatch({ type: 'progressed', share, ...(stage && { stage }) })
+          const output = await process(file, item, { client: worker, signal: controller.signal, onProgress })
           const [name = output.name] = uniqueFileNames([output.name], taken)
           taken.push(name)
           const resultFile = new File([output.blob], name, { type: output.blob.type })

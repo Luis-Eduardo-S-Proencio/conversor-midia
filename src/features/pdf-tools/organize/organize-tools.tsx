@@ -19,7 +19,7 @@ import {
 } from '../../../core/pdf/organize'
 import { UserError } from '../../../core/user-error'
 import { runPdf } from '../../../workers/pdf-client'
-import type { FieldSpec, KitFile, OutputFile, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import { MANY, type FieldSpec, type KitFile, type OutputFile, type RunResult, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from '../common'
 import { PageBoard, type BoardAbilities } from './PageBoard'
 
@@ -179,8 +179,7 @@ function fields({ options, files }: { options: OrganizeOptions; files: ReadonlyA
 export const tool: ToolDefinition<OrganizeOptions, PdfInfo> = {
   id: 'pdf-organize',
   lead: 'Junte PDFs, mude a ordem, gire, duplique, extraia ou exclua páginas, ou divida um PDF em vários.',
-  // Unir monta um PDF só na memória: vale a soma dos arquivos, não quantos são.
-  input: { ...PDF_INPUT, max: 100, maxTotalBytes: 250 * 1024 * 1024, ordered: true },
+  input: { ...PDF_INPUT, max: MANY, ordered: true },
   inspect: inspectPdf,
   Workspace: OrganizeWorkspace,
   // Com um PDF só, o quadro já mostra tudo; com vários, a lista muda a ordem dos arquivos.

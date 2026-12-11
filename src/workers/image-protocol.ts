@@ -24,6 +24,8 @@ export interface EncodeRecipe {
 export interface ConvertJob extends EncodeRecipe {
   kind: 'convert'
   file: Blob
+  /** A imagem já aberta (a ampliada pela inteligência artificial): no lugar de abrir o arquivo. Muda de dono ao ser enviada. */
+  source?: ImageBitmap
   /** Ruído, ampliação e nitidez, antes de gravar. */
   improve?: ImproveSettings
 }

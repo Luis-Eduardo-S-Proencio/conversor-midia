@@ -1,7 +1,5 @@
-import { PDF_LIMITS } from './inspect'
-
 /** Falhas ao abrir ou converter o PDF, devolvidas pelo Worker. */
-export const DOCUMENT_ERROR_CODES = ['read-failed', 'password', 'no-text', 'too-many-pages', 'memory', 'worker-failed', 'unexpected'] as const
+export const DOCUMENT_ERROR_CODES = ['read-failed', 'password', 'no-text', 'memory', 'worker-failed', 'unexpected'] as const
 
 export type DocumentErrorCode = (typeof DOCUMENT_ERROR_CODES)[number]
 
@@ -9,7 +7,6 @@ const ERROR_MESSAGES: Record<DocumentErrorCode, string> = {
   'read-failed': 'Não foi possível ler o PDF. O arquivo pode estar corrompido ou incompleto.',
   password: 'Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear, e escolha a cópia.',
   'no-text': 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Use OCR e extrair conteúdo, em Escaneado para Word.',
-  'too-many-pages': `Este PDF tem mais de ${PDF_LIMITS.maxPages} páginas, o limite por arquivo. Divida o PDF e converta uma parte de cada vez.`,
   memory: 'Este aparelho não tem memória suficiente para este PDF. Tente em um computador ou com um PDF menor.',
   'worker-failed': 'A conversão foi interrompida inesperadamente. Tente de novo.',
   unexpected: 'Algo deu errado ao converter o PDF. Tente de novo.',

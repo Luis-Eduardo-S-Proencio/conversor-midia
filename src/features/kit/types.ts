@@ -8,16 +8,14 @@ import type { DoneResult } from './useRun'
 
 export interface InputSpec {
   kinds: readonly FileKind[]
-  /** Quantos arquivos por vez (padrão: 1). */
+  /**
+   * Quantos arquivos por vez: 1 (padrão) ou vários (`MANY`). Sem limite de tamanho, de quantidade nem de soma
+   * (decisão do usuário em 11/12/2026: o aparelho é quem decide até onde vai). Um número só onde a ferramenta precisa
+   * dele (Comparar imagens: 2).
+   */
   max?: number
   /** Quantos são precisos para começar (padrão: 1). */
   min?: number
-  maxBytes: number
-  /**
-   * Soma dos arquivos abertos juntos, quando todos vão para um arquivo só na memória (unir PDFs, imagens num PDF): é
-   * isso que pesa, não quantos são. O que passaria dela fica de fora, com aviso.
-   */
-  maxTotalBytes?: number
   /** Nome do que se escolhe: "PDF", "imagem". */
   noun: { one: string; many: string; female?: boolean }
   /** A ordem dos arquivos importa (unir): mostra os botões de mudar a ordem. */
@@ -28,9 +26,12 @@ export interface InputSpec {
   hint?: string
   /** Dica inteira no lugar da gerada, quando os limites mudam com o tipo de arquivo. */
   summary?: string
-  /** Limite que muda com o que já está aberto (um PDF, ou várias imagens). Sem isso, vale `max`. */
+  /** Quantos, conforme o que já está aberto (um PDF, ou várias imagens). Sem isso, vale `max`. */
   maxFor?: (open: readonly FileKind[]) => number
 }
+
+/** Vários arquivos de uma vez, sem número máximo. */
+export const MANY = Number.POSITIVE_INFINITY
 
 /** Um arquivo aberto. `info` é o que a inspeção da ferramenta devolveu. */
 export interface KitFile<I = unknown> {

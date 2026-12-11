@@ -1,12 +1,13 @@
 import { toolById } from '../../../app/tool-catalog'
 import { EditorPage } from '../../editor/EditorPage'
 import { useEditorFiles } from '../../editor/useEditorFiles'
+import { MANY } from '../../kit/types'
 import { audioInput, inspectAudio, type AudioInfo } from '../common'
 import { AudioEditor } from './AudioEditor'
 import type { SoundFile } from './export-audio'
 
 const TOOL = toolById('audio-edit')
-const INPUT = audioInput(30)
+const INPUT = audioInput(MANY)
 
 /** O som é lido e gravado num Worker; o mesmo piso das outras ferramentas de som (Safari a partir do 16.4). */
 const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'

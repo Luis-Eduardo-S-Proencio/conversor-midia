@@ -5,7 +5,7 @@
  */
 import { assignSpeakers } from '../../core/audio/speakers'
 import { packsFor, type TranscribePrecision } from '../../core/audio/speech-models'
-import { MAX_TRANSCRIBE_SECONDS, WHISPER_RATE, transcribeWindows, whisperLanguage, wordsHint, type Segment, type TranscribeLanguage } from '../../core/audio/transcript'
+import { WHISPER_RATE, transcribeWindows, whisperLanguage, wordsHint, type Segment, type TranscribeLanguage } from '../../core/audio/transcript'
 import { UserError } from '../../core/user-error'
 import { openAudio, readPcm } from '../media/pcm'
 import type { TaskContext } from '../rpc-host'
@@ -36,7 +36,6 @@ export interface TranscribeOutput {
   language: string
 }
 
-const TOO_LONG = `A transcrição aceita gravações de até ${MAX_TRANSCRIBE_SECONDS / 3600} horas. Corte o áudio em partes (no Editar áudio) e transcreva uma de cada vez.`
 const NO_SPEECH = 'Não foi encontrada fala nesta gravação.'
 
 /** Conferido também aqui: a escolha vem de fora do Worker. */
@@ -65,7 +64,6 @@ export async function transcribe(input: TranscribeInput, { progress }: TaskConte
   let detector: SpeechDetector | null = null
   try {
     const { duration, track } = opened
-    if (duration > MAX_TRANSCRIBE_SECONDS) throw new UserError(TOO_LONG)
     const transformers = await loadEngine()
     const [whisperPack] = packsFor(choice)
     if (!whisperPack) throw new Error('Sem modelo de transcrição.')

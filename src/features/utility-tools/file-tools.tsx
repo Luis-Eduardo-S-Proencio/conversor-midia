@@ -17,12 +17,12 @@ import { runMedia } from '../../workers/media-tools-client'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import { runUtil } from '../../workers/util-client'
 import type { ExtractedFile } from '../../workers/util.worker'
-import type { FieldSpec, InputSpec, Inspected, KitFile, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
+import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type RunResult, type ToolDefinition, type WorkspaceProps } from '../kit/types'
 
 /* Arquivos (informações, ZIP) e unidades. */
 
 const ANY_KINDS = Object.keys(FILE_KINDS) as FileKind[]
-const ANY_INPUT: InputSpec = { kinds: ANY_KINDS, maxBytes: 1024 * 1024 * 1024, noun: { one: 'arquivo', many: 'arquivos' }, anyFile: true }
+const ANY_INPUT: InputSpec = { kinds: ANY_KINDS, noun: { one: 'arquivo', many: 'arquivos' }, anyFile: true }
 
 /* Informações do arquivo */
 
@@ -107,7 +107,7 @@ export const fileInfo: ToolDefinition<object, FileFacts> = {
       { label: 'Tamanho', value: `${formatBytes(file.size)} (${file.size.toLocaleString('pt-BR')} bytes)` },
       { label: 'Alterado em', value: new Date(file.lastModified).toLocaleString('pt-BR') },
       ...own,
-      ...(hash ? [{ label: 'SHA-256', value: hash.sha256 }, { label: 'SHA-1', value: hash.sha1 }] : [{ label: 'Soma de verificação', value: 'Arquivo grande demais para calcular aqui (até 512 MB).' }]),
+      ...(hash ? [{ label: 'SHA-256', value: hash.sha256 }, { label: 'SHA-1', value: hash.sha1 }] : [{ label: 'Soma de verificação', value: 'Não deu para calcular: o arquivo inteiro não coube na memória deste aparelho.' }]),
     ]
     return { info: { rows } }
   },
@@ -143,11 +143,9 @@ type ZipContents = { files: ExtractedFile[]; skipped: number } | { problem: stri
 
 /** Os que dá para abrir: o ZIP e os documentos do Office, que são ZIPs por dentro. */
 const ZIP_KINDS: readonly FileKind[] = ['zip', 'docx', 'xlsx', 'pptx']
-const UNZIP_BYTES = 500 * 1024 * 1024
 
 async function readZip(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<ZipContents | null>> {
   if (!ZIP_KINDS.includes(kind)) return { info: null }
-  if (file.size > UNZIP_BYTES) return { info: { problem: `O ZIP tem mais de ${formatBytes(UNZIP_BYTES)}, o limite para extrair.` } }
   try {
     const contents = await runUtil('unzip', { file }, { signal })
     return { info: contents, meta: [{ label: 'Conteúdo', value: contents.files.length === 1 ? '1 arquivo' : `${contents.files.length} arquivos` }] }
@@ -264,7 +262,7 @@ const parseMode = (value: string | null): ZipMode | undefined => (value === 'ext
 export const zip: ToolDefinition<ZipOptions, ZipContents | null> = {
   id: 'util-zip',
   lead: ({ mode }) => ZIP_TEXTS[mode].lead,
-  input: { ...ANY_INPUT, max: 200, hint: `Para extrair, um ZIP de até ${formatBytes(UNZIP_BYTES)}` },
+  input: { ...ANY_INPUT, max: MANY, hint: 'Para extrair, abra um ZIP' },
   inspect: readZip,
   Workspace: ZipWorkspace,
   defaults: { mode: 'compactar', switched: false, name: 'arquivos', level: 'deflate' },

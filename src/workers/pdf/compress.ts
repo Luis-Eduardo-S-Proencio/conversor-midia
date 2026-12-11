@@ -1,6 +1,7 @@
 /** Comprimir PDF: imagens reduzidas e regravadas em JPG, estrutura recomprimida e restos removidos. */
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFNumber, PDFRawStream, PDFRef } from '@cantoo/pdf-lib'
 import { unzlibSync } from 'fflate'
+import { IMAGE_LIMITS } from '../../core/image/inspect'
 import { undoPredictor } from '../../core/pdf/predictor'
 import type { TaskContext } from '../rpc-host'
 import { PDF_TYPE, loadPdf, readBytes, savePdf } from './load'
@@ -16,7 +17,8 @@ const LEVELS: Record<CompressLevel, { side: number; quality: number }> = {
 
 /** Figura menor que isto não compensa. */
 const MIN_BYTES = 12 * 1024
-const MAX_PIXELS = 64_000_000
+/** Figura maior que isto fica como está: nenhum navegador a desenharia (ver `IMAGE_LIMITS`). */
+const MAX_PIXELS = IMAGE_LIMITS.maxPixels
 
 const name = (text: string) => PDFName.of(text)
 const numberOf = (dict: PDFDict, key: string) => {

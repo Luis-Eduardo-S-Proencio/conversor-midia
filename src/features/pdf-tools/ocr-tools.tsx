@@ -1,4 +1,3 @@
-import { PDF_LIMITS } from '../../core/document/inspect'
 import { IMAGE_KINDS } from '../../core/file-kind'
 import { averageConfidence, ocrText, type OcrPage } from '../../core/ocr/words'
 import { UserError } from '../../core/user-error'
@@ -6,7 +5,7 @@ import { openOcr } from '../../workers/ocr-client'
 import { runPdf } from '../../workers/pdf-client'
 import { openPdfSession, runPdfReader } from '../../workers/pdf-reader-client'
 import { PdfWorkspace } from '../kit/PdfWorkspace'
-import type { FieldSpec, Inspected, InputSpec, KitFile, RunContext, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
+import { MANY, type FieldSpec, type Inspected, type InputSpec, type KitFile, type RunContext, type RunResult, type ToolDefinition, type WorkspaceProps } from '../kit/types'
 import { baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './common'
 
 /*
@@ -16,10 +15,6 @@ import { baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './com
 
 /** Nitidez em que as páginas são desenhadas para o reconhecimento. */
 const OCR_DPI = 300
-const MAX_OCR_PAGES = 100
-const MAX_IMAGES = 100
-// As fotos viram um PDF só, na memória: vale a soma delas, não quantas são.
-const IMAGES_TOTAL_BYTES = 250 * 1024 * 1024
 
 type Info = PdfInfo | null
 
@@ -44,14 +39,12 @@ interface OcrOptions {
 
 const OCR_INPUT: InputSpec = {
   kinds: ['pdf', ...IMAGE_KINDS],
-  max: MAX_IMAGES,
+  max: MANY,
   // Um PDF por vez; o próximo toma o lugar dele. Fotos, várias.
-  maxFor: (open) => (open.includes('pdf') ? 1 : MAX_IMAGES),
-  maxBytes: PDF_LIMITS.maxFileBytes,
-  maxTotalBytes: IMAGES_TOTAL_BYTES,
+  maxFor: (open) => (open.includes('pdf') ? 1 : MANY),
   noun: { one: 'arquivo', many: 'arquivos' },
   ordered: true,
-  hint: `Um PDF (até ${MAX_OCR_PAGES} páginas para reconhecer o texto) ou várias fotos`,
+  hint: 'Um PDF ou várias fotos',
 }
 
 async function inspect(file: File, kind: string, signal: AbortSignal): Promise<Inspected<Info>> {
@@ -114,9 +107,8 @@ function fields({ files }: { files: ReadonlyArray<KitFile<Info>> }): readonly Fi
 function validate(options: OcrOptions, files: ReadonlyArray<KitFile<Info>>): string | null {
   const pdfs = files.filter((item) => item.kind === 'pdf')
   if (pdfs.length > 0 && files.length > 1) return 'Use um PDF só, ou só imagens.'
-  if (EXTRACTS.has(options.mode)) return pdfs.length === 0 && files.length > 0 ? 'Extrair texto, imagens e tabelas funciona com PDF. Para ler o texto de fotos, use PDF pesquisável ou Escaneado para Word.' : null
-  const pages = pdfs[0]?.info?.pages.length ?? 0
-  return pages > MAX_OCR_PAGES ? `O reconhecimento vai até ${MAX_OCR_PAGES} páginas. Divida o PDF antes.` : null
+  if (!EXTRACTS.has(options.mode)) return null
+  return pdfs.length === 0 && files.length > 0 ? 'Extrair texto, imagens e tabelas funciona com PDF. Para ler o texto de fotos, use PDF pesquisável ou Escaneado para Word.' : null
 }
 
 interface Recognized {

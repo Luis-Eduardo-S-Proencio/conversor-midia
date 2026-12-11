@@ -1,11 +1,9 @@
-import { formatBytes } from '../format'
 import { COMMON_VIDEO_INPUT } from './formats'
 import type { NonVideoCategory } from './signature'
 
 /** Por que um vídeo foi recusado antes de abri-lo. */
 export type VideoRejectionReason =
   | { code: 'empty' }
-  | { code: 'too-large'; maxBytes: number }
   | { code: 'unsupported-format'; formatName?: string; category?: NonVideoCategory }
 
 /** Falhas ao abrir ou processar o vídeo, devolvidas pelo Worker. */
@@ -34,8 +32,6 @@ export function videoRejectionMessage(reason: VideoRejectionReason, accepted = C
   switch (reason.code) {
     case 'empty':
       return 'O arquivo está vazio.'
-    case 'too-large':
-      return `O vídeo tem mais de ${formatBytes(reason.maxBytes)}, o limite por arquivo.`
     case 'unsupported-format':
       if (reason.category === 'image') return `Este arquivo é uma imagem (${reason.formatName}). ${choose}`
       if (reason.category === 'audio') return `Este arquivo é só áudio (${reason.formatName}). ${choose}`

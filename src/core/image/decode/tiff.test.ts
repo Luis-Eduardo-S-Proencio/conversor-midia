@@ -145,7 +145,7 @@ describe('TIFF: páginas e recusas', () => {
   it('medidas enormes são recusadas antes de reservar memória', () => {
     const bytes = buildTiff(base)
     const huge = buildTiff({ ...base, extra: [] })
-    expect(() => decode(bytes, 10)).toThrow('grande demais')
+    expect(() => decode(bytes, 10)).toThrow('mais pixels do que um navegador consegue abrir')
     // Largura trocada por 4 bilhões no próprio campo.
     const view = new DataView(huge.buffer)
     const directory = view.getUint32(4, true)
@@ -153,7 +153,7 @@ describe('TIFF: páginas e recusas', () => {
       const entry = directory + 2 + index * 12
       if (view.getUint16(entry, true) === 256) view.setUint32(entry + 8, 0xffffffff, true)
     }
-    expect(() => decode(huge)).toThrow('grande demais')
+    expect(() => decode(huge)).toThrow('mais pixels do que um navegador consegue abrir')
   })
 
   it('arquivo cortado ou estragado dá erro, sem travar', () => {

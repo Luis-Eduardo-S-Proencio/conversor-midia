@@ -21,15 +21,12 @@ import { videoErrorMessage } from '../../../core/video/messages'
 import { parseTimeRanges } from '../../../core/video/parse-points'
 import { MUSIC_DEFAULTS, MUSIC_LIMITS, addSilence, removeSilence, slicePieces, type VideoMusic, type VideoSound } from '../../../core/video/project'
 import { formatTime } from '../../../core/video/time'
-import { HOLD_LIMITS, canReverse, clampHold, editedDuration, isFreeze, setAllSpeeds, sharedSpeed, type Edit, type Piece } from '../../../core/video/timeline'
+import { HOLD_LIMITS, clampHold, editedDuration, isFreeze, setAllSpeeds, sharedSpeed, type Edit, type Piece } from '../../../core/video/timeline'
 import type { VideoText } from '../../../core/video/text'
 import { NumberInput } from '../../kit/OptionFields'
 import { inspectAudio } from '../../media-tools/common'
 import type { ClipFile } from './clip-files'
 import { TextPanel } from './TextPanel'
-
-/** O som novo tem até este tamanho, como no Editar áudio. */
-const MUSIC_MAX_BYTES = 300 * 1024 * 1024
 
 const seconds = (value: number) => `${value.toLocaleString('pt-BR')} s`
 const rangeLabel = ({ start, end }: TimeRange) => `${formatTime(start)} a ${formatTime(end)}`
@@ -111,12 +108,8 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             <Toggle
               label="Ao contrário"
               checked={target.reverse}
-              disabled={disabled || (!target.reverse && !canReverse(target))}
-              hint={
-                canReverse(target) || target.reverse
-                  ? 'Toca de trás para a frente, com o som também invertido (sem o som do vídeo, sai mudo). Na prévia, uma cópia leve é preparada no aparelho.'
-                  : 'Só pedaços de até 3 minutos tocam ao contrário: tire partes ou divida o vídeo antes.'
-              }
+              disabled={disabled}
+              hint="Toca de trás para a frente, com o som também invertido (sem o som do vídeo, sai mudo). Na prévia, uma cópia leve é preparada no aparelho."
               onChange={(reverse) => onPiece((piece) => ({ ...piece, reverse }))}
             />
           </>
@@ -379,7 +372,6 @@ function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFi
     try {
       const kind = await detectFileKind(file)
       if (!AUDIO_KINDS.includes(kind)) throw new UserError(`Escolha um arquivo ${kindList(AUDIO_KINDS)}.`)
-      if (file.size > MUSIC_MAX_BYTES) throw new UserError('Escolha um som de até 300 MB.')
       const { info } = await inspectAudio(file, kind, controller.signal)
       if (controller.signal.aborted) return
       onSound((current) => ({

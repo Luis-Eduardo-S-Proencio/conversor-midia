@@ -1,4 +1,4 @@
-import { fitsImproved, isImproveIdle, type ImproveSettings } from '../../../core/image/improve'
+import { MAX_IMPROVED_LABEL, fitsImproved, isImproveIdle, type ImproveSettings } from '../../../core/image/improve'
 import type { Dimensions } from '../../../core/image/resize'
 import type { BatchLabels } from '../shared/constants'
 import type { SaveFormat } from '../shared/save-format'
@@ -35,18 +35,27 @@ export const FACTORS: ReadonlyArray<{ value: FactorChoice; label: string }> = [
   { value: '4', label: '4×' },
 ]
 
+/** Como ampliar: pelo modelo de inteligência artificial (padrão) ou por cálculo, sem baixar nada. */
+export type UpscaleMethod = 'ai' | 'math'
+
+export const UPSCALE_METHODS: ReadonlyArray<{ value: UpscaleMethod; label: string }> = [
+  { value: 'ai', label: 'Inteligência artificial' },
+  { value: 'math', label: 'Cálculo' },
+]
+
 export interface ImproveOptionValues {
   /** Porcentagens. */
   sharpen: number
   radius: number
   denoise: number
   factor: FactorChoice
+  method: UpscaleMethod
   crisp: number
   format: SaveFormat
   quality: number
 }
 
-const NOTHING: ImproveOptionValues = { sharpen: 0, radius: 2, denoise: 0, factor: '1', crisp: 40, format: 'same', quality: 92 }
+const NOTHING: ImproveOptionValues = { sharpen: 0, radius: 2, denoise: 0, factor: '1', method: 'ai', crisp: 40, format: 'same', quality: 92 }
 
 export const DEFAULT_QUALITY = NOTHING.quality
 
@@ -73,6 +82,9 @@ export const improveSettings = ({ sharpen, radius, denoise, factor, crisp }: Imp
 export function improveProblem(values: ImproveOptionValues, images: readonly Dimensions[]): string | undefined {
   const settings = improveSettings(values)
   if (isImproveIdle(settings)) return 'Escolha a nitidez, a redução de ruído ou um tamanho maior.'
-  if (images.length > 0 && images.every((image) => !fitsImproved(image, settings.factor))) return 'Com este aumento, a imagem passaria de 100 megapixels. Escolha um menor.'
+  if (images.length > 0 && images.every((image) => !fitsImproved(image, settings.factor))) return `Com este aumento, a imagem passaria de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha. Escolha um menor.`
   return undefined
 }
+
+/** Ampliar pelo modelo: só quando há aumento. Aí ele também tira o ruído, e o realce do cálculo não vale. */
+export const upscalesWithAi = ({ method, factor }: Pick<ImproveOptionValues, 'method' | 'factor'>): boolean => method === 'ai' && factor !== '1'

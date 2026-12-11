@@ -127,6 +127,21 @@ const SECTIONS: readonly LegalSection[] = [
     ),
   },
   {
+    id: 'ampliar',
+    title: 'Ampliar com inteligência artificial',
+    content: (
+      <p>
+        No Melhorar imagem, a ampliação com inteligência artificial usa o modelo Real-ESRGAN, de Xintao Wang e outros (BSD-3-Clause), na
+        exportação para ONNX do repositório tinier-upscale-models (BSD-3-Clause). Ele é executado no aparelho pelo ONNX Runtime, da Microsoft
+        (MIT):{' '}
+        <a href="/licencas/ampliar.txt" className={LEGAL_LINK}>
+          textos das licenças
+        </a>
+        .
+      </p>
+    ),
+  },
+  {
     id: 'fontes-dos-documentos',
     title: 'Fontes dos documentos',
     content: (

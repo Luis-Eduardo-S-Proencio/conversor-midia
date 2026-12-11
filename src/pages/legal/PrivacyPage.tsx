@@ -45,8 +45,8 @@ const SECTIONS: readonly LegalSection[] = [
           reconhecimento de fala que rodam no próprio navegador (inclusive os que separam quem fala, quando você pede), e{' '}
           <Strong>nem o áudio nem o texto são enviados</Strong> a nenhum servidor. Na primeira vez, o navegador baixa esses
           modelos do próprio Media Tools, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
-          armazenamento). O mesmo vale para o Remover fundo com inteligência artificial: o modelo que acha o objeto roda no
-          navegador, e <Strong>a foto não é enviada</Strong>.
+          armazenamento). O mesmo vale para o Remover fundo e para o Melhorar imagem, quando amplia com inteligência
+          artificial: o modelo roda no navegador, e <Strong>a foto não é enviada</Strong>.
         </p>
       </>
     ),
@@ -123,6 +123,7 @@ const SECTIONS: readonly LegalSection[] = [
             240 MB se escolher a precisão alta;
           </li>
           <li>Remover fundo com inteligência artificial: cerca de 44 MB;</li>
+          <li>Melhorar imagem, para ampliar com inteligência artificial: cerca de 5 MB;</li>
           <li>o motor que executa os modelos, cerca de 14 MB, baixado uma vez só para todos eles.</li>
         </LegalList>
         <p>Os nomes e palavras que você escrever para ajudar a transcrição não são guardados.</p>

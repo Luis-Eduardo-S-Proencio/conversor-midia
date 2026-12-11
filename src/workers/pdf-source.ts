@@ -11,9 +11,10 @@ import type { Matrix, Rect } from '../core/document/geometry'
 import type { LinkArea } from '../core/document/page-content'
 import { readPage, type OperatorTable, type PdfFont, type ReadPage } from '../core/document/read-page'
 import { readTags, type PageTags } from '../core/document/structure'
+import { IMAGE_LIMITS } from '../core/image/inspect'
 
-/** Imagem maior que isto (em pixels) não é decodificada: passaria da memória de um celular. */
-const MAX_IMAGE_PIXELS = 64_000_000
+/** Imagem maior que isto (em pixels) não é decodificada: nenhum navegador a desenharia (ver `IMAGE_LIMITS`). */
+const MAX_IMAGE_PIXELS = IMAGE_LIMITS.maxPixels
 
 /** Decodificadores de imagem em WebAssembly (JPEG 2000 e JBIG2), baixados só quando o PDF os usa. */
 const WASM_FILES: Readonly<Record<string, string>> = { 'openjpeg.wasm': openJpegUrl, 'jbig2.wasm': jbig2Url }

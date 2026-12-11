@@ -7,7 +7,7 @@ import { icoHeader } from '../core/image/encode/ico'
 import { isCropWithin } from '../core/image/crop'
 import { applyCutout, cutoutGuide, guideSize, type SubjectMask } from '../core/image/cutout'
 import { difference, palette, removeBackground, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
-import { inspectImageFile } from '../core/image/inspect'
+import { IMAGE_LIMITS, inspectImageFile } from '../core/image/inspect'
 import { webpFallbackNote } from '../core/image/messages'
 import { framePlan, scalePlan, type PhotoEdit } from '../core/image/photo-edit'
 import { orientationOf, readMetadata, stripMetadata, type MetadataFormat, type PhotoMetadata } from '../core/image/exif'
@@ -36,7 +36,8 @@ interface EditInput {
   quality: number
 }
 
-const MAX_PIXELS = 100_000_000
+/** Acima disto, nenhum navegador desenha a imagem (ver `IMAGE_LIMITS`). */
+const MAX_PIXELS = IMAGE_LIMITS.maxPixels
 /** Nítida numa página da prévia do PDF na tela do computador, e leve: cerca de 80 KB e 2 MB decodificada. */
 const PAPER_THUMBNAIL_SIDE = 800
 
@@ -190,7 +191,7 @@ async function exportPhoto({ file, edit, format, quality }: PhotoInput): Promise
     const size = { width: bitmap.width, height: bitmap.height }
     const plan = framePlan(size, edit)
     if (!isCropWithin(plan.crop, plan.oriented)) throw new UserError('A área de recorte passa da borda da foto. Ajuste o recorte e exporte de novo.')
-    if (plan.output.width * plan.output.height > MAX_PIXELS) throw new UserError('A imagem passaria de 100 megapixels. Escolha um tamanho menor.')
+    if (plan.output.width * plan.output.height > MAX_PIXELS) throw new UserError('A imagem ficaria maior do que um navegador consegue desenhar. Escolha um tamanho menor.')
     const surface = await renderPhoto({ image: bitmap, size }, edit, plan, () => bitmap.close())
     try {
       const { width, height } = surface.canvas

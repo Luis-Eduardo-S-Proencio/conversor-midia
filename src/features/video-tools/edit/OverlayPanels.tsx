@@ -12,7 +12,6 @@ import { Slider } from '../../../components/ui/Slider'
 import { Toggle } from '../../../components/ui/Toggle'
 import type { TimeRange } from '../../../core/audio/ranges'
 import { acceptOf, detectFileKind, kindList, type FileKind } from '../../../core/file-kind'
-import { formatBytes } from '../../../core/format'
 import { UserError } from '../../../core/user-error'
 import { IMAGE_DEFAULTS, IMAGE_LIMITS, MARK_DEFAULTS, MARK_LIMITS, OVERLAY_PLACES, SUBTITLE_DEFAULTS, SUBTITLE_LIMITS, type OverlayPlace, type VideoImage, type VideoMark, type VideoSubtitles } from '../../../core/video/overlays'
 import { decodeSubtitles, parseSubtitles } from '../../../core/video/subtitles'
@@ -44,7 +43,6 @@ const IMAGE_KINDS: readonly FileKind[] = ['png', 'jpeg', 'webp']
 
 async function readImage(file: File): Promise<Pick<VideoImage, 'file' | 'name' | 'width' | 'height'>> {
   await checkKind(file, IMAGE_KINDS)
-  if (file.size > IMAGE_LIMITS.maxBytes) throw new UserError(`Escolha uma imagem de até ${formatBytes(IMAGE_LIMITS.maxBytes)}.`)
   const bitmap = await createImageBitmap(file).catch(() => {
     throw new UserError('Não foi possível abrir esta imagem. Ela pode estar corrompida.')
   })

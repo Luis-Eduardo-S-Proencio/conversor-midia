@@ -1,7 +1,7 @@
 import { SPEAKER_EMBEDDING, SPEAKER_SEGMENTATION, SPEECH_DETECTOR, WHISPER_BASE, WHISPER_SMALL, packsFor, type TranscribePrecision } from '../../core/audio/speech-models'
 import type { ModelPack } from '../../core/models'
 import { formatSrt, formatVtt, speakerCount, subtitleCues, transcriptText } from '../../core/audio/transcript-files'
-import { LANGUAGES, MAX_TRANSCRIBE_SECONDS, MAX_WORDS_LENGTH, type TranscribeLanguage } from '../../core/audio/transcript'
+import { LANGUAGES, MAX_WORDS_LENGTH, type TranscribeLanguage } from '../../core/audio/transcript'
 import { formatBytes } from '../../core/format'
 import { UserError } from '../../core/user-error'
 import { formatTime } from '../../core/video/time'
@@ -24,9 +24,6 @@ interface TranscribeOptions {
   words: string
 }
 
-const HOURS = MAX_TRANSCRIBE_SECONDS / 3600
-const TOO_LONG = `A transcrição aceita gravações de até ${HOURS} horas. Corte o áudio em partes (no Editar áudio) e transcreva uma de cada vez.`
-
 const DOWNLOAD_STAGE = 'Baixando os modelos'
 const TRANSCRIBE_STAGE = 'Transcrevendo'
 
@@ -46,12 +43,6 @@ const HIGH_MEMORY = 'cerca de 1,4 GB'
 const HIGH_SLOWER = 'três vezes'
 
 const choiceOf = ({ precision, speakers }: TranscribeOptions) => ({ precision, speakers })
-
-async function inspect(file: File, kind: unknown, signal: AbortSignal) {
-  const inspected = await inspectAudio(file, kind, signal)
-  if (inspected.info.duration > MAX_TRANSCRIBE_SECONDS) throw new UserError(TOO_LONG)
-  return inspected
-}
 
 /** Como a pergunta chama cada modelo. */
 const PACK_NAMES = new Map<ModelPack, string>([
@@ -85,7 +76,7 @@ async function confirmDownload(options: TranscribeOptions): Promise<ConfirmReque
     names.length === 0
       ? `Uma parte do motor de transcrição foi atualizada e precisa ser baixada de novo: ${size}.`
       : `Para transcrever, este navegador precisa baixar uma vez ${listOf(names)}: ${size}.${missing.bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
-  const kept = missing.stored ? 'Fica tudo guardado no aparelho, e as próximas transcrições funcionam até sem internet.' : 'Este navegador não deixa guardar os modelos (pode ser uma janela anônima): eles serão baixados de novo a cada transcrição.'
+  const kept = missing.stored ? 'Fica tudo guardado no aparelho e não é baixado de novo nas próximas transcrições.' : 'Este navegador não deixa guardar os modelos (pode ser uma janela anônima): eles serão baixados de novo a cada transcrição.'
   return { title: 'Baixar os modelos de transcrição?', description: `${need} ${kept} O seu áudio não é enviado: tudo acontece no aparelho.`, confirmLabel: 'Baixar e transcrever', cancelLabel: 'Agora não' }
 }
 
@@ -93,7 +84,6 @@ function caveat({ precision, speakers }: TranscribeOptions): string {
   const high = precision === 'high'
   const size = formatBytes(high ? HIGH_BYTES : NORMAL_BYTES)
   return [
-    `Até ${HOURS} horas por gravação.`,
     `Na primeira vez, os modelos de transcrição (${size}${speakers ? `, mais ${formatBytes(SPEAKERS_BYTES)} para separar quem fala` : ''}) são baixados e ficam guardados no aparelho.`,
     high
       ? `Precisa de ${HIGH_MEMORY} de memória livre e, mesmo no computador, pode levar quase o tempo da própria gravação (no celular, bem mais).`
@@ -121,7 +111,7 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   id: 'audio-transcribe',
   lead: 'Transforme a fala de uma gravação (aula, reunião, áudio do WhatsApp, vídeo) em texto e em legenda. Tudo acontece no seu aparelho: o áudio não é enviado a lugar nenhum.',
   input: audioInput(1),
-  inspect,
+  inspect: inspectAudio,
   defaults: { language: 'pt', precision: 'normal', speakers: false, words: '' },
   fields: [
     {

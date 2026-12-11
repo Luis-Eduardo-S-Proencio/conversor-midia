@@ -11,7 +11,7 @@ export class UnsupportedTiffError extends UserError {}
 
 const RAW_PHOTO = 'Este arquivo é uma foto RAW da câmera. Salve uma cópia em JPG, PNG ou TIFF comum.'
 const CORRUPT = 'Não foi possível ler a imagem. O arquivo pode estar corrompido.'
-const TOO_BIG = 'Esta imagem é grande demais para este aparelho.'
+const TOO_BIG = 'Esta imagem tem mais pixels do que um navegador consegue abrir.'
 
 /** Descomprime um trecho Deflate (zlib) em até `size` bytes. Vem de fora: o núcleo não depende de biblioteca. */
 export type Inflate = (bytes: Uint8Array, size: number) => Uint8Array

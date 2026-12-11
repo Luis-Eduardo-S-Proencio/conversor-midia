@@ -17,7 +17,6 @@ describe('mensagens', () => {
   it('toda falha tem mensagem própria', () => {
     const messages = DOCUMENT_ERROR_CODES.map(documentErrorMessage)
     expect(new Set(messages).size).toBe(DOCUMENT_ERROR_CODES.length)
-    expect(documentErrorMessage('too-many-pages')).toContain('500 páginas')
   })
 
   it('observações do resultado, no singular e no plural', () => {

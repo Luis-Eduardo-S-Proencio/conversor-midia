@@ -51,7 +51,7 @@ export interface FramesJob {
 }
 
 /**
- * Cópia leve de um trecho (no máximo `MAX_REVERSE_SECONDS`), já de trás para a frente, com o som também
+ * Cópia leve de um trecho, já de trás para a frente, com o som também
  * invertido: é o que a prévia toca nos pedaços ao contrário. MP4 (H.264 e AAC) quando o navegador gera; senão,
  * WEBM (VP9 ou VP8 e Opus), como no Firefox, que não gera AAC.
  */

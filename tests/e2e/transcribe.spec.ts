@@ -62,8 +62,8 @@ const onlyOnce = (projectName: string) => test.skip(!['desktop', 'firefox'].incl
 test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT; da segunda vez, não pergunta', async ({ page }) => {
   const requests = watchRequests(page)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
-  // Os limites aparecem antes de começar.
-  await expect(page.getByText(/Até 2 horas por gravação.*91,7 MB.*800 MB de memória/).first()).toBeVisible()
+  // O tamanho dos modelos e a memória aparecem antes de começar.
+  await expect(page.getByText(/os modelos de transcrição \(91,7 MB\).*800 MB de memória/).first()).toBeVisible()
   await chooseFiles(page, [await speech('fala-curta.wav')])
   await expect(page.getByLabel('Idioma da fala')).toHaveValue('pt')
   await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked()
@@ -156,7 +156,7 @@ test('separar quem fala: cada pessoa com o nome no texto e nas legendas', async 
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('dialogo.wav')])
   await page.getByRole('switch', { name: 'Separar quem fala' }).check()
-  await expect(page.getByText(/Até 2 horas por gravação.*91,7 MB, mais 7,8 MB para separar quem fala/).first()).toBeVisible()
+  await expect(page.getByText(/os modelos de transcrição \(91,7 MB, mais 7,8 MB para separar quem fala\)/).first()).toBeVisible()
   await action(page, 'Transcrever').click()
   await expect(dialog(page)).toContainText('o modelo que reconhece a fala, o detector de fala e os modelos que separam quem fala: 99,6 MB')
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
@@ -221,7 +221,7 @@ test('arquivo que não é áudio é recusado antes de começar', async ({ page }
   await expect(action(page, 'Transcrever')).toBeDisabled()
 })
 
-test('gravação de mais de 2 horas é recusada antes de começar, com o motivo', async ({ page }) => {
+test('gravação de mais de 2 horas abre: não há limite de duração', async ({ page }) => {
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   // 2 h e 1 min de silêncio de verdade (o leitor mede a duração pelo tamanho do arquivo): 8 bits a 1 kHz, uns 7 MB.
   const rate = 1000
@@ -240,8 +240,8 @@ test('gravação de mais de 2 horas é recusada antes de começar, com o motivo'
   header.write('data', 36)
   header.writeUInt32LE(samples, 40)
   await chooseFiles(page, [{ name: 'aula.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, Buffer.alloc(samples, 128)]) }])
-  await expect(page.getByText('A transcrição aceita gravações de até 2 horas', { exact: false }).first()).toBeVisible()
-  await expect(action(page, 'Transcrever')).toBeDisabled()
+  await expect(page.getByText('2:01:00').first()).toBeVisible()
+  await expect(action(page, 'Transcrever')).toBeEnabled()
 })
 
 test('motor sem os recursos (WebKit do Playwright no Windows): a ferramenta explica em vez de falhar', async ({ page }) => {

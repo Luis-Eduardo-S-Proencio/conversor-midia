@@ -2,20 +2,19 @@ import { useRef, useState } from 'react'
 import { toolById } from '../../../app/tool-catalog'
 import { VIDEO_KINDS } from '../../../core/file-kind'
 import { UserError } from '../../../core/user-error'
-import { MAX_CLIPS } from '../../../core/video/clips'
 import { videoErrorMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, supportsVideoWorker } from '../../../workers/video-client'
 import type { VideoInfo } from '../../../workers/video-protocol'
 import { EditorPage } from '../../editor/EditorPage'
 import { useEditorFiles } from '../../editor/useEditorFiles'
-import type { Inspected } from '../../kit/types'
+import { MANY, type Inspected } from '../../kit/types'
 import { acceptFor } from '../../kit/useKitFiles'
 import { videoInput } from '../../media-tools/common'
 import { VideoEditor, type VideoEditorHandle } from './VideoEditor'
 
 const TOOL = toolById('video-edit')
-/** Até 20 vídeos, um depois do outro (Unir); o MKV entra também, como no Converter e no Comprimir. */
-const INPUT = videoInput(MAX_CLIPS, { kinds: [...VIDEO_KINDS, 'mkv'] })
+/** Vários vídeos, um depois do outro (Unir); o MKV entra também, como no Converter e no Comprimir. */
+const INPUT = videoInput(MANY, { kinds: [...VIDEO_KINDS, 'mkv'] })
 const ACCEPT = acceptFor(INPUT)
 const SUPPORTED = supportsVideoWorker()
 
@@ -50,7 +49,7 @@ export function EditPage() {
     <EditorPage
       editor={
         editing ? (
-          <VideoEditor key={ready[0]?.id} ref={editor} files={all} problems={problems} onDismissProblems={clearRejected} accept={ACCEPT} canAdd={opened.length < MAX_CLIPS} onAdd={add} onReplace={replace} onBusy={setLocked} />
+          <VideoEditor key={ready[0]?.id} ref={editor} files={all} problems={problems} onDismissProblems={clearRejected} accept={ACCEPT} onAdd={add} onReplace={replace} onBusy={setLocked} />
         ) : null
       }
       title={TOOL.title}

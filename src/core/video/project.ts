@@ -14,7 +14,7 @@ import { PLAIN_FRAME, changesFrame, frameChanges, sanitizeFrame, type VideoFrame
 import { sanitizeLook, type VideoLook } from './look'
 import { imagesInRanges, subtitlesInRanges, type VideoImage, type VideoMark, type VideoSubtitles } from './overlays'
 import { textsInRanges, type VideoText } from './text'
-import { HOLD_LIMITS, MAX_REVERSE_SECONDS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
+import { HOLD_LIMITS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
 import { TIME_TOLERANCE } from './trim'
 
 /** O som escolhido para pôr no vídeo (Adicionar ou trocar áudio). Fica só na memória da aba, como o vídeo. */
@@ -359,7 +359,6 @@ export function sanitizePieces(pieces: readonly Piece[], edges: number | readonl
       continue
     }
     if (!(SPEEDS as readonly number[]).includes(piece.speed) || typeof piece.reverse !== 'boolean' || end - piece.start < 0.01) return null
-    if (piece.reverse && end - piece.start > MAX_REVERSE_SECONDS + TIME_TOLERANCE) return null
     result.push({ id: index, start: piece.start, end, speed: piece.speed, reverse: piece.reverse })
   }
   return result.some((piece) => !isFreeze(piece)) && piecesWithinClips(marks, result) ? result : null

@@ -170,7 +170,7 @@ test.describe('Criar colagem', () => {
 
     const many = await Promise.all(Array.from({ length: 9 }, async (_, index) => ({ ...(await solidPng(page, 'azul', 64)), name: `azul-${index}.png` })))
     await fileInput(page).setInputFiles(many)
-    await expect(page.getByText('2 arquivos ficaram de fora: o limite é de 9 arquivos por vez.', { exact: true })).toBeVisible()
+    await expect(page.getByText('2 arquivos ficaram de fora: esta ferramenta trabalha com 9 por vez.', { exact: true })).toBeVisible()
     await expect(page.getByText('9 de 9 fotos')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Adicionar', exact: true })).toBeDisabled()
   })

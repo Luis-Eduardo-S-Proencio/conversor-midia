@@ -5,9 +5,18 @@ import { safeZipPath } from '../core/zip-path'
 import { serveTasks, type TaskContext } from './rpc-host'
 import { zipParts, type ZipPart } from './zip-pack'
 
-/** Limites contra ZIP armado para estourar a memória ao abrir. */
-const MAX_ENTRIES = 2000
-const MAX_EXTRACTED_BYTES = 1024 * 1024 * 1024
+/**
+ * Contra ZIP armado para estourar o aparelho ao abrir (a "bomba de ZIP": poucos KB que viram GB). Não é um limite de
+ * tamanho (decisão do usuário em 11/12/2026): um ZIP de verdade, de qualquer tamanho, abre. Só para quando o conteúdo
+ * passa de 1 GB e de 200 vezes o tamanho do próprio ZIP (arquivos comuns comprimem de 1 a 20 vezes), ou quando tem
+ * mais itens do que qualquer pasta real.
+ */
+const MAX_ENTRIES = 100_000
+const BOMB_FLOOR_BYTES = 1024 * 1024 * 1024
+const BOMB_RATIO = 200
+
+/** Até onde o conteúdo pode crescer: 1 GB, ou 200 vezes o ZIP, o que for maior. */
+const maxExtractedBytes = (zipBytes: number): number => Math.max(BOMB_FLOOR_BYTES, zipBytes * BOMB_RATIO)
 
 export interface ExtractedFile {
   path: string
@@ -15,16 +24,18 @@ export interface ExtractedFile {
 }
 
 const BROKEN = 'Não foi possível abrir o ZIP: ele está danificado, tem senha ou usa uma compressão que não é suportada.'
+const BOMB = 'Este ZIP parece armado para travar o aparelho: o conteúdo cresce muito mais do que um arquivo comum. Ele não foi aberto.'
 
 async function unzip({ file }: { file: Blob }, context: TaskContext): Promise<{ files: ExtractedFile[]; skipped: number }> {
   const files: ExtractedFile[] = []
+  const limit = maxExtractedBytes(file.size)
   let total = 0
   let entries = 0
   let skipped = 0
   let failure: unknown
   const reader = new Unzip((entry) => {
     entries += 1
-    if (entries > MAX_ENTRIES) throw new UserError(`Este ZIP tem mais de ${MAX_ENTRIES} itens, o limite.`)
+    if (entries > MAX_ENTRIES) throw new UserError(BOMB)
     if (entry.name.endsWith('/')) return
     const path = safeZipPath(entry.name)
     if (path === null || (entry.compression !== 0 && entry.compression !== 8)) {
@@ -38,7 +49,7 @@ async function unzip({ file }: { file: Blob }, context: TaskContext): Promise<{ 
         return
       }
       total += chunk.length
-      if (total > MAX_EXTRACTED_BYTES) throw new UserError('O conteúdo deste ZIP passa de 1 GB, o limite para abrir no navegador.')
+      if (total > limit) throw new UserError(BOMB)
       // O fflate entrega Uint8Array de ArrayBuffer comum; o tipo genérico só não sabe disso.
       parts.push(new Blob([chunk as Uint8Array<ArrayBuffer>]))
       if (final) files.push({ path, blob: new Blob(parts) })
@@ -66,9 +77,6 @@ async function unzip({ file }: { file: Blob }, context: TaskContext): Promise<{ 
   return { files, skipped }
 }
 
-/** Arquivos maiores que isto não cabem na memória para o resumo. */
-const MAX_HASH_BYTES = 512 * 1024 * 1024
-
 const hex = (buffer: ArrayBuffer) => Array.from(new Uint8Array(buffer), (byte) => byte.toString(16).padStart(2, '0')).join('')
 
 const tasks = {
@@ -78,11 +86,19 @@ const tasks = {
 
   unzip,
 
+  /**
+   * O navegador só calcula a soma com o arquivo inteiro na memória. Sem limite de tamanho (decisão do usuário em
+   * 11/12/2026): quando não cabe, a soma fica de fora e o resto das informações aparece.
+   */
   async hash({ file }: { file: Blob }): Promise<{ sha256: string; sha1: string } | null> {
-    if (file.size > MAX_HASH_BYTES) return null
-    const bytes = await file.arrayBuffer()
-    const [sha256, sha1] = await Promise.all([crypto.subtle.digest('SHA-256', bytes), crypto.subtle.digest('SHA-1', bytes)])
-    return { sha256: hex(sha256), sha1: hex(sha1) }
+    try {
+      const bytes = await file.arrayBuffer()
+      const [sha256, sha1] = await Promise.all([crypto.subtle.digest('SHA-256', bytes), crypto.subtle.digest('SHA-1', bytes)])
+      return { sha256: hex(sha256), sha1: hex(sha1) }
+    } catch (error) {
+      if (import.meta.env.DEV) console.error(error)
+      return null
+    }
   },
 }
 

@@ -7,8 +7,6 @@
 /** O Whisper ouve 16 mil amostras por segundo, 30 s por vez. */
 export const WHISPER_RATE = 16_000
 export const WINDOW_SECONDS = 30
-/** Até 2 horas por arquivo (decisão de 05/12/2026): no celular, isso já leva horas. */
-export const MAX_TRANSCRIBE_SECONDS = 2 * 60 * 60
 /** A lista de nomes e palavras vira uma dica para o modelo, que só aceita uma dica curta. */
 export const MAX_WORDS_LENGTH = 300
 

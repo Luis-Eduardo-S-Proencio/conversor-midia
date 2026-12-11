@@ -78,7 +78,7 @@ export function ImageToolPage({
   // Processando: a tela fica acesa, o tempo que falta aparece e sair pede confirmação.
   const busy = summary.isProcessing
   useWakeLock(busy)
-  const progressShare = batch.progress ? batch.progress.completed / batch.progress.total : undefined
+  const progressShare = batch.progress ? (batch.progress.completed + (batch.progress.partial ?? 0)) / batch.progress.total : undefined
   const remaining = useRemainingTime(progressShare, busy)
   // Indo para outra ferramenta de imagem ("Outras ferramentas"), as imagens abertas vão junto.
   useOpenFilesSource('image', batch.getOriginalFiles)
@@ -167,7 +167,7 @@ export function ImageToolPage({
               onFiles={batch.addFiles}
               buttonLabel="Selecionar imagens"
               dragLabel="Arraste imagens para cá"
-              hint={`${ACCEPTED_LABEL}, até 50 MB cada, até 20 imagens de uma vez.`}
+              hint={`${ACCEPTED_LABEL}, várias de uma vez.`}
               className="lg:min-h-80"
             />
             {shortcuts}

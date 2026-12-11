@@ -1,5 +1,6 @@
 /** Melhorar imagem: o que se pede, as medidas do resultado e de que parte da foto sai cada pedaço dele. Sem canvas. */
 import { DENOISE_REACH, sharpenReach } from './filters'
+import { IMAGE_LIMITS } from './inspect'
 import type { Dimensions } from './resize'
 
 export interface ImproveSettings {
@@ -22,8 +23,10 @@ export interface PixelArea {
   height: number
 }
 
-/** Acima disto, o canvas e a memória falham até em computadores. */
-export const MAX_IMPROVED_PIXELS = 100_000_000
+/** Acima disto, nenhum navegador desenha o resultado (ver `IMAGE_LIMITS`). */
+export const MAX_IMPROVED_PIXELS = IMAGE_LIMITS.maxPixels
+/** "268 megapixels", para os avisos. */
+export const MAX_IMPROVED_LABEL = `${Math.floor(MAX_IMPROVED_PIXELS / 1_000_000)} megapixels`
 
 /** Nada a fazer: gravar de novo só tiraria qualidade. */
 export const isImproveIdle = ({ denoise, factor, sharpen }: ImproveSettings): boolean => denoise <= 0 && factor <= 1 && sharpen <= 0

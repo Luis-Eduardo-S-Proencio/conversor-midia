@@ -5,13 +5,13 @@ import { rejectionMessage } from '../../../core/image/messages'
 import { UserError } from '../../../core/user-error'
 import { EditorPage } from '../../editor/EditorPage'
 import { useEditorFiles } from '../../editor/useEditorFiles'
-import type { Inspected } from '../../kit/types'
+import { MANY, type Inspected } from '../../kit/types'
 import { imageInput, inspectImage } from '../kit/common'
 import type { PhotoFile, PhotoInfo } from './export-photos'
 import { PhotoEditor } from './PhotoEditor'
 
 const TOOL = toolById('image-edit')
-const INPUT = imageInput(20)
+const INPUT = imageInput(MANY)
 
 /** Editar acontece num Worker, com o canvas dele (Safari a partir do 16.4). */
 const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'

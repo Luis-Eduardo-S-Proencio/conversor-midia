@@ -34,10 +34,11 @@ export function BatchActions({ summary, progress, labels, icon, size, problem, o
       <div className="grid gap-2">
         {progress && (
           // Progresso do lote; o leitor de tela recebe o início e o fim pela região de status da página. Com uma imagem só
-          // não há número de verdade até ela acabar ("1 de 1, 0%" parecia travado): a barra fica indeterminada.
+          // não há número de verdade até ela acabar ("1 de 1, 0%" parecia travado): a barra fica indeterminada, menos
+          // quando a ferramenta diz quanto da imagem já foi feito (a IA leva minutos por foto).
           <ProgressBar
-            label={progress.total > 1 ? `${labels.progress} ${Math.min(progress.completed + 1, progress.total)} de ${progress.total}` : labels.progress}
-            value={progress.total > 1 ? (progress.completed / progress.total) * 100 : undefined}
+            label={progress.stage ?? (progress.total > 1 ? `${labels.progress} ${Math.min(progress.completed + 1, progress.total)} de ${progress.total}` : labels.progress)}
+            value={progress.total > 1 || progress.partial !== undefined ? ((progress.completed + (progress.partial ?? 0)) / progress.total) * 100 : undefined}
             hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined}
           />
         )}

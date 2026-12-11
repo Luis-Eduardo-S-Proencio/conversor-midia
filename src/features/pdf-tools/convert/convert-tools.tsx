@@ -1,13 +1,12 @@
-import { PDF_LIMITS } from '../../../core/document/inspect'
 import { IMAGE_KINDS, type FileKind } from '../../../core/file-kind'
-import { formatBytes, formatDimensions } from '../../../core/format'
-import { IMAGES_TOTAL_BYTES, MAX_IMAGES, convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
+import { formatDimensions } from '../../../core/format'
+import { convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
 import { documentErrorMessage } from '../../../core/document/messages'
 import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
 import { runImageTool } from '../../../workers/image-tools-client'
 import { PdfWorkspace } from '../../kit/PdfWorkspace'
-import type { FieldSpec, InputSpec, Inspected, KitFile, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { pagesLabel } from '../common'
 import { ConvertResult } from './ConvertResult'
 import { imagePagesProblem, imagesToPdf, officeToPdf, pdfInfoOf, toExcel, toImages, toPowerPoint, toWord, type ConvertInfo, type ConvertSettings } from './conversions'
@@ -25,9 +24,6 @@ interface ConvertOptions extends ConvertSettings {
   /** O que o endereço pediu, antes de abrir o arquivo: muda só os textos da tela. */
   expected: ConvertSource | ''
 }
-
-const OFFICE_BYTES = 60 * 1024 * 1024
-const IMAGE_BYTES = 50 * 1024 * 1024
 
 /** Desenhar páginas e montar PDF pedem o canvas do Worker; ler o PDF para o Word, não (como antes). */
 const canDraw = () => typeof OffscreenCanvas !== 'undefined'
@@ -118,13 +114,11 @@ const textsOf = (options: ConvertOptions, files: ReadonlyArray<KitFile<ConvertIn
 
 const INPUT: InputSpec = {
   kinds: ['pdf', 'docx', 'xlsx', 'pptx', ...IMAGE_KINDS],
-  max: MAX_IMAGES,
+  max: MANY,
   maxFor: maxFilesFor,
-  maxBytes: PDF_LIMITS.maxFileBytes,
-  maxTotalBytes: IMAGES_TOTAL_BYTES,
   noun: { one: 'arquivo', many: 'arquivos' },
   ordered: true,
-  summary: `PDF de até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas, documento do Word, Excel ou PowerPoint de até ${formatBytes(OFFICE_BYTES)}, ou até ${MAX_IMAGES} imagens de até ${formatBytes(IMAGE_BYTES)} cada, ${formatBytes(IMAGES_TOTAL_BYTES)} juntas`,
+  summary: 'Um PDF, um documento do Word, Excel ou PowerPoint, ou várias imagens',
 }
 
 /**
@@ -142,17 +136,14 @@ async function inspectPdf(file: File, signal: AbortSignal): Promise<Inspected<Co
 }
 
 /**
- * O PDF é lido (páginas, texto); o documento do Office só tem o tamanho conferido. A imagem é aberta no Worker de
+ * O PDF é lido (páginas, texto); o documento do Office só na conversão. A imagem é aberta no Worker de
  * imagens, que dá as medidas já em pé (a página é montada com elas, na prévia e no arquivo) e uma miniatura de 800 px
  * sobre branco, nítida na prévia da página e leve com muitas fotos abertas (também HEIC e TIFF).
  */
 async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<ConvertInfo>> {
   if (kind === 'pdf') return inspectPdf(file, signal)
   if (!canDraw()) throw new UserError(NO_CANVAS)
-  const image = IMAGE_KINDS.includes(kind)
-  const limit = image ? IMAGE_BYTES : OFFICE_BYTES
-  if (file.size > limit) throw new UserError(`O arquivo tem mais de ${formatBytes(limit)}, o limite por arquivo.`)
-  if (!image) return { info: null }
+  if (!IMAGE_KINDS.includes(kind)) return { info: null }
   const { width, height, thumbnail } = await runImageTool('inspect', { file, onPaper: true }, { signal })
   return { info: { width, height }, meta: [{ label: 'Medidas', value: formatDimensions(width, height) }], thumbnail }
 }

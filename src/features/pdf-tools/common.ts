@@ -1,4 +1,3 @@
-import { PDF_LIMITS } from '../../core/document/inspect'
 import { safeBaseName } from '../../core/file-name'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import type { PdfOverview } from '../../workers/pdf-reader.worker'
@@ -8,9 +7,7 @@ export type PdfInfo = PdfOverview
 
 export const PDF_INPUT: InputSpec = {
   kinds: ['pdf'],
-  maxBytes: PDF_LIMITS.maxFileBytes,
   noun: { one: 'PDF', many: 'PDFs' },
-  hint: `Até ${PDF_LIMITS.maxPages} páginas`,
 }
 
 export const pagesLabel = (count: number) => (count === 1 ? '1 página' : `${count} páginas`)

@@ -1,10 +1,8 @@
-import { formatBytes } from '../format'
 import { IMAGE_FORMATS, type ImageFormat } from './formats'
 
 /** Por que um arquivo foi recusado antes de qualquer processamento. */
 export type RejectionReason =
   | { code: 'empty' }
-  | { code: 'too-large'; maxBytes: number }
   | { code: 'unsupported-format'; formatName?: string }
   | { code: 'corrupt' }
   | { code: 'too-many-pixels'; megapixels: number; maxMegapixels: number }
@@ -33,8 +31,6 @@ export function rejectionMessage(reason: RejectionReason): string {
   switch (reason.code) {
     case 'empty':
       return 'O arquivo está vazio.'
-    case 'too-large':
-      return `O arquivo tem mais de ${formatBytes(reason.maxBytes)}, o limite por arquivo.`
     case 'unsupported-format':
       return reason.formatName
         ? `${reason.formatName} não é aceito. ${ACCEPTED_FORMATS}`
@@ -42,25 +38,25 @@ export function rejectionMessage(reason: RejectionReason): string {
     case 'corrupt':
       return 'Não foi possível ler a imagem. O arquivo pode estar corrompido.'
     case 'too-many-pixels':
-      return `A imagem tem ${megapixelFormat.format(reason.megapixels)} megapixels; o limite é ${megapixelFormat.format(reason.maxMegapixels)}.`
+      return `A imagem tem ${megapixelFormat.format(reason.megapixels)} megapixels, mais do que um navegador consegue abrir (${megapixelFormat.format(reason.maxMegapixels)} megapixels).`
   }
 }
 
-/** Aviso para arquivos que excederam o limite do lote. */
+/** Aviso para arquivos além do que a ferramenta usa (a colagem, até 9 fotos). */
 export function batchLimitMessage(skipped: number, maxFiles: number): string {
   const subject = skipped === 1 ? '1 arquivo ficou' : `${skipped} arquivos ficaram`
-  return `${subject} de fora: o limite é de ${maxFiles} arquivos por vez.`
+  return `${subject} de fora: esta ferramenta trabalha com ${maxFiles} por vez.`
 }
 
 const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
   'decode-failed': 'Não foi possível ler a imagem. O arquivo pode estar corrompido.',
   'tiff-unsupported': TIFF_UNSUPPORTED,
-  'too-large-output': 'A imagem passaria de 100 megapixels. Escolha um aumento menor.',
+  'too-large-output': 'A imagem passaria do tamanho máximo que um navegador desenha. Escolha um aumento menor.',
   'canvas-unavailable':
     'Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.',
   'encode-unsupported': 'Este navegador não consegue gerar esse formato. Escolha outro formato.',
   'encode-failed': 'Não foi possível converter este arquivo. Tente de novo.',
-  'avif-failed': 'Não foi possível gerar o AVIF: a imagem pode ser grande demais (o limite é de 24 megapixels) ou o gerador não carregou. Escolha WEBP.',
+  'avif-failed': 'Não foi possível gerar o AVIF: pode ter faltado memória para esta imagem, ou o gerador não carregou. Escolha WEBP.',
   'worker-failed': 'A conversão foi interrompida inesperadamente. Tente de novo.',
   unexpected: 'Algo deu errado ao converter este arquivo. Tente de novo.',
 }

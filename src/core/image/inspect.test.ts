@@ -17,16 +17,6 @@ describe('inspectImageFile', () => {
     expect(await inspectImageFile(asFile(new Uint8Array()))).toEqual({ ok: false, reason: { code: 'empty' } })
   })
 
-  it('recusa arquivo acima do limite de bytes e aceita exatamente o limite', async () => {
-    const bytes = pngBytes({ width: 10, height: 10 })
-    const limits = { ...IMAGE_LIMITS, maxFileBytes: bytes.length }
-    expect((await inspectImageFile(asFile(bytes), limits)).ok).toBe(true)
-    expect(await inspectImageFile(asFile(concat(bytes, [0])), limits)).toEqual({
-      ok: false,
-      reason: { code: 'too-large', maxBytes: bytes.length },
-    })
-  })
-
   it('recusa formato não aceito, com o nome quando reconhecido', async () => {
     expect(await inspectImageFile(asFile(concat('GIF89a', new Uint8Array(20))))).toEqual({
       ok: false,
@@ -43,12 +33,13 @@ describe('inspectImageFile', () => {
     expect(await inspectImageFile(asFile(truncated))).toEqual({ ok: false, reason: { code: 'corrupt' } })
   })
 
-  it('recusa bomba de pixels antes de decodificar: arquivo pequeno declarando imagem enorme', async () => {
+  it('aceita foto grande, mas recusa bomba de pixels antes de decodificar: arquivo pequeno declarando imagem que nenhum navegador desenha', async () => {
+    expect((await inspectImageFile(asFile(pngBytes({ width: 16_384, height: 16_384 })))).ok).toBe(true)
     const bomb = pngBytes({ width: 20_000, height: 20_000 })
     expect(bomb.length).toBeLessThan(100)
     expect(await inspectImageFile(asFile(bomb))).toEqual({
       ok: false,
-      reason: { code: 'too-many-pixels', megapixels: 400, maxMegapixels: 50 },
+      reason: { code: 'too-many-pixels', megapixels: 400, maxMegapixels: 268.435456 },
     })
   })
 
@@ -76,7 +67,7 @@ describe('inspectImageFile', () => {
     })
   })
 
-  it('limites padrão: 50 MB por arquivo, 50 megapixels por imagem e 20 arquivos por vez', () => {
-    expect(IMAGE_LIMITS).toMatchObject({ maxFileBytes: 50 * 1024 * 1024, maxPixels: 50_000_000, maxFiles: 20 })
+  it('sem limite de bytes nem de quantidade: só a área máxima do canvas (16384 × 16384)', () => {
+    expect(IMAGE_LIMITS).toEqual({ maxPixels: 268_435_456, maxHeaderBytes: 4 * 1024 * 1024 })
   })
 })

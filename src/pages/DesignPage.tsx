@@ -198,7 +198,7 @@ function ToneDemos() {
   )
 }
 
-/** Pesquisa: o campo do Início e a paleta (Ctrl+K) das outras telas. */
+/** Pesquisa: o campo do Início e a paleta (Ctrl+Espaço) das outras telas. */
 function SearchDemo() {
   const openSearch = useOpenSearch()
   return (
@@ -206,7 +206,7 @@ function SearchDemo() {
       <ToolSearch />
       <p className="flex flex-wrap items-center gap-2 text-secondary text-fg-muted">
         Nas outras telas, a mesma pesquisa abre por cima com <kbd className="kbd">Ctrl</kbd>
-        <kbd className="kbd">K</kbd> ou pelo botão:
+        <kbd className="kbd">Espaço</kbd> ou pelo botão:
         <Button size="sm" onClick={openSearch}>
           Abrir a pesquisa
         </Button>
@@ -350,12 +350,12 @@ export function DesignPage() {
         <Section title="Tipografia" description="Uma família só (Inter): a hierarquia vem do tamanho e do peso. Números sempre tabulares. Mínimo de 12 px.">
           <Card className="grid gap-5">
             <div className="grid gap-1">
-              <p className="text-display">Todas as ferramentas para seus arquivos</p>
-              <p className="text-caption text-fg-subtle">Título do Início, Inter 700, de 28 a 38 px</p>
+              <p className="text-display">Política de privacidade</p>
+              <p className="text-caption text-fg-subtle">Título dos Termos e da Privacidade e o tempo do Gravar áudio, Inter 700, de 28 a 38 px</p>
             </div>
             <div className="grid gap-1">
               <p className="text-title">Vídeos</p>
-              <p className="text-caption text-fg-subtle">Título de página, Inter 700, de 26 a 32 px</p>
+              <p className="text-caption text-fg-subtle">Título de página (o Início e as categorias), Inter 700, de 26 a 32 px</p>
             </div>
             <div className="grid gap-1">
               <p className="text-section">Ferramentas de vídeo</p>

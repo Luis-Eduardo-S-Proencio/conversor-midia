@@ -7,15 +7,15 @@ import { IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { ToolIcon } from '../ui/ToolIcon'
-import { shortcutLabel } from './shortcut-label'
+import { controlLabel, isSearchShortcut } from './shortcut-label'
 
 interface ToolSearchProps {
   className?: string
-  /** "/" ou Ctrl+K leva o foco para cá (a pesquisa do Início). */
+  /** "/" ou Ctrl+Espaço leva o foco para cá (a pesquisa do Início). */
   shortcut?: boolean
   /**
    * `inline`: campo na página, com a lista logo abaixo quando há texto. `palette`: dentro do painel de
-   * pesquisa (Ctrl+K), com o campo sem moldura, a lista sempre à vista e as sugestões antes de digitar.
+   * pesquisa (Ctrl+Espaço), com o campo sem moldura, a lista sempre à vista e as sugestões antes de digitar.
    */
   variant?: 'inline' | 'palette'
   /** Antes de digitar (no painel): atalhos, como as recentes e as categorias. */
@@ -58,8 +58,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
       const target = event.target
       const typing = target instanceof HTMLElement && (target.isContentEditable || /^(INPUT|TEXTAREA|SELECT)$/.test(target.tagName))
       const slash = event.key === '/' && !typing
-      const paletteKey = event.key.toLowerCase() === 'k' && (event.ctrlKey || event.metaKey)
-      if ((!slash && !paletteKey) || document.querySelector('dialog[open]')) return
+      if ((!slash && !isSearchShortcut(event)) || document.querySelector('dialog[open]')) return
       event.preventDefault()
       input.current?.focus()
     }
@@ -108,7 +107,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
           aria-controls={listId}
           aria-autocomplete="list"
           aria-activedescendant={activeId}
-          aria-keyshortcuts={shortcut ? '/ Control+K Meta+K' : undefined}
+          aria-keyshortcuts={shortcut ? '/ Control+Space' : undefined}
           placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer?'}
           autoComplete="off"
           enterKeyHint="go"
@@ -125,7 +124,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
             'w-full text-base text-fg placeholder:text-fg-subtle',
             palette
               ? 'h-15 bg-transparent pr-14 pl-14 focus-visible:outline-none'
-              : 'search-field h-14 rounded-xl border border-stroke bg-surface-1 pr-14 pl-12 shadow-1 md:pr-24',
+              : 'search-field h-14 rounded-xl border border-stroke bg-surface-1 pr-14 pl-12 shadow-1 md:pr-32',
           )}
         />
         <span className="absolute inset-y-0 right-2 flex items-center gap-1">
@@ -142,7 +141,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
           ) : (
             shortcut && (
               <span aria-hidden="true" className="kbd mr-2 hidden pointer-fine:md:inline-flex">
-                {shortcutLabel()} K
+                {controlLabel()} Espaço
               </span>
             )
           )}

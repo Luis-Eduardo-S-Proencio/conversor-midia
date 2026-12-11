@@ -27,7 +27,7 @@ interface SearchPaletteProps {
 }
 
 /**
- * Painel de pesquisa (Ctrl+K, ou o botão de pesquisar do cabeçalho), aberto de qualquer tela: antes de digitar,
+ * Painel de pesquisa (Ctrl+Espaço, ou o botão de pesquisar do cabeçalho), aberto de qualquer tela: antes de digitar,
  * as ferramentas usadas por último neste aparelho e as categorias; digitando, as ferramentas e funções, juntas pela
  * categoria. A escolhida toma o lugar do painel no histórico (o voltar não o reabre).
  */

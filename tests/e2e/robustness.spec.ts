@@ -26,7 +26,10 @@ const CONVERTER_SOURCES = [
   { path: '/documentos/converter?de=powerpoint', heading: 'Converter PDF' },
   { path: '/documentos/converter?de=imagens', heading: 'Converter PDF' },
 ]
-const TOOLS = [...PUBLIC_ROUTES.filter(({ path }) => /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(path) && !OWN_PAGE.test(path) && !NO_INPUT.test(path)), ...CONVERTER_SOURCES]
+/** As ferramentas, todas com o título escrito (só o do Início muda com a largura). */
+const isTool = (route: (typeof PUBLIC_ROUTES)[number]): route is Extract<(typeof PUBLIC_ROUTES)[number], { heading: string }> =>
+  typeof route.heading === 'string' && /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(route.path) && !OWN_PAGE.test(route.path) && !NO_INPUT.test(route.path)
+const TOOLS = [...PUBLIC_ROUTES.filter(isTool), ...CONVERTER_SOURCES]
 
 function sourceFor(path: string): string {
   if (path === '/documentos/converter?de=word') return documentFixture('relatorio.docx')

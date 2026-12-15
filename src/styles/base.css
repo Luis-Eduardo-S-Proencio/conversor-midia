@@ -159,6 +159,62 @@
   }
 }
 
+/*
+ * Ícone de ferramenta no Início, como o de um aplicativo: a cor sóbria da categoria, cheia, com o desenho branco
+ * por cima. Um degradê leve de cima para baixo e o fio de luz no alto dão o volume, sem brilho em volta. O link é o
+ * `group`: sob o ponteiro, o ícone sobe 2 px e a sombra se afasta; ao tocar, afunda de leve.
+ */
+@utility app-icon {
+  display: grid;
+  place-items: center;
+  color: var(--color-on-tone-fill);
+  background: linear-gradient(180deg, color-mix(in oklab, var(--color-tone-fill) 88%, var(--color-on-tone-fill)), var(--color-tone-fill) 62%);
+  box-shadow: var(--shadow-icon);
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    scale var(--dur-1) var(--ease-out),
+    box-shadow var(--dur-2) var(--ease-out);
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(.group):hover & {
+      translate: 0 -2px;
+      box-shadow: var(--shadow-icon-hover);
+    }
+  }
+
+  :where(.group):active & {
+    scale: 0.96;
+  }
+
+  /* O movimento sai; a sombra continua mostrando o ícone sob o ponteiro. */
+  @media (prefers-reduced-motion: reduce) {
+    :where(.group):hover &,
+    :where(.group):active & {
+      translate: none;
+      scale: none;
+    }
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+/* Painel de uma categoria no Início: a superfície dos cartões com um toque da cor dela no canto de cima. */
+@utility tone-panel {
+  background:
+    radial-gradient(90% 130% at 0% 0%, color-mix(in oklab, var(--color-tone-fill) 9%, transparent), transparent 55%),
+    var(--color-surface-1);
+  border: 1px solid var(--color-border);
+}
+
+/* Prateleira do Início: um andar acima dos painéis (mais clara no escuro; no claro, a sombra faz a diferença). */
+@utility shelf {
+  background: linear-gradient(180deg, var(--color-shelf), color-mix(in oklab, var(--color-shelf) 55%, var(--color-surface-1)));
+  border: 1px solid var(--color-border-strong);
+  box-shadow: var(--shadow-shelf);
+}
+
 /* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
 @utility spotlight-glow {
   position: absolute;
@@ -271,6 +327,25 @@
     & .legal-list {
       padding-left: 2.75rem;
     }
+  }
+}
+
+/*
+ * Cartão do leque de arquivos (área de soltar do Início no computador): cada um com o próprio deslocamento (--x) e
+ * giro (--r); sob o ponteiro, com o foco ou com um arquivo arrastado (data-dragover no grupo), o leque se abre e sobe.
+ */
+@utility fan-card {
+  translate: var(--x, 0) 0;
+  rotate: var(--r, 0deg);
+  transition:
+    translate var(--dur-3) var(--ease-emph),
+    rotate var(--dur-3) var(--ease-emph);
+
+  :where(.group):hover &,
+  :where(.group):focus-visible &,
+  :where(.group)[data-dragover] & {
+    translate: calc(var(--x, 0) * 1.28) -6px;
+    rotate: calc(var(--r, 0deg) * 1.45);
   }
 }
 

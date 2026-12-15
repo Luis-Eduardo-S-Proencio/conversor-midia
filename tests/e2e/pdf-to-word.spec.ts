@@ -4,6 +4,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { PdfPage, buildPdf, courierWidth, flatImage, type PdfOptions } from '../../src/test/pdf-builder.ts'
 import { download, expectNoAxeViolations, fileInput, fixture, hasOffscreenCanvas } from './image-tool.ts'
 import { action, documentFixture, errorsOf, watchErrors } from './kit-tool.ts'
+import { HOME_HEADING } from './routes.ts'
 import { horizontalOverflow, trackCspViolations, trackOutgoingRequests } from './video-tool.ts'
 
 // Converter PDF, na conversão para Word (era o PDF para Word): escolher, converter, ver como ficou e baixar. Os PDFs
@@ -204,7 +205,7 @@ test('sair no meio da conversão pede confirmação', async ({ page, browserName
   const dialog = page.getByRole('alertdialog', { name: 'Parar o processamento?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Sair e cancelar' }).click()
-  await expect(page.getByRole('heading', { level: 1, name: 'Media Tools', exact: true })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: HOME_HEADING })).toBeVisible()
 })
 
 test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page }) => {

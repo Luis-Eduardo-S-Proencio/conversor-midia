@@ -20,7 +20,7 @@ const TONES = ['image', 'video', 'document', 'audio', 'utility'] as const
 const TEXT = 4.5
 const NON_TEXT = 3
 
-const SURFACES = ['bg', 'bg-subtle', 'surface-1', 'surface-2', 'surface-3'] as const
+const SURFACES = ['bg', 'bg-subtle', 'surface-1', 'surface-2', 'surface-3', 'shelf'] as const
 
 describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_name, tokens) => {
   function color(name: string): string {
@@ -78,6 +78,14 @@ describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_
       const tile = blend(color(`tone-${tone}`), color('surface-2'), 0.14)
       expect(contrastRatio(color(`tone-${tone}`), tile)).toBeGreaterThanOrEqual(NON_TEXT)
     })
+
+    // No Início, o ícone é cheio na cor sóbria da categoria, com o desenho branco. O alto do degradê é um pouco
+    // mais claro: onde o desenho começa, o branco entra a cerca de 6%.
+    it('desenho branco sobre o ícone cheio do Início, também no alto do degradê', () => {
+      const fill = color(`tone-${tone}-fill`)
+      expect(contrastRatio(color('on-tone-fill'), fill)).toBeGreaterThanOrEqual(NON_TEXT)
+      expect(contrastRatio(color('on-tone-fill'), blend(color('on-tone-fill'), fill, 0.06))).toBeGreaterThanOrEqual(NON_TEXT)
+    })
   })
 })
 
@@ -86,7 +94,7 @@ describe('identidade', () => {
     expect(dark['accent']).toBe('#a78bfa')
     expect(THEMES.claro['accent']).toBe('#6d28d9')
     expect(THEMES.claro['accent-solid']).toBe('#7c3aed')
-    expect(/\[data-tone="image"\]\s*\{\s*--color-tone: var\(--color-tone-image\);\s*\}/.test(tokensCss)).toBe(true)
+    expect(/\[data-tone="image"\]\s*\{\s*--color-tone: var\(--color-tone-image\);\s*--color-tone-fill: var\(--color-tone-image-fill\);\s*\}/.test(tokensCss)).toBe(true)
     // Nenhum tom troca o acento: botão, foco e seleção são sempre roxos.
     expect(/\[data-tone[^\]]*\]\s*\{[^}]*--color-accent/.test(tokensCss)).toBe(false)
   })

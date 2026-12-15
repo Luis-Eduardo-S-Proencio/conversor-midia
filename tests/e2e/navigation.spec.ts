@@ -1,11 +1,12 @@
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './image-tool.ts'
+import { HOME_HEADING } from './routes.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
-const HOME_TITLE = 'Media Tools'
+const HOME_TITLE = HOME_HEADING
 
 const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' })
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
@@ -67,7 +68,7 @@ test.describe('navegação', () => {
 
     // O Sobre tomou o lugar do menu no histórico: voltar leva ao início, com o menu fechado.
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
 
@@ -141,7 +142,7 @@ test.describe('navegação', () => {
   test('o Sobre tem voltar: aberto por link direto, volta ao início', async ({ page }) => {
     await page.goto('/sobre')
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
     await expect(page).toHaveURL(/\/$/)
   })
 
@@ -155,8 +156,12 @@ test.describe('navegação', () => {
 
   test('tela nova abre no topo, e o voltar devolve à tela anterior na mesma posição', async ({ page }) => {
     await page.goto('/')
-    const tool = page.getByRole('main').getByRole('link', { name: /^Comprimir vídeo/ })
-    // Inteiro na tela antes de medir: assim o clique não precisa rolar a página.
+    // No celular, o do painel dos Vídeos, mais abaixo que o dos destaques.
+    const tool = page.getByRole('main').getByRole('link', { name: /^Comprimir vídeo/ }).last()
+    // A entrada em cascata parada e o link inteiro na tela antes de medir: assim o clique não precisa rolar a página.
+    // Com o computador ocupado, o link ainda se movia, e o Playwright rolava a página por conta própria antes de clicar.
+    await tool.waitFor()
+    await page.evaluate(() => Promise.all(document.getAnimations().filter((animation) => animation.effect?.getComputedTiming().endTime !== Infinity).map((animation) => animation.finished)))
     await tool.evaluate((element) => element.scrollIntoView({ block: 'center' }))
     const before = await scrollY(page)
     test.skip(before === 0, 'nesta largura o início cabe inteiro na tela')
@@ -166,7 +171,7 @@ test.describe('navegação', () => {
     expect(await scrollY(page)).toBe(0)
 
     await page.getByRole('button', { name: 'Voltar' }).click()
-    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
     await expect.poll(() => scrollY(page)).toBe(before)
   })
 
@@ -212,7 +217,7 @@ test.describe('instalar o app', () => {
       // Voltar do navegador (ou o gesto do Android) fecha o menu antes de sair do início.
       await page.goBack()
       await expect(guide).toBeHidden()
-      await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE, exact: true })).toBeVisible()
+      await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
 
       const again = await openMenu(page)
       await again.getByRole('button', { name: 'Instalar app' }).click()

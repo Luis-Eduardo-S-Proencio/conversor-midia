@@ -12,7 +12,7 @@ describe('catálogo de ferramentas', () => {
   })
 
   it('toda ferramenta e toda categoria passam pelos testes de acessibilidade e de layout (E2E)', () => {
-    const tested = new Map<string, string>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
+    const tested = new Map<string, string | RegExp>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
     for (const page of [...ALL_TOOLS, ...CATEGORIES]) expect(tested.get(page.to), page.to).toBe(page.title)
   })
 

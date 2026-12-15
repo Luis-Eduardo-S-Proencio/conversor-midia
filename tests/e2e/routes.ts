@@ -1,6 +1,9 @@
+/** O título do Início: o nome do site no celular e a frase do Início do computador a partir de 768 px. */
+export const HOME_HEADING = /^(Media Tools|Todas as ferramentas para seus arquivos)$/
+
 /** Páginas públicas verificadas em todas as larguras. */
 export const PUBLIC_ROUTES = [
-  { path: '/', heading: 'Media Tools' },
+  { path: '/', heading: HOME_HEADING },
   { path: '/imagens', heading: 'Imagens' },
   { path: '/videos', heading: 'Vídeos' },
   { path: '/documentos', heading: 'PDF e documentos' },

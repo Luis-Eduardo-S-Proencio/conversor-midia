@@ -24,6 +24,25 @@ describe('precacheManifest', () => {
     expect(onDemand).toEqual(heavy.map((name) => `/assets/${name}`).toSorted())
   })
 
+  it('um pedaço que só os motores pesados usam também fica para o primeiro uso (o gerador de MP3 do Worker de áudio)', () => {
+    // Cada Worker leva a própria cópia do gerador de MP3 (462 KB): a do Worker de vídeo, que entra na instalação,
+    // continua; a do Worker de áudio, que é de uso raro, só vem com ele.
+    const files: PrecacheFile[] = [
+      { path: 'index.html', content: '<script type="module" src="/assets/index-a1.js"></script>' },
+      { path: 'assets/index-a1.js', content: 'new Worker(new URL("/assets/video.worker-a1.js", import.meta.url))' },
+      { path: 'assets/video.worker-a1.js', content: 'import("./mediabunny-mp3-encoder-v1.js"); import("./shared-a1.js")' },
+      { path: 'assets/mediabunny-mp3-encoder-v1.js', content: 'lame' },
+      { path: 'assets/media-tools.worker-a1.js', content: 'import("./mediabunny-mp3-encoder-m1.js"); import("./shared-a1.js")' },
+      { path: 'assets/mediabunny-mp3-encoder-m1.js', content: new TextEncoder().encode('import("./lame-m1.js")') },
+      { path: 'assets/lame-m1.js', content: 'só do gerador de MP3 do Worker de áudio' },
+      { path: 'assets/shared-a1.js', content: 'usado pelos dois Workers' },
+      { path: 'assets/orphan-a1.js', content: 'ninguém cita' },
+    ]
+    const { urls, onDemand } = precacheManifest(files, '')
+    expect(urls).toEqual(['/', '/assets/index-a1.js', '/assets/mediabunny-mp3-encoder-v1.js', '/assets/orphan-a1.js', '/assets/shared-a1.js', '/assets/video.worker-a1.js'])
+    expect(onDemand).toEqual(['/assets/lame-m1.js', '/assets/media-tools.worker-a1.js', '/assets/mediabunny-mp3-encoder-m1.js'])
+  })
+
   it('o modelo do Transcrever áudio nunca entra: só é baixado quando a pessoa confirma', () => {
     const files = ['modelos/whisper-base-a1/config.json', 'modelos/whisper-base-a1/onnx/encoder_model_quantized.onnx', 'licencas/lame-lgpl.txt'].map((path) => ({ path, content: path }))
     expect(precacheManifest(files, '').urls).toEqual(['/licencas/lame-lgpl.txt'])

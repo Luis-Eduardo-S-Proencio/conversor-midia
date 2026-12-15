@@ -38,14 +38,54 @@ function isPrecached(path: string): boolean {
   return path !== SW_FILE && !ON_DEMAND.test(path) && !MODELS.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
 }
 
+/** Código em que um pedaço do build cita outro pelo nome (`import("./x-hash.js")`, `new URL("x-hash.wasm", ...)`). */
+const CODE = /\.(?:m?js|css|html)$/
+/** Nomes de arquivo citados dentro do código. */
+const FILE_NAME = /[\w.-]+\.\w+/g
+
+const textOf = (content: PrecacheFile['content']) => (typeof content === 'string' ? content : new TextDecoder().decode(content))
+
 /**
- * O que o service worker guarda: os arquivos do build (menos os de uso raro e pesados, `ON_DEMAND`), com o index.html no endereço "/", que é
- * como o servidor o entrega (em qualquer rota do app). A versão é um hash dos endereços e dos conteúdos.
+ * Os motores pesados (`ON_DEMAND`) e o que só eles usam. Cada Worker leva a própria cópia das bibliotecas que importa:
+ * o gerador de MP3 (462 KB) do Worker de áudio, que é de uso raro, entrava na instalação de todo visitante, embora só
+ * sirva quando esse Worker vem. Um arquivo de `assets/` citado só por motores pesados também fica para o primeiro uso;
+ * citado também por algo que entra na instalação (ou por ninguém), continua entrando.
+ */
+function onDemandPaths(files: readonly PrecacheFile[]): Set<string> {
+  const onDemand = new Set(files.filter((file) => ON_DEMAND.test(file.path)).map((file) => file.path))
+  const assets = new Map(files.filter((file) => file.path.startsWith('assets/')).map((file) => [file.path.slice('assets/'.length), file.path]))
+  const citedBy = new Map<string, Set<string>>()
+  for (const file of files) {
+    if (!CODE.test(file.path)) continue
+    for (const [match] of textOf(file.content).matchAll(FILE_NAME)) {
+      const cited = assets.get(match.replace(/^\.+/, ''))
+      if (!cited || cited === file.path) continue
+      const users = citedBy.get(cited) ?? new Set<string>()
+      users.add(file.path)
+      citedBy.set(cited, users)
+    }
+  }
+  // Até parar de mudar: o que só um arquivo recém-incluído usava também entra.
+  for (let changed = true; changed; ) {
+    changed = false
+    for (const [path, users] of citedBy) {
+      if (onDemand.has(path) || !isPrecached(path) || ![...users].every((user) => onDemand.has(user))) continue
+      onDemand.add(path)
+      changed = true
+    }
+  }
+  return onDemand
+}
+
+/**
+ * O que o service worker guarda: os arquivos do build (menos os de uso raro e pesados, `ON_DEMAND`, e o que só eles usam), com o index.html no
+ * endereço "/", que é como o servidor o entrega (em qualquer rota do app). A versão é um hash dos endereços e dos conteúdos.
  */
 export function precacheManifest(files: readonly PrecacheFile[], workerCode: string): PrecacheManifest {
-  const onDemand = files.filter((file) => ON_DEMAND.test(file.path)).map((file) => `/${file.path}`).sort()
+  const heavy = onDemandPaths(files)
+  const onDemand = [...heavy].map((path) => `/${path}`).sort()
   const entries = files
-    .filter((file) => isPrecached(file.path))
+    .filter((file) => isPrecached(file.path) && !heavy.has(file.path))
     .map((file) => ({ url: file.path === 'index.html' ? '/' : `/${file.path}`, content: file.content }))
     .sort((a, b) => (a.url < b.url ? -1 : a.url > b.url ? 1 : 0))
   const hash = createHash('sha256').update(workerCode)
@@ -59,12 +99,16 @@ export function injectManifest(workerCode: string, manifest: PrecacheManifest): 
   return parts.join(JSON.stringify(manifest))
 }
 
-/** Os arquivos que vão para o cache, já lidos, e os motores pesados, só pelo nome (o resto nem é aberto: os modelos têm centenas de MB). */
+/**
+ * Os arquivos que vão para o cache, já lidos, e os motores pesados: o código deles (para saber o que só eles usam) e o
+ * resto só pelo nome (o WebAssembly e os modelos, de centenas de MB, nem são abertos).
+ */
 async function listFiles(dir: string): Promise<PrecacheFile[]> {
   const entries = await readdir(dir, { recursive: true, withFileTypes: true })
   const paths = entries.filter((entry) => entry.isFile()).map((entry) => relative(dir, join(entry.parentPath, entry.name)).split(sep).join('/'))
-  const heavy = paths.filter((path) => ON_DEMAND.test(path)).map((path) => ({ path, content: '' }))
-  return [...heavy, ...(await Promise.all(paths.filter(isPrecached).map(async (path) => ({ path, content: await readFile(join(dir, ...path.split('/'))) }))))]
+  const read = (path: string) => readFile(join(dir, ...path.split('/')))
+  const heavy = paths.filter((path) => ON_DEMAND.test(path)).map(async (path) => ({ path, content: CODE.test(path) ? await read(path) : '' }))
+  return Promise.all([...heavy, ...paths.filter(isPrecached).map(async (path) => ({ path, content: await read(path) }))])
 }
 
 /**

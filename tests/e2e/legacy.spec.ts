@@ -5,7 +5,7 @@ import { PUBLIC_ROUTES } from './routes.ts'
 // Todo endereço que o site já teve continua levando à função: o da própria ferramenta (conferido em layout.spec.ts)
 // ou, quando ela entrou em outra, o dessa outra, no lugar certo.
 
-const pages = new Map<string, string>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
+const pages = new Map<string, string | RegExp>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
 const retired = LEGACY_TOOLS.filter(({ path }) => !pages.has(path))
 
 test('as 89 ferramentas de antes têm endereço: o próprio ou o da que ficou com a função', () => {

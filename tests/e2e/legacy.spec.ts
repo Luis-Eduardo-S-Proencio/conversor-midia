@@ -6,7 +6,10 @@ import { PUBLIC_ROUTES } from './routes.ts'
 // ou, quando ela entrou em outra, o dessa outra, no lugar certo.
 
 const pages = new Map<string, string | RegExp>(PUBLIC_ROUTES.map(({ path, heading }) => [path, heading]))
-const retired = LEGACY_TOOLS.filter(({ path }) => !pages.has(path))
+// Os Metadados de fotos e de PDF: a ferramenta que os reuniu saiu do site a pedido (15/12/2026), e os endereços
+// levam à página não encontrada (conferido em utility-tools.spec.ts).
+const removed = new Set(['image-metadata', 'pdf-metadata'])
+const retired = LEGACY_TOOLS.filter(({ id, path }) => !pages.has(path) && !removed.has(id))
 
 test('as 89 ferramentas de antes têm endereço: o próprio ou o da que ficou com a função', () => {
   expect(LEGACY_TOOLS).toHaveLength(90) // com o Cortar trecho, mais antigo

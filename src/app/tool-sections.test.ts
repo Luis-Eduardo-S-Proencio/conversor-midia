@@ -33,7 +33,7 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     // Todas as outras de vídeo já entraram no Editar vídeo, no Comprimir e no Converter: não há mais outros grupos.
     expect(titles(pageSections('video'))).toEqual(['Principais'])
-    expect(titles(pageSections('document'))).toEqual(['Principais', 'Mais ferramentas'])
+    expect(titles(pageSections('document'))).toEqual(['Principais', 'Converter PDF', 'Mais ferramentas'])
     expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-convert', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr'])
     expect(titles(pageSections('audio'))).toEqual(['Principais', 'Mais ferramentas'])
     expect(inSection('audio', 'Principais')).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-record', 'audio-transcribe'])
@@ -50,14 +50,18 @@ describe('seções das páginas de categoria', () => {
 
   it('as que aparecem em mais de uma página ficam no pé da outra', () => {
     expect(inSection('audio', 'Mais ferramentas')).toEqual(['video-audio'])
-    expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-metadata', 'image-compare', 'images-to-pdf', 'pdf-to-image']))
-    expect(inSection('document', 'Mais ferramentas').toSorted()).toEqual(['pdf-metadata', 'pdf-repair'])
+    expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-compare']))
+    // PDF para imagem e Imagens para PDF ficam só no PDF e documentos (pedido do usuário, 15/12/2026).
+    expect(inSection('image', 'Mais ferramentas')).not.toContain('pdf-to-image')
+    expect(inSection('image', 'Mais ferramentas')).not.toContain('images-to-pdf')
+    expect(inSection('document', 'Converter PDF').toSorted()).toEqual(['images-to-pdf', 'pdf-to-image'])
+    expect(inSection('document', 'Mais ferramentas')).toEqual(['pdf-repair'])
     // Os utilitários ficaram só com as 11 do plano, sem funções de outras páginas.
     // Em três grupos, para as 11 não ficarem todas num "Principais" só.
     expect(titles(pageSections('utility'))).toEqual(['Gerar e calcular', 'Arquivos', 'Imagens'])
     expect(pageSections('utility').every((section) => section.main)).toBe(true)
     expect(inSection('utility', 'Gerar e calcular')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units'])
-    expect(inSection('utility', 'Arquivos')).toEqual(['util-file-info', 'util-zip', 'util-metadata', 'pdf-repair'])
+    expect(inSection('utility', 'Arquivos')).toEqual(['util-file-info', 'util-zip', 'pdf-repair'])
     expect(inSection('utility', 'Imagens')).toEqual(['image-colors', 'image-favicon', 'image-compare'])
   })
 

@@ -190,8 +190,6 @@ export interface ToolDefinition<O extends object, I = unknown> {
   ResultPreview?: ComponentType<ResultPreviewProps<O, I>>
   action: Label<O, I>
   actionIcon?: LucideIcon
-  /** Ícone que muda com o que foi aberto (Metadados: borracha para remover, disquete para salvar o PDF). */
-  actionIconFor?: (options: O, files: ReadonlyArray<KitFile<I>>) => LucideIcon
   /**
    * Botão secundário quando a ferramenta já funciona sem ele (o Conversor de unidades converte na hora) ou enquanto a
    * ação principal está na área de trabalho (Gravar, antes de haver gravação): um rosa só na tela.

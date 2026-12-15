@@ -1,4 +1,4 @@
-import type { ToolEntry } from '../../app/tool-catalog'
+import { toneOf, type ToolEntry } from '../../app/tool-catalog'
 import { TransitionLink } from '../layout/TransitionLink'
 import { cx } from '../ui/cx'
 
@@ -16,9 +16,9 @@ interface ToolAppsProps {
 export function ToolApps({ tools, labelledBy, className }: ToolAppsProps) {
   return (
     <ul aria-labelledby={labelledBy} className={cx('grid grid-cols-4 gap-x-0.5 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] sm:gap-x-2 lg:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] sm:gap-y-4', className)}>
-      {tools.map(({ id, to, media, title, icon: Glyph }) => (
+      {tools.map(({ id, to, title, icon: Glyph, ...tool }) => (
         <li key={id} className="min-w-0">
-          <TransitionLink to={to} data-tone={media} className="group flex h-full flex-col items-center gap-2 rounded-md pt-1.5 pb-1 text-center">
+          <TransitionLink to={to} data-tone={toneOf(tool)} className="group flex h-full flex-col items-center gap-2 rounded-md pt-1.5 pb-1 text-center">
             <span aria-hidden="true" className="app-icon size-14 rounded-lg sm:size-16">
               <Glyph size={28} strokeWidth={2} absoluteStrokeWidth aria-hidden="true" focusable="false" className="size-6.5 sm:size-7" />
             </span>

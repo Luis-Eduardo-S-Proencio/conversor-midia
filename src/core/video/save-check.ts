@@ -33,8 +33,8 @@ function encodeReason({ look, frame, pieces }: Pick<RenderPlan, 'look' | 'frame'
   if (look && look.texts.length > 0) return 'Para salvar com texto'
   if (look?.color) return 'Com filtro ou ajustes'
   if (look?.subtitles) return 'Para gravar legendas'
-  if (look?.mark) return 'Para pôr a marca d’água'
-  if (look?.images) return 'Para pôr imagens'
+  if (look?.mark) return 'Para colocar a marca d’água'
+  if (look?.images) return 'Para colocar imagens'
   if (changesFrame(frame)) return 'Para mudar o enquadramento'
   if (pieces.some((piece) => !isFreeze(piece) && piece.speed !== 1)) return 'Para mudar a velocidade'
   if (pieces.some((piece) => piece.reverse)) return 'Para tocar ao contrário'
@@ -82,7 +82,7 @@ function planProblem(project: VideoProject, plan: RenderPlan, capsOf: (clip: Vid
       ? `Para dividir em partes, o começo de cada uma pode precisar ser refeito, e este navegador não consegue refazer vídeos ${codec}. ${TRY}`
       : `Começar depois do início refaz o vídeo, e este navegador não consegue refazer vídeos ${codec}. Aqui dá para tirar só o final do vídeo.`
   }
-  if (mode === 'copy-video' && !soundReady) return soundProblem(plan.sound.music ? 'Para pôr um som novo' : 'Para silenciar trechos', false, plan, caps.canEncodeSound, hasAudio)
+  if (mode === 'copy-video' && !soundReady) return soundProblem(plan.sound.music ? 'Para colocar um som novo' : 'Para silenciar trechos', false, plan, caps.canEncodeSound, hasAudio)
   return null
 }
 

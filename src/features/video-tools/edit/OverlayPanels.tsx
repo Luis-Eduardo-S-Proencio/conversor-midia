@@ -252,7 +252,7 @@ export function MarkSection({ mark, onChange, disabled }: MarkSectionProps) {
   const set = (patch: Partial<VideoMark>, group?: string) => onChange((current) => (current ? { ...current, ...patch } : current), group === undefined ? undefined : `marca-${group}`)
   return (
     <div className="grid gap-4">
-      <Toggle label="Pôr marca d’água de texto" checked={mark !== null} disabled={disabled} hint="No vídeo inteiro. Para pôr um logo, use Imagens." onChange={(on) => onChange(() => (on ? MARK_DEFAULTS : null))} />
+      <Toggle label="Colocar marca d’água de texto" checked={mark !== null} disabled={disabled} hint="No vídeo inteiro. Para colocar um logo, use Imagens." onChange={(on) => onChange(() => (on ? MARK_DEFAULTS : null))} />
       {mark && (
         <>
           <Field label="Texto da marca" error={mark.text.trim() === '' ? 'Escreva o texto da marca.' : undefined}>

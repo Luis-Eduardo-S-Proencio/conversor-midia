@@ -64,7 +64,6 @@ const LOADERS: Record<string, LoadPage> = {
   'util-password': kitNamed(() => import('../features/utility-tools/generate-tools'), 'password'),
   'util-file-info': kitNamed(() => import('../features/utility-tools/file-tools'), 'fileInfo'),
   'util-zip': kitNamed(() => import('../features/utility-tools/file-tools'), 'zip'),
-  'util-metadata': kitNamed(() => import('../features/utility-tools/metadata-tools'), 'metadata'),
   'util-units': kitNamed(() => import('../features/utility-tools/file-tools'), 'units'),
 }
 

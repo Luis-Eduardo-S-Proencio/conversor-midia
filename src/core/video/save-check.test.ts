@@ -90,7 +90,7 @@ describe('o que impede exportar', () => {
 
   it('sem gerar AAC: som novo e trechos mudos não dão; tirar o som continua copiando', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_AAC)).toBe('Para pôr um som novo, o som é refeito, e este navegador não consegue gerar o som deste vídeo. Tente no Chrome, no Edge ou no Safari.')
+    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_AAC)).toBe('Para colocar um som novo, o som é refeito, e este navegador não consegue gerar o som deste vídeo. Tente no Chrome, no Edge ou no Safari.')
     expect(blocker({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) }, NO_AAC)).toMatch(/^Para silenciar trechos, o som é refeito/)
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_AAC)).toBeNull()
   })

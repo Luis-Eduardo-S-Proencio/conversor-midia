@@ -53,8 +53,8 @@ describe('catálogo de ferramentas', () => {
     expect(new Set(FEATURED_TOOLS.map((tool) => tool.media))).toEqual(new Set(['image', 'video', 'document', 'audio']))
   })
 
-  it('são as 33 do plano (eram 89): as 32 da reestruturação e o Transcrever áudio, da fase 7', () => {
-    expect(ALL_TOOLS).toHaveLength(33)
+  it('são 32 (eram 89): as da reestruturação, sem o Metadados (que saiu a pedido), e o Transcrever áudio, da fase 7', () => {
+    expect(ALL_TOOLS).toHaveLength(32)
     expect(ids(ALL_TOOLS).toSorted()).toEqual(HOMES.map((home) => home.id).toSorted())
   })
 
@@ -73,8 +73,7 @@ describe('catálogo de ferramentas', () => {
     expect(openedKinds(toolById('audio-transcribe')).toSorted()).toEqual(['audio', 'video'])
   })
 
-  it('o Metadados recebe fotos e PDFs, e o ZIP, qualquer arquivo', () => {
-    expect(openedKinds(toolById('util-metadata')).toSorted()).toEqual(['document', 'image'])
+  it('o ZIP recebe qualquer arquivo', () => {
     expect(openedKinds(toolById('util-zip'))).toEqual(['document'])
   })
 })
@@ -116,10 +115,8 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
   })
 
-  it('Metadados: com o nome da foto ou do PDF; um PDF por vez, e nada para documento do Office', () => {
-    expect(toolsForOpened('image', 3).find((tool) => tool.id === 'image-metadata')).toMatchObject({ title: 'Metadados da foto', to: '/utilitarios/metadados?tipo=imagem' })
-    expect(toolsForOpened('document', 1, 'pdf').find((tool) => tool.id === 'pdf-metadata')).toMatchObject({ title: 'Metadados do PDF', to: '/utilitarios/metadados?tipo=pdf' })
-    expect(ids(toolsForOpened('document', 2, 'pdf'))).not.toContain('pdf-metadata')
-    expect(ids(toolsForOpened('document', 1, 'docx'))).not.toContain('pdf-metadata')
+  it('Metadados não é mais oferecido: saiu do site a pedido (15/12/2026)', () => {
+    expect(ids(toolsForOpened('image', 3))).not.toContain('image-metadata')
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('pdf-metadata')
   })
 })

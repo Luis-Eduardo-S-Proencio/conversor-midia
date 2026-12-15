@@ -472,7 +472,7 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 600, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
-    await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
     await page.getByLabel('Texto da marca').fill('MARCA')
     await field(page, 'Cor').fill('#0000ff')
     await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
@@ -485,7 +485,7 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 600, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
-    await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
     await page.getByLabel('Texto da marca').fill('MARCA')
     await field(page, 'Cor').fill('#0000ff')
     await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
@@ -917,7 +917,7 @@ test.describe('o editor', () => {
           await page.getByRole('button', { name: /^Excluir (texto|elemento)$/ }).click()
         }
         await page.getByRole('tab', { name: 'Marca d’água' }).click()
-        await page.getByRole('switch', { name: 'Pôr marca d’água' }).click()
+        await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
         await check(`${name}: marca d’água`)
       }
       if (name === 'Privacidade') {

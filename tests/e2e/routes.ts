@@ -45,7 +45,6 @@ export const PUBLIC_ROUTES = [
   { path: '/utilitarios/unidades', heading: 'Conversor de unidades' },
   { path: '/utilitarios/informacoes', heading: 'Informações do arquivo' },
   { path: '/utilitarios/compactar', heading: 'Compactar e extrair ZIP' },
-  { path: '/utilitarios/metadados', heading: 'Metadados' },
   { path: '/endereco-que-nao-existe', heading: 'Página não encontrada' },
 ] as const
 

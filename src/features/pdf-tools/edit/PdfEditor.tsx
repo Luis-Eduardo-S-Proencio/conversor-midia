@@ -210,7 +210,7 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
   const busy = exporter.phase === 'processing'
   useEffect(() => onBusy(busy), [busy, onBusy])
 
-  const blocker = projectProblem(project) ?? (projectChanged(project, count, initialForm) ? undefined : signing ? 'Ponha a assinatura na página antes de exportar.' : 'Mude alguma coisa no PDF antes de exportar.')
+  const blocker = projectProblem(project) ?? (projectChanged(project, count, initialForm) ? undefined : signing ? 'Coloque a assinatura na página antes de exportar.' : 'Mude alguma coisa no PDF antes de exportar.')
 
   /* Grupos */
 

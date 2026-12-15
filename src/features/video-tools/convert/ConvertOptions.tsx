@@ -8,20 +8,20 @@ import type { ModeChoice } from './useConvertTool'
 const MODE_LABELS: Record<VideoMode, string> = { compatible: 'Compatível', fast: 'Rápido' }
 
 const MODE_DESCRIPTIONS: Record<VideoMode, string> = {
-  compatible: 'Refaz o vídeo em H.264, que toca em todo lugar, inclusive no Windows e em aparelhos antigos. Pode demorar em vídeos longos.',
-  fast: 'Mantém o vídeo em HEVC, como o iPhone gravou: rápido e sem perder qualidade, mas alguns computadores com Windows e aparelhos antigos podem não tocar.',
+  compatible: 'Recodifica o vídeo em H.264, formato reproduzido em praticamente qualquer aparelho, inclusive no Windows e em modelos antigos. Em vídeos longos, pode levar alguns minutos.',
+  fast: 'Mantém o vídeo em HEVC, como o iPhone gravou: conversão rápida e sem perda de qualidade. Alguns computadores com Windows e aparelhos antigos podem não reproduzi-lo.',
 }
 
 /** Quanto demora e onde toca, conforme o que é copiado e o que é refeito. */
 function describePlan({ target, video, audio }: ConvertPlan): string {
   const speed =
     video === 'encode'
-      ? 'Refazer o vídeo pode demorar em vídeos longos. A qualidade fica alta, sem deixar o arquivo maior à toa.'
+      ? 'O vídeo será recodificado, o que pode levar alguns minutos em arquivos longos. A qualidade é preservada, sem aumentar o tamanho do arquivo sem necessidade.'
       : audio === 'encode'
-        ? 'O vídeo é copiado e só o som é refeito: é rápido, mesmo em vídeos longos.'
-        : 'Só troca o formato do arquivo: é rápido, mesmo em vídeos longos, e não perde qualidade.'
-  if (target === 'webm') return `${speed} iPhones e Macs mais antigos podem não tocar WEBM.`
-  if (target === 'mkv') return `${speed} iPhones e muitos celulares só abrem MKV com um app, como o VLC.`
+        ? 'O vídeo é copiado e apenas o áudio é recodificado: a conversão é rápida, mesmo em arquivos longos.'
+        : 'Apenas o formato do arquivo muda: a conversão é rápida, mesmo em arquivos longos, e sem perda de qualidade.'
+  if (target === 'webm') return `${speed} iPhones e Macs mais antigos podem não reproduzir WEBM.`
+  if (target === 'mkv') return `${speed} No iPhone e em muitos celulares, arquivos MKV só abrem em aplicativos como o VLC.`
   return speed
 }
 
@@ -64,17 +64,17 @@ export function ConvertOptions({
   return (
     <div className="grid gap-6">
       <div className="grid gap-2">
-        <SegmentedControl label="Formato final" options={targets} value={plan.target} onChange={onTargetChange} disabled={disabled} />
+        <SegmentedControl label="Formato de saída" options={targets} value={plan.target} onChange={onTargetChange} disabled={disabled} />
         {modes.length === 0 && <p className="text-xs text-fg-muted">{describePlan(plan)}</p>}
       </div>
 
       {modes.length > 0 && (
         <div className="grid gap-2">
-          <SegmentedControl label="Vídeo HEVC (do iPhone)" options={modes} value={mode} onChange={onModeChange} disabled={disabled} />
+          <SegmentedControl label="Vídeo HEVC (iPhone)" options={modes} value={mode} onChange={onModeChange} disabled={disabled} />
           <p className="text-xs text-fg-muted">{MODE_DESCRIPTIONS[mode]}</p>
           {modeChoices.some((choice) => choice.mode === 'compatible' && !choice.available) && (
             <p className="text-xs text-fg-muted">
-              Compatível indisponível: este navegador não consegue refazer vídeos HEVC. Para ter H.264, tente no Safari, no Chrome ou no Edge.
+              Modo Compatível indisponível: este navegador não processa vídeos HEVC. Para converter em H.264, use o Safari, o Chrome ou o Edge.
             </p>
           )}
         </div>
@@ -87,7 +87,7 @@ export function ConvertOptions({
         </div>
         {audio && (
           <div className="flex items-baseline justify-between gap-3">
-            <dt className="text-fg-muted">Som</dt>
+            <dt className="text-fg-muted">Áudio</dt>
             <dd className="text-right text-fg">{audio}</dd>
           </div>
         )}
@@ -96,8 +96,8 @@ export function ConvertOptions({
       {unavailablePlans.map((unavailable) => (
         <Note key={unavailable.target}>{unavailableNote(unavailable, codec)}</Note>
       ))}
-      {extraTracks && <Note>Este vídeo tem mais de uma faixa de vídeo ou de áudio: o resultado fica só com a principal de cada.</Note>}
-      <Note>O vídeo sai sem metadados, como localização e data da gravação.</Note>
+      {extraTracks && <Note>Este vídeo tem mais de uma faixa de vídeo ou de áudio. O arquivo convertido mantém apenas a principal de cada tipo.</Note>}
+      <Note>Informações ocultas do arquivo, como localização e data da gravação, são removidas.</Note>
     </div>
   )
 }

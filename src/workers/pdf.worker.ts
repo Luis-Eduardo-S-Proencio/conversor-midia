@@ -4,7 +4,7 @@ import { editPdf } from './pdf/edit'
 import { readForm } from './pdf/forms'
 import { imagesToPdf } from './pdf/images-to-pdf'
 import { assemble } from './pdf/pages'
-import { protect, readMetadata, repair, unlock, writeMetadata } from './pdf/security'
+import { protect, repair, unlock } from './pdf/security'
 import { addTextLayer } from './pdf/text-layer'
 import { serveTasks } from './rpc-host'
 
@@ -13,8 +13,6 @@ const tasks = {
   editPdf,
   protect,
   unlock,
-  readMetadata,
-  writeMetadata,
   repair,
   compress,
   readForm,

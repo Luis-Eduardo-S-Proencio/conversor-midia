@@ -101,7 +101,7 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
 
 const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string; busy: string; done: string }> = {
   proteger: {
-    lead: 'Ponha senha (criptografia AES de 256 bits) e escolha o que quem abrir pode fazer.',
+    lead: 'Coloque senha (criptografia AES de 256 bits) e escolha o que quem abrir pode fazer.',
     caveat: 'Guarde a senha: sem ela não há como abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
     action: 'Proteger PDF',
     busy: 'Protegendo o PDF',

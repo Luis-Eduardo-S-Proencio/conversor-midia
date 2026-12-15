@@ -177,7 +177,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       {mode === 'image' && (
         <div className="grid gap-2">
           <FilePickerButton accept={acceptOf(['png', 'jpeg', 'webp'])} multiple={false} disabled={disabled} onFiles={(files) => void pickImage(files)}>
-            Escolher imagem e pôr na página
+            Escolher imagem e colocar na página
           </FilePickerButton>
           <p className="text-xs text-fg-subtle">PNG com fundo transparente fica melhor sobre o documento.</p>
         </div>
@@ -185,7 +185,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       {mode !== 'image' && (
         // Secundário: o rosa da tela é o Exportar, no alto (dois botões principais na mesma vista confundiam).
         <Button variant="secondary" disabled={disabled} onClick={() => void apply()}>
-          Pôr na página
+          Colocar na página
         </Button>
       )}
       {error && (

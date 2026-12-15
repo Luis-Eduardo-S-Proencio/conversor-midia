@@ -3,7 +3,7 @@ import { convertPlan, defaultVideoMode, targetChoices, type ConvertSource } from
 import { noTargetExplanation, parseConvertOutput } from './settings'
 
 describe('saída pedida no endereço', () => {
-  it('o endereço do Extrair áudio (?saida=som) abre em "Só o som"; o resto, em "Vídeo"', () => {
+  it('o endereço do Extrair áudio (?saida=som) abre em "Apenas áudio"; o resto, em "Vídeo"', () => {
     expect(parseConvertOutput('som')).toBe('audio')
     expect(parseConvertOutput(null)).toBe('video')
     expect(parseConvertOutput('video')).toBe('video')
@@ -21,10 +21,10 @@ describe('nenhum formato possível', () => {
     expect(targetChoices(source).every((choice) => !choice.available)).toBe(true)
     const plans = targetChoices(source).map((choice) => convertPlan(source, choice.target, defaultVideoMode(source, choice.target)))
     expect(noTargetExplanation(plans, source.codec)).toBe(
-      'Para MP4, o som precisa ser refeito em AAC, e este navegador não gera esse formato de som. ' +
-        'Para WEBM, o vídeo precisa ser refeito em VP9, e este navegador não consegue refazer vídeos H.264. ' +
-        'Para MKV, o vídeo precisa ser refeito em H.264, e este navegador não consegue refazer vídeos H.264. ' +
-        'Tente no Chrome, no Edge ou no Safari.',
+      'Para MP4, seria necessário recodificar o áudio em AAC, e este navegador não oferece esse codificador. ' +
+        'Para WEBM, seria necessário recodificar o vídeo em VP9, e este navegador não processa vídeos H.264. ' +
+        'Para MKV, seria necessário recodificar o vídeo em H.264, e este navegador não processa vídeos H.264. ' +
+        'Use o Chrome, o Edge ou o Safari.',
     )
   })
 
@@ -34,6 +34,6 @@ describe('nenhum formato possível', () => {
     const plans = targetChoices(source)
       .filter((choice) => !choice.available)
       .map((choice) => convertPlan(source, choice.target, defaultVideoMode(source, choice.target)))
-    expect(noTargetExplanation(plans, source.codec)).toBe('Para MP4 e MOV, o vídeo precisa ser refeito em H.264, e este navegador não consegue refazer vídeos VP9. Tente no Chrome, no Edge ou no Safari.')
+    expect(noTargetExplanation(plans, source.codec)).toBe('Para MP4 e MOV, seria necessário recodificar o vídeo em H.264, e este navegador não processa vídeos VP9. Use o Chrome, o Edge ou o Safari.')
   })
 })

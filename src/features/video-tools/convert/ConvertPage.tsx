@@ -39,11 +39,11 @@ export function ConvertPage() {
     ? undefined
     : audioOutput
       ? !info.hasAudio
-        ? { title: 'Este vídeo não tem som', text: 'Não há som para extrair. Escolha outro vídeo, com som.' }
+        ? { title: 'Este vídeo não tem áudio', text: 'Não há áudio para extrair. Escolha um vídeo com áudio.' }
         : !audioChoice?.available
           ? {
               title: 'Extração indisponível neste navegador',
-              text: 'O som deste vídeo precisa ser refeito, e este navegador não consegue lê-lo. Tente no Chrome, no Edge ou no Safari.',
+              text: 'O áudio deste vídeo precisa ser recodificado, e este navegador não consegue decodificá-lo. Use o Chrome, o Edge ou o Safari.',
             }
           : undefined
       : !plan
@@ -100,7 +100,7 @@ export function ConvertPage() {
           <dl className="grid gap-2 text-sm">
             <Detail term="Tamanho">{formatBytes(state.result.size)}</Detail>
             <Detail term="Formato">{AUDIO_FORMATS[audioChoice.format].label}</Detail>
-            <Detail term="Som">{audioChoice.copy ? 'Copiado, sem perder qualidade' : `Refeito a ${REENCODED_AUDIO_BITRATE / 1000} kbit/s`}</Detail>
+            <Detail term="Áudio">{audioChoice.copy ? 'Copiado sem perda de qualidade' : `Recodificado a ${REENCODED_AUDIO_BITRATE / 1000} kbit/s`}</Detail>
           </dl>
         )
       )
@@ -111,7 +111,7 @@ export function ConvertPage() {
       <dl className="grid gap-2 text-sm">
         <Detail term="Formato">{VIDEO_FORMATS[plan.target].label}</Detail>
         <Detail term="Vídeo">{videoActionLabel(plan)}</Detail>
-        {audio && <Detail term="Som">{audio}</Detail>}
+        {audio && <Detail term="Áudio">{audio}</Detail>}
       </dl>
     )
   }
@@ -127,7 +127,7 @@ export function ConvertPage() {
       onStart={convert.apply}
       shortcuts={
         <ToolShortcuts
-          label="Salvar só o som em"
+          label="Extrair o áudio em"
           options={AUDIO_SHORTCUTS}
           value={audioOutput && (convert.pickedAudio === 'mp3' || convert.pickedAudio === 'm4a') ? convert.pickedAudio : undefined}
           onChange={convert.pickAudioShortcut}

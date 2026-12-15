@@ -1,7 +1,7 @@
-/** Senha, permissões, metadados e reparo. */
-import { PDFDict, PDFDocument, PDFHexString, PDFName, PDFString } from '@cantoo/pdf-lib'
+/** Senha, permissões e reparo. */
+import { PDFDocument } from '@cantoo/pdf-lib'
 import { UserError } from '../../core/user-error'
-import { PDF_TYPE, loadPdf, readBytes, savePdf } from './load'
+import { PDF_TYPE, readBytes } from './load'
 import { isPasswordError, runQpdf } from './qpdf'
 
 export interface ProtectInput {
@@ -36,62 +36,6 @@ export async function unlock({ file, password }: { file: Blob; password: string 
   }
   const original = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }).catch(() => null)
   return { blob: toBlob(result.output), wasProtected: original?.isEncrypted ?? true }
-}
-
-export interface PdfMetadata {
-  entries: Array<{ key: string; value: string }>
-  xmp: boolean
-}
-
-const text = (value: unknown) => (value instanceof PDFString || value instanceof PDFHexString ? value.decodeText() : null)
-
-function infoDict(doc: PDFDocument): PDFDict | null {
-  const info = doc.context.lookup(doc.context.trailerInfo.Info)
-  return info instanceof PDFDict ? info : null
-}
-
-export async function readMetadata({ file }: { file: Blob }): Promise<PdfMetadata> {
-  const doc = await loadPdf(file)
-  const entries = (infoDict(doc)?.entries() ?? []).flatMap(([key, value]) => {
-    const found = text(doc.context.lookup(value))
-    return found === null || found.trim() === '' ? [] : [{ key: key.decodeText(), value: found }]
-  })
-  return { entries, xmp: doc.catalog.has(PDFName.of('Metadata')) }
-}
-
-export interface MetadataInput {
-  file: Blob
-  mode: 'remove' | 'edit'
-  title: string
-  author: string
-  subject: string
-  keywords: string
-}
-
-/** Dados que os programas deixam nas páginas e nos objetos. */
-const PRIVATE_KEYS = ['Metadata', 'PieceInfo', 'LastModified'].map((key) => PDFName.of(key))
-
-export async function writeMetadata(input: MetadataInput): Promise<Blob> {
-  const doc = await loadPdf(input.file)
-  if (input.mode === 'edit') {
-    doc.setTitle(input.title)
-    doc.setAuthor(input.author)
-    doc.setSubject(input.subject)
-    doc.setKeywords(input.keywords.split(',').map((word) => word.trim()).filter(Boolean))
-    // O bloco XMP repetiria os dados antigos.
-    doc.catalog.delete(PDFName.of('Metadata'))
-    return savePdf(doc)
-  }
-  doc.context.trailerInfo.Info = undefined
-  doc.context.trailerInfo.ID = undefined
-  for (const [, object] of doc.context.enumerateIndirectObjects()) {
-    const dict = object instanceof PDFDict ? object : 'dict' in object && object.dict instanceof PDFDict ? object.dict : null
-    if (dict) for (const key of PRIVATE_KEYS) dict.delete(key)
-  }
-  const saved = await savePdf(doc)
-  // O qpdf regrava só o que ainda é usado: o bloco XMP solto sai do arquivo.
-  const result = await runQpdf(await readBytes(saved), ['--object-streams=generate'])
-  return result.output ? toBlob(result.output) : saved
 }
 
 export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pages: number; problems: number }> {

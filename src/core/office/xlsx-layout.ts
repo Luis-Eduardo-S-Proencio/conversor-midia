@@ -35,6 +35,8 @@ interface Cell {
 interface SheetData {
   name: string
   cells: Map<string, Cell>
+  /** Colunas com célula em cada linha: a planilha é percorrida pelo que tem, nunca célula por célula do retângulo. */
+  columnsByRow: Map<number, number[]>
   widths: number[]
   heights: Map<number, number>
   hiddenRows: Set<number>
@@ -204,6 +206,7 @@ class Workbook {
 
   private sheet(root: XmlNode, name: string): SheetData {
     const cells = new Map<string, Cell>()
+    const columnsByRow = new Map<number, number[]>()
     const heights = new Map<number, number>()
     const hiddenRows = new Set<number>()
     const format = child(root, 'sheetFormatPr')?.attrs ?? {}
@@ -223,6 +226,11 @@ class Workbook {
         const cell = this.cell(node)
         const visible = cell.text !== '' || cell.style.fill !== undefined || Object.keys(cell.style.borders).length > 0
         if (!visible) continue
+        if (!cells.has(key(index, column))) {
+          const columns = columnsByRow.get(index)
+          if (columns) columns.push(column)
+          else columnsByRow.set(index, [column])
+        }
         cells.set(key(index, column), cell)
         rows = Math.max(rows, index + 1)
         columns = Math.max(columns, column + 1)
@@ -244,7 +252,7 @@ class Workbook {
       for (let index = Number(node.attrs.min) - 1; index < Math.min(columns, Number(node.attrs.max)); index += 1) widths[index] = hidden ? 0 : toPoints((num(node.attrs.width) ?? 9) - 0.71)
     }
     if (child(root, 'drawing')) this.drawings += 1
-    return { name, cells, widths, heights, hiddenRows, merges, rows, columns, landscape: child(root, 'pageSetup')?.attrs.orientation === 'landscape', defaultHeight: num(format.defaultRowHeight) ?? 15 }
+    return { name, cells, columnsByRow, widths, heights, hiddenRows, merges, rows, columns, landscape: child(root, 'pageSetup')?.attrs.orientation === 'landscape', defaultHeight: num(format.defaultRowHeight) ?? 15 }
   }
 }
 
@@ -253,19 +261,66 @@ const MARGIN = 36
 const PAD = 2.5
 /** Abaixo desta escala as letras ficam ilegíveis: as colunas vão para outra página. */
 const MIN_SCALE = 0.45
-const MAX_PAGES = 1000
+
+type Merge = SheetData['merges'][number]
+
+/**
+ * As mesclagens que passam por cada uma das linhas pedidas (em ordem de coluna), numa passada só pelas linhas em
+ * ordem. Uma mesclagem do tamanho da planilha inteira (A1:XFD1048576) custa o mesmo que uma pequena: nada é feito
+ * célula por célula. A lista só é refeita quando uma mesclagem começa ou acaba; as linhas iguais dividem a mesma.
+ */
+function mergesOnRows(merges: readonly Merge[], rows: Iterable<number>): Map<number, readonly Merge[]> {
+  const sorted = merges.toSorted((a, b) => a.row - b.row)
+  const result = new Map<number, readonly Merge[]>()
+  let active: readonly Merge[] = []
+  let ends = Number.POSITIVE_INFINITY
+  let next = 0
+  for (const row of [...new Set(rows)].toSorted((a, b) => a - b)) {
+    const added: Merge[] = []
+    for (let merge = sorted[next]; merge && merge.row <= row; merge = sorted[++next]) added.push(merge)
+    if (added.length > 0 || row >= ends) {
+      active = [...active, ...added].filter((merge) => merge.row + merge.rows > row).toSorted((a, b) => a.column - b.column)
+      ends = active.reduce((soonest, merge) => Math.min(soonest, merge.row + merge.rows), Number.POSITIVE_INFINITY)
+    }
+    if (active.length > 0) result.set(row, active)
+  }
+  return result
+}
+
+/** Se a célula está escondida por uma mesclagem que não começa nela. As mesclagens da linha não se cruzam. */
+function coveredIn(stabbing: ReadonlyMap<number, readonly Merge[]>, row: number, column: number): boolean {
+  const list = stabbing.get(row)
+  if (!list) return false
+  const merge = list[lastStartingAt(list, column, (item) => item.column)]
+  return merge !== undefined && column >= merge.column && column < merge.column + merge.columns && (row > merge.row || column > merge.column)
+}
+
+/** Índice do último item (em ordem de início) que começa até a posição; o primeiro, se nenhum começa. */
+function lastStartingAt<T>(items: readonly T[], position: number, startOf: (item: T) => number): number {
+  let low = 0
+  let high = items.length - 1
+  while (low < high) {
+    const middle = (low + high + 1) >> 1
+    const item = items[middle]
+    if (item !== undefined && startOf(item) <= position) low = middle
+    else high = middle - 1
+  }
+  return low
+}
+
+/** Sem quebra de linha, a altura do texto não depende das larguras: medir as letras seria trabalho à toa. */
+const NO_WIDTHS: Measure = () => 0
 
 function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, out: OpsPage[]): void {
-  const { widths, cells, merges } = sheet
-  const covered = new Set<string>()
+  const { widths, cells, merges, columnsByRow } = sheet
   const mergeAt = new Map<string, { rows: number; columns: number }>()
-  for (const merge of merges) {
-    mergeAt.set(key(merge.row, merge.column), merge)
-    for (let row = 0; row < merge.rows; row += 1) for (let column = 0; column < merge.columns; column += 1) if (row > 0 || column > 0) covered.add(key(merge.row + row, merge.column + column))
-  }
+  for (const merge of merges) mergeAt.set(key(merge.row, merge.column), merge)
+  /** Última coluna com texto em cada linha: depois dela, o texto que não cabe vaza até o fim. */
+  const lastText = new Map<number, number>()
+  for (const [row, columns] of columnsByRow) for (const column of columns) if (cells.get(key(row, column))?.text && column > (lastText.get(row) ?? -1)) lastText.set(row, column)
   const spanWidth = (column: number, count: number) => widths.slice(column, column + count).reduce((sum, value) => sum + value, 0)
 
-  const textOf = (cell: Cell, width: number) => {
+  const textOf = (cell: Cell, width: number, widthOf: Measure = measure) => {
     const { style } = cell
     const horizontal = style.horizontal === 'general' ? (cell.numeric ? 'right' : 'left') : style.horizontal
     const run: RunStyle = cell.color ? { ...style.run, color: cell.color } : style.run
@@ -276,24 +331,25 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
         items,
         { width: Math.max(4, width - 2 * PAD - style.indent * 8), firstLine: 0, align: horizontal === 'center' || horizontal === 'centerContinuous' ? 'center' : horizontal === 'right' ? 'right' : 'left', tabs: [], spacing: { rule: 'auto', factor: 1 }, defaultTab: 36, noWrap: !style.wrap },
         run,
-        measure,
+        widthOf,
       ),
       horizontal,
     }
   }
 
-  const heights = Array.from({ length: sheet.rows }, (_, row) => {
-    if (sheet.hiddenRows.has(row)) return 0
-    let height = sheet.heights.get(row) ?? sheet.defaultHeight
-    if (sheet.heights.has(row)) return height
-    for (let column = 0; column < sheet.columns; column += 1) {
+  const heights = Array.from({ length: sheet.rows }, (_, row) => (sheet.hiddenRows.has(row) ? 0 : (sheet.heights.get(row) ?? sheet.defaultHeight)))
+  // A altura que o texto pede só conta nas linhas sem altura própria, e só onde há células (não o retângulo todo).
+  const cellRows = mergesOnRows(merges, columnsByRow.keys())
+  for (const [row, columns] of columnsByRow) {
+    if (sheet.hiddenRows.has(row) || sheet.heights.has(row)) continue
+    for (const column of columns) {
       const cell = cells.get(key(row, column))
       const merge = mergeAt.get(key(row, column))
-      if (!cell || cell.text === '' || covered.has(key(row, column)) || (merge && merge.rows > 1)) continue
-      height = Math.max(height, linesHeight(textOf(cell, spanWidth(column, merge?.columns ?? 1)).lines) + 1)
+      if (!cell || cell.text === '' || coveredIn(cellRows, row, column) || (merge && merge.rows > 1)) continue
+      const lines = textOf(cell, spanWidth(column, merge?.columns ?? 1), cell.style.wrap ? measure : NO_WIDTHS).lines
+      heights[row] = Math.max(heights[row] ?? 0, linesHeight(lines) + 1)
     }
-    return height
-  })
+  }
 
   const total = widths.reduce((sum, value) => sum + value, 0)
   const landscape = options.orientation === 'landscape' || (options.orientation === 'auto' && (sheet.landscape || total > A4[0] - 2 * MARGIN + 20))
@@ -320,46 +376,63 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
     return list
   }
 
-  for (const [firstColumn, lastColumn] of slices(widths, areaWidth / scale)) {
-    for (const [firstRow, lastRow] of slices(heights, areaHeight / scale)) {
-      if (out.length >= MAX_PAGES) throw new RangeError('Planilha com páginas demais')
-      const ops: Op[] = []
-      const texts: Op[] = []
-      const borders: Op[] = []
-      if (options.titles) ops.push({ op: 'text', x: MARGIN, y: MARGIN + 12, text: sheet.name, font: { name: 'carlito', bold: true, italic: false }, size: 12, color: '#333333' })
-      const left = (column: number) => MARGIN + spanWidth(firstColumn, column - firstColumn) * scale
-      const top = (row: number) => MARGIN + titleHeight + heights.slice(firstRow, row).reduce((sum, value) => sum + value, 0) * scale
-      let y = MARGIN + titleHeight
-      for (let row = firstRow; row < lastRow; row += 1) {
-        const rowHeight = (heights[row] ?? 0) * scale
-        if (rowHeight === 0) continue
-        let x = MARGIN
-        for (let column = firstColumn; column < lastColumn; column += 1) {
-          const width = (widths[column] ?? 0) * scale
-          const cell = cells.get(key(row, column))
-          const merge = mergeAt.get(key(row, column))
-          const hidden = covered.has(key(row, column))
-          const boxWidth = merge ? Math.min(left(Math.min(lastColumn, column + merge.columns)) - x, pageWidth - MARGIN - x) : width
-          const boxHeight = merge ? top(Math.min(lastRow, row + merge.rows)) - y : rowHeight
-          if (cell && width > 0) {
-            if (cell.style.fill && !hidden) ops.push({ op: 'rect', x, y, width: boxWidth, height: boxHeight, fill: cell.style.fill })
-            const sides = cell.style.borders
-            const edge = (border: (typeof sides)['top'], x1: number, y1: number, x2: number, y2: number) => {
-              if (border) borders.push({ op: 'line', x1, y1, x2, y2, color: border.color, width: Math.max(0.2, border.width * scale), ...(border.dash && { dash: border.dash }) })
-            }
-            edge(sides.top, x, y, x + width, y)
-            edge(sides.bottom, x, y + rowHeight, x + width, y + rowHeight)
-            edge(sides.left, x, y, x, y + rowHeight)
-            edge(sides.right, x + width, y, x + width, y + rowHeight)
-            if (!hidden && cell.text !== '') drawCell(cell, x, y, boxWidth, boxHeight, row, column, merge?.columns ?? 1, texts)
+  const columnSlices = slices(widths, areaWidth / scale)
+  const rowSlices = slices(heights, areaHeight / scale)
+  const startOf = (slice: readonly [number, number]) => slice[0]
+  // Só as páginas com alguma célula entram, como no Excel, que não imprime página em branco. Assim o número de
+  // páginas acompanha as células do arquivo: A1 e XFD1048576 dão duas páginas, não os milhões do retângulo entre elas.
+  const occupied = new Set<number>()
+  for (const [row, columns] of columnsByRow) {
+    if (!heights[row]) continue
+    const band = lastStartingAt(rowSlices, row, startOf)
+    for (const column of columns) if (widths[column]) occupied.add(lastStartingAt(columnSlices, column, startOf) * rowSlices.length + band)
+  }
+  // Ordem do Excel: para baixo, depois para o lado.
+  const pages = [...occupied].toSorted((a, b) => a - b).map((id) => ({ columns: columnSlices[Math.floor(id / rowSlices.length)] ?? [0, 0], rows: rowSlices[id % rowSlices.length] ?? [0, 0] }))
+  const pageRows = mergesOnRows(
+    merges,
+    (function* () {
+      for (const band of new Set(pages.map((page) => page.rows))) for (let row = band[0]; row < band[1]; row += 1) if (heights[row]) yield row
+    })(),
+  )
+
+  for (const { columns: [firstColumn, lastColumn], rows: [firstRow, lastRow] } of pages) {
+    const ops: Op[] = []
+    const texts: Op[] = []
+    const borders: Op[] = []
+    if (options.titles) ops.push({ op: 'text', x: MARGIN, y: MARGIN + 12, text: sheet.name, font: { name: 'carlito', bold: true, italic: false }, size: 12, color: '#333333' })
+    const left = (column: number) => MARGIN + spanWidth(firstColumn, column - firstColumn) * scale
+    const top = (row: number) => MARGIN + titleHeight + heights.slice(firstRow, row).reduce((sum, value) => sum + value, 0) * scale
+    let y = MARGIN + titleHeight
+    for (let row = firstRow; row < lastRow; row += 1) {
+      const rowHeight = (heights[row] ?? 0) * scale
+      if (rowHeight === 0) continue
+      let x = MARGIN
+      for (let column = firstColumn; column < lastColumn; column += 1) {
+        const width = (widths[column] ?? 0) * scale
+        const cell = cells.get(key(row, column))
+        const merge = mergeAt.get(key(row, column))
+        const hidden = coveredIn(pageRows, row, column)
+        const boxWidth = merge ? Math.min(left(Math.min(lastColumn, column + merge.columns)) - x, pageWidth - MARGIN - x) : width
+        const boxHeight = merge ? top(Math.min(lastRow, row + merge.rows)) - y : rowHeight
+        if (cell && width > 0) {
+          if (cell.style.fill && !hidden) ops.push({ op: 'rect', x, y, width: boxWidth, height: boxHeight, fill: cell.style.fill })
+          const sides = cell.style.borders
+          const edge = (border: (typeof sides)['top'], x1: number, y1: number, x2: number, y2: number) => {
+            if (border) borders.push({ op: 'line', x1, y1, x2, y2, color: border.color, width: Math.max(0.2, border.width * scale), ...(border.dash && { dash: border.dash }) })
           }
-          if (options.gridLines && width > 0 && !hidden) borders.unshift({ op: 'rect', x, y, width: boxWidth, height: boxHeight, stroke: '#d4d4d4', line: 0.3 })
-          x += width
+          edge(sides.top, x, y, x + width, y)
+          edge(sides.bottom, x, y + rowHeight, x + width, y + rowHeight)
+          edge(sides.left, x, y, x, y + rowHeight)
+          edge(sides.right, x + width, y, x + width, y + rowHeight)
+          if (!hidden && cell.text !== '') drawCell(cell, x, y, boxWidth, boxHeight, row, column, merge?.columns ?? 1, texts)
         }
-        y += rowHeight
+        if (options.gridLines && width > 0 && !hidden) borders.unshift({ op: 'rect', x, y, width: boxWidth, height: boxHeight, stroke: '#d4d4d4', line: 0.3 })
+        x += width
       }
-      out.push({ width: pageWidth, height: pageHeight, ops: [...ops, ...borders, ...texts] })
+      y += rowHeight
     }
+    out.push({ width: pageWidth, height: pageHeight, ops: [...ops, ...borders, ...texts] })
   }
 
   function drawCell(cell: Cell, x: number, y: number, width: number, height: number, row: number, column: number, span: number, texts: Op[]): void {
@@ -379,7 +452,7 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
       let free = room
       for (let next = column + span; next < sheet.columns && free < widest && !cells.get(key(row, next))?.text && horizontal !== 'right'; next += 1) free += widths[next] ?? 0
       // Depois da última coluna usada não há nada: o texto vaza até o fim.
-      const isLast = Array.from({ length: sheet.columns - column - span }, (_, at) => cells.get(key(row, column + span + at))?.text ?? '').every((text) => text === '')
+      const isLast = (lastText.get(row) ?? -1) < column + span
       if (isLast && horizontal !== 'right') free = Number.POSITIVE_INFINITY
       if (widest > free + 1) shown = clip(lines, free)
     }

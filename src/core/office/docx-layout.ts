@@ -15,7 +15,8 @@ interface Chunk {
   space?: boolean
   /** Divide em duas partes quando não cabe (linha de tabela alta). */
   split?: (available: number) => [Chunk, Chunk] | null
-  break?: 'page' | 'column'
+  /** 'before': quebra de página antes do parágrafo, que no alto de uma página não cria página em branco (como no Word). */
+  break?: 'page' | 'column' | 'before'
 }
 
 interface PageContext {
@@ -82,7 +83,7 @@ class Layout {
       this.measure,
     )
     const chunks: Chunk[] = []
-    if (paragraph.pageBreakBefore) chunks.push({ height: 0, draw: EMPTY, break: 'page' })
+    if (paragraph.pageBreakBefore) chunks.push({ height: 0, draw: EMPTY, break: 'before' })
     const same = previous?.contextual && paragraph.contextual && previous.styleId === paragraph.styleId
     if (paragraph.before > 0 && !same) chunks.push({ height: paragraph.before, draw: EMPTY, space: true, keep: true })
     if (same && chunks.length === 0 && previous && previous.after > 0) chunks.push({ height: -previous.after, draw: EMPTY })
@@ -287,9 +288,10 @@ const measureMarks =
   (text, font, size) =>
     measure(text.replaceAll(PAGE_MARK, '0').replaceAll(PAGES_MARK, '00'), font, size)
 
-/** Um documento com mais páginas que isto é recusado por quem chama. */
-export const MAX_PAGES = 1000
-
+/**
+ * Sem limite de páginas: cada página nova vem de uma quebra ou de um pedaço que não coube, e cada pedaço é desenhado
+ * (ou dividido, gastando ao menos uma linha) uma vez só. O número de páginas acompanha o conteúdo do arquivo.
+ */
 export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
   const layout = new Layout(measureMarks(measure))
   const pages: OpsPage[] = []
@@ -314,7 +316,6 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
   const columnWidth = (section: DocxSection) => (section.width - section.margins.left - section.margins.right - section.columns.gap * (section.columns.count - 1)) / section.columns.count
 
   function newPage(section: DocxSection): Cursor {
-    if (pages.length >= MAX_PAGES) throw new RangeError('Documento com páginas demais')
     const { margins } = section
     const first = sectionPage === 0 && section.titlePage
     sectionPage += 1
@@ -365,6 +366,7 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
       const chunk = queue[index]
       if (!chunk) continue
       if (chunk.break) {
+        if (chunk.break === 'before' && at.column === 0 && at.y <= at.top + 0.01) continue
         at = chunk.break === 'column' ? advance(section, at) : newPage(section)
         continue
       }
@@ -381,26 +383,27 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
           continue
         }
         const fitsAlone = chunk.height <= available + 0.01
+        let parts: [Chunk, Chunk] | null = null
         if (!fresh) {
+          // Mais alto que uma página inteira: começa aqui, no que sobra. Se nem uma linha dele cabe no que sobra
+          // (o resto de uma linha de tabela já dividida, por exemplo), vai para a página seguinte, como os outros:
+          // antes, ele era desenhado do pé da página para baixo, fora da folha.
           const tooTall = chunk.height > at.bottom - at.top && chunk.split !== undefined
-          if (!tooTall) {
-            if (!(fitsAlone && needed > at.bottom - at.top)) {
-              at = advance(section, at)
-              if (chunk.header) {
-                chunk.header.draw(section.margins.left + at.column * (width + section.columns.gap), at.y, at.page.ops, at.context)
-                at.y += chunk.header.height
-              }
-              if (chunk.space) continue
+          if (tooTall) parts = chunk.split?.(at.bottom - at.y) ?? null
+          if (!parts && !(fitsAlone && needed > at.bottom - at.top)) {
+            at = advance(section, at)
+            if (chunk.header) {
+              chunk.header.draw(section.margins.left + at.column * (width + section.columns.gap), at.y, at.page.ops, at.context)
+              at.y += chunk.header.height
             }
+            if (chunk.space) continue
           }
         }
-        if (chunk.height > at.bottom - at.y + 0.01) {
-          const parts = chunk.split?.(at.bottom - at.y)
-          if (parts) {
-            queue.splice(index, 1, ...parts)
-            index -= 1
-            continue
-          }
+        if (!parts && chunk.height > at.bottom - at.y + 0.01) parts = chunk.split?.(at.bottom - at.y) ?? null
+        if (parts) {
+          queue.splice(index, 1, ...parts)
+          index -= 1
+          continue
         }
       }
       const x = section.margins.left + at.column * (width + section.columns.gap)

@@ -1,17 +1,17 @@
 /** Grava no PDF as operações de desenho das páginas. */
-import { PDFArray, PDFDocument, PDFName, PDFString, concatTransformationMatrix, popGraphicsState, pushGraphicsState, type PDFImage, type PDFPage } from '@cantoo/pdf-lib'
+import { PDFArray, PDFDocument, PDFName, PDFString, clip, concatTransformationMatrix, endPath, popGraphicsState, pushGraphicsState, rectangle, type PDFImage, type PDFPage } from '@cantoo/pdf-lib'
 import { safeLink } from '../../core/document/docx'
 import type { Op, OpsPage } from '../../core/office/ops'
-import { decodeImage, createCanvas, toEmbeddable } from '../decode-image'
+import { toEmbeddable } from '../decode-image'
 import { color } from '../pdf/draw'
 import type { OfficeFonts } from './fonts'
 
-/** Maior lado de uma figura no PDF: acima disto o arquivo cresce sem ganho na leitura. */
-const MAX_IMAGE_SIDE = 3000
-
 export type ImageSource = (path: string) => Blob | null
 
-/** Figuras do documento: cada uma entra uma vez, e as recortadas são recortadas antes. */
+/**
+ * Figuras do documento: cada arquivo de imagem entra uma vez, como está (o JPEG sem recodificar), e serve a todas as
+ * vezes que aparece, recortada ou não. O recorte é feito na hora de desenhar (ver drawImage).
+ */
 export class OfficeImages {
   private readonly doc: PDFDocument
   private readonly source: ImageSource
@@ -24,46 +24,24 @@ export class OfficeImages {
     this.source = source
   }
 
-  private key = (op: Extract<Op, { op: 'image' }>) => `${op.image}|${op.crop ? `${op.crop.left},${op.crop.top},${op.crop.right},${op.crop.bottom}` : ''}`
-
   async prepare(op: Extract<Op, { op: 'image' }>): Promise<void> {
-    const key = this.key(op)
-    if (this.cache.has(key)) return
+    if (this.cache.has(op.image)) return
     const blob = this.source(op.image)
     let image: PDFImage | null = null
     try {
-      if (blob) image = await this.embed(blob, op.crop)
+      if (blob) {
+        const { bytes, type } = await toEmbeddable(blob)
+        image = type === 'image/jpeg' ? await this.doc.embedJpg(bytes) : await this.doc.embedPng(bytes)
+      }
     } catch (error) {
       if (import.meta.env.DEV) console.warn(error)
     }
     if (!image) this.missing += 1
-    this.cache.set(key, image)
-  }
-
-  private async embed(blob: Blob, crop: Extract<Op, { op: 'image' }>['crop']): Promise<PDFImage> {
-    if (!crop) {
-      const { bytes, type } = await toEmbeddable(blob)
-      return type === 'image/jpeg' ? this.doc.embedJpg(bytes) : this.doc.embedPng(bytes)
-    }
-    const bitmap = await decodeImage(blob)
-    try {
-      const x = bitmap.width * crop.left
-      const y = bitmap.height * crop.top
-      const width = Math.max(1, bitmap.width * (1 - crop.left - crop.right))
-      const height = Math.max(1, bitmap.height * (1 - crop.top - crop.bottom))
-      const scale = Math.min(1, MAX_IMAGE_SIDE / Math.max(width, height))
-      const { canvas, context } = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
-      context.drawImage(bitmap, x, y, width, height, 0, 0, canvas.width, canvas.height)
-      const encoded = await canvas.convertToBlob({ type: 'image/png' })
-      canvas.width = canvas.height = 0
-      return this.doc.embedPng(new Uint8Array(await encoded.arrayBuffer()))
-    } finally {
-      bitmap.close()
-    }
+    this.cache.set(op.image, image)
   }
 
   get(op: Extract<Op, { op: 'image' }>): PDFImage | null {
-    return this.cache.get(this.key(op)) ?? null
+    return this.cache.get(op.image) ?? null
   }
 }
 
@@ -72,6 +50,29 @@ function* imageOps(ops: readonly Op[]): Generator<Extract<Op, { op: 'image' }>> 
     if (op.op === 'image') yield op
     else if (op.op === 'group') yield* imageOps(op.ops)
   }
+}
+
+/**
+ * Figura no lugar dela. Recortada, é a imagem inteira, do tamanho que teria sem o recorte, vista só pela janela do
+ * recorte (um clip do PDF), como o Word faz. Antes, a parte recortada virava um PNG novo (cinco vezes o JPEG, num
+ * documento com fotos) e diminuído para 3000 px; agora nada é recodificado nem diminuído.
+ */
+function drawImage(page: PDFPage, image: PDFImage, op: Extract<Op, { op: 'image' }>, height: number): void {
+  const bottom = height - op.y - op.height
+  const { crop } = op
+  if (!crop) {
+    page.drawImage(image, { x: op.x, y: bottom, width: op.width, height: op.height })
+    return
+  }
+  const shownX = 1 - crop.left - crop.right
+  const shownY = 1 - crop.top - crop.bottom
+  // Recorte que tira tudo: não sobra nada para mostrar.
+  if (shownX <= 0 || shownY <= 0) return
+  const fullWidth = op.width / shownX
+  const fullHeight = op.height / shownY
+  page.pushOperators(pushGraphicsState(), rectangle(op.x, bottom, op.width, op.height), clip(), endPath())
+  page.drawImage(image, { x: op.x - fullWidth * crop.left, y: bottom - fullHeight * crop.bottom, width: fullWidth, height: fullHeight })
+  page.pushOperators(popGraphicsState())
 }
 
 function addLink(doc: PDFDocument, page: PDFPage, rect: readonly [number, number, number, number], url: string): void {
@@ -135,7 +136,7 @@ function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: nu
         break
       case 'image': {
         const image = images.get(op)
-        if (image) page.drawImage(image, { x: op.x, y: height - op.y - op.height, width: op.width, height: op.height })
+        if (image) drawImage(page, image, op, height)
         break
       }
       case 'group': {

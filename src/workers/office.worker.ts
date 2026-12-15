@@ -8,13 +8,12 @@ import { familyOf } from '../core/office/ops'
 import { layoutPptx } from '../core/office/pptx-layout'
 import { layoutXlsx, type XlsxOptions } from '../core/office/xlsx-layout'
 import { UserError } from '../core/user-error'
+import { ZIP_MAX_ENTRIES, maxExtractedBytes } from '../core/zip-path'
 import { OfficeFonts, allKeys } from './office/fonts'
 import { OfficeImages, writePages } from './office/write-pdf'
 import { savePdf } from './pdf/load'
 import { serveTasks, type TaskContext } from './rpc-host'
 
-/** Limite do conteúdo descomprimido: um pacote armado para estourar a memória é recusado. */
-const MAX_UNPACKED = 400 * 1024 * 1024
 
 export interface OfficeOutput {
   blob: Blob
@@ -25,19 +24,33 @@ export interface OfficeOutput {
 type Input = { kind: 'docx'; file: Blob } | { kind: 'pptx'; file: Blob } | { kind: 'xlsx'; file: Blob; options: XlsxOptions }
 
 const DAMAGED = 'Não foi possível abrir o documento: ele está danificado ou não é um arquivo do Office atual (DOCX, XLSX ou PPTX).'
+const BOMB = 'Este documento parece armado para travar o aparelho: o conteúdo cresce muito mais do que um arquivo comum. Ele não foi aberto.'
 
+/**
+ * Falta de memória não é arquivo danificado: o erro segue como está, e a mensagem de memória (de user-error.ts, com
+ * o mesmo teste) chega à pessoa.
+ */
+const outOfMemory = (error: unknown) => error instanceof Error && (error instanceof RangeError || error.name === 'InternalError') && /alloc|memory|array length|buffer length/i.test(error.message)
+
+/**
+ * As partes do pacote. Sem limite de tamanho: só a regra contra bomba de ZIP (a mesma do ZIP comum). O fflate reserva
+ * para cada parte o tamanho que o pacote declara e não passa dele, então somar o declarado basta.
+ */
 async function open(file: Blob): Promise<Record<string, Uint8Array>> {
+  const limit = maxExtractedBytes(file.size)
   let total = 0
+  let entries = 0
   try {
     return unzipSync(new Uint8Array(await file.arrayBuffer()), {
       filter: (entry) => {
+        entries += 1
         total += entry.originalSize
-        if (total > MAX_UNPACKED) throw new UserError('O conteúdo deste documento é grande demais para converter no navegador.')
+        if (entries > ZIP_MAX_ENTRIES || total > limit) throw new UserError(BOMB)
         return true
       },
     })
   } catch (error) {
-    if (error instanceof UserError) throw error
+    if (error instanceof UserError || outOfMemory(error)) throw error
     if (import.meta.env.DEV) console.warn(error)
     throw new UserError(DAMAGED)
   }
@@ -110,8 +123,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
       if (result.drawings > 0) notes.push('Gráficos e imagens das planilhas não foram levados.')
     }
   } catch (error) {
-    if (error instanceof UserError) throw error
-    if (error instanceof RangeError && /páginas demais/.test(error.message)) throw new UserError('O documento daria mais de 1000 páginas, o limite. Converta uma parte de cada vez.')
+    if (error instanceof UserError || outOfMemory(error)) throw error
     if (import.meta.env.DEV) console.error(error)
     throw new UserError(DAMAGED)
   }

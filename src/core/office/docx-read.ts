@@ -750,7 +750,7 @@ export class DocxReader {
       const cellNodes = row.children.flatMap((item) => (item.name === 'tc' ? [item] : item.name === 'sdt' ? childrenOf(child(item, 'sdtContent'), 'tc') : []))
       const last = rowIndex === rowNodes.length - 1
       const rowStyles = [...(rowIndex % 2 === (firstRow.length > 0 ? 1 : 0) ? bands : []), ...(rowIndex === 0 ? firstRow : []), ...(last ? lastRow : [])]
-      const before = num(child(trPr, 'gridBefore')?.attrs.val) ?? 0
+      const before = columnSpan(child(trPr, 'gridBefore')?.attrs.val, 0)
       const cells = cellNodes.map((cell, cellIndex): DocxCell => {
         const tcPr = child(cell, 'tcPr')
         const cellStyles = [...rowStyles, ...(cellIndex === 0 ? firstColumn : [])]
@@ -780,7 +780,7 @@ export class DocxReader {
           rPr: mergeProps([...styles.map((style) => style.rPr), ...cellStyles.map((item) => child(item, 'rPr'))]),
         }
         return {
-          span: num(child(tcPr, 'gridSpan')?.attrs.val) ?? 1,
+          span: columnSpan(child(tcPr, 'gridSpan')?.attrs.val, 1),
           ...(merge && { merge: merge.attrs.val === 'restart' ? ('start' as const) : ('continue' as const) }),
           borders: {
             top: side('top', 'top', rowIndex === 0 ? outer.top : inner.h),
@@ -804,6 +804,15 @@ export class DocxReader {
     return { kind: 'table', widths, indent: twip(child(tblPr, 'tblInd')?.attrs.w), align: align === 'center' ? 'center' : align === 'right' || align === 'end' ? 'right' : 'left', rows }
   }
 }
+
+/** O Word não faz tabela com mais de 63 colunas. */
+const MAX_TABLE_COLUMNS = 63
+
+/**
+ * Quantas colunas a célula (ou o recuo da linha) ocupa, dentro do que o Word permite. Sem isso, um número enorme
+ * escrito num arquivo de poucos KB reservava uma coluna para cada unidade: 30 milhões levavam segundos e 1,7 GB.
+ */
+const columnSpan = (value: string | undefined, fallback: number) => Math.min(MAX_TABLE_COLUMNS, Math.max(fallback, Math.trunc(num(value) ?? fallback)))
 
 const mergeProps = (props: readonly Props[]): XmlNode | undefined => {
   const children = props.flatMap((item) => item?.children ?? [])

@@ -1,7 +1,9 @@
-import { Copy, RefreshCw } from 'lucide-react'
+import { Copy, QrCode, RefreshCw } from 'lucide-react'
 import { useEffect, useMemo, useRef, useState } from 'react'
 import { encode } from 'uqr'
 import { Button } from '../../components/ui/Button'
+import { cx } from '../../components/ui/cx'
+import { Icon } from '../../components/ui/Icon'
 import { useToast } from '../../components/ui/toast-context'
 import { makeBarcode, type BarcodeKind } from '../../core/util/barcode'
 import { entropyBits, makePassword, strengthLabel, type PasswordOptions } from '../../core/util/password'
@@ -107,7 +109,17 @@ function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
   return (
     // Vazio, o quadro fica baixo no celular: alto, empurrava o campo do conteúdo para fora da tela.
     <div className={`grid place-items-center rounded-lg border border-border bg-bg p-6 ${result ? 'min-h-80' : 'min-h-28 md:min-h-80'}`}>
-      {result ? <SvgImage svg={result.svg} alt="Prévia do QR Code" className="w-full max-w-80 rounded-md" /> : <p className="max-w-xs text-center text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>}
+      {result ? (
+        <SvgImage svg={result.svg} alt="Prévia do QR Code" className="w-full max-w-80 rounded-md" />
+      ) : (
+        // O lugar do código, com o desenho dele apagado: fica claro o que vai aparecer aqui.
+        <div className="grid justify-items-center gap-3 text-center">
+          <span aria-hidden="true" className="grid size-12 place-items-center rounded-lg bg-surface-3 text-fg-subtle max-md:hidden">
+            <Icon icon={QrCode} size="lg" />
+          </span>
+          <p className="max-w-xs text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>
+        </div>
+      )}
     </div>
   )
 }
@@ -301,6 +313,28 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
 
 /* Senhas */
 
+/** Quantas das quatro marcas acendem e a cor delas: Fraca, Razoável, Forte, Muito forte (os limites de strengthLabel). */
+function strengthLevel(bits: number): { filled: number; color: string } {
+  if (bits < 40) return { filled: 1, color: 'bg-danger' }
+  if (bits < 60) return { filled: 2, color: 'bg-warning' }
+  return { filled: bits < 80 ? 3 : 4, color: 'bg-success' }
+}
+
+/** A força em texto (o que conta) e, ao lado, quatro marcas que enchem com ela: só visual, o texto já diz tudo. */
+function StrengthMeter({ bits }: { bits: number }) {
+  const { filled, color } = strengthLevel(bits)
+  return (
+    <div className="flex min-w-0 items-center gap-3">
+      <span aria-hidden="true" className="flex shrink-0 gap-1">
+        {[0, 1, 2, 3].map((index) => (
+          <span key={index} className={cx('h-1.5 w-6 rounded-full transition-colors duration-(--dur-2)', index < filled ? color : 'bg-surface-hover')} />
+        ))}
+      </span>
+      <p className="text-sm text-fg-muted">{`Força: ${strengthLabel(bits)} (${bits} bits)`}</p>
+    </div>
+  )
+}
+
 interface PasswordToolOptions extends PasswordOptions {
   count: number
   /** Muda para gerar de novo. */
@@ -337,7 +371,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
         ))}
       </ul>
       <div className="flex flex-wrap items-center justify-between gap-3">
-        <p className="text-sm text-fg-muted">{`Força: ${strengthLabel(bits)} (${bits} bits)`}</p>
+        <StrengthMeter bits={bits} />
         <Button icon={RefreshCw} onClick={() => onChange({ turn: options.turn + 1 })}>
           Gerar de novo
         </Button>

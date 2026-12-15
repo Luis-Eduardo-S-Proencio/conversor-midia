@@ -12,6 +12,7 @@ import { DownloadActions } from '../components/tool/DownloadActions'
 import { Dropzone } from '../components/tool/Dropzone'
 import { FileInfo } from '../components/tool/FileInfo'
 import { FilePreview } from '../components/tool/FilePreview'
+import { ResultHeading } from '../components/tool/ResultHeading'
 import { ResultSummary } from '../components/tool/ResultSummary'
 import { ToolGrid } from '../components/tool/ToolGrid'
 import { ToolList } from '../components/tool/ToolList'
@@ -641,6 +642,7 @@ export function DesignPage() {
               <FileInfo name="icon-512.png" format="png" width={512} height={512} sizeBytes={9_656} />
             </Card>
             <Card className="grid gap-4">
+              <ResultHeading level={3} title="Imagem comprimida" fileName="foto-comprimida.jpg" />
               <ResultSummary beforeBytes={9_017_753} afterBytes={1_992_294} />
               <ResultSummary beforeBytes={1_000_000} afterBytes={1_120_000} />
               <DownloadActions getFiles={() => [SAMPLE_FILE]} downloadLabel="Baixar exemplo" />

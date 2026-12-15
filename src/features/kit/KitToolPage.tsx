@@ -1,4 +1,4 @@
-import { ArrowDown, ArrowUp, CircleCheck, Plus, RefreshCw, SlidersHorizontal, Trash2 } from 'lucide-react'
+import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { categoryInfo, toolById } from '../../app/tool-catalog'
 import { ActionBar } from '../../components/layout/ActionBar'
@@ -9,6 +9,7 @@ import { FileListItem, type FileItemState } from '../../components/tool/FileList
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { LeaveGuard } from '../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../components/tool/PageDropOverlay'
+import { ResultHeading } from '../../components/tool/ResultHeading'
 import { ResultSummary } from '../../components/tool/ResultSummary'
 import { StickyStage } from '../../components/tool/StickyStage'
 import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
@@ -20,7 +21,6 @@ import { Alert } from '../../components/ui/Alert'
 import { Button, IconButton } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cx } from '../../components/ui/cx'
-import { Icon } from '../../components/ui/Icon'
 import { MetaChips } from '../../components/ui/MetaChips'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { FILE_KINDS } from '../../core/file-kind'
@@ -201,18 +201,20 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 inteira como pai, para continuar presa enquanto as opções passam embaixo dela. */}
             <div className="min-w-0 max-lg:contents">
               <div className="grid min-w-0 gap-4 max-lg:contents">
-                <div className="flex flex-wrap items-center justify-between gap-3">
+                {/* Botões pequenos: o título da área manda na linha, e trocar ou limpar ficam à mão sem disputar com ele
+                    (no toque, continuam com 44 px). */}
+                <div className={cx('flex flex-wrap items-center justify-between gap-x-3 gap-y-2', input && 'min-h-11')}>
                   <h2 className="text-lg font-bold tracking-tight first-letter:uppercase">
                     {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : (tool.stageTitle ?? 'Prévia')}
                   </h2>
                   {input && (
-                    <div className="flex flex-wrap gap-2">
+                    <div className="flex flex-wrap gap-1">
                       {(max === 1 || files.length < max) && (
-                        <FilePickerButton accept={acceptFor(input)} icon={max > 1 ? Plus : RefreshCw} multiple={max > 1} onFiles={kit.addFiles} disabled={busy}>
+                        <FilePickerButton size="sm" accept={acceptFor(input)} icon={max > 1 ? Plus : RefreshCw} multiple={max > 1} onFiles={kit.addFiles} disabled={busy}>
                           {max > 1 ? 'Adicionar' : `Trocar ${noun.one}`}
                         </FilePickerButton>
                       )}
-                      <Button variant="ghost" onClick={handleReset} disabled={busy}>
+                      <Button variant="ghost" size="sm" onClick={handleReset} disabled={busy}>
                         Limpar
                       </Button>
                     </div>
@@ -286,16 +288,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
               )}
             >
               {done ? (
-                <div className="grid gap-4">
-                  <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                    <Icon icon={CircleCheck} className="text-success" />
-                    {label(tool.doneLabel)}
-                  </h2>
-                  {result.files.length === 1 && (
-                    <p className="truncate text-xs text-fg-muted" title={result.files[0]?.name}>
-                      {result.files[0]?.name}
-                    </p>
-                  )}
+                <div className="grid animate-enter gap-4">
+                  <ResultHeading headingRef={resultHeading} title={label(tool.doneLabel)} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
                   {beforeBytes !== undefined && beforeBytes > 0 && <ResultSummary beforeBytes={beforeBytes} afterBytes={afterBytes} />}
                   {result.details && <MetaChips items={result.details} />}
                   {result.notes && result.notes.length > 0 && (
@@ -325,7 +319,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
               <div className="hidden gap-2 md:not-empty:grid">{actions('md')}</div>
               {done && (
                 <div className="grid gap-2">
-                  <Button variant="ghost" block disabled={zipping} onClick={handleReset}>
+                  <Button variant="ghost" block icon={RotateCcw} disabled={zipping} onClick={handleReset}>
                     {tool.againLabel ? label(tool.againLabel) : againLabel(noun, max > 1, input !== undefined)}
                   </Button>
                   <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>

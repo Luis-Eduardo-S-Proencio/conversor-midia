@@ -8,6 +8,7 @@ import { ToastProvider } from '../ui/Toast'
 import { AppHeader } from './AppHeader'
 import { BottomNav } from './BottomNav'
 import { categoryOfPath } from './nav-items'
+import { NavigationProgress } from './NavigationProgress'
 import { layoutOf } from './route-handle'
 import { SearchPalette } from './SearchPalette'
 import { SearchPaletteContext } from './search-palette-context'
@@ -100,6 +101,7 @@ export function AppShell() {
       <SearchPaletteContext value={openSearch}>
         <ToastProvider>
           <SkipLink />
+          <NavigationProgress />
           <div
             className={cx(
               'flex min-h-dvh min-w-0 flex-col pr-[env(safe-area-inset-right)] pl-[env(safe-area-inset-left)]',

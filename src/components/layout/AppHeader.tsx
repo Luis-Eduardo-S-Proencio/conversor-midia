@@ -27,8 +27,9 @@ export function AppHeader() {
       data-scrolled={scrolled || undefined}
       className="sticky top-0 z-20 border-b border-transparent pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-(--dur-2) [view-transition-name:app-header] data-scrolled:glass-header data-scrolled:border-border"
     >
-      {/* A largura toda: o menu fica no canto superior esquerdo da tela (o ícone, de 20 px num botão de 44, alinha com a margem). */}
-      <div className="flex h-(--header-h) w-full items-center gap-1 px-(--gutter)">
+      {/* Na largura do conteúdo (Container): o menu fica no canto superior esquerdo e o ícone, de 20 px num botão de 44,
+          alinha com a margem das páginas. Em 1440 px ou mais, na largura toda, ele ficava 72 px para fora do conteúdo. */}
+      <div className="mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
         <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-3" />
         <TransitionLink to="/" direction="tab" className="pressable flex h-11 shrink-0 items-center rounded-md px-1">
           <Logo />

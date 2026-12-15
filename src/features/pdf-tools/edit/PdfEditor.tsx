@@ -4,7 +4,7 @@ import { HOMES } from '../../../app/catalog/homes'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
-import { addElement, duplicatePage, findElement, insertBlank, movePage, newEditId, pageSize, projectChanged, projectProblem, removeElement, removePage, startPages, turnPage, updateElement, type EditPage, type PageElement, type PdfProject } from '../../../core/pdf/edit'
+import { addElement, duplicatePage, findElement, insertBlank, moveElement, movePage, newEditId, pageSize, projectChanged, projectProblem, removeElement, removePage, startPages, turnPage, updateElement, type EditPage, type PageElement, type PdfProject } from '../../../core/pdf/edit'
 import { safeBaseName } from '../../../core/file-name'
 import { NO_STAMPS, resolveStamps, type Size } from '../../../core/pdf/stamps'
 import { isAbort } from '../../../core/user-error'
@@ -179,7 +179,7 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
   }
 
   function nudge(dx: number, dy: number) {
-    if (selected) update({ ...selected, x: selected.x + dx, y: selected.y + dy }, `${selected.id}-setas`)
+    if (selected) update(moveElement(selected, dx, dy, size), `${selected.id}-setas`)
   }
 
   const turnShown = (degrees: number) => changePages((current) => current.map((each) => (each.id === page.id ? turnPage(each, degrees, sources) : each)))

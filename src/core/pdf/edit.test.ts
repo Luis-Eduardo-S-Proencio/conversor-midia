@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { duplicatePage, editInput, formChanged, insertBlank, lineBetween, lineDirection, lineEnds, movePage, pageSize, pointLine, projectChanged, projectProblem, removePage, samePages, startPages, turnElement, turnPage, type EditPage, type LineDirection, type PageElement, type PdfProject } from './edit'
+import { duplicatePage, editInput, formChanged, insertBlank, lineBetween, lineDirection, lineEnds, moveElement, moveLineEnd, movePage, pageSize, pointLine, projectChanged, projectProblem, removePage, samePages, startPages, turnElement, turnPage, type EditPage, type LineDirection, type PageElement, type PdfProject } from './edit'
 import { NO_STAMPS } from './stamps'
 
 const SOURCES = [
@@ -71,6 +71,34 @@ describe('girar a página leva junto o que está nela', () => {
     for (const direction of ['ne', 'se', 'sw', 'nw'] as const) expect(lineDirection(pointLine(direction))).toBe(direction)
     // A que se arrasta de baixo para cima e para a esquerda é a mesma "nw".
     expect(lineDirection(lineBetween([110, 70], [10, 20]))).toBe('nw')
+  })
+
+  it('linha e seta: mover uma ponta por cima da outra só vira a direção, e a seta continua na mesma ponta', () => {
+    const arrow = { ...lineBetween([200, 400], [380, 330]), id: 'a', kind: 'arrow' as const, stroke: '#000000', line: 2 }
+    // A ponta da seta passa para trás da cauda: a caixa não prende em tamanho mínimo.
+    expect(lineEnds(moveLineEnd(arrow, 1, [120, 460], size))).toEqual([
+      [200, 400],
+      [120, 460],
+    ])
+    // A cauda passa para o outro lado da ponta.
+    expect(lineEnds(moveLineEnd(arrow, 0, [450, 300], size))).toEqual([
+      [450, 300],
+      [380, 330],
+    ])
+    // Em cima da outra: uma seta de comprimento zero, sem erro; deitada: altura zero.
+    expect(lineEnds(moveLineEnd(arrow, 1, [200, 400], size))).toEqual([
+      [200, 400],
+      [200, 400],
+    ])
+    expect(moveLineEnd(arrow, 1, [420, 400], size)).toMatchObject({ height: 0, width: 220 })
+    // Fora da página, a ponta para na beirada.
+    expect(lineEnds(moveLineEnd(arrow, 1, [-50, 900], size))[1]).toEqual([0, 800])
+  })
+
+  it('mover: o meio do item fica na página, mesmo arrastado para longe', () => {
+    expect(moveElement(rect, 30, 20, size)).toMatchObject({ x: 30, y: 20, width: 100, height: 50 })
+    expect(moveElement(rect, -500, -500, size)).toMatchObject({ x: -50, y: -25 })
+    expect(moveElement(rect, 5000, 5000, size)).toMatchObject({ x: 550, y: 775 })
   })
 
   it('desenho: os pontos giram dentro da caixa', () => {

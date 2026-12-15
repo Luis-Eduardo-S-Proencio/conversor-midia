@@ -68,4 +68,43 @@ describe('ElementLayer', () => {
     picture.close()
     full.close()
   })
+
+  it('só a parte à mostra (zoom): a camada tem as medidas dela, e cada pixel é o mesmo da camada inteira', async () => {
+    const plan = framePlan({ width: 400, height: 200 }, { ...NEUTRAL_EDIT, border: { ...NO_BORDER, shape: 'rounded', width: 3, color: '#ffffff' } })
+    const shape = moveElementTo(plan, { ...newShape(plan, 'a', 'ellipse', '#ff0000'), filled: true, rotation: 30 }, { x: 170, y: 90 })
+    const elements: PhotoElement[] = [shape, newLine(plan, 'b', 'arrow', '#0000ff')]
+    const art = { logo: null, proportion: null, fonts: 0 }
+    const area = { left: 100, top: 30, width: 200, height: 130 }
+    const screen = await render(
+      <>
+        <div style={{ position: 'relative', width: 400, height: 200 }}>
+          <ElementLayer plan={plan} size={plan.output} elements={elements} watermark={NO_WATERMARK} art={art} />
+        </div>
+        <div style={{ position: 'relative', width: 400, height: 200 }}>
+          <ElementLayer plan={plan} size={plan.output} area={area} elements={elements} watermark={NO_WATERMARK} art={art} />
+        </div>
+      </>,
+    )
+    const [whole, part] = [...screen.container.querySelectorAll('canvas')]
+    if (!whole || !part) throw new Error('sem camada')
+    expect([part.width, part.height]).toEqual([area.width, area.height])
+    expect(part.style.left).toBe('100px')
+    expect(part.style.top).toBe('30px')
+    const cut = whole.getContext('2d')?.getImageData(area.left, area.top, area.width, area.height).data ?? new Uint8ClampedArray()
+    const own = part.getContext('2d')?.getImageData(0, 0, area.width, area.height).data ?? new Uint8ClampedArray()
+    // A cor pesada pela opacidade: um pixel de borda com opacidade 1 de 255 é invisível, mas sem esse peso a cor dele
+    // (255 de vermelho) contaria como diferença inteira.
+    const seen = (data: Uint8ClampedArray, index: number, channel: number) => {
+      const alpha = data[index + 3] ?? 0
+      return channel === 3 ? alpha : ((data[index + channel] ?? 0) * alpha) / 255
+    }
+    let painted = 0
+    let different = 0
+    for (let index = 0; index < cut.length; index += 4) {
+      if ((cut[index + 3] ?? 0) > 0) painted += 1
+      if (Math.max(...[0, 1, 2, 3].map((channel) => Math.abs(seen(cut, index, channel) - seen(own, index, channel)))) > 16) different += 1
+    }
+    expect(painted).toBeGreaterThan(1000)
+    expect(different / (cut.length / 4)).toBeLessThan(0.002)
+  })
 })

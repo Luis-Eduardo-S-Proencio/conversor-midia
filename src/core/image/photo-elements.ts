@@ -129,6 +129,17 @@ export const CORNERS: readonly Corner[] = ['nw', 'ne', 'se', 'sw']
 /** Menor lado de uma forma ou área, em pixels do arquivo. */
 const MIN_SIDE = 2
 
+/**
+ * O canto da caixa (girada ou não), em pixels do arquivo: onde a alça fica. Quem arrasta guarda a distância entre ele
+ * e o ponto que o ponteiro pegou e a soma ao ponteiro: a alça tem 44 px de área de toque, e o canto não pula para
+ * baixo do dedo no primeiro movimento.
+ */
+export function boxCorner({ x, y, width, height, rotation }: Box, corner: Corner): Point {
+  const angle = (rotation * Math.PI) / 180
+  const [dx, dy] = [((corner.endsWith('e') ? 1 : -1) * width) / 2, ((corner.startsWith('s') ? 1 : -1) * height) / 2]
+  return { x: x + dx * Math.cos(angle) - dy * Math.sin(angle), y: y + dx * Math.sin(angle) + dy * Math.cos(angle) }
+}
+
 /** Puxa um canto até o ponto: o canto oposto fica parado, mesmo com a caixa girada. */
 export function resizeBox(box: Box, corner: Corner, to: Point): Box {
   const angle = (box.rotation * Math.PI) / 180
@@ -160,6 +171,9 @@ export function scaleText(plan: FramePlan, element: TextElement, from: Point, to
 /** Letra, em parte do lado menor do quadro. */
 export const TEXT_SHARE = { min: 0.02, max: 0.5 } as const
 
+/** Onde está uma ponta da linha ou seta, em pixels do arquivo (com a moldura). */
+export const lineEnd = (plan: FramePlan, element: LineElement, end: 1 | 2): Point => (end === 1 ? toOutput(plan, element.x1, element.y1) : toOutput(plan, element.x2, element.y2))
+
 export const moveEnd = (plan: FramePlan, element: LineElement, end: 1 | 2, to: Point): LineElement => {
   const { x, y } = pointFromOutput(plan, clamp(to.x, 0, plan.output.width), clamp(to.y, 0, plan.output.height))
   return end === 1 ? { ...element, x1: x, y1: y } : { ...element, x2: x, y2: y }
@@ -182,14 +196,25 @@ const ANGLE_PULL = 4
 /** Com Shift, de quanto em quanto. */
 export const ANGLE_STEP = 15
 
-/** O giro (graus, positivo no sentido do relógio) da alça que fica acima do centro e foi levada até `to`. */
-export function angleTo(center: Point, to: Point, stepped = false): number {
-  const raw = (Math.atan2(to.y - center.y, to.x - center.x) * 180) / Math.PI + 90
+/** A direção do ponto visto do centro, em graus: 0 em cima, positiva no sentido do relógio. */
+const directionOf = (center: Point, to: Point) => (Math.atan2(to.y - center.y, to.x - center.x) * 180) / Math.PI + 90
+
+/** Gruda nos ângulos retos (ou, com Shift, de 15 em 15) e fica de −180 a 180. */
+function snapAngle(raw: number, stepped: boolean): number {
   const angle = ((((raw + 180) % 360) + 360) % 360) - 180
   if (stepped) return normalizeAngle(Math.round(angle / ANGLE_STEP) * ANGLE_STEP)
   const stop = ANGLE_STOPS.find((value) => Math.abs(angle - value) <= ANGLE_PULL)
   return normalizeAngle(stop ?? Math.round(angle))
 }
+
+/** O giro (graus, positivo no sentido do relógio) da alça que fica acima do centro e foi levada até `to`. */
+export const angleTo = (center: Point, to: Point, stepped = false): number => snapAngle(directionOf(center, to), stepped)
+
+/**
+ * O giro pela alça a partir do de antes (`start`): soma só o quanto o ponteiro girou em volta do centro desde `from`,
+ * onde pegou a alça. Pegar fora do meio dela (a área de toque é maior que o círculo) não gira nada.
+ */
+export const turnBy = (center: Point, from: Point, to: Point, start: number, stepped = false): number => snapAngle(start + directionOf(center, to) - directionOf(center, from), stepped)
 
 /** De −180 a 180, sem −0 (180 e −180 são o mesmo giro: fica 180). */
 export function normalizeAngle(angle: number): number {

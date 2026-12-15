@@ -2,11 +2,11 @@ import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
-import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { CORNERS, angleTo, elementBox, elementName, guidesFor, moveElementTo, moveElementsBy, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
+import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { CORNERS, boxCorner, elementBox, elementName, guidesFor, lineEnd, moveElementTo, moveElementsBy, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, turnBy, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
 import type { Dimensions } from '../../../core/image/resize'
 import { placeFromCenter, stampCenter, stampSize, type Stamp } from '../../../core/image/watermark'
-import { ElementLayer } from './ElementLayer'
+import { ElementLayer, type LayerArea } from './ElementLayer'
 import type { WatermarkArt } from './useWatermarkArt'
 
 /** `view`: só mostra; `select`: mexer nos elementos; `hide`: marcar áreas; `draw`: desenhar; `crop`: recortar. */
@@ -74,6 +74,8 @@ const MAX_REAL_ZOOM = 4
 /** Dois toques (ou clique duplo) contam como um gesto só até este tempo (ms) e esta distância (px da tela). */
 const DOUBLE_TAP_MS = 350
 const DOUBLE_TAP_DISTANCE = 24
+/** Folga da camada dos elementos além da área à mostra, em parte do lado dela (com zoom). */
+const AREA_SLACK = 0.125
 
 const isTyping = (target: EventTarget | null) => target instanceof HTMLElement && (target.isContentEditable || ['INPUT', 'TEXTAREA', 'SELECT', 'BUTTON'].includes(target.tagName))
 
@@ -98,7 +100,7 @@ function useRoom() {
 }
 
 /** A foto (do Worker) num canvas e, por cima, a camada dos elementos e da marca (desenhada aqui, na hora). */
-function Picture({ bitmap, label, size, plan, layer }: { bitmap: ImageBitmap; label: string; size: Dimensions; plan: FramePlan; layer: StageLayer }) {
+function Picture({ bitmap, label, size, plan, layer, area }: { bitmap: ImageBitmap; label: string; size: Dimensions; plan: FramePlan; layer: StageLayer; area?: LayerArea }) {
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current
@@ -110,24 +112,33 @@ function Picture({ bitmap, label, size, plan, layer }: { bitmap: ImageBitmap; la
   return (
     <div className="relative" style={size}>
       <canvas ref={ref} role="img" aria-label={label} className="block bg-checker" style={size} />
-      <ElementLayer plan={plan} size={size} elements={layer.elements} watermark={layer.watermark} art={layer.art} />
+      <ElementLayer plan={plan} size={size} area={area} elements={layer.elements} watermark={layer.watermark} art={layer.art} />
     </div>
   )
 }
 
+/**
+ * Alças: a área de toque (44 px) é maior que o círculo, e o dedo raramente pega o meio. `grip` é a distância do ponto
+ * pego até o ponto da alça (o canto, a ponta), somada ao ponteiro a cada movimento; no giro, conta o quanto o ponteiro
+ * girou desde `from`. Assim nada pula para baixo do dedo no primeiro movimento.
+ */
 type Gesture =
   /** `toggle`: escolhendo vários, um toque sem arrastar põe ou tira o elemento da escolha. */
   | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides; group: readonly PhotoElement[]; toggle: boolean }
-  | { kind: 'resize'; element: PhotoElement; box: Box; corner: Corner; from: Point }
-  | { kind: 'rotate'; element: TextElement | ShapeElement; box: Box }
-  | { kind: 'end'; element: PhotoElement; end: 1 | 2 }
+  | { kind: 'resize'; element: PhotoElement; box: Box; corner: Corner; from: Point; grip: Point }
+  | { kind: 'rotate'; element: TextElement | ShapeElement; box: Box; from: Point }
+  | { kind: 'end'; element: LineElement; end: 1 | 2; grip: Point }
   | { kind: 'mark-move'; mark: WatermarkEdit; stamp: Stamp; box: Box; from: Point; guides: Guides }
-  | { kind: 'mark-resize'; mark: WatermarkEdit; stamp: Stamp; box: Box; from: Point; proportion: number }
-  | { kind: 'mark-rotate'; mark: WatermarkEdit; box: Box }
+  | { kind: 'mark-resize'; mark: WatermarkEdit; stamp: Stamp; box: Box; from: Point; proportion: number; grip: Point }
+  | { kind: 'mark-rotate'; mark: WatermarkEdit; box: Box; from: Point }
   | { kind: 'move-region'; region: HideRegion; box: Box; from: Point }
-  | { kind: 'resize-region'; region: HideRegion; box: Box; corner: Corner }
+  | { kind: 'resize-region'; region: HideRegion; box: Box; corner: Corner; grip: Point }
   | { kind: 'area'; from: Point }
   | { kind: 'stroke' }
+
+/** Do ponto pego até o ponto da alça. */
+const gripOf = (handle: Point, from: Point): Point => ({ x: handle.x - from.x, y: handle.y - from.y })
+const plus = (point: Point, grip: Point): Point => ({ x: point.x + grip.x, y: point.y + grip.y })
 
 const HANDLE = 'absolute size-4 touch-none rounded-full border-2 border-accent bg-bg after:absolute after:-inset-3.5 after:rounded-full'
 const CORNER_PLACE: Record<Corner, string> = { nw: '-top-2 -left-2 cursor-nwse-resize', ne: '-top-2 -right-2 cursor-nesw-resize', se: '-right-2 -bottom-2 cursor-nwse-resize', sw: '-bottom-2 -left-2 cursor-nesw-resize' }
@@ -211,7 +222,7 @@ interface ElementItemProps extends ItemProps {
 function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group, picking, onToggle, ...item }: ElementItemProps) {
   const box = elementBox(plan, element)
   const corners: readonly Corner[] = element.kind === 'text' ? ['se'] : element.kind === 'rect' || element.kind === 'ellipse' ? CORNERS : []
-  const ends: ReadonlyArray<1 | 2> = element.kind === 'line' || element.kind === 'arrow' ? [1, 2] : []
+  const line = element.kind === 'line' || element.kind === 'arrow' ? element : null
   const turnable = element.kind === 'text' || element.kind === 'rect' || element.kind === 'ellipse' ? element : null
   function handleDown(event: PointerEvent) {
     if (event.button !== 0) return
@@ -233,12 +244,13 @@ function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group,
   return (
     <StageItem {...item} box={box} handles={primary} locked={element.locked} onFocus={() => onSelect(element.id)} onPointerDown={handleDown}>
       {corners.map((corner) => (
-        <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'resize', element, box, corner, from }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
+        <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'resize', element, box, corner, from, grip: gripOf(boxCorner(box, corner), from) }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
       ))}
-      {ends.map((end) => (
-        <span key={end} aria-hidden="true" onPointerDown={(event) => onBegin(event, () => ({ kind: 'end', element, end }))} className={cx(HANDLE, 'top-1/2 -translate-y-1/2 cursor-crosshair', END_PLACE[end])} />
-      ))}
-      {turnable && <RotateHandle onPointerDown={(event) => onBegin(event, () => ({ kind: 'rotate', element: turnable, box }))} />}
+      {line &&
+        ([1, 2] as const).map((end) => (
+          <span key={end} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'end', element: line, end, grip: gripOf(lineEnd(plan, line, end), from) }))} className={cx(HANDLE, 'top-1/2 -translate-y-1/2 cursor-crosshair', END_PLACE[end])} />
+        ))}
+      {turnable && <RotateHandle onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'rotate', element: turnable, box, from }))} />}
     </StageItem>
   )
 }
@@ -254,8 +266,8 @@ function WatermarkItem({ mark, proportion, plan, onSelect, onBegin, guides, ...i
   const { stamp, box } = markGeometry(plan, mark, proportion)
   return (
     <StageItem {...item} name="Marca d’água" box={box} onFocus={() => onSelect(WATERMARK_ID)} onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-move', mark, stamp, box, from, guides: guides() }))}>
-      <span aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-resize', mark, stamp, box, from, proportion }))} className={cx(HANDLE, CORNER_PLACE.se)} />
-      <RotateHandle onPointerDown={(event) => onBegin(event, () => ({ kind: 'mark-rotate', mark, box }))} />
+      <span aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-resize', mark, stamp, box, from, proportion, grip: gripOf(boxCorner(box, 'se'), from) }))} className={cx(HANDLE, CORNER_PLACE.se)} />
+      <RotateHandle onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'mark-rotate', mark, box, from }))} />
     </StageItem>
   )
 }
@@ -265,7 +277,7 @@ function RegionItem({ region, plan, onSelect, onBegin, ...item }: ItemProps & { 
   return (
     <StageItem {...item} box={box} round={region.ellipse} marked onFocus={() => onSelect(region.id)} onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'move-region', region, box, from }))}>
       {CORNERS.map((corner) => (
-        <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, () => ({ kind: 'resize-region', region, box, corner }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
+        <span key={corner} aria-hidden="true" onPointerDown={(event) => onBegin(event, (from) => ({ kind: 'resize-region', region, box, corner, grip: gripOf(boxCorner(box, corner), from) }))} className={cx(HANDLE, CORNER_PLACE[corner])} />
       ))}
     </StageItem>
   )
@@ -313,7 +325,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const [panActive, setPanActive] = useState(false)
   const wheel = useRef<(event: WheelEvent) => void>(() => {})
   const gesture = useRef<Gesture | null>(null)
-  const pressed = useRef<{ x: number; y: number; dragging: boolean }>({ x: 0, y: 0, dragging: false })
+  // `id`: o ponteiro dono do gesto. Outro (a palma com a caneta, o mouse com o toque) não mexe nele nem o termina.
+  const pressed = useRef<{ id: number; x: number; y: number; dragging: boolean }>({ id: -1, x: 0, y: 0, dragging: false })
+  // A foto que prendeu o ponteiro do gesto (o mover e o soltar vão para ela).
+  const owner = useRef<Element | null>(null)
   // Dois toques: onde o primeiro começou e onde ele terminou (só um toque limpo: sem arrastar, sem pinça).
   const tapStart = useRef<{ id: number; x: number; y: number } | null>(null)
   const lastTap = useRef<{ time: number; x: number; y: number } | null>(null)
@@ -321,6 +336,8 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const pending = useRef<(() => void) | null>(null)
   const [draft, setDraft] = useState<{ area?: Box; stroke?: readonly Point[] }>({})
   const [snapped, setSnapped] = useState<{ x: number | null; y: number | null }>({ x: null, y: null })
+  // Com zoom, a camada dos elementos cobre só esta parte da foto (px do CSS).
+  const [shownArea, setShownArea] = useState<LayerArea | null>(null)
   const fit = fitInside(plan.output, room)
   const fitScale = fit.width / plan.output.width
   const maxMagnify = Math.max(1, MAX_REAL_ZOOM / fitScale)
@@ -364,6 +381,38 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }
 
   useLayoutEffect(applyAnchor, [size.width, size.height])
+
+  /**
+   * A parte da foto à mostra na área, com uma folga em volta. Ao rolar (`keep`), a camada só é refeita quando a parte à
+   * mostra sai da que já está desenhada: rolar pouco não redesenha nada, e rolar não mostra a beirada vazia.
+   */
+  function measureArea(keep = false) {
+    const box = stage.current?.getBoundingClientRect()
+    const area = scroller.current
+    if (!box || !area || box.width === 0) return
+    const outer = area.getBoundingClientRect()
+    const [left, top] = [outer.left + area.clientLeft - box.left, outer.top + area.clientTop - box.top]
+    const part = (slack: number) => {
+      const [slackX, slackY] = [area.clientWidth * slack, area.clientHeight * slack]
+      const x0 = Math.floor(clamp(left - slackX, 0, box.width))
+      const y0 = Math.floor(clamp(top - slackY, 0, box.height))
+      const x1 = Math.ceil(clamp(left + area.clientWidth + slackX, 0, box.width))
+      const y1 = Math.ceil(clamp(top + area.clientHeight + slackY, 0, box.height))
+      return { left: x0, top: y0, width: x1 - x0, height: y1 - y0 }
+    }
+    const shown = part(0)
+    const next = part(AREA_SLACK)
+    setShownArea((current) => {
+      if (!current) return next
+      const covers =
+        current.left <= shown.left && current.top <= shown.top && current.left + current.width >= shown.left + shown.width && current.top + current.height >= shown.top + shown.height
+      if (keep && covers) return current
+      return current.left === next.left && current.top === next.top && current.width === next.width && current.height === next.height ? current : next
+    })
+  }
+
+  // Depois de o zoom rolar a área até o ponto guardado (o efeito de cima).
+  useLayoutEffect(() => measureArea(), [size.width, size.height, room.width, room.height])
 
   useEffect(() => {
     onDetail?.(Math.round(Math.max(size.width, size.height) * (window.devicePixelRatio || 1)))
@@ -491,7 +540,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }
 
   const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <p className="text-secondary text-fg-muted">Abrindo a prévia…</p>
-  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} /> : null
+  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
 
   function pointOf(event: PointerEvent): Point {
     const rect = stage.current?.getBoundingClientRect()
@@ -519,11 +568,23 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     run?.()
   }
 
+  /**
+   * Há um gesto, e a foto que prendeu o ponteiro dele ainda está na tela. Se ela saiu no meio do gesto (o recorte
+   * aberto pelo teclado, por exemplo), o soltar não chega: sem isso, a foto nova ficaria surda aos próximos toques.
+   */
+  function busy(): boolean {
+    if (!gesture.current) return false
+    if (owner.current?.isConnected && owner.current === stage.current) return true
+    gesture.current = null
+    return false
+  }
+
   function begin(event: PointerEvent, next: Gesture | ((from: Point) => Gesture)) {
-    if (event.button !== 0 || gesture.current) return
+    if (event.button !== 0 || busy()) return
     event.stopPropagation()
+    owner.current = stage.current
     stage.current?.setPointerCapture(event.pointerId)
-    pressed.current = { x: event.clientX, y: event.clientY, dragging: mode === 'draw' }
+    pressed.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: mode === 'draw' }
     gesture.current = typeof next === 'function' ? next(pointOf(event)) : next
   }
 
@@ -547,8 +608,19 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     zoomTo(view > 1 ? 1 : Math.max(2, 1 / fitScale), at)
   }
 
+  /**
+   * Outro ponteiro com um gesto em andamento (a palma com a caneta, o mouse com o toque) não chega a nada da foto: nem
+   * aos elementos (um travado seria escolhido), nem ao foco (que também escolhe). A pinça com dois dedos é tratada
+   * antes, pela área.
+   */
+  function guardDown(event: PointerEvent) {
+    if (event.pointerId === pressed.current.id || !busy()) return
+    event.preventDefault()
+    event.stopPropagation()
+  }
+
   function handleDown(event: PointerEvent) {
-    if (event.button !== 0) return
+    if (event.button !== 0 || busy()) return
     if (mode === 'select' && isSecondTap(event)) {
       event.stopPropagation()
       toggleZoom({ x: event.clientX, y: event.clientY })
@@ -577,8 +649,8 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
 
   function handleMove(event: PointerEvent) {
     const current = gesture.current
-    if (!current) return
     const start = pressed.current
+    if (!current || event.pointerId !== start.id) return
     if (!start.dragging) {
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD) return
       start.dragging = true
@@ -600,17 +672,14 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
           schedule(() => onElement(scaleText(plan, text, current.from, to)))
         } else if (current.element.kind === 'rect' || current.element.kind === 'ellipse') {
           const shape = current.element
-          schedule(() => onElement(shapeFromBox(plan, shape, resizeBox(current.box, current.corner, to))))
+          schedule(() => onElement(shapeFromBox(plan, shape, resizeBox(current.box, current.corner, plus(to, current.grip)))))
         }
         break
       case 'rotate':
-        schedule(() => onElement({ ...current.element, rotation: angleTo(current.box, to, shiftKey) }))
+        schedule(() => onElement({ ...current.element, rotation: turnBy(current.box, current.from, to, current.box.rotation, shiftKey) }))
         break
       case 'end':
-        if (current.element.kind === 'line' || current.element.kind === 'arrow') {
-          const line = current.element
-          schedule(() => onElement(moveEnd(plan, line, current.end, to)))
-        }
+        schedule(() => onElement(moveEnd(plan, current.element, current.end, plus(to, current.grip))))
         break
       case 'mark-move': {
         const target = { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y }
@@ -622,17 +691,17 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
         break
       }
       case 'mark-resize':
-        schedule(() => onWatermark(resizeMark(plan, current, to)))
+        schedule(() => onWatermark(resizeMark(plan, { ...current, from: plus(current.from, current.grip) }, plus(to, current.grip))))
         break
       case 'mark-rotate':
         // A caixa gira no sentido do relógio; a marca guarda a inclinação ao contrário (positiva sobe).
-        schedule(() => onWatermark({ ...current.mark, rotation: -angleTo(current.box, to, shiftKey) || 0 }))
+        schedule(() => onWatermark({ ...current.mark, rotation: -turnBy(current.box, current.from, to, current.box.rotation, shiftKey) || 0 }))
         break
       case 'move-region':
         schedule(() => onRegion(moveRegionTo(plan, current.region, { x: current.box.x + to.x - current.from.x, y: current.box.y + to.y - current.from.y })))
         break
       case 'resize-region':
-        schedule(() => onRegion({ ...current.region, ...regionFromBox(plan, resizeBox(current.box, current.corner, to)) }))
+        schedule(() => onRegion({ ...current.region, ...regionFromBox(plan, resizeBox(current.box, current.corner, plus(to, current.grip))) }))
         break
       case 'area': {
         const end = { x: Math.min(plan.output.width, Math.max(0, to.x)), y: Math.min(plan.output.height, Math.max(0, to.y)) }
@@ -645,10 +714,11 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     }
   }
 
-  function handleUp() {
+  /** Soltou (ou o navegador cancelou) o ponteiro do gesto; sem evento, a pinça começou e o gesto acaba onde estava. */
+  function handleUp(event?: PointerEvent) {
     const current = gesture.current
+    if (!current || (event && event.pointerId !== pressed.current.id)) return
     gesture.current = null
-    if (!current) return
     flush()
     setSnapped({ x: null, y: null })
     if (current.kind === 'area' && draft.area && draft.area.width > 2 && draft.area.height > 2) onAddRegion(regionFromBox(plan, draft.area))
@@ -676,6 +746,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     <div ref={ref} className="relative size-full">
       <div
         ref={scroller}
+        onScroll={() => measureArea(true)}
         onPointerEnter={() => (hovering.current = true)}
         onPointerLeave={() => (hovering.current = false)}
         onPointerDownCapture={handlePanDown}
@@ -698,6 +769,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
               role="group"
               aria-label={mode === 'hide' ? 'Foto com as áreas escondidas' : 'Foto editada'}
               tabIndex={-1}
+              onPointerDownCapture={guardDown}
               onPointerDown={handleDown}
               onPointerMove={handleMove}
               onPointerUp={handleUp}

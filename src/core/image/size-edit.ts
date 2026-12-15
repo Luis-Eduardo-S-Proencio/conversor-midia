@@ -3,7 +3,6 @@
  * texto digitado; aqui ele é conferido e vira medidas. Funções puras: sem React nem DOM.
  */
 import { centeredAspectCrop, type CropRect } from './crop'
-import { IMAGE_LIMITS } from './inspect'
 import { MAX_OUTPUT_SIDE, resizedDimensions, type Dimensions, type ResizeRequest } from './resize'
 import { socialPreset } from './social'
 
@@ -50,7 +49,6 @@ export interface Placement {
 
 type PixelResult = { status: 'ok'; request: ResizeRequest } | ({ status: 'missing' | 'wrong' } & SizeError)
 
-const megapixels = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
 const FIELDS: readonly SizeField[] = ['width', 'height']
 
 /** `undefined`: campo vazio; `null`: valor que não serve. */
@@ -70,10 +68,6 @@ function pixelRequest(size: SizeEdit): PixelResult {
     return { status: 'ok', request: { mode: 'fit', width, height } }
   }
   if (width === undefined || height === undefined) return { status: 'missing', message: 'Sem manter a proporção, preencha a largura e a altura.', fields: empty }
-  if (width * height > IMAGE_LIMITS.maxPixels) {
-    const [asked, limit] = [width * height, IMAGE_LIMITS.maxPixels].map((value) => megapixels.format(value / 1_000_000))
-    return { status: 'wrong', message: `O resultado teria ${asked} megapixels; o limite é ${limit}. Diminua a largura ou a altura.`, fields: FIELDS }
-  }
   return { status: 'ok', request: { mode: 'exact', width, height } }
 }
 

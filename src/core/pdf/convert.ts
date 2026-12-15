@@ -10,11 +10,6 @@ export type PdfTarget = 'word' | 'excel' | 'powerpoint' | 'imagem'
 
 export const PDF_TARGETS: readonly PdfTarget[] = ['word', 'excel', 'powerpoint', 'imagem']
 
-/** Fotos juntas num PDF, de uma vez. */
-export const MAX_IMAGES = 200
-/** Imagens num PDF só: a soma é o que pesa na memória do Worker (as imagens e o PDF montado ficam lá juntos). */
-export const IMAGES_TOTAL_BYTES = 250 * 1024 * 1024
-
 /** Quem converte um por vez. */
 const SINGLE: Partial<Record<FileKind, ConvertSource>> = { pdf: 'pdf', docx: 'docx', xlsx: 'xlsx', pptx: 'pptx' }
 
@@ -28,8 +23,8 @@ export function sourceOf(kinds: readonly FileKind[]): ConvertSource | 'mixed' | 
   return sources.size === 1 ? only : 'mixed'
 }
 
-/** Quantos cabem, pelo que já está aberto: com um PDF ou um documento, um só (o próximo toma o lugar). */
-export const maxFilesFor = (open: readonly FileKind[]): number => (open.some((kind) => SINGLE[kind] !== undefined) ? 1 : MAX_IMAGES)
+/** Quantos cabem, pelo que já está aberto: com um PDF ou um documento, um só (o próximo toma o lugar); fotos, sem número máximo. */
+export const maxFilesFor = (open: readonly FileKind[]): number => (open.some((kind) => SINGLE[kind] !== undefined) ? 1 : Number.POSITIVE_INFINITY)
 
 /** `?para=word` (PDF para Word, Excel, PowerPoint e imagem). */
 export const parseTarget = (value: string | null): PdfTarget | undefined => PDF_TARGETS.find((target) => target === value)

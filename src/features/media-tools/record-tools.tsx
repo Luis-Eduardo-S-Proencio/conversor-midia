@@ -16,7 +16,6 @@ interface RecordOptions extends AudioOptions {
 }
 
 const TYPES = ['audio/webm;codecs=opus', 'audio/mp4', 'audio/ogg;codecs=opus', 'audio/webm']
-const MAX_SECONDS = 2 * 60 * 60
 
 type State = 'idle' | 'asking' | 'recording' | 'paused'
 
@@ -66,7 +65,6 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
     const timer = window.setInterval(() => {
       const total = clock.current.total + (performance.now() - clock.current.since) / 1000
       setSeconds(total)
-      if (total >= MAX_SECONDS) recorder.current?.stop()
     }, 200)
     return () => window.clearInterval(timer)
   }, [state])

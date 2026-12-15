@@ -234,7 +234,7 @@ test.describe('Converter vídeo: MKV', () => {
 
   test('MKV para MP4: aceito, copiado e sem metadados (título, localização)', async ({ page }) => {
     await openTool(page)
-    await expect(page.getByText('MP4, MOV, WEBM ou MKV, até 1 GB')).toBeVisible()
+    await expect(page.getByText('MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible()
     await load(page, 'quadrantes.mkv')
     await expect(radio(page, 'MKV')).toHaveCount(0) // o formato do próprio vídeo não é oferecido
     await expect(radio(page, 'MP4')).toBeChecked()

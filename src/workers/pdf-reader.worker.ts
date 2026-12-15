@@ -4,7 +4,6 @@
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import type { Rect } from '../core/document/geometry'
-import { PDF_LIMITS } from '../core/document/inspect'
 import { assembleSheets, assembleTables, toCsv } from '../core/document/sheets'
 import { layoutPage } from '../core/document/layout'
 import { pageText } from '../core/document/plain-text'
@@ -63,10 +62,6 @@ async function load(file: Blob, password?: string): Promise<PDFDocumentProxy> {
       throw new UserError('Não foi possível ler o PDF: o arquivo está danificado ou incompleto. A ferramenta Reparar PDF pode ajudar.')
     }
     throw error
-  }
-  if (doc.numPages > PDF_LIMITS.maxPages) {
-    await doc.loadingTask.destroy()
-    throw new UserError(`Este PDF tem mais de ${PDF_LIMITS.maxPages} páginas, o limite por arquivo. Divida o PDF antes, em Organizar PDF.`)
   }
   return doc
 }

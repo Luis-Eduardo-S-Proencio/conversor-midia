@@ -159,6 +159,7 @@ export class DocBuilder {
       ...(list && block.marker && { list: { id: list.id, props: list.kind === 'bullet' ? bulletProps(block.marker.span, props) : propsOf(block.marker.span) } }),
       tabs,
       children,
+      ...(block.rtl && { rtl: true }),
     }
   }
 

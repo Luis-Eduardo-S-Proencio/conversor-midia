@@ -1,5 +1,5 @@
 import { useLayoutEffect, useRef } from 'react'
-import { scalePlan, watermarkApplies, type FramePlan, type PhotoElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { PREVIEW_MAX_PIXELS, scalePlan, watermarkApplies, type FramePlan, type PhotoElement, type WatermarkEdit } from '../../../core/image/photo-edit'
 import type { Dimensions } from '../../../core/image/resize'
 import { paintElements, paintWatermark } from '../../../workers/photo/paint'
 import type { WatermarkArt } from './useWatermarkArt'
@@ -13,8 +13,11 @@ interface ElementLayerProps {
   art: WatermarkArt
 }
 
-/** Acima disto, a camada não ganha nitidez que se veja e só gasta memória (lado maior, px do aparelho). */
-const MAX_SIDE = 4096
+/**
+ * Área máxima da camada (px do aparelho), a mesma da prévia da foto (`PREVIEW_MAX_PIXELS`): com zoom, o texto fica tão
+ * nítido quanto a foto por baixo, sem passar do que o Safari do iPhone desenha.
+ */
+const MAX_PIXELS = PREVIEW_MAX_PIXELS
 
 /**
  * Elementos e marca d'água por cima da prévia, desenhados na hora pelo mesmo código do arquivo (`paint.ts`): arrastar
@@ -28,7 +31,9 @@ export function ElementLayer({ plan, size, elements, watermark, art }: ElementLa
     const canvas = ref.current
     const context = canvas?.getContext('2d')
     if (!canvas || !context || size.width === 0) return
-    const density = Math.min(window.devicePixelRatio || 1, MAX_SIDE / Math.max(size.width, size.height))
+    const empty = elements.length === 0 && !mark
+    // Sem nada para desenhar, um pixel só: com zoom, a camada vazia ocuparia dezenas de MB à toa.
+    const density = empty ? 0 : Math.min(window.devicePixelRatio || 1, Math.sqrt(MAX_PIXELS / (size.width * size.height)))
     const width = Math.max(1, Math.round(size.width * density))
     const height = Math.max(1, Math.round(size.height * density))
     if (canvas.width !== width || canvas.height !== height) {
@@ -38,7 +43,7 @@ export function ElementLayer({ plan, size, elements, watermark, art }: ElementLa
       context.setTransform(1, 0, 0, 1, 0, 0)
       context.clearRect(0, 0, width, height)
     }
-    if (elements.length === 0 && !mark) return
+    if (empty) return
     const scaled = scalePlan(plan, width / plan.output.width)
     context.save()
     // Como no arquivo: elementos e marca no quadro, e a moldura corta o que passar dela.

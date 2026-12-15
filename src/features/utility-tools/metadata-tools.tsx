@@ -1,16 +1,14 @@
 import { Eraser, MapPin, Save } from 'lucide-react'
 import { Alert } from '../../components/ui/Alert'
 import { Icon } from '../../components/ui/Icon'
-import { PDF_LIMITS } from '../../core/document/inspect'
 import { IMAGE_KINDS, kindList, type FileKind } from '../../core/file-kind'
 import { safeBaseName } from '../../core/file-name'
-import { formatBytes, formatDimensions } from '../../core/format'
+import { formatDimensions } from '../../core/format'
 import type { PhotoMetadata } from '../../core/image/exif'
-import { UserError } from '../../core/user-error'
 import { runImageTool } from '../../workers/image-tools-client'
 import { runPdf } from '../../workers/pdf-client'
 import type { PdfMetadata } from '../../workers/pdf/security'
-import type { FieldSpec, InputSpec, Inspected, KitFile, Label, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
+import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type Label, type RunResult, type ToolDefinition, type WorkspaceProps } from '../kit/types'
 
 /*
  * Metadados: o que fotos e PDFs guardam sobre quem os fez (lugar, data, câmera, autor), para ver e tirar. Reúne o
@@ -33,9 +31,6 @@ interface MetadataOptions {
   subject: string
   keywords: string
 }
-
-const IMAGE_BYTES = 50 * 1024 * 1024
-const MAX_IMAGES = 20
 
 const sourceOfKind = (kind: FileKind): Source => (kind === 'pdf' ? 'pdf' : 'image')
 
@@ -97,17 +92,15 @@ const text = (pick: (texts: Texts) => string): Label<MetadataOptions, MetadataIn
 
 const INPUT: InputSpec = {
   kinds: [...IMAGE_KINDS, 'pdf'],
-  max: MAX_IMAGES,
+  max: MANY,
   // Com um PDF aberto, o próximo arquivo toma o lugar dele.
-  maxFor: (open) => (open.includes('pdf') ? 1 : MAX_IMAGES),
-  maxBytes: PDF_LIMITS.maxFileBytes,
+  maxFor: (open) => (open.includes('pdf') ? 1 : MANY),
   noun: { one: 'arquivo', many: 'arquivos' },
-  summary: `${kindList(IMAGE_KINDS)} de até ${formatBytes(IMAGE_BYTES)} cada, até ${MAX_IMAGES} de uma vez, ou um PDF de até ${formatBytes(PDF_LIMITS.maxFileBytes)}`,
+  summary: `${kindList(IMAGE_KINDS)}, várias de uma vez, ou um PDF`,
 }
 
 async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<MetadataInfo>> {
   if (kind === 'pdf') return { info: { source: 'pdf', ...(await runPdf('readMetadata', { file }, { signal })) } }
-  if (file.size > IMAGE_BYTES) throw new UserError(`A imagem tem mais de ${formatBytes(IMAGE_BYTES)}, o limite por imagem.`)
   const info = await runImageTool('metadata', { file }, { signal })
   return { info: { source: 'image', ...info }, meta: [{ label: 'Medidas', value: formatDimensions(info.width, info.height) }] }
 }

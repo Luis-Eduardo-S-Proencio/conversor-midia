@@ -1,6 +1,5 @@
 import { describe, expect, it } from 'vitest'
 import {
-  MAX_TRANSCRIBE_SECONDS,
   MAX_WORDS_LENGTH,
   SampleQueue,
   WHISPER_RATE,
@@ -42,8 +41,7 @@ async function* inBlocks(seconds: number, size = 4096): AsyncGenerator<Float32Ar
 }
 
 describe('limites, idioma e lista de nomes', () => {
-  it('aceita até 2 horas, em janelas de 30 s a 16 kHz', () => {
-    expect(MAX_TRANSCRIBE_SECONDS).toBe(7200)
+  it('janelas de 30 s a 16 kHz', () => {
     expect(WINDOW_SECONDS).toBe(30)
     expect(WHISPER_RATE).toBe(16_000)
   })

@@ -13,6 +13,7 @@ const added = (...ids: string[]): BatchAction => ({
   type: 'added',
   files: ids.map((id) => ({ id, name: `${id}.png`, size: 1000 })),
   overflow: 0,
+  limit: Number.POSITIVE_INFINITY,
 })
 const ready = (id: string, image: InspectedImage = png): BatchAction[] => [
   { type: 'inspected', id, image },
@@ -20,15 +21,15 @@ const ready = (id: string, image: InspectedImage = png): BatchAction[] => [
 ]
 
 describe('batchReducer', () => {
-  it('adiciona arquivos em preparação e avisa o excedente do limite', () => {
-    const state = apply({ type: 'added', files: [{ id: 'a', name: 'a.png', size: 10 }], overflow: 2 })
+  it('adiciona arquivos em preparação, sem aviso quando todos entram', () => {
+    const state = apply({ type: 'added', files: [{ id: 'a', name: 'a.png', size: 10 }], overflow: 0, limit: Number.POSITIVE_INFINITY })
     expect(state.items).toEqual([{ id: 'a', name: 'a.png', size: 10, status: 'inspecting' }])
-    expect(state.notice).toBe('2 arquivos ficaram de fora: o limite é de 20 arquivos por vez.')
+    expect(state.notice).toBeUndefined()
   })
 
-  it('ferramenta com limite próprio: o aviso usa o dela', () => {
+  it('ferramenta que usa um número certo (a colagem): o aviso diz quantos', () => {
     const state = apply({ type: 'added', files: [{ id: 'a', name: 'a.png', size: 10 }], overflow: 1, limit: 9 })
-    expect(state.notice).toBe('1 arquivo ficou de fora: o limite é de 9 arquivos por vez.')
+    expect(state.notice).toBe('1 arquivo ficou de fora: esta ferramenta trabalha com 9 por vez.')
   })
 
   it('percorre o fluxo completo de um arquivo, guardando a observação do resultado', () => {

@@ -94,7 +94,7 @@ async function confirmDownload(options: BackgroundOptions): Promise<ConfirmReque
   }
   if (missing.bytes === 0) return null
   const need = `Para separar o objeto do fundo, este navegador precisa baixar uma vez o modelo de inteligência artificial: ${formatBytes(missing.bytes)}.${missing.bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
-  const kept = missing.stored ? 'Ele fica guardado no aparelho, e as próximas vezes funcionam até sem internet.' : 'Este navegador não deixa guardar o modelo (pode ser uma janela anônima): ele será baixado de novo a cada vez.'
+  const kept = missing.stored ? 'Ele fica guardado no aparelho e não é baixado de novo nas próximas vezes.' : 'Este navegador não deixa guardar o modelo (pode ser uma janela anônima): ele será baixado de novo a cada vez.'
   return { title: 'Baixar o modelo de remover fundo?', description: `${need} ${kept} A sua foto não é enviada: tudo acontece no aparelho.`, confirmLabel: 'Baixar e remover', cancelLabel: 'Agora não' }
 }
 

@@ -368,9 +368,9 @@ describe('Melhorar (Chromium real)', () => {
     }
   })
 
-  it('acima de 100 megapixels é recusado, com o motivo', async () => {
-    const large = await makeImage(6000, 5000, (context) => context.fillRect(0, 0, 10, 10), 'image/jpeg', 0.5)
-    await expect(improveTo(large, { ...NONE, factor: 2 })).rejects.toMatchObject({ code: 'too-large-output' })
+  it('acima do que um navegador desenha (16384 × 16384) é recusado, com o motivo', async () => {
+    const large = await makeImage(4100, 4100, (context) => context.fillRect(0, 0, 10, 10), 'image/jpeg', 0.5)
+    await expect(improveTo(large, { ...NONE, factor: 4 })).rejects.toMatchObject({ code: 'too-large-output' })
   })
 
   describe('detalhe em tamanho real', () => {

@@ -8,15 +8,13 @@ import { Accordion, type AccordionItem } from '../components/ui/Accordion'
 import { Button } from '../components/ui/Button'
 import { Icon } from '../components/ui/Icon'
 import { useToast } from '../components/ui/toast-context'
-import { PDF_LIMITS } from '../core/document/inspect'
 import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, type FileKind } from '../core/file-kind'
-import { formatBytes } from '../core/format'
+import { COLLAGE_LIMITS } from '../core/image/collage'
 import { OUTPUT_FORMATS, OUTPUT_FORMAT_INFO } from '../core/image/formats'
 import { IMAGE_LIMITS } from '../core/image/inspect'
 import { AUDIO_FORMATS } from '../core/video/audio'
 import { VIDEO_FORMATS } from '../core/video/formats'
 import { MAX_GIF_SECONDS } from '../core/video/gif'
-import { VIDEO_LIMITS } from '../core/video/inspect'
 
 /** "JPG, PNG e WEBP": lista em português, para ler como frase. */
 function joinList(items: readonly string[]): string {
@@ -55,12 +53,10 @@ const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
 ]
 
 const LIMITS: ReadonlyArray<{ subject: string; value: string }> = [
-  { subject: 'Vídeo', value: `até ${formatBytes(VIDEO_LIMITS.maxFileBytes)}` },
-  { subject: 'Foto', value: `até ${formatBytes(IMAGE_LIMITS.maxFileBytes)} e ${IMAGE_LIMITS.maxPixels / 1_000_000} megapixels` },
-  { subject: 'Várias fotos', value: `até ${IMAGE_LIMITS.maxFiles} de uma vez` },
+  { subject: 'Tamanho e quantidade', value: 'sem limite: vale a memória do aparelho' },
+  { subject: 'Foto', value: `até ${Math.floor(IMAGE_LIMITS.maxPixels / 1_000_000)} megapixels, o máximo que um navegador desenha` },
   { subject: 'GIF', value: `até ${MAX_GIF_SECONDS} segundos de vídeo` },
-  { subject: 'PDF', value: `até ${formatBytes(PDF_LIMITS.maxFileBytes)} e ${PDF_LIMITS.maxPages} páginas` },
-  { subject: 'Áudio', value: 'até 300 MB' },
+  { subject: 'Colagem', value: `de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos` },
 ]
 
 const FAQ: readonly AccordionItem[] = [
@@ -104,7 +100,9 @@ const FAQ: readonly AccordionItem[] = [
       <p>
         Remover fundo, sim, no modo padrão: um modelo de inteligência artificial acha o objeto principal da foto, com qualquer fundo,
         e roda no seu aparelho (é baixado uma vez, depois de você confirmar, e a foto não é enviada). A outra opção, Fundo liso, apaga
-        uma cor, sem baixar nada. Melhorar imagem não usa: amplia, realça e limpa o que já existe na foto, sem criar detalhes novos.
+        uma cor, sem baixar nada. Melhorar imagem usa só para ampliar, se você deixar a escolha padrão: o modelo aumenta a foto, tira o
+        ruído e recria os detalhes finos, que podem não ser iguais aos de verdade. A nitidez, a redução de ruído e a ampliação por cálculo
+        não usam: realçam e limpam o que já existe na foto.
       </p>
     ),
   },
@@ -212,8 +210,8 @@ export function AboutPage() {
           <Section id="limites" title="Limites">
             <FactList rows={LIMITS} />
             <p className="text-secondary text-fg-subtle">
-              Como o trabalho acontece no seu aparelho, arquivos muito grandes podem demorar mais ou não caber na memória,
-              principalmente em celulares.
+              Como o trabalho acontece no seu aparelho, arquivos muito grandes demoram mais e, se a memória acabar, o navegador
+              pode recarregar a página sem aviso, principalmente em celulares.
             </p>
           </Section>
 

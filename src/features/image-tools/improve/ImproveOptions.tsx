@@ -2,10 +2,12 @@ import { Info } from 'lucide-react'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
-import { fitsImproved } from '../../../core/image/improve'
+import { formatBytes } from '../../../core/format'
+import { MAX_IMPROVED_LABEL, fitsImproved } from '../../../core/image/improve'
 import type { Dimensions } from '../../../core/image/resize'
 import { SaveFormatFields } from '../shared/SaveFormatFields'
-import { DEFAULT_QUALITY, FACTORS, type ImproveOptionValues } from './settings'
+import { DEFAULT_QUALITY, FACTORS, UPSCALE_METHODS, upscalesWithAi, type ImproveOptionValues } from './settings'
+import { UPSCALE_DOWNLOAD_BYTES } from './useImproveTool'
 
 interface ImproveOptionsProps {
   values: ImproveOptionValues
@@ -22,12 +24,28 @@ const orOff = (value: number) => (value === 0 ? 'Não' : `${value}%`)
 function tooLargeNote(images: readonly Dimensions[], factor: number): string | undefined {
   const count = images.filter((image) => !fitsImproved(image, factor)).length
   if (count === 0 || count === images.length) return undefined
-  return count === 1 ? 'Com este aumento, 1 das imagens passaria de 100 megapixels e não será feita.' : `Com este aumento, ${count} das imagens passariam de 100 megapixels e não serão feitas.`
+  return count === 1 ? `Com este aumento, 1 das imagens passaria de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha, e não será feita.` : `Com este aumento, ${count} das imagens passariam de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha, e não serão feitas.`
 }
+
+const MATH_NOTE = 'Tudo é feito por cálculo, sem inteligência artificial: realça e limpa o que existe na foto. O que ficou fora de foco não volta, e detalhes novos não são criados. Os metadados são removidos.'
+
+const AI_NOTE = `Na primeira vez, o modelo de inteligência artificial (${formatBytes(UPSCALE_DOWNLOAD_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. Ele tira o ruído e os quadradinhos da compressão e recria os detalhes finos, que podem não ser iguais aos de verdade (letras pequenas, rostos ao longe). Leva bem mais tempo que o cálculo. Os metadados são removidos.`
+
+/**
+ * A partir daqui, o modelo leva vários minutos por foto no computador (medido: cerca de 1 minuto e 40 segundos por megapixel numa
+ * linha de execução só; no celular, mais). Fotos assim costumam já ter detalhe, e o cálculo resolve em segundos.
+ */
+const SLOW_PIXELS = 2_000_000
+
+const isSlowForModel = ({ width, height }: Dimensions) => width * height > SLOW_PIXELS
+
+const SLOW_NOTE = 'Foto grande: com a inteligência artificial, cada uma leva vários minutos (no celular, mais ainda). Ela rende mais em fotos pequenas ou de baixa qualidade; nas outras, o cálculo é bem mais rápido.'
 
 /** Três coisas que podem ser usadas juntas: cada uma com a força dela, e o detalhe só quando está ligada. */
 export function ImproveOptions({ values, onChange, images, webpSupported, disabled = false }: ImproveOptionsProps) {
   const tooLarge = tooLargeNote(images, Number(values.factor))
+  // O modelo já tira o ruído ao ampliar: o controle fica no lugar (sem a tela pular), desligado.
+  const ai = upscalesWithAi(values)
   return (
     <div className="grid gap-5">
       <Slider label="Nitidez" value={values.sharpen} min={0} max={300} step={10} resetTo={100} formatValue={orOff} onChange={(sharpen) => onChange({ sharpen })} disabled={disabled} />
@@ -46,21 +64,27 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
       )}
       <Slider
         label="Reduzir ruído"
-        value={values.denoise}
+        value={ai ? 0 : values.denoise}
         min={0}
         max={100}
         step={5}
         resetTo={50}
-        formatValue={orOff}
-        hint="Tira o grão e as manchas de cor de fotos escuras. Muita força apaga texturas finas."
+        formatValue={ai ? () => 'Pelo modelo' : orOff}
+        hint={ai ? 'A inteligência artificial já tira o ruído ao ampliar.' : 'Tira o grão e as manchas de cor de fotos escuras. Muita força apaga texturas finas.'}
         onChange={(denoise) => onChange({ denoise })}
-        disabled={disabled}
+        disabled={disabled || ai}
       />
       <div className="grid gap-2">
         <SegmentedControl label="Tamanho" options={FACTORS} value={values.factor} columns={3} onChange={(factor) => onChange({ factor })} disabled={disabled} />
         {tooLarge && <p className="text-xs text-warning">{tooLarge}</p>}
       </div>
       {values.factor !== '1' && (
+        <div className="grid gap-2">
+          <SegmentedControl label="Como ampliar" options={UPSCALE_METHODS} value={values.method} columns={2} onChange={(method) => onChange({ method })} disabled={disabled} />
+          {ai && images.some(isSlowForModel) && <p className="text-xs text-warning">{SLOW_NOTE}</p>}
+        </div>
+      )}
+      {values.factor !== '1' && !ai && (
         <Slider
           label="Realce da ampliação"
           value={values.crisp}
@@ -83,7 +107,7 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
       />
       <p className="flex gap-2 text-xs text-fg-subtle">
         <Icon icon={Info} size="sm" className="mt-px" />
-        <span>Tudo é feito por cálculo, sem inteligência artificial: realça e limpa o que existe na foto. O que ficou fora de foco não volta, e detalhes novos não são criados. Os metadados são removidos.</span>
+        <span>{ai ? AI_NOTE : MATH_NOTE}</span>
       </p>
     </div>
   )

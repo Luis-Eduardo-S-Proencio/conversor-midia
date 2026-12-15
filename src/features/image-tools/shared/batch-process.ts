@@ -12,7 +12,12 @@ export interface BatchOutput {
 export type BatchProcess = (
   file: File,
   item: BatchItem,
-  context: { client: ImageWorkerClient; signal: AbortSignal },
+  context: {
+    client: ImageWorkerClient
+    signal: AbortSignal
+    /** Quanto desta imagem já foi feito (0 a 1) e, se for outra, a etapa ("Baixando o modelo"). Quem não chama: a barra conta só as imagens. */
+    onProgress: (share: number, stage?: string) => void
+  },
 ) => Promise<BatchOutput>
 
 /** Falha prevista pela regra da ferramenta, com mensagem já pronta para o usuário. */

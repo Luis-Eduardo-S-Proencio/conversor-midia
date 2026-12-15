@@ -160,31 +160,28 @@ test.describe('Converter imagem', () => {
     expectImage(result.bytes, 'webp', 64, 48)
   })
 
-  test('arquivo acima de 50 MB e bomba de pixels são recusados antes de processar', async ({ page }, testInfo) => {
-    // A regra de limite é lógica pura, coberta por testes unitários; aqui basta um motor.
-    // (Enviar 50 MB a vários navegadores em paralelo sobrecarrega a máquina sem testar nada novo.)
-    test.skip(testInfo.project.name !== 'desktop', 'fluxo de limites conferido uma vez, no Chromium')
-    // Arquivos em disco: o Playwright não envia conteúdo acima de 50 MB direto da memória.
-    const bigPath = testInfo.outputPath('enorme.png')
+  test('arquivo grande não tem limite de tamanho; bomba de pixels é recusada antes de processar', async ({ page }, testInfo) => {
+    // A regra é lógica pura, coberta por testes unitários; aqui basta um motor.
+    test.skip(testInfo.project.name !== 'desktop', 'fluxo da recusa conferido uma vez, no Chromium')
     const bombPath = testInfo.outputPath('bomba.png')
-    await writeFile(bigPath, Buffer.alloc(50 * 1024 * 1024 + 1))
     await writeFile(bombPath, pngBytes({ width: 20_000, height: 20_000 }))
     await openTool(page)
-    await fileInput(page).setInputFiles([bigPath, bombPath])
+    await fileInput(page).setInputFiles(bombPath)
 
-    await expect(page.getByText('O arquivo tem mais de 50 MB, o limite por arquivo.')).toBeVisible()
-    await expect(page.getByText('A imagem tem 400 megapixels; o limite é 50.')).toBeVisible()
+    await expect(page.getByText('A imagem tem 400 megapixels, mais do que um navegador consegue abrir (268,4 megapixels).')).toBeVisible()
+    await expect(page.getByText(/o limite por arquivo/)).toHaveCount(0)
     await expect(button(page, 'Converter')).toBeDisabled()
   })
 
-  test('acima de 20 arquivos, os excedentes ficam de fora com aviso', async ({ page }) => {
+  test('sem número máximo de arquivos: 21 fotos entram todas, sem aviso', async ({ page }) => {
     const photo = await readFile(fixture('foto.jpg'))
     await openTool(page)
     await fileInput(page).setInputFiles(
       Array.from({ length: 21 }, (_, index) => ({ name: `foto-${index + 1}.jpg`, mimeType: 'image/jpeg', buffer: photo })),
     )
-    await expect(page.getByText('1 arquivo ficou de fora: o limite é de 20 arquivos por vez.', { exact: true })).toBeVisible()
     await expect(page.getByRole('heading', { name: 'Imagens', exact: true })).toBeVisible()
+    await expect(page.getByText('foto-21.jpg').first()).toBeVisible()
+    await expect(page.getByText(/ficou de fora|ficaram de fora/)).toHaveCount(0)
   })
 
   test('alterar opções refaz a conversão; "Escolher outra imagem" recomeça', async ({ page }) => {

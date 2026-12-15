@@ -1,6 +1,6 @@
 import { describeSizeChange } from '../../core/format'
 import { runMedia } from '../../workers/media-tools-client'
-import type { RunResult, ToolDefinition } from '../kit/types'
+import { MANY, type RunResult, type ToolDefinition } from '../kit/types'
 import { AUDIO_DEFAULTS, BITRATE_CHOICES, audioFields, audioInput, audioOutput, inspectAudio, mediaBase, type AudioInfo, type AudioOptions } from './common'
 
 /* Converter e Comprimir áudio. Abrem som e também o som de vídeos. O resto está no Editar áudio (audio-edit/). */
@@ -16,7 +16,7 @@ interface ConvertOptions extends AudioOptions {
 export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
   id: 'audio-convert',
   lead: 'Converta MP3, WAV, M4A, AAC, OGG e FLAC (e o som de vídeos) para o formato que precisar.',
-  input: audioInput(20),
+  input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { ...AUDIO_DEFAULTS, channels: 'same' },
   fields: [
@@ -53,7 +53,7 @@ interface CompressOptions extends AudioOptions {
 export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
   id: 'audio-compress',
   lead: 'Diminua o arquivo escolhendo a qualidade. O tamanho aproximado aparece antes.',
-  input: audioInput(20),
+  input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { target: 'mp3', bitrate: '96', mono: false },
   fields: ({ options, files }) => {

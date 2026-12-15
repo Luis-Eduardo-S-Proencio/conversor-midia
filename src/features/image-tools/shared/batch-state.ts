@@ -1,5 +1,5 @@
 import type { SourceFormat } from '../../../core/image/formats'
-import { IMAGE_LIMITS, type InspectedImage } from '../../../core/image/inspect'
+import type { InspectedImage } from '../../../core/image/inspect'
 import { batchLimitMessage } from '../../../core/image/messages'
 
 /**
@@ -35,15 +35,18 @@ export interface BatchState {
   items: BatchItem[]
   /** Arquivos que não couberam no limite do lote. */
   notice?: string
-  /** Progresso do processamento em andamento. */
-  run?: { total: number; completed: number }
+  /**
+   * Progresso do processamento em andamento. `partial`: quanto da imagem atual já foi feito, quando a ferramenta sabe
+   * (a IA leva minutos por foto); `stage`: o nome da etapa, quando não é a de sempre ("Baixando o modelo").
+   */
+  run?: { total: number; completed: number; partial?: number; stage?: string }
 }
 
 export const INITIAL_BATCH_STATE: BatchState = { items: [] }
 
 export type BatchAction =
-  /** `limit`: quantos arquivos a ferramenta aceita por vez (padrão: o limite do lote). */
-  | { type: 'added'; files: Array<{ id: string; name: string; size: number }>; overflow: number; limit?: number }
+  /** `limit`: quantos arquivos a ferramenta usa por vez (a colagem, 9; as outras, sem número máximo). */
+  | { type: 'added'; files: Array<{ id: string; name: string; size: number }>; overflow: number; limit: number }
   | { type: 'inspected'; id: string; image: InspectedImage }
   /** `width` e `height`: medidas da imagem decodificada, já na posição em que aparece. */
   | { type: 'previewed'; id: string; thumbnailUrl: string; previewUrl: string; width: number; height: number }
@@ -51,6 +54,7 @@ export type BatchAction =
   | { type: 'removed'; id: string }
   | { type: 'queued'; ids: string[] }
   | { type: 'processing'; id: string }
+  | { type: 'progressed'; share: number; stage?: string }
   | { type: 'processed'; id: string; output: BatchOutputInfo }
   | { type: 'failed'; id: string; message: string }
   | { type: 'finished' }
@@ -63,7 +67,7 @@ function patch(state: BatchState, id: string, changes: Partial<BatchItem>): Batc
 }
 
 function advance(run: BatchState['run']): BatchState['run'] {
-  return run && { ...run, completed: run.completed + 1 }
+  return run && { total: run.total, completed: run.completed + 1 }
 }
 
 export function batchReducer(state: BatchState, action: BatchAction): BatchState {
@@ -72,7 +76,7 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
       return {
         ...state,
         items: [...state.items, ...action.files.map((file) => ({ ...file, status: 'inspecting' as const }))],
-        notice: action.overflow > 0 ? batchLimitMessage(action.overflow, action.limit ?? IMAGE_LIMITS.maxFiles) : undefined,
+        notice: action.overflow > 0 ? batchLimitMessage(action.overflow, action.limit) : undefined,
       }
     case 'inspected':
       return patch(state, action.id, { image: action.image })
@@ -105,7 +109,9 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
         items: state.items.map((item) => (action.ids.includes(item.id) ? { ...item, status: 'queued' } : item)),
       }
     case 'processing':
-      return patch(state, action.id, { status: 'processing' })
+      return { ...patch(state, action.id, { status: 'processing' }), run: state.run && { total: state.run.total, completed: state.run.completed } }
+    case 'progressed':
+      return { ...state, run: state.run && { total: state.run.total, completed: state.run.completed, partial: Math.min(1, Math.max(0, action.share)), ...(action.stage && { stage: action.stage }) } }
     case 'processed':
       return { ...patch(state, action.id, { status: 'done', output: action.output }), run: advance(state.run) }
     case 'failed':

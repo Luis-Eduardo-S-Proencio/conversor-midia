@@ -7,10 +7,11 @@ import heifWasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url'
 import { detectFileKind } from '../core/file-kind'
 import { countTiffPages, decodeTiff, type Inflate } from '../core/image/decode/tiff'
 import { stripMetadata } from '../core/image/exif'
+import { IMAGE_LIMITS } from '../core/image/inspect'
 import { UserError } from '../core/user-error'
 
-/** Acima disto, canvas e memória de celular falham. */
-const MAX_PIXELS = 64_000_000
+/** Acima disto, nenhum navegador desenha a imagem (ver `IMAGE_LIMITS`). */
+const MAX_PIXELS = IMAGE_LIMITS.maxPixels
 
 const UNREADABLE = 'Não foi possível ler a imagem. O arquivo pode estar corrompido.'
 
@@ -34,7 +35,7 @@ async function decodeHeic(file: Blob): Promise<ImageBitmap> {
   if (!image) throw new UserError('Não foi possível ler esta foto HEIC. O arquivo pode estar corrompido.')
   const width = image.get_width()
   const height = image.get_height()
-  if (width * height > MAX_PIXELS) throw new UserError('Esta foto é grande demais para este aparelho.')
+  if (width * height > MAX_PIXELS) throw new UserError('Esta foto tem mais pixels do que um navegador consegue abrir.')
   const data = new Uint8ClampedArray(width * height * 4)
   await new Promise<void>((resolve, reject) => {
     image.display({ data, width, height }, (result) => (result ? resolve() : reject(new UserError(UNREADABLE))))

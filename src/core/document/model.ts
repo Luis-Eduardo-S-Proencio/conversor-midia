@@ -13,6 +13,8 @@ export interface TextProps {
   strike?: boolean
   vertical?: 'super' | 'sub'
   shade?: string
+  /** Texto da direita para a esquerda (hebraico, árabe). */
+  rtl?: boolean
 }
 
 /** Figura solta na página: posição em relação à folha. */
@@ -62,6 +64,8 @@ export interface Paragraph {
   frame?: Frame
   /** Filete embaixo do parágrafo, e a distância do texto até ele. */
   rule?: Border & { space: number }
+  /** Parágrafo da direita para a esquerda: "left" e "right" (alinhamento, recuos, tabulações) são o início e o fim. */
+  rtl?: boolean
 }
 
 export interface Cell {

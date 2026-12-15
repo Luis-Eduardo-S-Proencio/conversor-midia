@@ -242,7 +242,7 @@ function PhotosTab({ collage, onRemove }: { collage: Collage; onRemove: (id: str
           <span className="min-w-0 break-words">{`${item.name}: ${item.message ?? 'arquivo recusado.'}`}</span>
         </p>
       ))}
-      <p className="text-xs text-fg-muted">JPG, PNG ou WEBP, até 50 MB cada. A ordem na grade se troca tocando nas fotos da colagem.</p>
+      <p className="text-xs text-fg-muted">JPG, PNG ou WEBP. A ordem na grade se troca tocando nas fotos da colagem.</p>
     </>
   )
 }

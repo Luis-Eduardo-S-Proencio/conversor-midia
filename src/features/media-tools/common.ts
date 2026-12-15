@@ -8,12 +8,9 @@ import type { FieldSpec, Inspected, InputSpec } from '../kit/types'
 
 export type { AudioInfo }
 
-const AUDIO_MAX_BYTES = 300 * 1024 * 1024
-const VIDEO_MAX_BYTES = 1024 * 1024 * 1024
+export const audioInput = (max = 1, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: [...AUDIO_KINDS, ...VIDEO_KINDS], max, noun: { one: 'áudio', many: 'áudios' }, ...extra })
 
-export const audioInput = (max = 1, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: [...AUDIO_KINDS, ...VIDEO_KINDS], max, maxBytes: AUDIO_MAX_BYTES, noun: { one: 'áudio', many: 'áudios' }, ...extra })
-
-export const videoInput = (max = 1, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: VIDEO_KINDS, max, maxBytes: VIDEO_MAX_BYTES, noun: { one: 'vídeo', many: 'vídeos' }, ...extra })
+export const videoInput = (max = 1, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: VIDEO_KINDS, max, noun: { one: 'vídeo', many: 'vídeos' }, ...extra })
 
 export async function inspectAudio(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<AudioInfo>> {
   const info = await runMedia('inspectAudio', { file }, { signal })

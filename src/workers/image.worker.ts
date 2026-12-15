@@ -229,7 +229,7 @@ function drawFor(bitmap: ImageBitmap, recipe: EncodeRecipe, settings?: ConvertJo
 }
 
 async function convert(job: ConvertJob): Promise<ConvertOutput> {
-  const bitmap = await decode(job.file)
+  const bitmap = job.source ?? (await decode(job.file))
   let surface: Surface | undefined
   try {
     surface = drawFor(bitmap, job, job.improve)

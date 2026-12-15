@@ -16,8 +16,9 @@ describe('ImproveOptions', () => {
     await expect.element(screen.getByRole('radio', { name: 'Original' })).toBeChecked()
     expect(screen.getByRole('slider', { name: 'Realce da ampliação' }).elements()).toHaveLength(0)
 
-    await screen.rerender(options({ ...improveDefaults('upscale'), denoise: 40 }))
+    await screen.rerender(options({ ...improveDefaults('upscale'), method: 'math', denoise: 40 }))
     await expect.element(screen.getByRole('radio', { name: '2×' })).toBeChecked()
+    await expect.element(screen.getByRole('radio', { name: 'Cálculo' })).toBeChecked()
     await expect.element(screen.getByRole('slider', { name: 'Realce da ampliação' })).toHaveValue('40')
     await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveValue('40')
     expect(screen.getByRole('slider', { name: 'Largura do contorno' }).elements()).toHaveLength(0)
@@ -33,18 +34,41 @@ describe('ImproveOptions', () => {
   })
 
   it('diz que é por cálculo, sem inteligência artificial, e que os metadados saem', async () => {
-    const screen = await render(options(improveDefaults('upscale')))
+    const screen = await render(options(improveDefaults('sharpen')))
     await expect.element(screen.getByText(/sem inteligência artificial/)).toBeVisible()
     await expect.element(screen.getByText(/metadados são removidos/)).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Cálculo' }).elements()).toHaveLength(0)
+  })
+
+  it('ao ampliar, a inteligência artificial é o padrão: o ruído fica com o modelo, e o aviso diz o download e o que ele inventa', async () => {
+    const onChange = vi.fn()
+    const screen = await render(options({ ...improveDefaults('upscale'), denoise: 40 }, { onChange }))
+    await expect.element(screen.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
+    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toBeDisabled()
+    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveAttribute('aria-valuetext', 'Pelo modelo')
+    expect(screen.getByRole('slider', { name: 'Realce da ampliação' }).elements()).toHaveLength(0)
+    await expect.element(screen.getByText(/modelo de inteligência artificial \(18,2 MB\) é baixado/)).toBeVisible()
+    await expect.element(screen.getByText(/podem não ser iguais aos de verdade/)).toBeVisible()
+    expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
+    await screen.getByRole('radio', { name: 'Cálculo' }).click()
+    expect(onChange).toHaveBeenLastCalledWith({ method: 'math' })
+  })
+
+  it('foto grande: avisa que o modelo leva minutos, só com a inteligência artificial', async () => {
+    const large = [{ width: 4000, height: 3000 }]
+    const screen = await render(options(improveDefaults('upscale'), { images: large }))
+    await expect.element(screen.getByText(/Foto grande: com a inteligência artificial, cada uma leva vários minutos/)).toBeVisible()
+    await screen.rerender(options({ ...improveDefaults('upscale'), method: 'math' }, { images: large }))
+    expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
   })
 
   it('avisa quando só algumas passam do limite', async () => {
     const values = { ...improveDefaults('upscale'), factor: '4' as const }
     const [small, large] = [{ width: 800, height: 600 }, { width: 5000, height: 4000 }]
     const screen = await render(options(values, { images: [small, large] }))
-    await expect.element(screen.getByText(/1 das imagens passaria de 100 megapixels/)).toBeVisible()
+    await expect.element(screen.getByText(/1 das imagens passaria de 268 megapixels/)).toBeVisible()
     await screen.rerender(options(values, { images: [small, large, large] }))
-    await expect.element(screen.getByText(/2 das imagens passariam de 100 megapixels/)).toBeVisible()
+    await expect.element(screen.getByText(/2 das imagens passariam de 268 megapixels/)).toBeVisible()
     await screen.rerender(options(values, { images: [small] }))
     expect(screen.getByText(/megapixels/).elements()).toHaveLength(0)
   })

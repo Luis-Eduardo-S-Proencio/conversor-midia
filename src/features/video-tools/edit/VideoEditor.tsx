@@ -126,8 +126,6 @@ interface VideoEditorProps {
   problems: readonly string[]
   onDismissProblems: () => void
   accept: string
-  /** Ainda cabe mais um vídeo. */
-  canAdd: boolean
   onAdd: (files: File[]) => void
   /** Outros vídeos no lugar destes (começar de novo). */
   onReplace: (files: File[]) => void
@@ -141,7 +139,7 @@ interface VideoEditorProps {
  * quadros parados; textos, imagens, legendas e marca d'água; cor; enquadramento; som; divisão em arquivos) visto na
  * hora no player, sem processar nada, e gravado de uma vez ao exportar, como vídeo, quadros ou capa.
  */
-export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd, onAdd, onReplace, onBusy, ref }: VideoEditorProps) {
+export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd, onReplace, onBusy, ref }: VideoEditorProps) {
   const [params] = useSearchParams()
   const sources = useMemo(() => readySources(files), [files])
   const [startAspect] = useState(() => parseAspect(params.get('proporcao')))
@@ -460,7 +458,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, canAdd
   const videos = used.flatMap((clip) => sourceOf(clip) ?? [])
   const opening = files.filter((item) => item.status === 'opening').map((item) => item.file.name)
   const addButton = (
-    <FilePickerButton accept={accept} icon={FilePlus2} disabled={busy || !canAdd} onFiles={onAdd}>
+    <FilePickerButton accept={accept} icon={FilePlus2} disabled={busy} onFiles={onAdd}>
       Adicionar vídeos
     </FilePickerButton>
   )

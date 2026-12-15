@@ -610,7 +610,7 @@ export function DesignPage() {
             <EmptyState
               icon={FolderOpen}
               title="Escolha um vídeo para começar"
-              description="MP4, MOV ou WEBM de até 1 GB."
+              description="MP4, MOV ou WEBM."
               action={<Button variant="primary">Abrir vídeo</Button>}
             />
           </Card>
@@ -627,7 +627,7 @@ export function DesignPage() {
                 accept="image/jpeg,image/png,image/webp"
                 buttonLabel="Selecionar imagens"
                 dragLabel="Arraste imagens para cá"
-                hint="JPG, PNG ou WEBP, até 50 MB cada."
+                hint="JPG, PNG ou WEBP, várias de uma vez."
                 onFiles={(files) =>
                   setSelection(`${files.length} ${files.length === 1 ? 'arquivo selecionado' : 'arquivos selecionados'}.`)
                 }

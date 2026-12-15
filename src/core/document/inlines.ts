@@ -1,4 +1,5 @@
 /** Das linhas de um parágrafo ao texto contínuo dele: junta linhas, desfaz hifenização, põe tabulações e campos. */
+import { hasRtl } from './bidi'
 import { PAGES_FIELD, PAGE_FIELD } from './furniture'
 import { lineText, needsSpace, type Line, type Span } from './lines'
 import { LEADER, type ParagraphBlock } from './paragraphs'
@@ -14,9 +15,10 @@ export const propsOf = (span: Span): TextProps => ({
   ...(span.strike && { strike: true }),
   ...(span.vertical && { vertical: span.vertical }),
   ...(span.shade !== undefined && { shade: span.shade }),
+  ...(hasRtl(span.text) && { rtl: true }),
 })
 
-const PROP_KEYS = ['font', 'size', 'bold', 'italic', 'color', 'underline', 'strike', 'vertical', 'shade'] as const
+const PROP_KEYS = ['font', 'size', 'bold', 'italic', 'color', 'underline', 'strike', 'vertical', 'shade', 'rtl'] as const
 
 export const sameProps = (a: TextProps, b: TextProps) => PROP_KEYS.every((key) => a[key] === b[key])
 

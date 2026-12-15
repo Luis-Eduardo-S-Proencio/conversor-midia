@@ -1,4 +1,3 @@
-import { Code } from 'lucide-react'
 import { LEGAL_LINK, LegalDocument, type LegalSection } from './legal/LegalDocument'
 
 /*
@@ -128,6 +127,21 @@ const SECTIONS: readonly LegalSection[] = [
     ),
   },
   {
+    id: 'ampliar',
+    title: 'Ampliar com inteligência artificial',
+    content: (
+      <p>
+        No Melhorar imagem, a ampliação com inteligência artificial usa o modelo Real-ESRGAN, de Xintao Wang e outros (BSD-3-Clause), na
+        exportação para ONNX do repositório tinier-upscale-models (BSD-3-Clause). Ele é executado no aparelho pelo ONNX Runtime, da Microsoft
+        (MIT):{' '}
+        <a href="/licencas/ampliar.txt" className={LEGAL_LINK}>
+          textos das licenças
+        </a>
+        .
+      </p>
+    ),
+  },
+  {
     id: 'fontes-dos-documentos',
     title: 'Fontes dos documentos',
     content: (
@@ -157,7 +171,7 @@ export function LicensesPage() {
   return (
     <LegalDocument
       title="Licenças de código aberto"
-      badge={{ icon: Code, label: 'Código aberto' }}
+      clauses={false}
       summary={
         <p>
           O Media Tools é feito com bibliotecas, modelos e fontes de código aberto. Aqui estão todas, com o que cada uma faz no app, a licença e

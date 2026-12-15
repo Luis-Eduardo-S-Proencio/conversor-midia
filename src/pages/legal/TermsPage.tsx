@@ -107,7 +107,11 @@ const SECTIONS: readonly LegalSection[] = [
             proteger a sua privacidade. Se você precisa deles, guarde o original.
           </li>
           <li>Alguns formatos e recursos podem não estar disponíveis em todos os navegadores; quando for o caso, a tela avisa.</li>
-          <li>Arquivos muito grandes podem esgotar a memória do aparelho; os limites de tamanho aparecem em cada ferramenta.</li>
+          <li>
+            O Media Tools não limita o tamanho nem a quantidade dos arquivos: quem decide até onde vai é a memória do
+            seu aparelho. Arquivos muito grandes demoram mais e, se a memória acabar, o navegador pode recarregar a
+            página e o trabalho em andamento se perde.
+          </li>
         </LegalList>
       </>
     ),

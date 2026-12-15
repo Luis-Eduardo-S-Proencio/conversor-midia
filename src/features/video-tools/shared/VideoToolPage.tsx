@@ -183,7 +183,7 @@ export function VideoToolPage({
               multiple={false}
               buttonLabel="Selecionar vídeo"
               dragLabel="Arraste um vídeo para cá"
-              hint={`${tool.input.labels}, até 1 GB.`}
+              hint={`${tool.input.labels}.`}
               className="lg:min-h-80"
             />
             {shortcuts}

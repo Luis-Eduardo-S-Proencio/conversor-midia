@@ -37,8 +37,8 @@ describe('campos de pixels', () => {
     expect(sizeError(pixels({ width: '16384' }))).toBeUndefined()
   })
 
-  it('medidas exatas respeitam o limite de 50 megapixels', () => {
-    expect(sizeError(pixels({ keepRatio: false, width: '16000', height: '16000' }))?.message).toBe('O resultado teria 256 megapixels; o limite é 50. Diminua a largura ou a altura.')
+  it('medidas exatas até o lado máximo, sem limite de megapixels além dele', () => {
+    expect(sizeError(pixels({ keepRatio: false, width: '16384', height: '16384' }))).toBeUndefined()
     expect(sizeError(pixels({ keepRatio: false, width: '10000', height: '5000' }))).toBeUndefined()
   })
 

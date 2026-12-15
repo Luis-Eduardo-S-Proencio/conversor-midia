@@ -7,7 +7,7 @@ import { formatDimensions } from '../../../core/format'
 
 import { runImageTool } from '../../../workers/image-tools-client'
 import type { ImageEdit, ImageFormatChoice } from '../../../workers/image-tools.worker'
-import type { FieldSpec, Inspected, InputSpec, KitFile, RunContext, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import { MANY, type FieldSpec, type Inspected, type InputSpec, type KitFile, type RunContext, type RunResult, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { useImagePreview } from './useImagePreview'
 
 export interface ImageInfo {
@@ -15,9 +15,7 @@ export interface ImageInfo {
   height: number
 }
 
-const MAX_BYTES = 50 * 1024 * 1024
-
-export const imageInput = (max: number, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: IMAGE_KINDS, max, maxBytes: MAX_BYTES, noun: { one: 'imagem', many: 'imagens', female: true }, ...extra })
+export const imageInput = (max: number, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: IMAGE_KINDS, max, noun: { one: 'imagem', many: 'imagens', female: true }, ...extra })
 
 export async function inspectImage(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<ImageInfo>> {
   const { width, height, thumbnail } = await runImageTool('inspect', { file }, { signal })
@@ -152,7 +150,7 @@ export function editTool<O extends FormatOptions>(spec: EditToolSpec<O>): ToolDe
   return {
     id: spec.id,
     lead: spec.lead,
-    input: imageInput(spec.max ?? 20),
+    input: imageInput(spec.max ?? MANY),
     inspect: inspectImage,
     Workspace,
     stickyWorkspace: true,

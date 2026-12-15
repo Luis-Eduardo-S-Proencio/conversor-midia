@@ -45,8 +45,8 @@ const SECTIONS: readonly LegalSection[] = [
           reconhecimento de fala que rodam no próprio navegador (inclusive os que separam quem fala, quando você pede), e{' '}
           <Strong>nem o áudio nem o texto são enviados</Strong> a nenhum servidor. Na primeira vez, o navegador baixa esses
           modelos do próprio Media Tools, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
-          armazenamento). O mesmo vale para o Remover fundo com inteligência artificial: o modelo que acha o objeto roda no
-          navegador, e <Strong>a foto não é enviada</Strong>.
+          armazenamento). O mesmo vale para o Remover fundo e para o Melhorar imagem, quando amplia com inteligência
+          artificial: o modelo roda no navegador, e <Strong>a foto não é enviada</Strong>.
         </p>
       </>
     ),
@@ -98,22 +98,41 @@ const SECTIONS: readonly LegalSection[] = [
     id: 'cookies',
     title: 'Cookies e armazenamento',
     content: (
-      <p>
-        O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só a lista das ferramentas que
-        você abriu e quantas vezes, para mostrar no Início as usadas recentemente, o tema que você escolheu (claro ou
-        escuro) e, até você fechar a aba, as opções
-        escolhidas nos editores, como formato e qualidade; nada disso sai do seu aparelho nem diz algo sobre os arquivos.
-        Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio site (código, fontes,
-        ícones e os recursos das ferramentas que você usa), nunca as suas fotos, vídeos, sons e documentos. Se você usar o
-        Transcrever áudio, o navegador guarda também os modelos de transcrição (cerca de 92 MB; mais cerca de 8 MB se
-        você pedir para separar quem fala, e mais cerca de 240 MB se escolher a precisão alta), baixados do próprio site
-        depois da sua confirmação, para não baixá-los de novo; eles não contêm nada seu. Do mesmo jeito, se você usar o
-        Remover fundo com inteligência artificial, fica guardado o modelo que acha o objeto (cerca de 44 MB; o motor que
-        executa os modelos, cerca de 14 MB, é o mesmo da transcrição). Os nomes e palavras que você
-        escrever para ajudar a transcrição não são guardados. Tudo isso some se
-        você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o código vêm do próprio site, sem serviços de terceiros que possam
-        rastrear a sua visita. Se você instalar o app, o sistema também guarda o atalho, como faz com qualquer app.
-      </p>
+      <>
+        <p>
+          O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só as informações abaixo,
+          que não saem do seu aparelho nem dizem nada sobre os seus arquivos:
+        </p>
+        <LegalList>
+          <li>a lista das ferramentas que você abriu e quantas vezes, para mostrar no Início as usadas recentemente;</li>
+          <li>o tema que você escolheu, claro ou escuro;</li>
+          <li>até você fechar a aba, as opções escolhidas nos editores, como formato e qualidade.</li>
+        </LegalList>
+        <p>
+          Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio
+          site (código, fontes, ícones e os recursos das ferramentas que você usa), <Strong>nunca</Strong> as suas fotos,
+          vídeos, sons e documentos.
+        </p>
+        <p>
+          Os modelos de inteligência artificial são baixados do próprio site só depois da sua confirmação e ficam
+          guardados para não serem baixados de novo. Eles não contêm nada seu:
+        </p>
+        <LegalList>
+          <li>
+            Transcrever áudio: cerca de 92 MB; mais cerca de 8 MB se você pedir para separar quem fala, e mais cerca de
+            240 MB se escolher a precisão alta;
+          </li>
+          <li>Remover fundo com inteligência artificial: cerca de 44 MB;</li>
+          <li>Melhorar imagem, para ampliar com inteligência artificial: cerca de 5 MB;</li>
+          <li>o motor que executa os modelos, cerca de 14 MB, baixado uma vez só para todos eles.</li>
+        </LegalList>
+        <p>Os nomes e palavras que você escrever para ajudar a transcrição não são guardados.</p>
+        <p>
+          Tudo isso some se você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o
+          código vêm do próprio site, sem serviços de terceiros que possam rastrear a sua visita. Se você instalar o
+          app, o sistema também guarda o atalho, como faz com qualquer app.
+        </p>
+      </>
     ),
   },
   {

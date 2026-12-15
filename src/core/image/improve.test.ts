@@ -118,9 +118,9 @@ describe('o que Melhorar faz', () => {
     expect(improvedSize({ width: 201, height: 121 }, 1)).toEqual({ width: 201, height: 121 })
   })
 
-  it('o resultado não passa de 100 megapixels', () => {
-    expect(fitsImproved({ width: 5000, height: 5000 }, 2)).toBe(true)
-    expect(fitsImproved({ width: 5000, height: 5001 }, 2)).toBe(false)
+  it('o resultado não passa do que um navegador desenha (16384 × 16384)', () => {
+    expect(fitsImproved({ width: 8192, height: 8192 }, 2)).toBe(true)
+    expect(fitsImproved({ width: 8192, height: 8193 }, 2)).toBe(false)
   })
 
   it('o detalhe sai da parte certa da foto, com folga e sem passar da borda', () => {

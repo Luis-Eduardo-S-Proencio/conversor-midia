@@ -4,18 +4,18 @@ import type { RejectionReason } from './messages'
 import { detectImageType } from './signature'
 
 export interface ImageLimits {
-  maxFileBytes: number
+  /**
+   * Pixels da imagem aberta. Não é um limite de memória (decisão do usuário em 11/12/2026: o aparelho decide até onde
+   * vai): acima disso nenhum navegador desenha a imagem (é a área máxima do canvas do Chrome e do Safari, 16384 ×
+   * 16384), e um arquivo pequeno com medidas enormes seria uma bomba de pixels.
+   */
   maxPixels: number
-  maxFiles: number
   /** Até onde ler procurando o cabeçalho; além disso o arquivo é tratado como corrompido. */
   maxHeaderBytes: number
 }
 
-/** Limites aprovados para a primeira versão; revisar após medir em celulares. */
 export const IMAGE_LIMITS: ImageLimits = {
-  maxFileBytes: 50 * 1024 * 1024,
-  maxPixels: 50_000_000,
-  maxFiles: 20,
+  maxPixels: 16_384 * 16_384,
   maxHeaderBytes: 4 * 1024 * 1024,
 }
 
@@ -33,12 +33,6 @@ export interface InspectedImage {
 
 export type Inspection = { ok: true; image: InspectedImage } | { ok: false; reason: RejectionReason }
 
-/** O arquivo cabe nos limites, antes de qualquer leitura? */
-export function checkBytes(size: number, limits: ImageLimits = IMAGE_LIMITS): RejectionReason | undefined {
-  if (size === 0) return { code: 'empty' }
-  return size > limits.maxFileBytes ? { code: 'too-large', maxBytes: limits.maxFileBytes } : undefined
-}
-
 export function checkPixels(width: number, height: number, limits: ImageLimits = IMAGE_LIMITS): RejectionReason | undefined {
   const pixels = width * height
   return pixels > limits.maxPixels ? { code: 'too-many-pixels', megapixels: pixels / 1_000_000, maxMegapixels: limits.maxPixels / 1_000_000 } : undefined
@@ -53,12 +47,11 @@ async function readStart(file: Blob, length: number): Promise<Uint8Array> {
 }
 
 /**
- * Valida um arquivo antes de decodificá-lo: tamanho, formato pelo conteúdo e dimensões do cabeçalho.
+ * Valida um arquivo antes de decodificá-lo: vazio, formato pelo conteúdo e dimensões do cabeçalho.
  * Lê só o início do arquivo, ampliando a leitura quando o cabeçalho for mais longo.
  */
 export async function inspectImageFile(file: Blob, limits: ImageLimits = IMAGE_LIMITS): Promise<Inspection> {
-  const tooBig = checkBytes(file.size, limits)
-  if (tooBig) return reject(tooBig)
+  if (file.size === 0) return reject({ code: 'empty' })
 
   let length = Math.min(file.size, INITIAL_READ_BYTES, limits.maxHeaderBytes)
   let bytes = await readStart(file, length)

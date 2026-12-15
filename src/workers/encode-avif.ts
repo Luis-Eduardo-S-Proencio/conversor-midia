@@ -18,11 +18,13 @@ const QUALITY_SCALE = 72
 /** De 0 (lento, menor) a 10: este grava uma foto de celular em poucos segundos. */
 const SPEED = 8
 
-/** Uma imagem grande demais estouraria a memória do codificador. */
-const MAX_PIXELS = 24_000_000
+const OUT_OF_MEMORY = 'Faltou memória para gerar o AVIF desta imagem. Escolha WEBP ou diminua a imagem.'
 
+/**
+ * Sem limite de tamanho (decisão do usuário em 11/12/2026). Uma imagem grande pode estourar a memória do codificador
+ * (WebAssembly de 32 bits): aí ele é descartado, porque não volta a funcionar, e a pessoa recebe o motivo.
+ */
 export async function encodeAvif(image: ImageData, quality: number): Promise<Blob> {
-  if (image.width * image.height > MAX_PIXELS) throw new UserError('Esta imagem é grande demais para AVIF. Reduza para até 24 megapixels ou escolha WEBP.')
   module ??= load()
   let encoder: AvifModule
   try {
@@ -32,21 +34,28 @@ export async function encodeAvif(image: ImageData, quality: number): Promise<Blo
     if (import.meta.env.DEV) console.error(error)
     throw new UserError('Não foi possível carregar o gerador de AVIF. Confira a internet e tente de novo.')
   }
-  const output = encoder.encode(new Uint8Array(image.data.buffer), image.width, image.height, {
-    quality: Math.round(Math.min(1, Math.max(0.1, quality)) * QUALITY_SCALE),
-    qualityAlpha: -1,
-    denoiseLevel: 0,
-    tileColsLog2: 1,
-    tileRowsLog2: 1,
-    speed: SPEED,
-    subsample: 1,
-    chromaDeltaQ: false,
-    sharpness: 0,
-    tune: 0,
-    enableSharpYUV: false,
-    bitDepth: 8,
-    lossless: false,
-  })
+  let output: Uint8Array | null
+  try {
+    output = encoder.encode(new Uint8Array(image.data.buffer), image.width, image.height, {
+      quality: Math.round(Math.min(1, Math.max(0.1, quality)) * QUALITY_SCALE),
+      qualityAlpha: -1,
+      denoiseLevel: 0,
+      tileColsLog2: 1,
+      tileRowsLog2: 1,
+      speed: SPEED,
+      subsample: 1,
+      chromaDeltaQ: false,
+      sharpness: 0,
+      tune: 0,
+      enableSharpYUV: false,
+      bitDepth: 8,
+      lossless: false,
+    })
+  } catch (error) {
+    module = null
+    if (import.meta.env.DEV) console.error(error)
+    throw new UserError(OUT_OF_MEMORY)
+  }
   if (!output) throw new UserError('Não foi possível gerar o AVIF.')
   return new Blob([new Uint8Array(output)], { type: 'image/avif' })
 }

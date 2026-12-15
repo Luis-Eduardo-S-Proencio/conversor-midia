@@ -318,9 +318,9 @@ describe('Worker de vídeo: velocidade, ao contrário e quadro parado (Editar v�
     }
   })
 
-  it('a prévia invertida tem o mesmo limite de 3 minutos', async () => {
+  it('a prévia invertida recusa um trecho sem sentido (sem limite de duração)', async () => {
     const file = await fixtureBlob(segundosWebmUrl)
-    await expect(client.run({ kind: 'reverse-preview', file, start: 0, end: 200 })).rejects.toEqual(new VideoJobError('unexpected'))
+    await expect(client.run({ kind: 'reverse-preview', file, start: -1, end: 2 })).rejects.toEqual(new VideoJobError('unexpected'))
   })
 })
 

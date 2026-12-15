@@ -51,7 +51,7 @@ import { MUSIC_FADE_SECONDS, hasSoundTrack, hearsOriginal, sanitizePlan, saveMod
 import { MAX_STILLS } from '../core/video/stills'
 import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas } from '../core/video/text'
 import { createTimeStretcher } from '../core/video/time-stretch'
-import { MAX_REVERSE_SECONDS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceTimeAt, type Piece } from '../core/video/timeline'
+import { editedDuration, isFreeze, pieceLength, pieceOffsets, sourceTimeAt, type Piece } from '../core/video/timeline'
 import { TIME_TOLERANCE } from '../core/video/trim'
 import { PcmWriter, openAudio, readAllPcm, readPcm, type OpenedAudio } from './media/pcm'
 import { textFontLoader } from './text-font-files'
@@ -123,12 +123,9 @@ interface Sources {
   dispose(): void
 }
 
-/** Vídeos de no máximo num pedido (os do Unir vídeos). */
-const MAX_FILES = 20
-
 /** Abre os vídeos, na ordem da fila, com a duração e as medidas de cada um (as mesmas que o `inspect` deu). */
 async function openSources(files: readonly Blob[]): Promise<Sources> {
-  if (!Array.isArray(files) || files.length === 0 || files.length > MAX_FILES || !files.every((file) => file instanceof Blob)) throw new JobError('unexpected')
+  if (!Array.isArray(files) || files.length === 0 || !files.every((file) => file instanceof Blob)) throw new JobError('unexpected')
   const list: Source[] = []
   const dispose = () => {
     for (const source of list) source.opened.input.dispose()
@@ -874,8 +871,7 @@ export async function reversePreview(job: ReversePreviewJob, onProgress: Progres
     if (!source) throw new JobError('unexpected')
     const { opened, duration } = source
     const end = Math.min(job.end, duration)
-    // O limite vale para o trecho pedido, mesmo que ele passe do fim do vídeo.
-    const valid = Number.isFinite(job.start) && job.start >= 0 && end - job.start >= 0.01 && job.end - job.start <= MAX_REVERSE_SECONDS + TIME_TOLERANCE
+    const valid = Number.isFinite(job.start) && job.start >= 0 && end - job.start >= 0.01
     if (!valid) throw new JobError('unexpected')
     if (!(await reading(opened.video.canDecode()))) throw new JobError('decode-unsupported')
     const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(source.size.width, source.size.height))

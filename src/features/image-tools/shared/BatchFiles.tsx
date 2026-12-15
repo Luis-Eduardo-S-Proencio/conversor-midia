@@ -11,7 +11,6 @@ import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { FILE_KINDS } from '../../../core/file-kind'
 import { formatBytes, formatFileMeta } from '../../../core/format'
-import { IMAGE_LIMITS } from '../../../core/image/inspect'
 import type { BatchItem } from './batch-state'
 import { ACCEPTED_TYPES } from './constants'
 
@@ -182,7 +181,7 @@ export function BatchFiles({
           {items.some((item) => item.status === 'done') ? 'Resultado' : several ? 'Imagens' : 'Imagem'}
         </h2>
         <div className="flex flex-wrap gap-2">
-          <FilePickerButton accept={ACCEPTED_TYPES} icon={Plus} onFiles={onAdd} disabled={busy || items.length >= IMAGE_LIMITS.maxFiles}>
+          <FilePickerButton accept={ACCEPTED_TYPES} icon={Plus} onFiles={onAdd} disabled={busy}>
             Adicionar
           </FilePickerButton>
           <Button variant="ghost" onClick={onClear} disabled={busy}>

@@ -4,7 +4,6 @@
  */
 import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { assemble } from '../core/document/assemble'
-import { PDF_LIMITS } from '../core/document/inspect'
 import type { DocumentErrorCode } from '../core/document/messages'
 import type { Doc, DocBlock } from '../core/document/model'
 import type { PageContent } from '../core/document/page-content'
@@ -48,7 +47,6 @@ function errorCode(error: unknown): DocumentErrorCode {
 async function withPdf<T>(file: Blob, work: (doc: PDFDocumentProxy) => Promise<T>): Promise<T> {
   const doc = await openPdf(file)
   try {
-    if (doc.numPages > PDF_LIMITS.maxPages) throw new JobError('too-many-pages')
     return await work(doc)
   } finally {
     await doc.loadingTask.destroy()

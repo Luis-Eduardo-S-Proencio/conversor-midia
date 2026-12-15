@@ -9,6 +9,8 @@ export interface ResolvedFont {
   family: string
   bold: boolean
   italic: boolean
+  /** Fonte de fórmulas (ver `isMathFont`). */
+  math?: boolean
 }
 
 const SANS = 'Arial'
@@ -125,6 +127,17 @@ export function resolveFont(pdfName: string, traits: FontTraits): ResolvedFont {
   const [base = name] = name.split(/[-,]/)
   return { family: prettyName(base.replace(STYLE_SUFFIX, '') || base) || fallbackFamily(traits), bold, italic }
 }
+
+/**
+ * Fontes de fórmulas: as do LaTeX para letras e símbolos da matemática (itálico matemático, símbolos,
+ * extensíveis, AMS, fraktur, caligráfica), as OpenType de matemática (a Cambria Math das equações do Word,
+ * STIX, Latin Modern Math) e as do MathType. As de texto do LaTeX (CMR10) não entram: escrevem também as
+ * frases.
+ */
+const MATH =
+  /^(?:cmmi|cmbsy|cmsy|cmex|lmmi|lmsy|lmex|lmbsy|lmmath|latinmodernmath|msam|msbm|eufm|eufb|eusm|eusb|euex|eurm|eurb|rsfs|txmi|txsy|txex|pxmi|pxsy|pxex|ntxmi|ntxsy|ntxex|zxmi|zxsy|mtmi|mtsy|mtex|stixmath|stixtwomath|xitsmath|cambriamath|asanamath|texgyre\w*math|libertinusmath|firamath|garamondmath|dejavumath|mtextra|euclid|esint|wasy|stmary|bbold|dsrom)/
+
+export const isMathFont = (pdfName: string) => MATH.test(pdfName.replace(/^[A-Z]{6}\+/, '').toLowerCase().replace(/[\s_-]+/g, ''))
 
 /** Altura natural da linha (múltiplo do tamanho da letra), para converter a entrelinha do PDF na do Word. */
 const LINE_HEIGHTS: Readonly<Record<string, number>> = {

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { documentErrorMessage } from '../document/messages'
-import { MAX_IMAGES, convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf } from './convert'
+import { convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf } from './convert'
 
 describe('Converter PDF: o que foi aberto', () => {
   it('um tipo só, várias imagens contam como um, e tipos diferentes juntos não', () => {
@@ -16,9 +16,9 @@ describe('Converter PDF: o que foi aberto', () => {
     expect(sourceOf(['zip'])).toBe('mixed')
   })
 
-  it('com um PDF ou um documento aberto cabe um só (o próximo toma o lugar); fotos, até 200', () => {
-    expect(maxFilesFor([])).toBe(MAX_IMAGES)
-    expect(maxFilesFor(['jpeg', 'png'])).toBe(200)
+  it('com um PDF ou um documento aberto cabe um só (o próximo toma o lugar); fotos, sem número máximo', () => {
+    expect(maxFilesFor([])).toBe(Number.POSITIVE_INFINITY)
+    expect(maxFilesFor(['jpeg', 'png'])).toBe(Number.POSITIVE_INFINITY)
     expect(maxFilesFor(['pdf'])).toBe(1)
     expect(maxFilesFor(['pptx'])).toBe(1)
   })

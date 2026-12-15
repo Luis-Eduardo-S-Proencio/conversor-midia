@@ -26,9 +26,6 @@ export interface Edit {
 /** Quadro parado: de meio segundo a 15 s, 2 s ao congelar. */
 export const HOLD_LIMITS = { min: 0.5, max: 15, step: 0.5, initial: 2 } as const
 
-/** Um pedaço só pode tocar ao contrário até este tamanho (o vídeo invertido é lido de trás para a frente, aos poucos, e o som inteiro dele fica na memória). */
-export const MAX_REVERSE_SECONDS = 180
-
 /** O vídeo inteiro, num pedaço só, na velocidade normal. */
 export const isFreeze = (piece: Piece): boolean => piece.hold !== undefined
 
@@ -239,9 +236,6 @@ export function freezeAt(edit: Edit, editedTime: number, hold: number = HOLD_LIM
 export function updatePiece(edit: Edit, id: number, change: (piece: Piece) => Piece): Edit {
   return { ...edit, pieces: edit.pieces.map((piece) => (piece.id === id ? change(piece) : piece)) }
 }
-
-/** Um pedaço pode tocar ao contrário (quadro parado não; pedaço longo demais também não). */
-export const canReverse = (piece: Piece): boolean => !isFreeze(piece) && piece.end - piece.start <= MAX_REVERSE_SECONDS + TIME_TOLERANCE
 
 /** A mesma velocidade em todos os pedaços (o quadro parado não tem velocidade). */
 export const setAllSpeeds = (edit: Edit, speed: number): Edit => ({ ...edit, pieces: edit.pieces.map((piece) => (isFreeze(piece) ? piece : { ...piece, speed })) })

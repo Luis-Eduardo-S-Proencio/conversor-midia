@@ -5,7 +5,7 @@ import type { PageLayout } from './layout'
 import { needsSpace, type Line, type Span } from './lines'
 import type { PageContent } from './page-content'
 import { readableSymbols } from './plain-text'
-import type { Align, ParagraphBlock } from './paragraphs'
+import { pageAlign, type Align, type ParagraphBlock } from './paragraphs'
 
 export interface SlideRun {
   text: string
@@ -19,8 +19,10 @@ export interface SlideRun {
 }
 
 export interface SlideParagraph {
+  /** Como se vê na página (no da direita para a esquerda também). */
   align: Align
   runs: SlideRun[]
+  rtl?: boolean
 }
 
 export interface SlideCell {
@@ -92,7 +94,7 @@ function toParagraph(block: ParagraphBlock): SlideParagraph {
     if (last && !last.text.endsWith(' ')) last.text += ' '
     lineRuns(line, runs)
   }
-  return { align: block.align, runs }
+  return { align: pageAlign(block), runs, ...(block.rtl && { rtl: true }) }
 }
 
 const paragraphsOf = (blocks: readonly Block[]): SlideParagraph[] =>
@@ -127,7 +129,8 @@ function tableItem(table: TableBlock): SlideItem {
 function blockItems(blocks: readonly Block[], items: SlideItem[], tables: Rect[]): void {
   for (const block of blocks) {
     if (block.kind === 'paragraph') {
-      const x0 = Math.min(block.x0, ...block.lines.map((line) => line.x0), block.marker?.span.x0 ?? block.x0)
+      // As linhas da direita para a esquerda estão espelhadas (ver bidi.ts): só o retângulo do parágrafo vale.
+      const x0 = block.rtl ? block.x0 : Math.min(block.x0, ...block.lines.map((line) => line.x0), block.marker?.span.x0 ?? block.x0)
       items.push({ kind: 'text', x0, y0: block.y0, x1: block.x1, y1: block.y1, paragraphs: [toParagraph(block)], lines: block.lines.length })
     } else if (block.kind === 'table') {
       if (isBox(block)) blockItems(block.cells.flatMap((cell) => cell.blocks), items, tables)

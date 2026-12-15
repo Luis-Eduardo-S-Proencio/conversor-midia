@@ -1,4 +1,6 @@
 import { describe, expect, it } from 'vitest'
+import rightToLeftUrl from '../../tests/fixtures/documents/direita-esquerda.pdf?url'
+import formulasUrl from '../../tests/fixtures/documents/formulas.pdf?url'
 import { detectImageType } from '../core/image/signature'
 import { readDocx, type DocxContent } from '../test/docx-reader'
 import { PdfPage, buildPdf, courierWidth, flatImage, type PdfOptions } from '../test/pdf-builder'
@@ -17,6 +19,14 @@ async function convert(pages: readonly PdfPage[], options?: PdfOptions): Promise
 }
 
 const texts = (docx: DocxContent) => docx.paragraphs.map((paragraph) => paragraph.text).filter((text) => text !== '')
+
+/** O texto de `tests/fixtures/documents/direita-esquerda.pdf` (gravado pelo Word 16, com Arial), como foi escrito. */
+const RTL = {
+  title: 'מסמך לדוגמה',
+  hebrew: 'זהו מסמך לדוגמה בעברית. הטקסט נכתב מימין לשמאל וכולל מספרים כמו 2026 ו-12:30, מילים באנגלית כמו PDF ו-Word, וסוגריים (כמו כאן). הפסקה ארוכה מספיק כדי לעבור לשורה הבאה ולבדוק שהשורות מתחברות לפסקה אחת.',
+  arabic: 'هذا مستند تجريبي باللغة العربية. يكتب النص من اليمين إلى اليسار، ويتضمن أرقاما مثل 2026 ونسبة 50%، وكلمة إنجليزية مثل PDF.',
+  english: 'The Hebrew word שלום means peace, and the Arabic word سلام too.',
+}
 
 const SENTENCE = 'O presente instrumento tem por objeto a prestacao de servicos de manutencao'
 
@@ -193,6 +203,49 @@ describe('PDF → Word', () => {
     const { docx, notes } = await convert([writeBody(A4(), 100), A4().image(flatImage(8, 8, [200, 200, 200]), 0, 0, 595, 842)])
     expect(notes.scannedPages).toBe(1)
     expect(docx.files).toContain('word/media/image1.png')
+  })
+
+  it('hebraico e árabe (PDF do Word): na ordem de leitura, em parágrafos da direita para a esquerda', async () => {
+    const pdf = await (await fetch(rightToLeftUrl)).blob()
+    const output = await runDocumentJob({ kind: 'pdf-to-word', file: new File([pdf], 'direita-esquerda.pdf', { type: 'application/pdf' }) })
+    const docx = await readDocx(output.blob)
+    const written = docx.paragraphs.filter((paragraph) => paragraph.text !== '')
+    expect(written.map((paragraph) => paragraph.text)).toEqual([RTL.title, RTL.hebrew, RTL.arabic, RTL.english])
+    expect(written.map((paragraph) => paragraph.bidi)).toEqual([true, true, true, false])
+    // Encostados no começo, à direita ("left", o padrão, num parágrafo da direita para a esquerda); nenhum do lado errado.
+    // O hebraico é justificado, mas a página tem poucas linhas para a regra do justificado (a mesma do português).
+    expect(written.map((paragraph) => [paragraph.style, paragraph.align])).toEqual([
+      ['Heading1', null],
+      [null, null],
+      [null, null],
+      [null, null],
+    ])
+    // O que tem hebraico vai marcado como da direita para a esquerda; o latim ("PDF"), não.
+    const runs = written[1]?.runs ?? []
+    expect(runs.filter((run) => /\p{Script=Hebrew}/u.test(run.text)).every((run) => run.rtl)).toBe(true)
+    expect(runs.filter((run) => /^[\s\p{Script=Latin}\p{P}\d]+$/u.test(run.text) && /\p{L}/u.test(run.text)).every((run) => !run.rtl)).toBe(true)
+  })
+
+  it('equações em destaque (PDF do Word) viram figura no lugar delas; a do meio da frase continua texto', async () => {
+    const pdf = await (await fetch(formulasUrl)).blob()
+    const output = await runDocumentJob({ kind: 'pdf-to-word', file: new File([pdf], 'formulas.pdf', { type: 'application/pdf' }) })
+    const docx = await readDocx(output.blob)
+    expect(docx.files.filter((path) => path.startsWith('word/media/'))).toHaveLength(2)
+    const xml = docx.text('word/document.xml')
+    const at = (text: string) => xml.indexOf(text)
+    const [first, second] = [...xml.matchAll(/<w:drawing>/g)].map((match) => match.index)
+    expect(at('As raízes')).toBeGreaterThan(0)
+    expect(first).toBeGreaterThan(at('As raízes'))
+    expect(at('A soma dos primeiros')).toBeGreaterThan(first ?? Number.POSITIVE_INFINITY)
+    expect(second).toBeGreaterThan(at('A soma dos primeiros'))
+    expect(at('No triângulo retângulo')).toBeGreaterThan(second ?? Number.POSITIVE_INFINITY)
+    // Nada das equações em destaque sobrou como texto solto.
+    const written = texts(docx).join('\n')
+    expect(written).not.toMatch(/4\u{1D44E}\u{1D450}|∑|\u{1D45B}\(\u{1D45B}/u)
+    // A do meio da frase: o texto todo, com os expoentes.
+    const sentence = docx.paragraphs.find((paragraph) => paragraph.text.startsWith('No triângulo'))
+    expect(sentence?.text.replace(/\s/g, '')).toBe('Notriânguloretângulo,vale\u{1D44E}2+\u{1D44F}2=\u{1D450}2,emquecéoladomaior.')
+    expect(sentence?.runs.filter((run) => run.text === '2')).toHaveLength(3)
   })
 
   it('idioma declarado no PDF vale para o corretor', async () => {

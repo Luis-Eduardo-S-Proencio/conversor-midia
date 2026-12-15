@@ -108,7 +108,8 @@ export function createImageWorkerClient(createWorker: WorkerFactory = createImag
       return
     }
     const request: WorkerRequest = { ...next.job, id: next.id }
-    target.postMessage(request)
+    // A imagem já aberta muda de dono: copiá-la dobraria a memória de uma foto ampliada.
+    target.postMessage(request, { transfer: 'source' in next.job && next.job.source ? [next.job.source] : [] })
   }
 
   function cancel(pending: Pending) {

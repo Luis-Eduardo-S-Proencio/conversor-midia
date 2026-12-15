@@ -18,9 +18,6 @@ export interface VideoClip extends Dimensions {
   hasAudio: boolean
 }
 
-/** Vídeos de no máximo, como no Unir vídeos. */
-export const MAX_CLIPS = 20
-
 /** Onde cada vídeo começa na fila, e o fim da fila no último item. */
 export function clipEdges(clips: readonly Pick<VideoClip, 'duration'>[]): number[] {
   const edges = [0]

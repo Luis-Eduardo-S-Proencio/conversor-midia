@@ -5,6 +5,7 @@ import { Icon } from '../../../components/ui/Icon'
 import { cx } from '../../../components/ui/cx'
 import {
   DEFAULT_FRAMING,
+  clampPlacement,
   outerRadius,
   panFraming,
   zoomFraming,
@@ -26,17 +27,28 @@ const ROTATE_STEP = 5
 
 type Point = { x: number; y: number }
 
+/** `target`: quem prende os ponteiros do gesto (recebe o mover e o soltar deles). */
 type Gesture =
-  | { kind: 'pan'; id: string; pointerId: number; start: Point; framing: CollagePhotoView['framing']; cell: Size; photo: Size; scale: number; moved: boolean }
-  | { kind: 'move'; id: string; points: Map<number, Point>; start: FreePlacement; anchor: Map<number, Point>; frame: DOMRect }
-  | { kind: 'handle'; id: string; pointerId: number; center: Point; from: Point; start: FreePlacement }
+  | { kind: 'pan'; id: string; pointerId: number; target: Element; start: Point; framing: CollagePhotoView['framing']; cell: Size; photo: Size; scale: number; moved: boolean }
+  | {
+      kind: 'move'
+      id: string
+      target: Element
+      points: Map<number, Point>
+      start: FreePlacement
+      /** A última posição pedida, mesmo a que ainda espera o quadro: um dedo que entra ou sai segue dela, sem pulo. */
+      last: FreePlacement
+      anchor: Map<number, Point>
+      frame: DOMRect
+    }
+  | { kind: 'handle'; id: string; pointerId: number; target: Element; center: Point; from: Point; start: FreePlacement }
 
 const distance = (a: Point, b: Point) => Math.hypot(b.x - a.x, b.y - a.y)
 const angle = (a: Point, b: Point) => Math.atan2(b.y - a.y, b.x - a.x)
 const DEGREES = 180 / Math.PI
 
 interface CollageCanvasProps {
-  collage: Collage
+  collage: Pick<Collage, 'plan' | 'photos' | 'state' | 'dispatch'>
   disabled: boolean
   onAnnounce: (text: string) => void
 }
@@ -82,6 +94,19 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
     pending.current = null
   }
 
+  /**
+   * O gesto em andamento, se algum ponteiro dele ainda está preso. Sem isso, um soltar que não chega (a foto saiu da
+   * tela no meio do gesto) deixaria a colagem surda aos próximos toques.
+   */
+  function live(): Gesture | null {
+    const current = gesture.current
+    if (!current) return null
+    const ids = current.kind === 'move' ? [...current.points.keys()] : [current.pointerId]
+    if (current.target.isConnected && ids.some((id) => current.target.hasPointerCapture(id))) return current
+    gesture.current = null
+    return null
+  }
+
   const cellOf = (piece: PlannedPiece): Size => ({ width: piece.box.width, height: piece.box.height })
 
   /* Grade */
@@ -107,7 +132,8 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
   }
 
   function startPan(event: PointerEvent<HTMLButtonElement>, photo: CollagePhotoView, piece: PlannedPiece) {
-    if (disabled || event.button !== 0) return
+    // Outro dedo enquanto um enquadra: não rouba o gesto.
+    if (disabled || event.button !== 0 || live()) return
     const rect = frame.current?.getBoundingClientRect()
     if (!rect) return
     event.currentTarget.setPointerCapture(event.pointerId)
@@ -115,6 +141,7 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
       kind: 'pan',
       id: photo.id,
       pointerId: event.pointerId,
+      target: event.currentTarget,
       start: { x: event.clientX, y: event.clientY },
       framing: photo.framing,
       cell: cellOf(piece),
@@ -175,25 +202,47 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
   /* Estilo livre */
 
   function updatePlacement(id: string, placement: FreePlacement) {
+    const current = gesture.current
+    // Com os mesmos limites do estado: passar do tamanho máximo e voltar não fica "grudado".
+    if (current?.kind === 'move') current.last = clampPlacement(placement)
     schedule(() => dispatch({ type: 'placement', id, placement }))
+  }
+
+  /**
+   * Segundo dedo em qualquer lugar do quadro (na foto, em outra ou no fundo) enquanto um move uma foto: a partir daqui,
+   * pinça (tamanho e giro) dessa foto, de onde ela está. Foto pequena no celular não precisa caber os dois dedos.
+   * Devolve se o dedo entrou num gesto (ou foi ignorado por haver um), e então não faz mais nada.
+   */
+  function joinGesture(event: PointerEvent<HTMLElement>): boolean {
+    const current = live()
+    if (!current) return false
+    if (current.kind === 'move' && current.points.size === 1) {
+      current.target.setPointerCapture(event.pointerId)
+      current.points.set(event.pointerId, { x: event.clientX, y: event.clientY })
+      current.anchor = new Map(current.points)
+      current.start = current.last
+    }
+    // Um terceiro dedo, ou outro ponteiro durante o enquadrar ou a alça: não rouba o gesto nem troca a foto marcada.
+    return true
   }
 
   function startMove(event: PointerEvent<HTMLButtonElement>, photo: CollagePhotoView) {
     if (disabled || (event.pointerType === 'mouse' && event.button !== 0)) return
     const rect = frame.current?.getBoundingClientRect()
-    if (!rect) return
+    if (!rect || joinGesture(event)) return
     event.currentTarget.setPointerCapture(event.pointerId)
     if (selected !== photo.id) dispatch({ type: 'select', id: photo.id })
     const point = { x: event.clientX, y: event.clientY }
-    const current = gesture.current
-    if (current?.kind === 'move' && current.id === photo.id) {
-      // Segundo dedo na mesma foto: a partir daqui, pinça (tamanho e giro) a partir de onde ela está.
-      current.points.set(event.pointerId, point)
-      current.anchor = new Map(current.points)
-      current.start = photo.placement
-      return
+    gesture.current = {
+      kind: 'move',
+      id: photo.id,
+      target: event.currentTarget,
+      points: new Map([[event.pointerId, point]]),
+      anchor: new Map([[event.pointerId, point]]),
+      start: photo.placement,
+      last: photo.placement,
+      frame: rect,
     }
-    gesture.current = { kind: 'move', id: photo.id, points: new Map([[event.pointerId, point]]), anchor: new Map([[event.pointerId, point]]), start: photo.placement, frame: rect }
   }
 
   function movePhoto(event: PointerEvent<HTMLButtonElement>) {
@@ -229,21 +278,21 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
       return
     }
     // Um dedo saiu da pinça: o que ficou continua arrastando, a partir de onde a foto está agora.
-    const photo = photos.find((item) => item.id === current.id)
     current.anchor = new Map(current.points)
-    if (photo) current.start = photo.placement
+    current.start = current.last
   }
 
   function startHandle(event: PointerEvent<HTMLSpanElement>, photo: CollagePhotoView) {
     if (disabled) return
     event.stopPropagation()
     const rect = frame.current?.getBoundingClientRect()
-    if (!rect) return
+    if (!rect || joinGesture(event)) return
     event.currentTarget.setPointerCapture(event.pointerId)
     gesture.current = {
       kind: 'handle',
       id: photo.id,
       pointerId: event.pointerId,
+      target: event.currentTarget,
       center: { x: rect.left + photo.placement.x * rect.width, y: rect.top + photo.placement.y * rect.height },
       from: { x: event.clientX, y: event.clientY },
       start: photo.placement,
@@ -307,9 +356,10 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
     onAnnounce(`Foto ${position + 1} marcada. Arraste para mover; use os botões embaixo para girar e mudar o tamanho.`)
   }
 
-  /** Tocar no fundo desmarca. */
+  /** Tocar no fundo desmarca; com uma foto sendo movida, o dedo no fundo vira pinça dela. */
   function backgroundDown(event: PointerEvent<HTMLDivElement>) {
-    if (event.target === event.currentTarget && selected) dispatch({ type: 'select' })
+    if (event.target !== event.currentTarget || joinGesture(event)) return
+    if (selected) dispatch({ type: 'select' })
   }
 
   // No estilo livre, as fotos ficam na ordem de abertura (o foco não pula ao trazer uma para a frente);

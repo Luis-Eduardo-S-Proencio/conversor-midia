@@ -79,16 +79,44 @@ type Point = readonly [number, number]
 /** Leva um ponto da página de medidas `size` para a mesma página girada 90° (horário ou anti-horário). */
 const turnPoint = ([x, y]: Point, size: Size, clockwise: boolean): Point => (clockwise ? [size.height - y, x] : [y, size.width - x])
 
+/** A caixa de uma linha ou seta: com `flip` e `up`, ela guarda as duas pontas (e de qual sai a seta). */
+export interface LineBox {
+  x: number
+  y: number
+  width: number
+  height: number
+  flip: boolean
+  up: boolean
+}
+
 /** Linha ou seta pelas duas pontas, com a seta na segunda. */
-export function lineBetween(from: Point, to: Point): { x: number; y: number; width: number; height: number; flip: boolean; up: boolean } {
+export function lineBetween(from: Point, to: Point): LineBox {
   return { x: Math.min(from[0], to[0]), y: Math.min(from[1], to[1]), width: Math.abs(to[0] - from[0]), height: Math.abs(to[1] - from[1]), flip: to[0] < from[0], up: to[1] < from[1] !== to[0] < from[0] }
 }
 
 /** As duas pontas da linha ou seta (a seta fica na segunda). */
-export function lineEnds(element: { x: number; y: number; width: number; height: number; flip: boolean; up: boolean }): [Point, Point] {
+export function lineEnds(element: LineBox): [Point, Point] {
   const left: Point = [element.x, element.up ? element.y + element.height : element.y]
   const right: Point = [element.x + element.width, element.up ? element.y : element.y + element.height]
   return element.flip ? [right, left] : [left, right]
+}
+
+const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/**
+ * Leva uma ponta (0, a de onde sai; 1, a da seta) a outro ponto, sem sair da página; a outra fica onde está. Passar
+ * por cima da outra ponta só muda a direção: a caixa não tem tamanho mínimo que a prenda.
+ */
+export function moveLineEnd<E extends LineBox>(element: E, end: 0 | 1, to: Point, page: Size): E {
+  const [from, tip] = lineEnds(element)
+  const point: Point = [clamp(to[0], 0, page.width), clamp(to[1], 0, page.height)]
+  return { ...element, ...(end === 0 ? lineBetween(point, tip) : lineBetween(from, point)) }
+}
+
+/** Move o item; o meio dele nunca sai da página (senão não daria mais para pegar). */
+export function moveElement<E extends { x: number; y: number; width: number; height: number }>(element: E, dx: number, dy: number, page: Size): E {
+  const middle = { x: clamp(element.x + element.width / 2 + dx, 0, page.width), y: clamp(element.y + element.height / 2 + dy, 0, page.height) }
+  return { ...element, x: middle.x - element.width / 2, y: middle.y - element.height / 2 }
 }
 
 /** Para onde a linha ou a seta vai, da primeira ponta à segunda: sobe para a direita (`ne`), desce para a direita... */

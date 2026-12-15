@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { safeZipPath } from './zip-path'
+import { ZIP_MAX_ENTRIES, maxExtractedBytes, safeZipPath } from './zip-path'
 
 describe('safeZipPath', () => {
   it('nunca sobe pastas nem sai para a raiz', () => {
@@ -15,5 +15,13 @@ describe('safeZipPath', () => {
     expect(safeZipPath('a\u0000b')).toBe('a_b')
     expect(safeZipPath('./pasta//foto.jpg')).toBe('pasta/foto.jpg')
     expect(safeZipPath('///')).toBeNull()
+  })
+})
+
+describe('maxExtractedBytes', () => {
+  it('não limita arquivo de verdade: 1 GB no mínimo, ou 200 vezes o ZIP', () => {
+    expect(maxExtractedBytes(3 * 1024)).toBe(1024 * 1024 * 1024)
+    expect(maxExtractedBytes(50 * 1024 * 1024)).toBe(10_000 * 1024 * 1024)
+    expect(ZIP_MAX_ENTRIES).toBe(100_000)
   })
 })

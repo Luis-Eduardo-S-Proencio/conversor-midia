@@ -66,6 +66,14 @@ describe('pesquisa de ferramentas', () => {
     expect(top('redimen', 2)).toContain('image-resize')
   })
 
+  it('o começo de uma palavra que tem sinônimos também acha (antes, "compri" não achava nada até terminar a palavra)', () => {
+    expect(searchTools('compri').map((hit) => hit.id)).toEqual(expect.arrayContaining(['image-compress', 'video-compress', 'pdf-compress']))
+    expect(top('compri pdf', 1)).toEqual(['pdf-compress'])
+    expect(searchTools('recort').map((hit) => hit.id)).toContain('image-crop')
+    expect(searchTools('transfo').length).toBeGreaterThan(0)
+    expect(searchTools('junt').length).toBeGreaterThan(0)
+  })
+
   it('vazio ou sem sentido não traz nada', () => {
     expect(searchTools('')).toEqual([])
     expect(searchTools('de para o')).toEqual([])

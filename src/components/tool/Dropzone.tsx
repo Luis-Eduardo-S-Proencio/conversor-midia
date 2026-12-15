@@ -88,9 +88,11 @@ export function Dropzone({
         className,
       )}
     >
+      {/* O ladrilho na cor da categoria (a mesma do ícone na barra da ferramenta: identidade); com um arquivo por cima,
+          sólido no roxo da marca (a ação de soltar). */}
       <span
         aria-hidden="true"
-        className="grid size-14 place-items-center rounded-2xl bg-accent-soft text-accent ring-1 ring-accent/25 ring-inset transition-[background-color,color,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
+        className="tone-tile grid size-14 place-items-center rounded-2xl transition-[background-color,color,box-shadow,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
       >
         <Icon icon={Upload} size="lg" />
       </span>

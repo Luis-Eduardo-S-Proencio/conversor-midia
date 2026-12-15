@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib'
 import { expect, test, type Page } from '@playwright/test'
+import { strToU8, zipSync } from 'fflate'
 import { fixture } from './image-tool.ts'
 import { action, chooseFiles, documentFixture, errorsOf, expectPdf, loadPdf, makePdf, openTool, pdfText, process, unzip, zipText } from './kit-tool.ts'
 
@@ -12,6 +13,23 @@ test.describe.configure({ timeout: 150_000 })
 test.afterEach(({ page }) => {
   expect(errorsOf(page)).toEqual([])
 })
+
+const SHEET_NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
+
+/** Planilha mínima (uma aba), montada aqui: o que vai dentro de `<worksheet>`. */
+function spreadsheet(name: string, sheet: string) {
+  const parts = {
+    '[Content_Types].xml': '<?xml version="1.0" encoding="UTF-8"?><Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/></Types>',
+    '_rels/.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>',
+    'xl/workbook.xml': `<?xml version="1.0" encoding="UTF-8"?><workbook ${SHEET_NS}><sheets><sheet name="Dados" sheetId="1" r:id="rId1"/></sheets></workbook>`,
+    'xl/_rels/workbook.xml.rels': '<?xml version="1.0" encoding="UTF-8"?><Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/></Relationships>',
+    'xl/worksheets/sheet1.xml': `<?xml version="1.0" encoding="UTF-8"?><worksheet ${SHEET_NS}>${sheet}</worksheet>`,
+  }
+  const files = Object.fromEntries(Object.entries(parts).map(([path, xml]) => [path, strToU8(xml)]))
+  return { name, mimeType: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet', buffer: Buffer.from(zipSync(files)) }
+}
+
+const inlineCell = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`
 
 /** O Organizar PDF já no modo pedido (os endereços de Unir, Dividir, Extrair, Excluir e Girar levam a eles). */
 const openOrganize = (page: Page, mode?: string) => openTool(page, mode ? `/documentos/organizar?modo=${mode}` : '/documentos/organizar', 'Organizar PDF')
@@ -552,6 +570,26 @@ test.describe('Office para PDF', () => {
     expect(pages[0]).toContain('Apresentação de teste')
     expect(pages[1]).toContain('Forma com texto')
     expect(pages[2]).toMatch(/Alfa\s+10/)
+  })
+
+  // Antes, a planilha com uma célula em A1 e outra na última (XFD1048576) travava a conversão (o retângulo entre
+  // elas era percorrido célula por célula), e a que passava de 1000 páginas era recusada.
+  test('Excel com células nos dois cantos da planilha: só as páginas com algo, sem travar', async ({ page }) => {
+    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
+    await chooseFiles(page, [spreadsheet('cantos.xlsx', `<sheetData><row r="1">${inlineCell('A1', 'Começo')}</row><row r="1048576">${inlineCell('XFD1048576', 'Fim')}</row></sheetData>`)])
+    const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('Começo')
+    expect(pages[1]).toContain('Fim')
+  })
+
+  test('Excel de mais de 1000 páginas vira PDF inteiro', async ({ page }) => {
+    // Linhas de 400 pontos: uma por página.
+    const rows = Array.from({ length: 1005 }, (_, index) => `<row r="${index + 1}">${inlineCell(`A${index + 1}`, `Linha${index + 1}`)}</row>`).join('')
+    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
+    await chooseFiles(page, [spreadsheet('longa.xlsx', `<sheetFormatPr defaultRowHeight="400" customHeight="1"/><sheetData>${rows}</sheetData>`)])
+    const doc = await loadPdf((await process(page, 'Converter para PDF')).bytes)
+    expect(doc.getPageCount()).toBe(1005)
   })
 
   test('arquivo do Office corrompido: explica', async ({ page }) => {

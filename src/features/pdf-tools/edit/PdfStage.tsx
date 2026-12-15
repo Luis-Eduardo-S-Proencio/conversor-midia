@@ -2,7 +2,7 @@ import { MessageSquare } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { cx } from '../../../components/ui/cx'
 import { Icon } from '../../../components/ui/Icon'
-import { lineEnds, type PageElement } from '../../../core/pdf/edit'
+import { lineEnds, moveElement, moveLineEnd, type PageElement } from '../../../core/pdf/edit'
 import { LINE_HEIGHT } from '../../../core/pdf/elements'
 import type { Size } from '../../../core/pdf/stamps'
 import { BrokenPage } from '../../kit/PdfPreview'
@@ -47,6 +47,9 @@ const MAX_ZOOM = 3
 const DRAG_THRESHOLD = 4
 /** Área de pegar de um item, em px da tela: fina demais, o dedo não acha. */
 const MIN_TARGET = 28
+/** Ponta da seta: o comprimento das abas (pontos) e a abertura de cada uma (radianos), iguais no arquivo (`draw.ts`). */
+const arrowHead = (line: number) => Math.max(8, line * 4)
+const WING = 0.45
 
 const HANDLES: readonly Handle[] = ['nw', 'ne', 'sw', 'se']
 // A área de pegar cresce só para fora: num item pequeno (um texto curto), as alças cobririam o meio, e arrastar
@@ -57,8 +60,19 @@ const HANDLE_PLACE: Record<Handle, string> = {
   sw: '-bottom-2 -left-2 cursor-nesw-resize after:top-0 after:right-0 after:-bottom-3.5 after:-left-3.5',
   se: '-right-2 -bottom-2 cursor-nwse-resize after:top-0 after:-right-3.5 after:-bottom-3.5 after:left-0',
 }
+/** As pontas da linha e da seta: a de onde sai fica à esquerda da faixa girada, a da seta à direita. */
+const END_PLACE = { 0: '-left-2', 1: '-right-2' } as const
 
-type Gesture = { kind: 'move'; origin: PageElement; from: Point } | { kind: 'resize'; origin: PageElement; handle: Handle; from: Point } | { kind: 'stroke' }
+type LineItem = Extract<PageElement, { kind: 'line' | 'arrow' }>
+
+const isLine = (element: PageElement): element is LineItem => element.kind === 'line' || element.kind === 'arrow'
+
+type Gesture =
+  | { kind: 'move'; origin: PageElement; from: Point }
+  | { kind: 'resize'; origin: PageElement; handle: Handle; from: Point }
+  /** Uma ponta da linha ou da seta: anda o que o ponteiro andou (pega fora do centro, não pula para baixo dele). */
+  | { kind: 'end'; origin: LineItem; end: 0 | 1; from: Point }
+  | { kind: 'stroke' }
 
 type Point = readonly [number, number]
 
@@ -91,6 +105,21 @@ function hitBox(element: PageElement, zoom: number): Box {
   return { left: (element.x + element.width / 2) * zoom - width / 2, top: (element.y + element.height / 2) * zoom - height / 2, width, height }
 }
 
+/**
+ * Onde a linha ou a seta se pega, em px da tela: uma faixa ao longo do traço, girada com ele (a caixa inteira, na
+ * diagonal, cobriria espaço vazio e o que está embaixo), com a largura das abas da seta e um mínimo para o dedo.
+ */
+function lineHit(element: LineItem, zoom: number): Box & { rotation: number } {
+  const [from, to] = lineEnds(element)
+  const length = Math.hypot(to[0] - from[0], to[1] - from[1])
+  const thickness = element.kind === 'arrow' ? arrowHead(element.line) * Math.sin(WING) * 2 + element.line : element.line
+  const width = Math.max(MIN_TARGET, length * zoom)
+  const height = Math.max(MIN_TARGET, thickness * zoom)
+  const middle = [((from[0] + to[0]) / 2) * zoom, ((from[1] + to[1]) / 2) * zoom] as const
+  const rotation = length > 0 ? (Math.atan2(to[1] - from[1], to[0] - from[0]) * 180) / Math.PI : 0
+  return { left: middle[0] - width / 2, top: middle[1] - height / 2, width, height, rotation }
+}
+
 /** Formas, traços e destaques desenhados nas medidas da página (pontos). */
 function ShapePath({ element }: { element: PageElement }) {
   const opacity = element.opacity ?? 1
@@ -111,16 +140,37 @@ function ShapePath({ element }: { element: PageElement }) {
         return element.kind === 'rect' ? <rect x={x} y={y} width={width} height={height} {...common} fill={fill} /> : <ellipse cx={x + width / 2} cy={y + height / 2} rx={width / 2} ry={height / 2} {...common} fill={fill} />
       }
       if (element.kind === 'ink') return <>{element.points.map((stroke, index) => <polyline key={index} points={stroke.map(([px, py]) => `${x + px * width},${y + py * height}`).join(' ')} {...common} />)}</>
-      if (!('flip' in element)) return null
+      if (!isLine(element)) return null
       const [from, to] = lineEnds(element)
       const angle = Math.atan2(to[1] - from[1], to[0] - from[0])
-      const head = Math.max(8, element.line * 4)
-      const wing = (side: number) => `M${to[0]},${to[1]} L${to[0] + Math.cos(angle + Math.PI + side * 0.45) * head},${to[1] + Math.sin(angle + Math.PI + side * 0.45) * head}`
+      const head = arrowHead(element.line)
+      const wing = (side: number) => `M${to[0]},${to[1]} L${to[0] + Math.cos(angle + Math.PI + side * WING) * head},${to[1] + Math.sin(angle + Math.PI + side * WING) * head}`
       return <path d={`M${from[0]},${from[1]} L${to[0]},${to[1]} ${element.kind === 'arrow' ? `${wing(-1)} ${wing(1)}` : ''}`} {...common} />
     }
     default:
       return null
   }
+}
+
+/**
+ * A linha ou a seta dentro da faixa girada: o desenho continua nas medidas da página (o mesmo `ShapePath`), num SVG
+ * que gira de volta em torno do meio do traço. A área nunca tem lado zero (o SVG não desenha com o `viewBox` vazio).
+ */
+function LineContent({ element, zoom, rotation }: { element: LineItem; zoom: number; rotation: number }) {
+  const [from, to] = lineEnds(element)
+  const half = { x: Math.max(Math.abs(to[0] - from[0]) / 2, 1), y: Math.max(Math.abs(to[1] - from[1]) / 2, 1) }
+  const middle = { x: (from[0] + to[0]) / 2, y: (from[1] + to[1]) / 2 }
+  return (
+    <svg
+      aria-hidden="true"
+      viewBox={`${middle.x - half.x} ${middle.y - half.y} ${half.x * 2} ${half.y * 2}`}
+      // Por cima das alças das pontas, que são vazadas: o traço fica à vista, e o toque passa para a alça.
+      className="pointer-events-none absolute top-1/2 left-1/2 z-1 overflow-visible"
+      style={{ width: half.x * 2 * zoom, height: half.y * 2 * zoom, translate: '-50% -50%', rotate: `${-rotation}deg` }}
+    >
+      <ShapePath element={element} />
+    </svg>
+  )
 }
 
 /** O item como vai para o arquivo, dentro da área de pegar. */
@@ -149,28 +199,28 @@ function ItemContent({ element, zoom, hit, imageUrls }: { element: PageElement; 
       )
     default:
       return (
-        <svg
-          aria-hidden="true"
-          viewBox={`${hit.left / zoom} ${hit.top / zoom} ${hit.width / zoom} ${hit.height / zoom}`}
-          // As pontas da linha e da seta caem nos cantos, nas alças (vazadas para elas): o traço vem por cima, e o toque passa para a alça.
-          className={cx('absolute inset-0 size-full overflow-visible', (element.kind === 'line' || element.kind === 'arrow') && 'pointer-events-none z-1')}
-        >
+        <svg aria-hidden="true" viewBox={`${hit.left / zoom} ${hit.top / zoom} ${hit.width / zoom} ${hit.height / zoom}`} className="absolute inset-0 size-full overflow-visible">
           <ShapePath element={element} />
         </svg>
       )
   }
 }
 
+const HANDLE = 'absolute size-4 touch-none rounded-full border-2 border-accent after:absolute after:rounded-full'
+
 /**
  * Uma página do PDF como vai sair: a página (girada, se for o caso), as marcas repetidas e os itens postos nela, nas
  * medidas exatas do arquivo. Mouse e toque aqui; o teclado (setas, Delete) pelo casco do editor, e os controles do
- * painel fazem o mesmo sem arrastar.
+ * painel fazem o mesmo sem arrastar. Um gesto é do ponteiro que o começou (um segundo dedo não mexe nele), e cada
+ * mudança vai ao editor no máximo uma vez por quadro da tela.
  */
 export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken, elements, imageUrls, mode, selectedId, pen, overlay, onSelect, onElement, onAddInk, onGestureEnd }: PdfStageProps) {
   const { ref, room } = useRoom()
   const surface = useRef<HTMLDivElement>(null)
   const gesture = useRef<Gesture | null>(null)
-  const pressed = useRef({ x: 0, y: 0, dragging: false })
+  const pressed = useRef({ id: -1, x: 0, y: 0, dragging: false })
+  const frame = useRef(0)
+  const pending = useRef<(() => void) | null>(null)
   const [stroke, setStroke] = useState<Point[]>([])
   const zoom = room.width > 0 ? Math.min(room.width / size.width, room.height / size.height, MAX_ZOOM) : 0
   const shown = { width: Math.floor(size.width * zoom), height: Math.floor(size.height * zoom) }
@@ -181,22 +231,45 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
     if (selectedId === null && document.activeElement === document.body) surface.current?.focus({ preventScroll: true })
   }, [selectedId])
 
+  useEffect(() => () => cancelAnimationFrame(frame.current), [])
+
   function pointOf(event: PointerEvent): Point {
     const rect = surface.current?.getBoundingClientRect()
     if (!rect || rect.width === 0) return [0, 0]
     return [((event.clientX - rect.left) / rect.width) * size.width, ((event.clientY - rect.top) / rect.height) * size.height]
   }
 
+  /** A última mudança espera o próximo quadro da tela: o ponteiro manda mais eventos do que a tela mostra. */
+  function schedule(apply: () => void) {
+    pending.current = apply
+    if (frame.current) return
+    frame.current = requestAnimationFrame(() => {
+      frame.current = 0
+      const run = pending.current
+      pending.current = null
+      run?.()
+    })
+  }
+
+  function flush() {
+    cancelAnimationFrame(frame.current)
+    frame.current = 0
+    const run = pending.current
+    pending.current = null
+    run?.()
+  }
+
   function begin(event: PointerEvent, next: Gesture) {
     if (event.button !== 0 || gesture.current) return
     event.stopPropagation()
     surface.current?.setPointerCapture(event.pointerId)
-    pressed.current = { x: event.clientX, y: event.clientY, dragging: next.kind === 'stroke' }
+    pressed.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: next.kind === 'stroke' }
     gesture.current = next
   }
 
   function handleDown(event: PointerEvent) {
-    if (event.button !== 0 || mode === 'view') return
+    // Outro dedo com um gesto em andamento: nada muda (nem a escolha).
+    if (event.button !== 0 || mode === 'view' || gesture.current) return
     if (mode === 'select') {
       onSelect(null)
       return
@@ -207,22 +280,37 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
 
   function handleMove(event: PointerEvent) {
     const current = gesture.current
-    if (!current) return
     const start = pressed.current
+    if (!current || event.pointerId !== start.id) return
     if (!start.dragging) {
       if (Math.hypot(event.clientX - start.x, event.clientY - start.y) < DRAG_THRESHOLD) return
       start.dragging = true
     }
     const [x, y] = pointOf(event)
-    if (current.kind === 'stroke') setStroke((points) => [...points, [x, y]])
-    else if (current.kind === 'move') onElement({ ...current.origin, x: current.origin.x + x - current.from[0], y: current.origin.y + y - current.from[1] })
-    else onElement(resizeItem(current.origin, current.handle, x - current.from[0], y - current.from[1]))
+    const [dx, dy] = current.kind === 'stroke' ? [0, 0] : [x - current.from[0], y - current.from[1]]
+    switch (current.kind) {
+      case 'stroke':
+        setStroke((points) => [...points, [x, y]])
+        break
+      case 'move':
+        schedule(() => onElement(moveElement(current.origin, dx, dy, size)))
+        break
+      case 'resize':
+        schedule(() => onElement(resizeItem(current.origin, current.handle, dx, dy)))
+        break
+      case 'end': {
+        const [endX, endY] = lineEnds(current.origin)[current.end]
+        schedule(() => onElement(moveLineEnd(current.origin, current.end, [endX + dx, endY + dy], size)))
+        break
+      }
+    }
   }
 
-  function handleUp() {
+  function handleUp(event: PointerEvent) {
     const current = gesture.current
+    if (!current || event.pointerId !== pressed.current.id) return
     gesture.current = null
-    if (!current) return
+    flush()
     if (current.kind === 'stroke') {
       if (stroke.length > 1) onAddInk(stroke)
       setStroke([])
@@ -257,8 +345,10 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
           {!blank && broken && <BrokenPage />}
           {overlay}
           {elements.map((element) => {
-            const hit = hitBox(element, zoom)
+            const line = isLine(element) ? lineHit(element, zoom) : null
+            const hit = line ?? hitBox(element, zoom)
             const selected = element.id === selectedId
+            const handles = selected && mode === 'select' && element.kind !== 'note'
             return (
               <div
                 key={element.id}
@@ -273,19 +363,23 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
                   mode === 'select' ? 'cursor-move touch-none' : 'pointer-events-none',
                   selected ? 'outline-2 outline-accent' : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
                 )}
-                style={hit}
+                style={line ? { left: line.left, top: line.top, width: line.width, height: line.height, rotate: `${line.rotation}deg` } : hit}
               >
-                <ItemContent element={element} zoom={zoom} hit={hit} imageUrls={imageUrls} />
-                {selected &&
-                  mode === 'select' &&
-                  element.kind !== 'note' &&
-                  HANDLES.map((handle) => (
+                {line && isLine(element) ? <LineContent element={element} zoom={zoom} rotation={line.rotation} /> : <ItemContent element={element} zoom={zoom} hit={hit} imageUrls={imageUrls} />}
+                {handles &&
+                  isLine(element) &&
+                  ([0, 1] as const).map((end) => (
                     <span
-                      key={handle}
+                      key={end}
                       aria-hidden="true"
-                      onPointerDown={(event) => begin(event, { kind: 'resize', origin: element, handle, from: pointOf(event) })}
-                      className={cx('absolute size-4 touch-none rounded-full border-2 border-accent after:absolute after:rounded-full', element.kind === 'line' || element.kind === 'arrow' ? 'bg-transparent' : 'bg-bg', HANDLE_PLACE[handle])}
+                      onPointerDown={(event) => begin(event, { kind: 'end', origin: element, end, from: pointOf(event) })}
+                      className={cx(HANDLE, 'top-1/2 -translate-y-1/2 cursor-crosshair bg-transparent after:-inset-3.5', END_PLACE[end])}
                     />
+                  ))}
+                {handles &&
+                  !isLine(element) &&
+                  HANDLES.map((handle) => (
+                    <span key={handle} aria-hidden="true" onPointerDown={(event) => begin(event, { kind: 'resize', origin: element, handle, from: pointOf(event) })} className={cx(HANDLE, 'bg-bg', HANDLE_PLACE[handle])} />
                   ))}
               </div>
             )

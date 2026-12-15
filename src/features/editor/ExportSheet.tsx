@@ -1,12 +1,12 @@
-import { CircleCheck, Download, SlidersHorizontal } from 'lucide-react'
+import { Download, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DownloadActions } from '../../components/tool/DownloadActions'
 import { useRemainingTime, useWakeLock } from '../../components/tool/processing'
+import { ResultHeading } from '../../components/tool/ResultHeading'
 import { ResultSummary } from '../../components/tool/ResultSummary'
 import { Alert } from '../../components/ui/Alert'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Button } from '../../components/ui/Button'
-import { Icon } from '../../components/ui/Icon'
 import { MetaChips } from '../../components/ui/MetaChips'
 import { ProgressBar } from '../../components/ui/ProgressBar'
 import { runUtil } from '../../workers/util-client'
@@ -74,14 +74,8 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
           </Button>
         </div>
       ) : phase === 'done' && result ? (
-        <div className="grid gap-4">
-          <div className="grid gap-1">
-            <h3 ref={heading} tabIndex={-1} className="flex items-center gap-2 text-section text-fg">
-              <Icon icon={CircleCheck} className="text-success" />
-              {exporter.doneLabel}
-            </h3>
-            {result.files.length === 1 && <p className="text-caption font-normal break-all text-fg-muted">{result.files[0]?.name}</p>}
-          </div>
+        <div className="grid animate-enter gap-4">
+          <ResultHeading level={3} headingRef={heading} title={exporter.doneLabel} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
           <ResultView result={result} short />
           {result.beforeBytes !== undefined && result.beforeBytes > 0 && <ResultSummary beforeBytes={result.beforeBytes} afterBytes={result.files.reduce((sum, file) => sum + file.blob.size, 0)} />}
           {result.details && <MetaChips items={result.details} />}

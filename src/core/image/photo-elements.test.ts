@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { NEUTRAL_EDIT, NO_BORDER, framePlan, type LineElement, type PhotoElement } from './photo-edit'
-import { ANGLE_STEP, alignElements, angleTo, boxBounds, duplicateElement, elementBox, elementName, guidesFor, lineFromBox, moveElementTo, moveElementsBy, moveEnd, moveLayer, moveRegionTo, newLine, newRegionArea, newShape, newText, normalizeAngle, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, type Box } from './photo-elements'
+import { ANGLE_STEP, alignElements, angleTo, boxBounds, boxCorner, duplicateElement, elementBox, elementName, guidesFor, lineEnd, lineFromBox, moveElementTo, moveElementsBy, moveEnd, moveLayer, moveRegionTo, newLine, newRegionArea, newShape, newText, normalizeAngle, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, turnBy, type Box } from './photo-elements'
 
 const PLAN = framePlan({ width: 400, height: 200 }, NEUTRAL_EDIT)
 const CROPPED = framePlan({ width: 400, height: 200 }, { ...NEUTRAL_EDIT, crop: { x: 200, y: 100, width: 100, height: 100 }, border: { ...NO_BORDER, width: 10 } })
@@ -76,6 +76,24 @@ describe('mudar de tamanho', () => {
     expect(scaleText(PLAN, text, { x: 201, y: 100 }, { x: 400, y: 100 }).size).toBeCloseTo(0.5)
   })
 
+  it('o canto de uma caixa, girada ou não, onde a alça fica', () => {
+    expect(boxCorner(box, 'se')).toEqual({ x: 140, y: 120 })
+    expect(boxCorner(box, 'nw')).toEqual({ x: 60, y: 80 })
+    // Girada 90°: o canto "se" fica embaixo à esquerda.
+    const turned = boxCorner({ ...box, rotation: 90 }, 'se')
+    expect([turned.x, turned.y].map(Math.round)).toEqual([80, 140])
+  })
+
+  it('linha: a ponta pega fora do centro anda o que o ponteiro andou (sem pular para baixo dele)', () => {
+    const line = newLine(PLAN, 'a', 'arrow', '#ff0000')
+    const tip = lineEnd(PLAN, line, 2)
+    expect([tip.x, tip.y].map(Math.round)).toEqual([280, 80])
+    // Pegou 12 px ao lado da ponta e andou 30 px: a ponta anda 30 px, não 42.
+    const grip = { x: tip.x - (tip.x + 12), y: tip.y - (tip.y + 12) }
+    const moved = lineEnd(PLAN, moveEnd(PLAN, line, 2, { x: tip.x + 12 + 30 + grip.x, y: tip.y + 12 + grip.y }), 2)
+    expect([moved.x, moved.y].map(Math.round)).toEqual([310, 80])
+  })
+
   it('linha: puxar uma ponta, ou mudar comprimento e direção pelos controles', () => {
     const line = newLine(PLAN, 'a', 'arrow', '#ff0000')
     expect(moveEnd(PLAN, line, 2, { x: 400, y: 0 })).toMatchObject({ x1: line.x1, x2: 1, y2: 0 })
@@ -124,6 +142,18 @@ describe('girar pela alça', () => {
     expect(ANGLE_STEP).toBe(15)
     expect(angleTo(CENTER, around(22), true)).toBe(15)
     expect(angleTo(CENTER, around(-53), true)).toBe(-60)
+  })
+
+  it('pegar a alça fora do meio dela não gira: conta só o quanto o ponteiro girou em volta do centro', () => {
+    // A alça está em cima (0°); o ponteiro a pegou 15° à direita e andou até 45°: o elemento gira 30°.
+    expect(turnBy(CENTER, around(15), around(45), 0)).toBe(30)
+    // Parado onde pegou, nada muda, mesmo com o elemento já girado.
+    expect(turnBy(CENTER, around(-70), around(-70), 37)).toBe(37)
+    // Continua grudando nos ângulos retos e, com Shift, de 15 em 15.
+    expect(turnBy(CENTER, around(10), around(97), 0)).toBe(90)
+    expect(turnBy(CENTER, around(10), around(31), 0, true)).toBe(15)
+    // Passar de 180 dá a volta.
+    expect(turnBy(CENTER, around(0), around(30), 170)).toBe(-160)
   })
 
   it('qualquer giro vira um ângulo de −180 a 180, sem −0', () => {

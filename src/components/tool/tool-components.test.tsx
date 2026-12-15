@@ -8,6 +8,7 @@ import { FileInfo } from './FileInfo'
 import { FileListItem } from './FileListItem'
 import { FilePickerButton } from './FilePickerButton'
 import { FilePreview } from './FilePreview'
+import { ResultHeading } from './ResultHeading'
 import { ResultSummary } from './ResultSummary'
 
 const png = (name: string) => new File([new Uint8Array([0x89, 0x50, 0x4e, 0x47])], name, { type: 'image/png' })
@@ -117,6 +118,21 @@ function captureDownloads() {
   })
   return clicked
 }
+
+describe('ResultHeading', () => {
+  it('o título é o nome do resultado (o sinal de pronto é decorativo) e recebe o foco; o arquivo vem embaixo', async () => {
+    const screen = await render(<ResultHeading title="PDF comprimido" fileName="relatorio-comprimido.pdf" />)
+    const heading = screen.getByRole('heading', { level: 2, name: 'PDF comprimido', exact: true })
+    await expect.element(heading).toHaveAttribute('tabindex', '-1')
+    await expect.element(screen.getByText('relatorio-comprimido.pdf')).toBeVisible()
+    expect(heading.element().querySelector('[aria-hidden="true"] svg')).not.toBeNull()
+  })
+
+  it('dentro de um painel com título próprio, vira h3', async () => {
+    const screen = await render(<ResultHeading level={3} title="Pronto" />)
+    await expect.element(screen.getByRole('heading', { level: 3, name: 'Pronto' })).toBeVisible()
+  })
+})
 
 describe('DownloadActions', () => {
   afterEach(() => {

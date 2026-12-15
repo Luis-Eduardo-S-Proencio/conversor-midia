@@ -121,10 +121,18 @@ interface IndexedHit {
   keywords: string
   title: string[]
   rest: string[]
+  /**
+   * As palavras como estão escritas, sem trocar pelo sinônimo: quem ainda está digitando "compri" não chega ao
+   * "diminuir" em que "comprimir" vira no índice, mas chega ao "comprimir" daqui.
+   */
+  typedTitle: string[]
+  typedRest: string[]
 }
 
 function indexed(hit: SearchHit, keywords: string, about: string): IndexedHit {
-  return { hit, keywords, title: words(hit.title).map(stem), rest: words([hit.description, keywords, about].join(' ')).map(stem) }
+  const typedTitle = words(hit.title)
+  const typedRest = words([hit.description, keywords, about].join(' '))
+  return { hit, keywords, title: typedTitle.map(stem), rest: typedRest.map(stem), typedTitle, typedRest }
 }
 
 const index: readonly IndexedHit[] = ALL_TOOLS.flatMap((tool) => {
@@ -149,12 +157,13 @@ function inOrder(terms: readonly string[], title: readonly string[]): boolean {
 const TITLE_WEIGHT = 6
 const KEYWORD_WEIGHT = 3
 
-function termScore(term: string, { title, rest }: IndexedHit): number {
+function termScore(term: string, { title, rest, typedTitle, typedRest }: IndexedHit): number {
   if (title.includes(term)) return TITLE_WEIGHT
   if (rest.includes(term)) return KEYWORD_WEIGHT
   if (term.length >= 2) {
-    if (title.some((word) => word.startsWith(term))) return TITLE_WEIGHT * 0.8
-    if (rest.some((word) => word.startsWith(term))) return KEYWORD_WEIGHT * 0.8
+    const starts = (word: string) => word.startsWith(term)
+    if (title.some(starts) || typedTitle.some(starts)) return TITLE_WEIGHT * 0.8
+    if (rest.some(starts) || typedRest.some(starts)) return KEYWORD_WEIGHT * 0.8
   }
   if (term.length >= 5) {
     if (title.some((word) => almostEqual(word, term))) return TITLE_WEIGHT * 0.5

@@ -1,4 +1,4 @@
-import { CornerDownLeft, Search, X } from 'lucide-react'
+import { CornerDownLeft, Search, SearchX, X } from 'lucide-react'
 import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
 import { useNavigate } from 'react-router'
 import { setNavDirection } from '../../app/nav-direction'
@@ -197,7 +197,18 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
               </div>
             )
           })}
-        {searching && results.length === 0 && <p className="px-4 py-4 text-secondary text-fg-muted">Nenhuma ferramenta encontrada. Tente outras palavras, como “juntar PDF” ou “cortar vídeo”.</p>}
+        {searching && results.length === 0 && (
+          // O que foi digitado aparece de volta: a pessoa vê se errou uma letra antes de tentar outra palavra.
+          <div className="flex items-start gap-3 px-3 py-4">
+            <span aria-hidden="true" className="grid size-9 shrink-0 place-items-center rounded-[10px] bg-surface-3 text-fg-subtle">
+              <Icon icon={SearchX} />
+            </span>
+            <p className="grid min-w-0 gap-0.5 text-secondary text-fg-muted">
+              <span className="text-label break-words text-fg">{`Nada encontrado para “${deferred.trim()}”`}</span>
+              <span>Tente outras palavras, como “juntar PDF” ou “cortar vídeo”.</span>
+            </p>
+          </div>
+        )}
       </div>
       <p role="status" className="sr-only">
         {searching ? (results.length === 1 ? '1 ferramenta encontrada.' : `${results.length} ferramentas encontradas.`) : ''}

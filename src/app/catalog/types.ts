@@ -14,6 +14,8 @@ export interface ToolEntry {
   icon: LucideIcon
   to: string
   media: Category
+  /** Cor do ícone, quando não é a da categoria (Extrair áudio, função do Converter vídeo, tem a do áudio). */
+  tone?: Category
   /** Outras formas de pedir a mesma coisa, para a pesquisa. */
   keywords?: string
   /**
@@ -47,11 +49,13 @@ export interface ToolFeature {
   keywords?: string
   /** Sem ícone próprio, o da ferramenta. */
   icon?: LucideIcon
-  /** Aparece também na página de outra categoria, com o próprio nome (PDF para imagem, na de imagens). */
+  /** Aparece com o próprio nome na página de uma categoria (Extrair áudio, na de áudio; PDF para imagem, na de PDF). */
   alsoIn?: readonly Category[]
+  /** Cor do ícone, quando não é a da ferramenta (Extrair áudio: a do áudio, onde ele aparece). */
+  tone?: Category
   /** Abre arquivos de outra categoria: é oferecida para eles com o próprio nome (Imagens para PDF, para fotos). */
   receives?: MediaKind
-  /** Trabalha com um arquivo por vez, como `single` da ferramenta (Metadados do PDF, oferecido para um PDF só). */
+  /** Trabalha com um arquivo por vez, como `single` da ferramenta (Transcrever vídeo, oferecido para um vídeo só). */
   single?: boolean
 }
 

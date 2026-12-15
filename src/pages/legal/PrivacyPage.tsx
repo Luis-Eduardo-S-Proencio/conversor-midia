@@ -33,7 +33,7 @@ const SECTIONS: readonly LegalSection[] = [
         <p>
           Fotos e vídeos refeitos pelas ferramentas saem sem os metadados do original, como data, modelo do aparelho e
           localização (GPS), o que evita que essas informações sigam junto quando você compartilha o arquivo. Nos PDFs, os
-          dados do documento (autor, título, datas) continuam nele, a não ser que você use Metadados do PDF para tirá-los.
+          dados do documento (autor, título, datas) continuam nele.
         </p>
         <p>
           A ferramenta Gravar áudio usa o microfone só quando você pede para gravar e o navegador tem a sua permissão. A

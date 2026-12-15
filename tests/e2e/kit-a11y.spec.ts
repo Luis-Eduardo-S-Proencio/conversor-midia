@@ -87,8 +87,6 @@ const CASES: readonly Case[] = [
     action: 'Extrair tudo',
     files: async () => [{ name: 'pacote.zip', mimeType: 'application/zip', buffer: Buffer.from(zipSync({ 'a.txt': strToU8('a'), 'pasta/b.txt': strToU8('b') })) }],
   },
-  { path: '/utilitarios/metadados', heading: 'Metadados', action: 'Remover metadados', files: async () => [await photo()] },
-  { path: '/utilitarios/metadados?tipo=pdf', heading: 'Metadados', action: 'Salvar PDF', files: async () => [await makePdf(['Texto'])] },
 ]
 
 /**

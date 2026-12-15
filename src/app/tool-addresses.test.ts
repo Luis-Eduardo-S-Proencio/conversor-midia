@@ -37,15 +37,17 @@ const PLANNED: Record<string, number> = {
   'util-zip': 2,
   'image-colors': 1,
   'image-favicon': 1,
-  'util-metadata': 2,
   'image-compare': 1,
   'pdf-repair': 1,
 }
 
+/** Os Metadados de fotos e de PDF: a ferramenta que os reuniu saiu do site a pedido do usuário (15/12/2026). */
+const REMOVED = new Set(['image-metadata', 'pdf-metadata'])
+
 /** Sem o Cortar trecho, que já era o Editar vídeo antes da reestruturação. */
 const BEFORE = LEGACY_TOOLS.filter((tool) => tool.id !== 'video-cut')
 
-/** O catálogo como fica no fim: só as 33. */
+/** O catálogo como fica no fim: só as 32. */
 const FINAL: readonly ToolEntry[] = HOMES.map((home) => {
   const today = ALL_TOOLS.find((tool) => tool.id === home.id)
   return today ?? { ...toolById('video-edit'), id: home.id, title: home.title, to: `/nova/${home.id}` }
@@ -58,8 +60,8 @@ describe('as 89 ferramentas de antes', () => {
     expect(new Set(LEGACY_TOOLS.map((tool) => tool.path)).size).toBe(90)
   })
 
-  it('ficam em 32, com a conta do plano, mais o Transcrever áudio, que é novo', () => {
-    expect(HOMES).toHaveLength(33)
+  it('ficam em 31, com a conta do plano, mais o Transcrever áudio, que é novo (o Metadados saiu a pedido, em 15/12/2026)', () => {
+    expect(HOMES).toHaveLength(32)
     expect(Object.fromEntries(HOMES.map((home) => [home.id, BEFORE.filter((tool) => tool.home === home.id).length]))).toEqual(PLANNED)
   })
 
@@ -67,6 +69,7 @@ describe('as 89 ferramentas de antes', () => {
     const pages = new Map(ALL_TOOLS.map((tool) => [tool.to, tool.id]))
     const redirects = new Map(legacyRedirects().map(({ from, to }) => [from, to]))
     for (const { id, path } of LEGACY_TOOLS) {
+      if (REMOVED.has(id)) continue
       const target = redirects.get(path)?.split('?')[0] ?? path
       expect(pages.has(target), `${id}: ${path}`).toBe(true)
       // Enquanto existe, o endereço continua sendo dela.
@@ -85,7 +88,7 @@ describe('as 89 ferramentas de antes', () => {
 
   it('a que sai do catálogo vira função da ferramenta em que entrou, com o mesmo destino', () => {
     for (const { id, home, query } of LEGACY_TOOLS) {
-      if (ALL_TOOLS.some((tool) => tool.id === id)) continue
+      if (ALL_TOOLS.some((tool) => tool.id === id) || REMOVED.has(id)) continue
       expect(toolById(home).features?.find((feature) => feature.id === id)?.query, id).toBe(query)
     }
   })
@@ -106,7 +109,6 @@ describe('endereços antigos', () => {
       '/imagens/otimizar-web': '/imagens/comprimir?modo=sites',
       '/imagens/ampliar': '/imagens/melhorar?modo=ampliar',
       '/imagens/nitidez': '/imagens/melhorar?modo=nitidez',
-      '/imagens/metadados': '/utilitarios/metadados?tipo=imagem',
       '/videos/cortar': '/videos/editar?painel=edicao',
       '/videos/dividir': '/videos/editar?painel=edicao',
       '/videos/ao-contrario': '/videos/editar?painel=edicao',
@@ -155,18 +157,24 @@ describe('endereços antigos', () => {
       '/documentos/extrair-texto': '/documentos/ocr?modo=texto',
       '/documentos/extrair-imagens': '/documentos/ocr?modo=imagens',
       '/documentos/extrair-tabelas': '/documentos/ocr?modo=tabelas',
-      '/documentos/metadados': '/utilitarios/metadados?tipo=pdf',
       '/utilitarios/extrair': '/utilitarios/compactar?modo=extrair',
     })
   })
 
   it('no fim, todos os que mudam de lugar redirecionam', () => {
     const redirects = legacyRedirects(FINAL)
-    expect(redirects).toHaveLength(LEGACY_TOOLS.filter((tool) => tool.home !== tool.id).length)
+    expect(redirects).toHaveLength(LEGACY_TOOLS.filter((tool) => tool.home !== tool.id && !REMOVED.has(tool.id)).length)
     const to = new Map(redirects.map((item) => [item.from, item.to]))
     expect(to.get('/videos/legendas')).toBe('/videos/editar?painel=texto')
     expect(to.get('/documentos/unir')).toBe('/documentos/organizar?modo=unir')
     expect(to.has('/imagens/converter')).toBe(false)
+  })
+
+  it('os da ferramenta que saiu do site não redirecionam: levam à página não encontrada', () => {
+    const from = new Set(legacyRedirects(FINAL).map((item) => item.from))
+    expect(from.has('/imagens/metadados')).toBe(false)
+    expect(from.has('/documentos/metadados')).toBe(false)
+    expect(currentTool('image-metadata')).toBeUndefined()
   })
 
   it('sem a ferramenta nova pronta, o endereço antigo não redireciona para lugar nenhum', () => {
@@ -179,7 +187,7 @@ describe('endereços antigos', () => {
     expect(redirectTarget('/videos/comprimir', '?destino=whatsapp', '#opcoes')).toEqual({ pathname: '/videos/comprimir', search: '?destino=whatsapp', hash: '#opcoes' })
     expect(redirectTarget('/videos/editar?painel=edicao', '?painel=texto&origem=inicio', '')).toEqual({ pathname: '/videos/editar', search: '?painel=edicao&origem=inicio', hash: '' })
     expect(redirectTarget('/imagens/converter', '', '')).toEqual({ pathname: '/imagens/converter', search: '', hash: '' })
-    // O atalho "Vídeo para MP3" abria o Extrair áudio com ?formato=mp3: o pedido segue para a saída "Só o som".
+    // O atalho "Vídeo para MP3" abria o Extrair áudio com ?formato=mp3: o pedido segue para a saída "Apenas áudio".
     expect(redirectTarget('/videos/converter?saida=som', '?formato=mp3', '')).toEqual({ pathname: '/videos/converter', search: '?formato=mp3&saida=som', hash: '' })
     expect(redirectTarget('/videos/comprimir?modo=resolucao', '?destino=whatsapp', '')).toEqual({ pathname: '/videos/comprimir', search: '?destino=whatsapp&modo=resolucao', hash: '' })
   })

@@ -96,7 +96,7 @@ function LineFields({ item, plan, onChange }: FieldsProps<LineElement>) {
 }
 
 const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
-  { type: 'toggle', key: 'on', label: 'Pôr marca d’água' },
+  { type: 'toggle', key: 'on', label: 'Colocar marca d’água' },
   {
     type: 'segmented',
     key: 'mark',
@@ -230,7 +230,7 @@ export function ElementsPanel(props: ElementsPanelProps) {
               {scope}
               <OptionFields fields={WATERMARK_FIELDS} options={edit.watermark} disabled={false} onChange={(changes) => changeShared({ watermark: { ...edit.watermark, ...changes } }, `watermark-${Object.keys(changes).join()}`)} />
               {edit.watermark.on && edit.watermark.layout === 'single' && <WatermarkPlaces value={edit.watermark} onChange={(place) => changeShared({ watermark: { ...edit.watermark, ...place } })} />}
-              {edit.watermark.on && edit.watermark.layout === 'single' && <p className="text-xs text-fg-subtle">Arraste a marca na prévia para pôr onde quiser; a alça de cima gira.</p>}
+              {edit.watermark.on && edit.watermark.layout === 'single' && <p className="text-xs text-fg-subtle">Arraste a marca na prévia para colocar onde quiser; a alça de cima gira.</p>}
             </div>
           ),
         },
@@ -302,7 +302,7 @@ function ElementsTabContent(props: ElementsPanelProps) {
           </Button>
         </div>
       )}
-      {picking && elements.length > 1 && <p className="text-caption font-normal text-fg-subtle">Toque nos elementos, aqui ou na prévia, para pôr ou tirar da escolha.</p>}
+      {picking && elements.length > 1 && <p className="text-caption font-normal text-fg-subtle">Toque nos elementos, aqui ou na prévia, para colocar ou tirar da escolha.</p>}
 
       <PickList label="Elementos da foto" items={elements.map((element) => ({ id: element.id, name: elementName(element, elements) }))} selectedId={selectedId} selectedIds={selectedIds} onSelect={onSelect} onToggle={onToggle} toggling={picking} onRemove={onRemove} />
 

@@ -16,7 +16,7 @@ test.describe('Editor de vídeo', () => {
     await expect(await toolLink(page, 'video', 'Converter vídeo')).toHaveAttribute('aria-current', 'page')
     await closeToolSheet(page, 'video')
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
-    await expect(page.getByRole('radiogroup', { name: 'Formato final' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('radiogroup', { name: 'Formato de saída' })).toBeVisible({ timeout: OPEN_TIMEOUT })
 
     const compress = await toolLink(page, 'video', 'Comprimir vídeo')
     // Mudar resolução, FPS e bitrate e Extrair áudio são modos do Comprimir e do Converter, não ferramentas à parte.

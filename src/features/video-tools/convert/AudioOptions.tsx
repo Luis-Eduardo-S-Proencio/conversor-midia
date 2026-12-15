@@ -7,13 +7,13 @@ const KBPS = REENCODED_AUDIO_BITRATE / 1000
 /** O que acontece com o som no formato escolhido, e onde ele toca. */
 function describeAudioChoice({ format, copy }: AudioChoice): string {
   if (copy && format === 'webm') {
-    return 'Cópia exata do som do vídeo: rápido e sem perder qualidade. iPhones mais antigos podem não tocar WEBM: para eles, escolha M4A ou MP3.'
+    return 'Cópia exata do áudio original: rápida e sem perda de qualidade. iPhones mais antigos podem não reproduzir WEBM; nesse caso, escolha M4A ou MP3.'
   }
-  if (copy) return 'Cópia exata do som do vídeo: rápido e sem perder qualidade. Toca em praticamente todo lugar.'
+  if (copy) return 'Cópia exata do áudio original: rápida, sem perda de qualidade e compatível com praticamente qualquer aparelho.'
   if (format === 'mp3') {
-    return `O som é refeito em MP3, a ${KBPS} kbit/s: abre em qualquer aparelho, inclusive os mais antigos. Em vídeos longos, leva alguns minutos.`
+    return `O áudio é recodificado em MP3 a ${KBPS} kbit/s, compatível com qualquer aparelho, inclusive os mais antigos. Em vídeos longos, pode levar alguns minutos.`
   }
-  return `O som é refeito em AAC, a ${KBPS} kbit/s: toca em praticamente todo lugar, inclusive no iPhone.`
+  return `O áudio é recodificado em AAC a ${KBPS} kbit/s, compatível com praticamente qualquer aparelho, inclusive o iPhone.`
 }
 
 /** Por que um formato está indisponível, em linguagem simples. */
@@ -23,12 +23,12 @@ function unavailableNotes(choices: readonly AudioChoice[], canDecodeAudio: boole
   if (!canDecodeAudio) {
     const labels = missing.map((format) => AUDIO_FORMATS[format].label).join(' e ')
     const verb = missing.length > 1 ? 'ficam indisponíveis' : 'fica indisponível'
-    return [`Este navegador não consegue ler o som deste vídeo para refazê-lo: ${labels} ${verb}. Use o Chrome, o Edge ou o Safari.`]
+    return [`Este navegador não consegue decodificar o áudio deste vídeo, por isso ${labels} ${verb}. Use o Chrome, o Edge ou o Safari.`]
   }
   return missing.map((format) =>
     format === 'mp3'
-      ? 'MP3 indisponível: este navegador bloqueia o gerador de MP3, como acontece com o Modo de Isolamento do iPhone ligado.'
-      : 'M4A indisponível: este navegador não gera esse formato a partir deste som. Para ter M4A, use o Chrome, o Edge ou o Safari.',
+      ? 'MP3 indisponível: este navegador bloqueia o codificador de MP3, como ocorre no iPhone com o Modo de Isolamento ativado.'
+      : 'M4A indisponível: este navegador não gera esse formato a partir deste áudio. Use o Chrome, o Edge ou o Safari.',
   )
 }
 
@@ -54,8 +54,8 @@ export function AudioOptions({ choices, choice, onFormatChange, canDecodeAudio, 
       {unavailableNotes(choices, canDecodeAudio).map((note) => (
         <Note key={note}>{note}</Note>
       ))}
-      {extraTracks && <Note>Este vídeo tem mais de uma faixa de vídeo ou de áudio: sai só o som da principal.</Note>}
-      <Note>O áudio sai sem metadados, como localização e data da gravação.</Note>
+      {extraTracks && <Note>Este vídeo tem mais de uma faixa de vídeo ou de áudio. O arquivo extraído contém apenas o áudio da principal.</Note>}
+      <Note>Informações ocultas do arquivo, como localização e data da gravação, são removidas.</Note>
     </div>
   )
 }

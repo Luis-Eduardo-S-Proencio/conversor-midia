@@ -4,7 +4,7 @@ import type { RunResult, ToolDefinition } from '../kit/types'
 import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './common'
 import { CompressResult, type CompressExtra } from './compress/CompressResult'
 
-/* Ferramentas sobre o PDF inteiro: comprimir e reparar (os metadados ficam em Metadados, nos utilitários). */
+/* Ferramentas sobre o PDF inteiro: comprimir e reparar. */
 
 /* Comprimir */
 

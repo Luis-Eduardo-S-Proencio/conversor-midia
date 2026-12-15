@@ -19,7 +19,7 @@ import {
   videoFixture,
 } from './video-tool.ts'
 
-// Converter vídeo, com as saídas "Vídeo" e "Só o som" (era o Extrair áudio).
+// Converter vídeo, com as saídas "Vídeo" e "Apenas áudio" (era o Extrair áudio).
 // Vídeos de teste (tests/fixtures/videos): "com-som.mov" (160 × 120, H.264 e AAC, com título e localização), "som-pcm.mov"
 // (H.264 com som PCM de câmera), "segundos.mp4" (4 s, uma cor por segundo, H.264 e AAC, tom de 440 Hz), "segundos.webm"
 // (4 s, VP9 e Opus), "quadrantes.webm" (640 × 480, 1 s, VP9 e Opus), "quadrantes.mkv" (320 × 240, H.264 e AAC, com
@@ -41,7 +41,7 @@ async function openWithDecoding(page: Page) {
   test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
 }
 
-const targets = (page: Page) => page.getByRole('radiogroup', { name: 'Formato final' })
+const targets = (page: Page) => page.getByRole('radiogroup', { name: 'Formato de saída' })
 const radio = (page: Page, label: string) => page.getByRole('radio', { name: label, exact: true })
 /** Detalhe das opções ("Vídeo", "Som"): o que é copiado e o que é refeito. */
 const detail = (page: Page, term: string) =>
@@ -79,9 +79,9 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await expect(radio(page, 'WEBM')).toBeVisible()
     await expect(radio(page, 'MKV')).toBeVisible()
     await expect(radio(page, 'MOV')).toHaveCount(0) // o formato do próprio vídeo não é oferecido
-    await expect(page.getByText(/^Só troca o formato do arquivo: é rápido, mesmo em vídeos longos/)).toBeVisible()
-    await expect(detail(page, 'Vídeo')).toHaveText('Copiado, sem perder qualidade')
-    await expect(detail(page, 'Som')).toHaveText('Copiado, sem perder qualidade')
+    await expect(page.getByText(/^Apenas o formato do arquivo muda: a conversão é rápida, mesmo em arquivos longos/)).toBeVisible()
+    await expect(detail(page, 'Vídeo')).toHaveText('Copiado sem perda de qualidade')
+    await expect(detail(page, 'Áudio')).toHaveText('Copiado sem perda de qualidade')
     await convert(page)
 
     await expect(page.getByRole('status')).toHaveText('Vídeo convertido. Pronto para baixar.')
@@ -99,10 +99,10 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await openWithDecoding(page)
     await load(page, 'segundos.mp4')
     await chooseTarget(page, 'WEBM')
-    await expect(page.getByText(/^Refazer o vídeo pode demorar em vídeos longos.*iPhones e Macs mais antigos podem não tocar WEBM/)).toBeVisible()
-    await expect(detail(page, 'Vídeo')).toHaveText('Refeito em VP9')
+    await expect(page.getByText(/^O vídeo será recodificado, o que pode levar alguns minutos em arquivos longos.*iPhones e Macs mais antigos podem não reproduzir WEBM/)).toBeVisible()
+    await expect(detail(page, 'Vídeo')).toHaveText('Recodificado em VP9')
     // Perto da taxa do som original (cerca de 96 kbit/s), não nos 192 padrão: o arquivo não cresce à toa.
-    await expect(detail(page, 'Som')).toHaveText(/^Refeito em Opus, a (96|128) kbit\/s$/)
+    await expect(detail(page, 'Áudio')).toHaveText(/^Recodificado em Opus a (96|128) kbit\/s$/)
     await convert(page)
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -119,8 +119,8 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await openWithDecoding(page)
     await load(page, 'quadrantes.webm')
     await chooseTarget(page, 'MP4')
-    await expect(detail(page, 'Vídeo')).toHaveText('Refeito em H.264')
-    await expect(detail(page, 'Som')).toHaveText(/^Refeito em AAC, a (96|128|160|192) kbit\/s$/)
+    await expect(detail(page, 'Vídeo')).toHaveText('Recodificado em H.264')
+    await expect(detail(page, 'Áudio')).toHaveText(/^Recodificado em AAC a (96|128|160|192) kbit\/s$/)
     await convert(page)
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -141,9 +141,9 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await openWithDecoding(page)
     await load(page, 'som-pcm.mov')
     await chooseTarget(page, 'MP4')
-    await expect(page.getByText(/^O vídeo é copiado e só o som é refeito/)).toBeVisible()
-    await expect(detail(page, 'Vídeo')).toHaveText('Copiado, sem perder qualidade')
-    await expect(detail(page, 'Som')).toHaveText('Refeito em AAC, a 192 kbit/s')
+    await expect(page.getByText(/^O vídeo é copiado e apenas o áudio é recodificado/)).toBeVisible()
+    await expect(detail(page, 'Vídeo')).toHaveText('Copiado sem perda de qualidade')
+    await expect(detail(page, 'Áudio')).toHaveText('Recodificado em AAC a 192 kbit/s')
     await convert(page)
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -158,14 +158,14 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await load(page, 'som-pcm.mov')
     test.skip(await radio(page, 'MP4').isEnabled(), 'este motor gera AAC')
     await expect(radio(page, 'MP4')).toBeDisabled()
-    await expect(page.getByText(/^MP4 indisponível: o som precisa ser refeito em AAC, e este navegador não gera esse formato de som/)).toBeVisible()
+    await expect(page.getByText(/^MP4 indisponível: seria necessário recodificar o áudio em AAC, e este navegador não oferece esse codificador/)).toBeVisible()
     await expect(radio(page, 'WEBM')).toBeChecked() // o WEBM (VP9 e Opus) continua
 
     // WEBM com som: MP4 e MOV precisariam de AAC; o MKV copia o VP9 e o Opus.
     await load(page, 'quadrantes.webm')
     await expect(radio(page, 'MP4')).toBeDisabled()
     await expect(radio(page, 'MOV')).toBeDisabled()
-    await expect(page.getByText(/^MOV indisponível: o som precisa ser refeito em AAC/)).toBeVisible()
+    await expect(page.getByText(/^MOV indisponível: seria necessário recodificar o áudio em AAC/)).toBeVisible()
     await expect(radio(page, 'MKV')).toBeChecked()
     await convert(page)
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -179,8 +179,8 @@ test.describe('Converter vídeo: saída Vídeo', () => {
     await load(page, 'som-pcm.mov')
     await expect(radio(page, 'MP4')).toBeDisabled()
     await expect(radio(page, 'WEBM')).toBeDisabled()
-    await expect(page.getByText('MP4 indisponível: o som precisa ser refeito em AAC, e este navegador não gera esse formato de som. Tente no Chrome, no Edge ou no Safari.')).toBeVisible()
-    await expect(page.getByText('WEBM indisponível: o vídeo precisa ser refeito em VP9, e este navegador não consegue refazer vídeos H.264. Tente no Chrome, no Edge ou no Safari.')).toBeVisible()
+    await expect(page.getByText('MP4 indisponível: seria necessário recodificar o áudio em AAC, e este navegador não oferece esse codificador. Use o Chrome, o Edge ou o Safari.')).toBeVisible()
+    await expect(page.getByText('WEBM indisponível: seria necessário recodificar o vídeo em VP9, e este navegador não processa vídeos H.264. Use o Chrome, o Edge ou o Safari.')).toBeVisible()
     // O MKV comporta o H.264 e o som PCM: só troca o formato, sem refazer nada.
     await expect(radio(page, 'MKV')).toBeChecked()
     await convert(page)
@@ -220,8 +220,8 @@ test.describe('Converter vídeo: MKV', () => {
     await openTool(page)
     await load(page, 'segundos.mp4')
     await chooseTarget(page, 'MKV')
-    await expect(page.getByText(/^Só troca o formato do arquivo.*iPhones e muitos celulares só abrem MKV com um app, como o VLC\.$/)).toBeVisible()
-    await expect(detail(page, 'Vídeo')).toHaveText('Copiado, sem perder qualidade')
+    await expect(page.getByText(/^Apenas o formato do arquivo muda.*No iPhone e em muitos celulares, arquivos MKV só abrem em aplicativos como o VLC\.$/)).toBeVisible()
+    await expect(detail(page, 'Vídeo')).toHaveText('Copiado sem perda de qualidade')
     await convert(page)
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -238,7 +238,7 @@ test.describe('Converter vídeo: MKV', () => {
     await load(page, 'quadrantes.mkv')
     await expect(radio(page, 'MKV')).toHaveCount(0) // o formato do próprio vídeo não é oferecido
     await expect(radio(page, 'MP4')).toBeChecked()
-    await expect(detail(page, 'Vídeo')).toHaveText('Copiado, sem perder qualidade')
+    await expect(detail(page, 'Vídeo')).toHaveText('Copiado sem perda de qualidade')
     await convert(page)
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -251,14 +251,14 @@ test.describe('Converter vídeo: MKV', () => {
   })
 })
 
-test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
+test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () => {
   const formats = (page: Page) => page.getByRole('radiogroup', { name: 'Formato do áudio' })
 
-  /** Abre pelo endereço antigo do Extrair áudio, que leva à saída "Só o som". */
+  /** Abre pelo endereço antigo do Extrair áudio, que leva à saída "Apenas áudio". */
   async function openAudio(page: Page) {
     await openTool(page, '/videos/extrair-audio')
     await expect(page).toHaveURL(/\/videos\/converter\?saida=som$/)
-    await expect(page.getByText('Salve só o som do vídeo, em M4A, MP3 ou WEBM.')).toBeVisible()
+    await expect(page.getByText('Extraia o áudio do vídeo em M4A, MP3 ou WEBM.')).toBeVisible()
   }
 
   /** Abre o vídeo: aparecem os formatos do áudio ou, sem som, o aviso. */
@@ -297,14 +297,14 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     const requests = trackOutgoingRequests(page, baseURL)
     await openAudio(page)
     await loadAudio(page, 'segundos.mp4')
-    await expect(radio(page, 'Só o som')).toBeChecked()
+    await expect(radio(page, 'Apenas áudio')).toBeChecked()
     await expect(page.getByRole('radio', { name: 'M4A' })).toBeChecked()
     await expect(page.getByRole('radio', { name: 'MP3' })).toBeVisible()
-    await expect(page.getByText(/^Cópia exata do som do vídeo/)).toBeVisible()
+    await expect(page.getByText(/^Cópia exata do áudio original/)).toBeVisible()
     await extract(page)
 
     await expect(page.getByRole('status')).toHaveText('Áudio extraído. Pronto para baixar.')
-    await expect(page.getByText('Copiado, sem perder qualidade')).toBeVisible()
+    await expect(page.getByText('Copiado sem perda de qualidade')).toBeVisible()
     // O som não se compara ao vídeo de onde saiu: só o tamanho dele, sem "Antes" e "Depois".
     await expect(page.getByRole('term').filter({ hasText: 'Tamanho' })).toBeVisible()
     await expect(page.getByText('Antes', { exact: true })).toHaveCount(0)
@@ -336,10 +336,10 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     await extract(page) // M4A primeiro
     await button(page, 'Alterar opções').click()
     await chooseReencoded(page, 'MP3')
-    await expect(page.getByText(/^O som é refeito em MP3, a 192 kbit\/s/)).toBeVisible()
+    await expect(page.getByText(/^O áudio é recodificado em MP3 a 192 kbit\/s/)).toBeVisible()
     await extract(page)
 
-    await expect(page.getByText('Refeito a 192 kbit/s')).toBeVisible()
+    await expect(page.getByText('Recodificado a 192 kbit/s')).toBeVisible()
     await expectPlayableResult(page, 4)
     const result = await download(page, button(page, 'Baixar áudio'))
     expect(result.name).toBe('segundos-audio.mp3')
@@ -366,7 +366,7 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     await openAudio(page)
     await loadAudio(page, 'segundos.webm')
     await expect(page.getByRole('radio', { name: 'WEBM' })).toBeChecked()
-    await expect(page.getByText(/iPhones mais antigos podem não tocar WEBM/)).toBeVisible()
+    await expect(page.getByText(/iPhones mais antigos podem não reproduzir WEBM/)).toBeVisible()
     await extract(page)
 
     await expectPlayableResult(page, 4)
@@ -382,7 +382,7 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     await openAudio(page)
     await loadAudio(page, 'segundos.webm')
     await chooseReencoded(page, 'M4A')
-    await expect(page.getByText(/^O som é refeito em AAC/)).toBeVisible()
+    await expect(page.getByText(/^O áudio é recodificado em AAC/)).toBeVisible()
     await extract(page)
 
     const result = await download(page, button(page, 'Baixar áudio'))
@@ -420,7 +420,7 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     await loadAudio(page, 'segundos.webm')
     await expect(page.getByRole('radio', { name: 'M4A' })).toBeDisabled()
     await expect(page.getByRole('radio', { name: 'MP3' })).toBeDisabled()
-    await expect(page.getByText('Este navegador não consegue ler o som deste vídeo para refazê-lo: M4A e MP3 ficam indisponíveis. Use o Chrome, o Edge ou o Safari.')).toBeVisible()
+    await expect(page.getByText('Este navegador não consegue decodificar o áudio deste vídeo, por isso M4A e MP3 ficam indisponíveis. Use o Chrome, o Edge ou o Safari.')).toBeVisible()
     await expect(page.getByRole('radio', { name: 'WEBM' })).toBeChecked()
     await expect(button(page, 'Extrair áudio')).toBeEnabled() // a cópia em WEBM continua
   })
@@ -443,8 +443,8 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
   test('vídeo sem som: a página explica e não oferece extrair', async ({ page }) => {
     await openAudio(page)
     await loadAudio(page, 'girado.mp4')
-    await expect(page.getByRole('alert')).toContainText('Este vídeo não tem som')
-    await expect(page.getByText('Não há som para extrair. Escolha outro vídeo, com som.')).toBeVisible()
+    await expect(page.getByRole('alert')).toContainText('Este vídeo não tem áudio')
+    await expect(page.getByText('Não há áudio para extrair. Escolha um vídeo com áudio.')).toBeVisible()
     await expect(button(page, 'Extrair áudio')).toBeDisabled()
     // Na saída "Vídeo", o mesmo vídeo converte normalmente.
     await radio(page, 'Vídeo').click()
@@ -461,25 +461,25 @@ test.describe('Converter vídeo: saída Só o som (era Extrair áudio)', () => {
     })
   })
 
-  test('da saída Vídeo para Só o som, no mesmo vídeo: o resultado anterior sai e o som é extraído', async ({ page }) => {
+  test('da saída Vídeo para Apenas áudio, no mesmo vídeo: o resultado anterior sai e o som é extraído', async ({ page }) => {
     await openTool(page)
     await load(page, 'segundos.mp4')
     await chooseTarget(page, 'MOV')
     await convert(page)
     await button(page, 'Alterar opções').click()
-    await radio(page, 'Só o som').click()
+    await radio(page, 'Apenas áudio').click()
     await expect(formats(page)).toBeVisible()
-    await expect(page.getByText('Salve só o som do vídeo, em M4A, MP3 ou WEBM.')).toBeVisible()
+    await expect(page.getByText('Extraia o áudio do vídeo em M4A, MP3 ou WEBM.')).toBeVisible()
     await extract(page)
     const result = await download(page, button(page, 'Baixar áudio'))
     expect(result.name).toBe('segundos-audio.m4a')
   })
 
-  test('o atalho "Salvar só o som em MP3", antes de abrir o vídeo, já deixa tudo escolhido', async ({ page }) => {
+  test('o atalho "Extrair o áudio em MP3", antes de abrir o vídeo, já deixa tudo escolhido', async ({ page }) => {
     await openTool(page)
-    await page.getByRole('group', { name: 'Salvar só o som em' }).getByRole('button', { name: 'MP3' }).click()
+    await page.getByRole('group', { name: 'Extrair o áudio em' }).getByRole('button', { name: 'MP3' }).click()
     await loadAudio(page, 'segundos.mp4')
-    await expect(radio(page, 'Só o som')).toBeChecked()
+    await expect(radio(page, 'Apenas áudio')).toBeChecked()
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     test.skip(await mp3.isDisabled(), 'este navegador não gera MP3')
     await expect(mp3).toBeChecked()
@@ -544,7 +544,7 @@ test.describe('Converter vídeo: telas e acessibilidade', () => {
     await load(page, 'som-pcm.mov')
     for (const width of [360, 768, 1280]) {
       await page.setViewportSize({ width, height: 800 })
-      for (const output of ['Vídeo', 'Só o som'] as const) {
+      for (const output of ['Vídeo', 'Apenas áudio'] as const) {
         await radio(page, output).click()
         // Espera o indicador da "Saída" terminar de deslizar: logo depois de mudar a largura, ele passa da borda por um instante.
         await expect.poll(() => horizontalOverflow(page), { message: `${output}, ${width} px` }).toBe(0)
@@ -575,7 +575,7 @@ test.describe('Converter vídeo: telas e acessibilidade', () => {
     await load(page, 'som-pcm.mov')
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await smallTouchTargets(page)).toEqual([])
-    await radio(page, 'Só o som').click()
+    await radio(page, 'Apenas áudio').click()
     await expect(page.getByRole('radiogroup', { name: 'Formato do áudio' })).toBeVisible()
     expect(await horizontalOverflow(page)).toBe(0)
     expect(await smallTouchTargets(page)).toEqual([])

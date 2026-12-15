@@ -9,7 +9,7 @@ export const CONVERT_LABELS: VideoToolLabels = {
   cancelled: 'Conversão cancelada.',
 }
 
-/** Os do Extrair áudio, a ferramenta que virou a saída "Só o som". */
+/** Os do Extrair áudio, a ferramenta que virou a saída "Apenas áudio". */
 export const AUDIO_OUTPUT_LABELS: VideoToolLabels = {
   action: 'Extrair áudio',
   progress: 'Extraindo',
@@ -23,38 +23,38 @@ export type ConvertOutput = 'video' | 'audio'
 
 export const OUTPUT_OPTIONS: ReadonlyArray<{ value: ConvertOutput; label: string }> = [
   { value: 'video', label: 'Vídeo' },
-  { value: 'audio', label: 'Só o som' },
+  { value: 'audio', label: 'Apenas áudio' },
 ]
 
 /** Saída pedida no endereço: o Extrair áudio de antes abre com ?saida=som. */
 export const parseConvertOutput = (text: string | null): ConvertOutput => (text === 'som' ? 'audio' : 'video')
 
-/** A descrição da página muda com a saída (a de "Só o som" era a do Extrair áudio). */
+/** A descrição da página muda com a saída (a de "Apenas áudio" era a do Extrair áudio). */
 export const OUTPUT_DESCRIPTIONS: Record<ConvertOutput, string> = {
-  video: 'Troque o formato entre MP4, MOV, WEBM e MKV, ou salve só o som. Quando dá, só copia: rápido e sem perder qualidade.',
-  audio: 'Salve só o som do vídeo, em M4A, MP3 ou WEBM.',
+  video: 'Converta entre MP4, MOV, WEBM e MKV ou extraia apenas o áudio. Sempre que possível, o conteúdo é copiado sem recompressão: a conversão é rápida e sem perda de qualidade.',
+  audio: 'Extraia o áudio do vídeo em M4A, MP3 ou WEBM.',
 }
 
 const AUDIO_CODEC_LABELS = { aac: 'AAC', opus: 'Opus' } as const
 
-export const TRY_OTHER_BROWSER = 'Tente no Chrome, no Edge ou no Safari.'
+export const TRY_OTHER_BROWSER = 'Use o Chrome, o Edge ou o Safari.'
 
 /** O que acontece com o vídeo, em poucas palavras ("Refeito em H.264"). */
 export const videoActionLabel = ({ video, target }: ConvertPlan) =>
-  video === 'copy' ? 'Copiado, sem perder qualidade' : `Refeito em ${codecLabel(ENCODED_VIDEO_CODEC[target])}`
+  video === 'copy' ? 'Copiado sem perda de qualidade' : `Recodificado em ${codecLabel(ENCODED_VIDEO_CODEC[target])}`
 
 /** O que acontece com o som; `null` sem som. `audioBitrate`: a taxa do som refeito, em bits por segundo. */
 export const audioActionLabel = ({ audio, target }: ConvertPlan, audioBitrate: number) =>
   audio === null
     ? null
     : audio === 'copy'
-      ? 'Copiado, sem perder qualidade'
-      : `Refeito em ${AUDIO_CODEC_LABELS[ENCODED_AUDIO_CODEC[target]]}, a ${Math.round(audioBitrate / 1000)} kbit/s`
+      ? 'Copiado sem perda de qualidade'
+      : `Recodificado em ${AUDIO_CODEC_LABELS[ENCODED_AUDIO_CODEC[target]]} a ${Math.round(audioBitrate / 1000)} kbit/s`
 
 /** Por que este navegador não consegue: o que precisaria ser refeito (só para planos bloqueados). */
 function blockedReason({ blocked, target }: ConvertPlan, sourceCodec: string): string {
-  if (blocked === 'audio') return `o som precisa ser refeito em ${AUDIO_CODEC_LABELS[ENCODED_AUDIO_CODEC[target]]}, e este navegador não gera esse formato de som`
-  return `o vídeo precisa ser refeito em ${codecLabel(ENCODED_VIDEO_CODEC[target])}, e este navegador não consegue refazer vídeos ${codecLabel(sourceCodec)}`
+  if (blocked === 'audio') return `seria necessário recodificar o áudio em ${AUDIO_CODEC_LABELS[ENCODED_AUDIO_CODEC[target]]}, e este navegador não oferece esse codificador`
+  return `seria necessário recodificar o vídeo em ${codecLabel(ENCODED_VIDEO_CODEC[target])}, e este navegador não processa vídeos ${codecLabel(sourceCodec)}`
 }
 
 /** Observação de um formato desligado: "MOV indisponível: o som precisa ser refeito em AAC...". */

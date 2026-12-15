@@ -249,7 +249,7 @@ export function InsertPanel(props: ItemsProps & { freshId: string | null }) {
         </p>
       )}
       <PageItems {...props} panel="inserir" label="Itens desta página" />
-      <p className="text-xs text-fg-subtle">O que você põe entra por cima da página. O texto que já existe no PDF não é reescrito: para isso, converta para Word, em Converter PDF.</p>
+      <p className="text-xs text-fg-subtle">O que você coloca entra por cima da página. O texto que já existe no PDF não é reescrito: para isso, converta para Word, em Converter PDF.</p>
     </div>
   )
 }
@@ -468,7 +468,7 @@ const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
 ]
 
 const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
-  { type: 'toggle', key: 'on', label: 'Pôr cabeçalho e rodapé' },
+  { type: 'toggle', key: 'on', label: 'Colocar cabeçalho e rodapé' },
   { type: 'note', text: 'Use {pagina}, {total}, {data} e {arquivo} no texto: cada página mostra o valor dela.', when: ({ on }) => on },
   ...HEADER_PLACES.map(([key, , , label]): FieldSpec<HeaderChoice> => ({ type: 'text', key, label, maxLength: 200, when: ({ on }) => on })),
   { type: 'toggle', key: 'bold', label: 'Negrito', when: ({ on }) => on },
@@ -476,7 +476,7 @@ const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
 ]
 
 const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
-  { type: 'toggle', key: 'on', label: 'Pôr marca d’água' },
+  { type: 'toggle', key: 'on', label: 'Colocar marca d’água' },
   {
     type: 'segmented',
     key: 'kind',

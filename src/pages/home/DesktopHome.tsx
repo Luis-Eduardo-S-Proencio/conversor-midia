@@ -1,6 +1,6 @@
 import { ArrowRight, Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
-import { CATEGORIES, FEATURED_TOOLS, type ToolEntry } from '../../app/tool-catalog'
+import { CATEGORIES, FEATURED_TOOLS, toneOf, type ToolEntry } from '../../app/tool-catalog'
 import { homeOf, toolsOnPage } from '../../app/tool-sections'
 import { Container } from '../../components/layout/Container'
 import { CATEGORY_ICONS } from '../../components/layout/nav-items'
@@ -69,10 +69,10 @@ function EditorSpotlight({ tool, index }: { tool: ToolEntry; index: number }) {
   const panels = homeOf(tool).panels ?? []
   return (
     <li className="rise-in min-w-0" style={riseIndex(index)}>
-      <TransitionLink to={tool.to} data-tone={tool.media} className="card-tone group grid h-full content-between gap-6 overflow-hidden rounded-xl p-5 md:p-6">
+      <TransitionLink to={tool.to} data-tone={toneOf(tool)} className="card-tone group grid h-full content-between gap-6 overflow-hidden rounded-xl p-5 md:p-6">
         <span aria-hidden="true" className="spotlight-glow" />
         <span className="flex items-start gap-4">
-          <ToolIcon icon={tool.icon} tone={tool.media} size="xl" />
+          <ToolIcon icon={tool.icon} tone={toneOf(tool)} size="xl" />
           <span className="grid min-w-0 flex-1 gap-1">
             <span className="text-section text-fg md:text-xl md:leading-tight">{tool.title}</span>
             <span className="text-secondary text-fg-muted">{tool.description}</span>

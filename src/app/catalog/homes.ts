@@ -92,7 +92,6 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'util-zip', title: 'ZIP', category: 'utility', group: 'Arquivos' },
   { id: 'image-colors', title: 'Extrair cores', category: 'utility', group: 'Imagens' },
   { id: 'image-favicon', title: 'Criar favicon', category: 'utility', group: 'Imagens' },
-  { id: 'util-metadata', title: 'Metadados', category: 'utility', group: 'Arquivos' },
   { id: 'image-compare', title: 'Comparar imagens', category: 'utility', group: 'Imagens' },
   { id: 'pdf-repair', title: 'Reparar PDF', category: 'utility', group: 'Arquivos' },
 ]

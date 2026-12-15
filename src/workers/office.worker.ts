@@ -115,7 +115,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
     if (import.meta.env.DEV) console.error(error)
     throw new UserError(DAMAGED)
   }
-  if (pages.length === 0) throw new UserError('Este documento está vazio: não há o que pôr no PDF.')
+  if (pages.length === 0) throw new UserError('Este documento está vazio: não há o que colocar no PDF.')
   context.progress(0.4)
 
   const images = new OfficeImages(doc, (path) => {

@@ -35,7 +35,7 @@ export interface ModeChoice {
 /**
  * Converter vídeo: um vídeo por vez (MP4, MOV, WEBM ou MKV). Saída "Vídeo": os formatos oferecidos são os
  * diferentes do original; o que o formato novo comporta é copiado, o resto é refeito. Vídeo HEVC indo para MP4,
- * MOV ou MKV tem a escolha entre "compatível" (refaz em H.264) e "rápido" (copia o HEVC). Saída "Só o som" (era o
+ * MOV ou MKV tem a escolha entre "compatível" (refaz em H.264) e "rápido" (copia o HEVC). Saída "Apenas áudio" (era o
  * Extrair áudio, ?saida=som): a cópia do som original primeiro, depois M4A e MP3 refeitos; um atalho pode pedir o
  * formato (?formato=mp3). Formato, modo e saída escolhidos continuam valendo nos próximos vídeos enquanto existirem
  * para eles.
@@ -80,7 +80,7 @@ export function useConvertTool() {
   }, [info, file, target])
   const audioBitrate = reencodedAudioBitrate(info?.audioBitrate ?? null)
 
-  /* Saída "Só o som" */
+  /* Saída "Apenas áudio" */
 
   const audioOptions = useMemo<AudioChoice[]>(() => (info ? audioChoices(info) : []), [info])
   const audioFormat = audioOptions.some((choice) => choice.format === pickedAudio && choice.available) ? pickedAudio : defaultAudioFormat(audioOptions)
@@ -118,7 +118,7 @@ export function useConvertTool() {
     [invalidateResult],
   )
 
-  /** Atalho da tela vazia ("Salvar só o som em"): escolher MP3 ou M4A leva à saída "Só o som"; tocar de novo desfaz. */
+  /** Atalho da tela vazia ("Extrair o áudio em"): escolher MP3 ou M4A leva à saída "Apenas áudio"; tocar de novo desfaz. */
   const pickAudioShortcut = useCallback((next: AudioFormat | undefined) => {
     setPickedAudio(next)
     setOutput(next ? 'audio' : 'video')

@@ -601,7 +601,7 @@ test.describe('Editar vídeo: som', () => {
     // Com o som novo no lugar, não há o que silenciar no som do vídeo.
     await expect(sound.getByText('O som novo substitui o do vídeo.')).toBeVisible()
 
-    const result = await exportUnlessBlocked(page, /^Para pôr um som novo, o som é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para colocar um som novo, o som é refeito/, async (sheet) => {
       await expect(summary(sheet, 'Som')).toHaveText('musica.wav (no lugar do som do vídeo)')
     })
     if (!result) return
@@ -1033,7 +1033,7 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await load(page)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await group.getByRole('switch', { name: 'Pôr marca d’água de texto' }).check()
+    await group.getByRole('switch', { name: 'Colocar marca d’água de texto' }).check()
     const text = group.getByRole('textbox', { name: 'Texto da marca' })
     await text.fill('')
     await expect(group.getByText('Escreva o texto da marca.')).toBeVisible()
@@ -1138,7 +1138,7 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
         await expect(group.getByRole('slider', { name: 'Tamanho da imagem' })).toBeVisible()
         await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
         await expect(group.getByText('2 legendas')).toBeVisible()
-        await group.getByRole('switch', { name: 'Pôr marca d’água de texto' }).check()
+        await group.getByRole('switch', { name: 'Colocar marca d’água de texto' }).check()
       }
       if (name === 'Efeitos') await group.getByRole('radio', { name: 'Vívido', exact: true }).click()
       if (name === 'Enquadramento') {

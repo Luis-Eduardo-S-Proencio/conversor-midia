@@ -1,6 +1,6 @@
 import { ChevronRight } from 'lucide-react'
 import type { ReactNode } from 'react'
-import type { ToolEntry } from '../../app/tool-catalog'
+import { toneOf, type ToolEntry } from '../../app/tool-catalog'
 import { TransitionLink } from '../layout/TransitionLink'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
@@ -45,7 +45,7 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
             <TransitionLink
               to={tool.to}
               replace={replace}
-              data-tone={tool.media}
+              data-tone={toneOf(tool)}
               aria-current={current ? 'page' : undefined}
               onClick={(event) => {
                 if (current) {
@@ -59,7 +59,7 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
                 raised ? 'hover:pointer-fine:bg-surface-3 active:bg-surface-hover' : 'hover:pointer-fine:bg-surface-2 active:bg-surface-3',
               )}
             >
-              <ToolIcon icon={tool.icon} tone={tool.media} />
+              <ToolIcon icon={tool.icon} tone={toneOf(tool)} />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-fg">
                   {tool.title}

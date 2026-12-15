@@ -1,10 +1,9 @@
 import { createHash } from 'node:crypto'
 import { readFile } from 'node:fs/promises'
-import { PDFDocument } from '@cantoo/pdf-lib'
 import { expect, test, type Page } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
-import { fixture, pixelAt } from './image-tool.ts'
-import { action, chooseFiles, documentFixture, errorsOf, loadPdf, openTool, process, unzip, type Payload } from './kit-tool.ts'
+import { fixture } from './image-tool.ts'
+import { action, chooseFiles, documentFixture, errorsOf, openTool, process, unzip } from './kit-tool.ts'
 
 test.afterEach(({ page }) => {
   expect(errorsOf(page)).toEqual([])
@@ -158,107 +157,10 @@ test.describe('Compactar e extrair ZIP', () => {
   })
 })
 
-test.describe('Metadados', () => {
-  /** Foto de verdade com EXIF de câmera e GPS. */
-  async function photoWithGps(): Promise<Payload> {
-    const photo = await readFile(fixture('foto.jpg'))
-    const tiff = Buffer.alloc(200)
-    tiff.write('MM\0*', 0, 'latin1')
-    tiff.writeUInt32BE(8, 4)
-    tiff.writeUInt16BE(2, 8)
-    const entry = (at: number, tag: number, type: number, count: number, value: number) => {
-      tiff.writeUInt16BE(tag, at)
-      tiff.writeUInt16BE(type, at + 2)
-      tiff.writeUInt32BE(count, at + 4)
-      tiff.writeUInt32BE(value, at + 8)
-    }
-    entry(10, 0x0110, 2, 10, 120)
-    tiff.write('CameraXYZ\0', 120, 'latin1')
-    entry(22, 0x8825, 4, 1, 40)
-    tiff.writeUInt16BE(4, 40)
-    entry(42, 1, 2, 2, 0)
-    tiff.write('S\0', 50, 'latin1')
-    entry(54, 2, 5, 3, 132)
-    entry(66, 3, 2, 2, 0)
-    tiff.write('W\0', 74, 'latin1')
-    entry(78, 4, 5, 3, 156)
-    for (const [index, value] of [23, 33, 0, 46, 38, 0].entries()) {
-      tiff.writeUInt32BE(value, 132 + index * 8)
-      tiff.writeUInt32BE(1, 136 + index * 8)
-    }
-    const segment = Buffer.concat([Buffer.from([0xff, 0xe1]), Buffer.alloc(2), Buffer.from('Exif\0\0', 'latin1'), tiff])
-    segment.writeUInt16BE(segment.length - 2, 2)
-    return { name: 'viagem.jpg', mimeType: 'image/jpeg', buffer: Buffer.concat([photo.subarray(0, 2), segment, photo.subarray(2)]) }
-  }
-
-  async function pdfWithAuthor(): Promise<Payload> {
-    const source = await PDFDocument.create()
-    source.addPage([300, 300])
-    source.setAuthor('Maria Teste')
-    source.setTitle('Documento interno')
-    return { name: 'autor.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }
-  }
-
-  test('foto: mostra o lugar e tira tudo sem mexer nos pixels', async ({ page }) => {
-    const photo = await photoWithGps()
-    await openTool(page, '/utilitarios/metadados', 'Metadados')
-    await chooseFiles(page, [photo])
-    await expect(page.getByText('CameraXYZ')).toBeVisible({ timeout: 30_000 })
-    await expect(page.getByText(/Latitude -23,55000, longitude -46,63333/)).toBeVisible()
-    await expect(page.getByText('Em JPG, PNG e WEBP os pixels não são tocados.').filter({ visible: true }).first()).toBeVisible()
-    const { name, bytes } = await process(page, 'Remover metadados')
-    expect(name).toBe('viagem-limpa.jpg')
-    expect(Buffer.from(bytes).toString('latin1')).not.toContain('CameraXYZ')
-    expect(Buffer.from(bytes).toString('latin1')).not.toContain('Exif')
-    expect(await pixelAt(page, bytes, 10, 10)).toEqual(await pixelAt(page, new Uint8Array(photo.buffer), 10, 10))
+// O Metadados saiu do site a pedido do usuário (15/12/2026): os endereços dele, os de antes inclusive, levam à página não encontrada.
+for (const path of ['/utilitarios/metadados', '/imagens/metadados', '/documentos/metadados']) {
+  test(`o endereço do Metadados, que saiu do site (${path}), leva à página não encontrada`, async ({ page }) => {
+    await page.goto(path)
+    await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeVisible()
   })
-
-  test('PDF: mostra, corrige e remove', async ({ page }) => {
-    await openTool(page, '/utilitarios/metadados', 'Metadados')
-    await chooseFiles(page, [await pdfWithAuthor()])
-    await expect(page.getByText('Maria Teste')).toBeVisible({ timeout: 30_000 })
-    await page.getByRole('radio', { name: 'Corrigir' }).click()
-    await expect(page.getByRole('textbox', { name: 'Autor' })).toHaveValue('Maria Teste')
-    await page.getByRole('textbox', { name: 'Autor' }).fill('Equipe')
-    const fixed = await process(page, 'Salvar PDF')
-    expect(fixed.name).toBe('autor-metadados.pdf')
-    expect((await loadPdf(fixed.bytes)).getAuthor()).toBe('Equipe')
-
-    await page.getByRole('button', { name: 'Alterar opções' }).click()
-    await page.getByRole('radio', { name: 'Remover tudo' }).click()
-    const { name, bytes } = await process(page, 'Salvar PDF')
-    expect(name).toBe('autor-sem-metadados.pdf')
-    const doc = await loadPdf(bytes)
-    expect(doc.getAuthor()).toBeUndefined()
-    expect(doc.getTitle()).toBeUndefined()
-    expect(Buffer.from(bytes).toString('latin1')).not.toContain('Maria')
-  })
-
-  test('fotos e PDF juntos: explica; o PDF que chega depois toma o lugar do outro', async ({ page }) => {
-    await openTool(page, '/utilitarios/metadados', 'Metadados')
-    await chooseFiles(page, [await photoWithGps()])
-    await expect(page.getByText('CameraXYZ')).toBeVisible({ timeout: 30_000 })
-    await chooseFiles(page, [await pdfWithAuthor()])
-    await expect(page.getByText('Abra só fotos ou só um PDF').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
-    await expect(action(page, 'Remover metadados')).toBeDisabled()
-
-    await page.getByRole('button', { name: 'Limpar' }).click()
-    await chooseFiles(page, [await pdfWithAuthor()])
-    await expect(page.getByText('Maria Teste')).toBeVisible({ timeout: 30_000 })
-    await chooseFiles(page, [{ ...(await pdfWithAuthor()), name: 'outro.pdf' }])
-    const chosen = page.getByRole('list', { name: 'Arquivos escolhidos' })
-    await expect(chosen).toContainText('outro.pdf')
-    await expect(chosen).not.toContainText('autor.pdf')
-  })
-
-  for (const [path, type, text] of [
-    ['/imagens/metadados', 'imagem', 'Veja o que a foto conta'],
-    ['/documentos/metadados', 'pdf', 'Veja o que o PDF conta sobre você'],
-  ] as const) {
-    test(`o endereço de antes (${path}) abre com os textos dele`, async ({ page }) => {
-      await openTool(page, path, 'Metadados')
-      await expect(page).toHaveURL(new RegExp(`/utilitarios/metadados\\?tipo=${type}$`))
-      await expect(page.getByText(text)).toBeVisible()
-    })
-  }
-})
+}

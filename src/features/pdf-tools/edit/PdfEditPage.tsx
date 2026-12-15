@@ -46,10 +46,10 @@ function PdfEditScreen({ toolId, lead, startPanel }: PdfEditScreenProps) {
 
 /** Editar PDF: escrever, marcar, assinar, preencher, organizar as páginas e repetir textos e marcas nelas. */
 export function PdfEditPage() {
-  return <PdfEditScreen toolId="pdf-edit" lead="Escreva, ponha imagens e formas, destaque, desenhe, assine, preencha o formulário, mude as páginas e numere, tudo junto, antes de salvar." />
+  return <PdfEditScreen toolId="pdf-edit" lead="Escreva, coloque imagens e formas, destaque, desenhe, assine, preencha o formulário, mude as páginas e numere, tudo junto, antes de salvar." />
 }
 
 /** Assinar PDF: o mesmo editor, aberto na assinatura. */
 export function PdfSignPage() {
-  return <PdfEditScreen toolId="pdf-sign" lead="Desenhe a assinatura, digite o nome ou use uma imagem, e ponha no lugar certo." startPanel="assinar" />
+  return <PdfEditScreen toolId="pdf-sign" lead="Desenhe a assinatura, digite o nome ou use uma imagem, e coloque no lugar certo." startPanel="assinar" />
 }

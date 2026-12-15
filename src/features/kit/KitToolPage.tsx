@@ -155,7 +155,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     }
     return (
       <div className="grid gap-2">
-        <Button variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIconFor?.(kit.options, kit.ready) ?? tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
+        <Button variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
           {label(tool.action)}
         </Button>
         {missing && <p className="text-xs text-fg-subtle">{missing}</p>}

@@ -4,7 +4,7 @@ export interface LegacyTool {
   id: string
   /** Endereço de antes: links salvos, favoritos e recentes continuam valendo para sempre. */
   path: string
-  /** Em qual das 32 ferramentas (HOMES) ela fica. */
+  /** Em qual das ferramentas de hoje (HOMES) ela fica. Os Metadados iam para o `util-metadata`, que saiu do site a pedido do usuário (15/12/2026): os endereços deles levam à página não encontrada. */
   home: string
   /** O que o endereço novo leva para abrir no lugar certo. Sem isso, é a própria ferramenta. */
   query?: string

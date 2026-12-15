@@ -407,7 +407,7 @@ function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFi
           <IconButton icon={X} size="sm" label={`Tirar ${music.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onSound((current) => ({ ...current, music: null }))} />
         </div>
       ) : (
-        <Caption>Ponha música ou narração no vídeo, no lugar do som dele ou junto com ele.</Caption>
+        <Caption>Coloque música ou narração no vídeo, no lugar do som dele ou junto com ele.</Caption>
       )}
       <div className="justify-self-start">{picker(music ? 'Trocar o som' : 'Escolher áudio')}</div>
       {error && (

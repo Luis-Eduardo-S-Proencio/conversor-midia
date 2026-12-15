@@ -79,17 +79,17 @@ export function checkTimeValues(fields: TrimFields, duration: number): TimeValue
   for (const field of TRIM_FIELDS) {
     if (fields[field].trim() === '') continue
     const value = parseTime(fields[field])
-    if (value === null) return { ok: false, error: { message: 'Use minutos e segundos, como 1:05,30.', fields: [field], missing: false } }
+    if (value === null) return { ok: false, error: { message: 'Use o formato minutos e segundos, como 1:05,30.', fields: [field], missing: false } }
     values[field] = value
   }
 
   const durationText = formatTime(duration)
   const { start, end } = values
   if (start !== undefined && start >= duration - TOLERANCE) {
-    return { ok: false, error: { message: `O vídeo tem ${durationText}: o início precisa vir antes disso.`, fields: ['start'], missing: false } }
+    return { ok: false, error: { message: `O vídeo tem ${durationText}. O início precisa ser anterior a esse tempo.`, fields: ['start'], missing: false } }
   }
   if (end !== undefined && end > duration + TOLERANCE) {
-    return { ok: false, error: { message: `O vídeo tem ${durationText}: o fim não pode passar disso.`, fields: ['end'], missing: false } }
+    return { ok: false, error: { message: `O vídeo tem ${durationText}. O fim não pode ultrapassar esse tempo.`, fields: ['end'], missing: false } }
   }
   return { ok: true, values }
 }
@@ -104,7 +104,7 @@ export function checkRange(fields: TrimFields, { start, end }: TimeValues, durat
     const names = empty.map((field) => FIELD_NAMES[field])
     return invalid(`Preencha ${names.join(' e ')}.`, empty, true)
   }
-  if (start >= end) return invalid('O início precisa vir antes do fim.', ['start', 'end'])
+  if (start >= end) return invalid('O início precisa ser anterior ao fim.', ['start', 'end'])
   const range = { start, end: Math.min(end, duration) }
   if (range.end - range.start < MIN_TRIM_SECONDS - TOLERANCE) {
     return invalid(`${subject} precisa ter pelo menos 0,1 segundo.`, ['end', 'start'])

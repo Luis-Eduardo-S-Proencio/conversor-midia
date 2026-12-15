@@ -33,7 +33,7 @@ export interface VideoFrame {
 export const PLAIN_FRAME: VideoFrame = { orientation: UPRIGHT, crop: null, ratio: 'original', fill: 'blur', color: '#000000' }
 
 export const FRAME_RATIOS: readonly { value: FrameRatio; label: string; hint: string }[] = [
-  { value: 'original', label: 'Original', hint: 'A do vídeo (do primeiro, com vários).' },
+  { value: 'original', label: 'Original', hint: 'A do vídeo (com vários, a do primeiro).' },
   { value: '16:9', label: '16:9', hint: 'YouTube e TV.' },
   { value: '9:16', label: '9:16', hint: 'Stories, Reels, TikTok e Shorts.' },
   { value: '1:1', label: '1:1', hint: 'Post quadrado.' },

@@ -36,7 +36,7 @@ export function AdvancedOptions({ choice, onChange, plan, frameRate, originalBit
   return (
     <div className="grid gap-5">
       <p className="text-sm text-fg-muted">{`Original: ${decimal(frameRate, 1)} quadros por segundo e ${decimal(Math.round(originalBitrate / 1000), 0)} kbit/s.`}</p>
-      <Field label="Quadros por segundo" hint="Aumentar repete quadros: não deixa mais fluido.">
+      <Field label="Quadros por segundo" hint="Aumentar o valor apenas repete quadros, sem deixar o vídeo mais fluido.">
         {(control) => (
           <Select
             {...control}
@@ -49,7 +49,7 @@ export function AdvancedOptions({ choice, onChange, plan, frameRate, originalBit
       </Field>
       <Toggle
         label="Escolher a taxa de bits"
-        hint="Desligado, a taxa acompanha a qualidade do original."
+        hint="Desativado, a taxa de bits acompanha a qualidade do original."
         checked={choice.customBitrate}
         disabled={disabled}
         onChange={(customBitrate) => onChange({ ...choice, customBitrate })}
@@ -68,7 +68,7 @@ export function AdvancedOptions({ choice, onChange, plan, frameRate, originalBit
       )}
       {choice.customBitrate && !controlsSize && (
         <Note icon={TriangleAlert} tone="text-warning">
-          Este navegador refaz o vídeo sem respeitar a taxa pedida: o tamanho final pode ficar diferente do esperado. No Chrome, no Edge ou no Safari, a taxa é respeitada.
+          Este navegador recodifica o vídeo sem respeitar a taxa definida, por isso o tamanho final pode ser diferente do esperado. No Chrome, no Edge e no Safari, a taxa é respeitada.
         </Note>
       )}
       {problem && (

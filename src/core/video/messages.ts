@@ -34,23 +34,23 @@ export function videoRejectionMessage(reason: VideoRejectionReason, accepted = C
       return 'O arquivo está vazio.'
     case 'unsupported-format':
       if (reason.category === 'image') return `Este arquivo é uma imagem (${reason.formatName}). ${choose}`
-      if (reason.category === 'audio') return `Este arquivo é só áudio (${reason.formatName}). ${choose}`
-      return reason.formatName ? `${reason.formatName} não é aceito. Use ${accepted}.` : `Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use ${accepted}.`
+      if (reason.category === 'audio') return `Este arquivo contém apenas áudio (${reason.formatName}). ${choose}`
+      return reason.formatName ? `${reason.formatName} não é aceito. Use ${accepted}.` : `Não foi possível abrir o arquivo: ele pode estar danificado ou não ser um vídeo. Use ${accepted}.`
   }
 }
 
 const ERROR_MESSAGES: Record<VideoErrorCode, string> = {
   'read-failed': 'Não foi possível ler o vídeo. O arquivo pode estar corrompido ou incompleto.',
   'no-video': 'Não há vídeo neste arquivo.',
-  'no-audio': 'Este vídeo não tem som para extrair. Escolha um vídeo com som.',
-  'codec-unsupported': 'Este vídeo usa um formato de compressão que a ferramenta não lê.',
-  'decode-unsupported': 'Este navegador não consegue decodificar este vídeo. Tente em outro navegador, como o Chrome, o Edge ou o Safari.',
-  'encode-unsupported': 'Este navegador não consegue gerar o vídeo. Tente em outro navegador, como o Chrome, o Edge ou o Firefox.',
-  'audio-encode-unsupported': 'Este navegador não consegue gerar o som deste vídeo. Tente no Chrome, no Edge ou no Safari.',
-  'music-unreadable': 'Não foi possível ler o som escolhido. Ele pode estar corrompido, ou este navegador não lê esse formato. Escolha outro arquivo de som.',
-  memory: 'Este aparelho não tem memória suficiente para este vídeo. Tente em um computador ou com um vídeo menor.',
-  'worker-failed': 'O processamento foi interrompido inesperadamente. Tente de novo.',
-  unexpected: 'Algo deu errado ao processar o vídeo. Tente de novo.',
+  'no-audio': 'Este vídeo não tem áudio para extrair. Escolha um vídeo com áudio.',
+  'codec-unsupported': 'Este vídeo usa um formato de compressão que a ferramenta não consegue ler.',
+  'decode-unsupported': 'Este navegador não consegue decodificar este vídeo. Use o Chrome, o Edge ou o Safari.',
+  'encode-unsupported': 'Este navegador não consegue gerar o vídeo. Use o Chrome, o Edge ou o Firefox.',
+  'audio-encode-unsupported': 'Este navegador não consegue gerar o áudio deste vídeo. Use o Chrome, o Edge ou o Safari.',
+  'music-unreadable': 'Não foi possível ler o áudio escolhido. O arquivo pode estar corrompido, ou este navegador não lê esse formato. Escolha outro arquivo de áudio.',
+  memory: 'Este aparelho não tem memória suficiente para processar este vídeo. Tente em um computador ou com um vídeo menor.',
+  'worker-failed': 'O processamento foi interrompido inesperadamente. Tente novamente.',
+  unexpected: 'Ocorreu um erro ao processar o vídeo. Tente novamente.',
 }
 
 export function videoErrorMessage(code: VideoErrorCode, accepted = COMMON_VIDEO_INPUT.labels): string {

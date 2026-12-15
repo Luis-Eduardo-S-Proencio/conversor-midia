@@ -33,14 +33,14 @@ test.describe('Editor de vídeo', () => {
     await open(page, '/videos/editar', 'Editar vídeo')
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
-    await expect(page.getByLabel('Vídeo segundos.mp4, como está ficando')).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByLabel('Vídeo segundos.mp4, editado')).toBeVisible({ timeout: OPEN_TIMEOUT })
 
     await (await toolLink(page, 'video', 'Criar GIF')).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Criar GIF' })).toBeVisible()
     await expect(page.getByText('segundos.mp4', { exact: true }).first()).toBeVisible({ timeout: OPEN_TIMEOUT })
 
     await (await toolLink(page, 'video', 'Editar vídeo')).click()
-    await expect(page.getByLabel('Vídeo segundos.mp4, como está ficando')).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByLabel('Vídeo segundos.mp4, editado')).toBeVisible({ timeout: OPEN_TIMEOUT })
   })
 
   test('sem vídeo aberto, trocar de ferramenta só muda de tela', async ({ page }) => {

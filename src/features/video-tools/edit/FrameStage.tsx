@@ -168,7 +168,7 @@ interface FrameStageProps {
   /** Medidas do quadro mostrado (as do arquivo, na edição). */
   output: Dimensions
   view: PlayerView
-  /** "Vídeo praia.mp4, como está ficando". */
+  /** "Vídeo praia.mp4, editado". */
   label: (clip: VideoClip) => string
   attachMain: (id: string, element: HTMLVideoElement | null) => void
   attachReversed: (element: HTMLVideoElement | null) => void

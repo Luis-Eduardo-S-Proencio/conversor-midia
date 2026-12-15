@@ -80,7 +80,7 @@ export async function exportVideo(source: VideoExport, { signal, onProgress }: R
   const details: MetaItem[] = [
     { label: 'Vídeo final', value: formatTime(total) },
     ...(plans.length > 1 ? [{ label: 'Partes', value: `${plans.length} partes` }] : []),
-    ...(copied ? [{ label: 'Imagem', value: 'Copiada, sem refazer' }] : []),
+    ...(copied ? [{ label: 'Imagem', value: 'Copiada, sem recodificação' }] : []),
   ]
   return { files, zipName: `${safeBaseName(leadOf(source, plans[0]?.pieces ?? []).file.name, 'video')}-partes.zip`, details }
 }

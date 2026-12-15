@@ -18,29 +18,29 @@ const ACTION_ICONS = { level: Minimize2, size: Minimize2, resolution: Scaling, a
 
 /** O que refazer o vídeo é em cada modo, para "... refaz o vídeo, e este navegador não consegue". */
 const REDO_SUBJECT: Record<CompressMode, string> = {
-  level: 'Comprimir',
-  size: 'Comprimir',
-  resolution: 'Mudar a resolução',
-  advanced: 'Mudar os quadros por segundo e a taxa',
+  level: 'A compressão',
+  size: 'A compressão',
+  resolution: 'A alteração de resolução',
+  advanced: 'A alteração da taxa de quadros e da taxa de bits',
 }
 
 const BLOCKED_TITLE: Record<CompressMode, string> = {
   level: 'Compressão indisponível neste navegador',
   size: 'Compressão indisponível neste navegador',
-  resolution: 'Mudança de resolução indisponível neste navegador',
-  advanced: 'Quadros e taxa indisponíveis neste navegador',
+  resolution: 'Alteração de resolução indisponível neste navegador',
+  advanced: 'Taxa de quadros e taxa de bits indisponíveis neste navegador',
 }
 
 /** Observações do modo, embaixo das opções: o que acontece com o vídeo, o som e os metadados. */
 function modeNotes(mode: CompressMode, info: VideoInfo): string[] {
-  const sound = info.hasAudio ? ' O som é copiado, sem perder qualidade.' : ''
+  const sound = info.hasAudio ? ' O áudio é copiado sem perda de qualidade.' : ''
   return [
     mode === 'resolution'
-      ? `O vídeo é refeito em qualidade alta, nunca acima da do original, o que pode demorar em vídeos longos.${sound}`
-      : `O vídeo é refeito, o que pode demorar em vídeos longos.${sound}`,
-    ...(mode === 'level' || mode === 'size' ? ['O tamanho final é uma estimativa. Se o resultado não ficar menor, você recebe o original.'] : []),
-    ...(info.extraTracks ? ['Este vídeo tem mais de uma faixa de vídeo ou de áudio: o resultado fica só com a principal de cada.'] : []),
-    'O vídeo sai sem metadados, como localização e data da gravação.',
+      ? `O vídeo é recodificado em alta qualidade, sem ultrapassar a do original. Em vídeos longos, pode levar alguns minutos.${sound}`
+      : `O vídeo é recodificado. Em vídeos longos, pode levar alguns minutos.${sound}`,
+    ...(mode === 'level' || mode === 'size' ? ['O tamanho final é uma estimativa. Se o resultado não ficar menor, você recebe o arquivo original.'] : []),
+    ...(info.extraTracks ? ['Este vídeo tem mais de uma faixa de vídeo ou de áudio. O arquivo final mantém apenas a principal de cada tipo.'] : []),
+    'Informações ocultas do arquivo, como localização e data da gravação, são removidas.',
   ]
 }
 
@@ -55,16 +55,16 @@ export function CompressPage() {
 
   const alert =
     info && blocker === 'no-transcode'
-      ? { title: BLOCKED_TITLE[mode], text: `${REDO_SUBJECT[mode]} refaz o vídeo, e este navegador não consegue refazer vídeos ${codecLabel(info.codec)}. Tente em outro navegador, como o Chrome, o Edge ou o Safari.` }
+      ? { title: BLOCKED_TITLE[mode], text: `${REDO_SUBJECT[mode]} exige recodificar o vídeo, e este navegador não processa vídeos ${codecLabel(info.codec)}. Use o Chrome, o Edge ou o Safari.` }
       : blocker === 'no-size-control'
         ? {
             title: BLOCKED_TITLE[mode],
-            text: 'Este navegador refaz o vídeo sem controlar o tamanho do arquivo, então comprimir não funcionaria aqui. Use o Chrome, o Edge ou o Safari. Aqui ainda dá para mudar a resolução ou os quadros por segundo, nos modos Resolução e Avançado.',
+            text: 'Este navegador recodifica o vídeo sem controlar o tamanho do arquivo, por isso a compressão não funcionaria aqui. Use o Chrome, o Edge ou o Safari. Neste navegador, ainda é possível alterar a resolução ou a taxa de quadros, nos modos Resolução e Avançado.',
           }
         : info && lowResolution
           ? {
               title: 'Este vídeo já tem resolução baixa',
-              text: `Ele tem ${formatDimensions(info.width, info.height)}, e a menor resolução oferecida é 360p. Só dá para diminuir a resolução: aumentar não melhora a qualidade do vídeo.`,
+              text: `O vídeo tem ${formatDimensions(info.width, info.height)}, e a menor resolução disponível é 360p. Só é possível reduzir a resolução: aumentá-la não melhora a qualidade.`,
             }
           : undefined
 

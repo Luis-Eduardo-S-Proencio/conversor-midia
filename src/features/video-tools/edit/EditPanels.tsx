@@ -46,13 +46,13 @@ export const Caption = ({ children }: { children: ReactNode }) => <p className="
 
 const SPLIT_CHOICES: ReadonlyArray<{ value: SplitEdit['mode']; label: string }> = [
   { value: 'none', label: 'Não dividir' },
-  { value: 'every', label: 'A cada tantos segundos' },
-  { value: 'points', label: 'Nos tempos que eu escrever' },
+  { value: 'every', label: 'Em intervalos regulares' },
+  { value: 'points', label: 'Em tempos definidos' },
   { value: 'half', label: 'Ao meio' },
 ]
 
 /** "320 × 240, H.264, 0:04,00": o que se sabe de um vídeo aberto. */
-const clipSummary = ({ info }: ClipFile) => `${info.width} × ${info.height}, ${codecLabel(info.codec)}, ${formatTime(info.duration)}${info.hasAudio ? '' : ', sem som'}`
+const clipSummary = ({ info }: ClipFile) => `${info.width} × ${info.height}, ${codecLabel(info.codec)}, ${formatTime(info.duration)}${info.hasAudio ? '' : ', sem áudio'}`
 
 interface EditPanelProps {
   /** O pedaço que o grupo muda: o marcado ou, com um pedaço só, ele. */
@@ -83,9 +83,9 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
   const many = videos.length > 1
   return (
     <div className="grid gap-5">
-      <Section title={target && isFreeze(target) ? 'Quadro parado' : 'Pedaço'}>
+      <Section title={target && isFreeze(target) ? 'Quadro parado' : 'Segmento'}>
         {!target ? (
-          <Caption>Toque num pedaço na barra para marcá-lo. As alças ajustam a parte a tirar, e Excluir a tira.</Caption>
+          <Caption>Toque em um segmento na barra para selecioná-lo. Ajuste as alças até a parte que deseja remover e toque em Excluir.</Caption>
         ) : isFreeze(target) ? (
           <>
             <p className="text-sm text-fg tabular-nums">{`O quadro de ${formatTime(target.start)} do vídeo original fica parado.`}</p>
@@ -100,7 +100,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
               disabled={disabled}
               onChange={(hold) => onPiece((piece) => ({ ...piece, hold: clampHold(hold) }), 'tempo-parado')}
             />
-            <Caption>Durante a parada, o som fica em silêncio. Excluir tira o quadro parado.</Caption>
+            <Caption>Durante o quadro parado, o áudio fica em silêncio. Excluir remove o quadro parado.</Caption>
           </>
         ) : (
           <>
@@ -109,7 +109,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
               label="Ao contrário"
               checked={target.reverse}
               disabled={disabled}
-              hint="Toca de trás para a frente, com o som também invertido (sem o som do vídeo, sai mudo). Na prévia, uma cópia leve é preparada no aparelho."
+              hint="Reproduz de trás para a frente, com o áudio também invertido (se o áudio do vídeo foi removido, o resultado fica sem som). Na prévia, uma cópia leve é preparada no aparelho."
               onChange={(reverse) => onPiece((piece) => ({ ...piece, reverse }))}
             />
           </>
@@ -128,7 +128,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
       </Section>
 
       <Section title="Dividir em arquivos">
-        <Field label="Dividir em partes" hint="Cada parte vira um arquivo; com mais de uma, elas vêm num ZIP.">
+        <Field label="Dividir em partes" hint="Cada parte é salva em um arquivo separado; com mais de uma, os arquivos são reunidos em um ZIP.">
           {(control) => <Select {...control} options={SPLIT_CHOICES} value={split.mode} disabled={disabled} onChange={(mode) => onSplit({ mode: mode as SplitEdit['mode'] })} />}
         </Field>
         {split.mode === 'every' && <NumberInput label="Duração de cada parte" value={split.every} min={1} max={3600} unit="s" disabled={disabled} onChange={(every) => onSplit({ every })} />}
@@ -142,7 +142,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
 
       <Section title={many ? 'Vídeos' : 'Vídeo aberto'}>
         {problems.length > 0 && (
-          <Alert variant="error" title="Nem tudo foi aberto" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+          <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
             <ul className="grid gap-1">
               {problems.map((problem) => (
                 <li key={problem}>{problem}</li>
@@ -168,7 +168,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             </li>
           ))}
         </ul>
-        <Caption>Vídeos novos entram no fim, cada um inteiro. Para mudar a ordem, marque o pedaço na barra e use Mover para trás ou Mover para a frente. O arquivo sai no formato e nas medidas do primeiro vídeo que toca.</Caption>
+        <Caption>Os vídeos adicionados entram no fim, completos. Para alterar a ordem, selecione o segmento na barra e use Mover para trás ou Mover para a frente. O arquivo final segue o formato e as medidas do primeiro vídeo reproduzido.</Caption>
         <div className="flex flex-wrap gap-2">
           {add}
           {replace}
@@ -184,7 +184,7 @@ export type SpeedScope = 'all' | 'piece'
 
 const SCOPES = [
   { value: 'all', label: 'O vídeo todo' },
-  { value: 'piece', label: 'Pedaço marcado' },
+  { value: 'piece', label: 'Segmento selecionado' },
 ] as const
 
 const CHIP =
@@ -211,23 +211,23 @@ export function SpeedPanel({ cut, selected, scope, onScope, onSpeed }: SpeedPane
   const summary =
     scope === 'all'
       ? current === 1
-        ? `Na velocidade normal, o vídeo fica com ${formatTime(total)}.`
+        ? `Na velocidade normal, o vídeo terá ${formatTime(total)}.`
         : current === null
-          ? `Os pedaços estão em velocidades diferentes; o vídeo fica com ${formatTime(total)}. Escolher uma velocidade aqui vale para todos.`
-          : `A ${speedLabel(current)}, o vídeo fica com ${formatTime(total)} (era ${formatTime(normal)}). O som acompanha sem mudar o tom.`
+          ? `Os segmentos estão em velocidades diferentes, e o vídeo terá ${formatTime(total)}. A velocidade escolhida aqui será aplicada a todos.`
+          : `A ${speedLabel(current)}, o vídeo terá ${formatTime(total)} (antes, ${formatTime(normal)}). O áudio acompanha a velocidade sem alterar o tom.`
       : piece && !isFreeze(piece)
         ? piece.speed === 1
-          ? `Na velocidade normal, o pedaço fica com ${formatTime(pieceLength)}.`
-          : `A ${speedLabel(piece.speed)}, o pedaço fica com ${formatTime(pieceLength / piece.speed)} (era ${formatTime(pieceLength)}). O som acompanha sem mudar o tom.`
+          ? `Na velocidade normal, o segmento terá ${formatTime(pieceLength)}.`
+          : `A ${speedLabel(piece.speed)}, o segmento terá ${formatTime(pieceLength / piece.speed)} (antes, ${formatTime(pieceLength)}). O áudio acompanha a velocidade sem alterar o tom.`
         : null
 
   return (
     <div className="grid gap-5">
       <SegmentedControl label="Vale para" options={SCOPES} value={scope} onChange={onScope} />
       {scope === 'piece' && !piece ? (
-        <Caption>Toque num pedaço na barra para marcá-lo. Para mudar só uma parte, divida o vídeo antes.</Caption>
+        <Caption>Toque em um segmento na barra para selecioná-lo. Para alterar apenas uma parte, divida o vídeo antes.</Caption>
       ) : piece && isFreeze(piece) ? (
-        <Caption>Um quadro parado não tem velocidade: o tempo dele fica no grupo Edição.</Caption>
+        <Caption>Um quadro parado não tem velocidade. A duração dele é definida no grupo Edição.</Caption>
       ) : (
         <ChoiceGrid
           label="Velocidade"
@@ -239,7 +239,7 @@ export function SpeedPanel({ cut, selected, scope, onScope, onSpeed }: SpeedPane
         />
       )}
       {summary && <p className="text-sm text-fg-muted tabular-nums">{summary}</p>}
-      <Caption>Abaixo de 1×, câmera lenta; acima, acelerado. O quadro parado continua com o tempo dele.</Caption>
+      <Caption>Abaixo de 1×, câmera lenta; acima, acelerado. Os quadros parados mantêm a duração definida.</Caption>
     </div>
   )
 }
@@ -274,7 +274,7 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
   const [ranges, setRanges] = useState('')
   const [rangesError, setRangesError] = useState('')
   const canSilence = hasAudio && sound.keep && !sound.music?.replace
-  const silenceBlocked = !hasAudio ? 'Este vídeo não tem som.' : !sound.keep ? 'O som do vídeo foi tirado.' : sound.music?.replace ? 'O som novo substitui o do vídeo.' : null
+  const silenceBlocked = !hasAudio ? 'Este vídeo não tem áudio.' : !sound.keep ? 'O áudio do vídeo foi removido.' : sound.music?.replace ? 'O novo áudio substitui o do vídeo.' : null
 
   /** Os trechos escritos contam no vídeo editado; os guardados são do original (vão junto com a imagem). */
   function silenceTyped() {
@@ -291,12 +291,12 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
 
   return (
     <div className="grid gap-5">
-      <Section title="Som do vídeo">
+      <Section title="Áudio do vídeo">
         <Toggle
-          label="Tirar o som do vídeo"
+          label="Remover o áudio do vídeo"
           checked={hasAudio && !sound.keep}
           disabled={disabled || !hasAudio}
-          hint={hasAudio ? 'Sem mais nenhuma mudança, a imagem é copiada sem refazer, rápido e sem perder qualidade.' : 'Este vídeo não tem som.'}
+          hint={hasAudio ? 'Sem outras alterações, a imagem é copiada sem recodificação, de forma rápida e sem perda de qualidade.' : 'Este vídeo não tem áudio.'}
           onChange={(off) => onSound((current) => ({ ...current, keep: !off }))}
         />
       </Section>
@@ -307,7 +307,7 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
         ) : (
           <>
             <Button icon={VolumeX} className="justify-self-start" disabled={disabled || !marked} onClick={() => marked && onSound((current) => addSilence(current, marked, duration))}>
-              Silenciar a parte marcada
+              Silenciar a parte selecionada
             </Button>
             <div className="grid gap-2">
               <Field label="Trechos" hint="Contados no vídeo editado, como na barra. Separe com ponto e vírgula." error={rangesError || undefined}>
@@ -317,7 +317,7 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
                 Silenciar os trechos
               </Button>
             </div>
-            <SegmentedControl label="No lugar do som" options={BEEP_CHOICES} value={sound.beep ? 'beep' : 'silence'} disabled={disabled} onChange={(value) => onSound((current) => ({ ...current, beep: value === 'beep' }))} />
+            <SegmentedControl label="Substituir por" options={BEEP_CHOICES} value={sound.beep ? 'beep' : 'silence'} disabled={disabled} onChange={(value) => onSound((current) => ({ ...current, beep: value === 'beep' }))} />
           </>
         )}
         {sound.silences.length > 0 && (
@@ -325,17 +325,17 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
             {sound.silences.map((range) => (
               <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
                 <span className="text-sm text-fg tabular-nums">{`${rangeLabel(range)} do original`}</span>
-                <Button variant="ghost" icon={Undo2} aria-label={`Devolver o som de ${rangeLabel(range)}`} disabled={disabled} onClick={() => onSound((current) => removeSilence(current, range, duration))}>
-                  Devolver
+                <Button variant="ghost" icon={Undo2} aria-label={`Restaurar o áudio de ${rangeLabel(range)}`} disabled={disabled} onClick={() => onSound((current) => removeSilence(current, range, duration))}>
+                  Restaurar
                 </Button>
               </li>
             ))}
           </ul>
         )}
-        {canSilence && <Caption>A imagem continua copiada sem refazer quando só o som muda.</Caption>}
+        {canSilence && <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação.</Caption>}
       </Section>
 
-      <Section title="Som novo">
+      <Section title="Adicionar áudio">
         <MusicField music={sound.music} hasAudio={hasAudio} keep={sound.keep} total={total} onSound={onSound} disabled={disabled} />
       </Section>
     </div>
@@ -404,12 +404,12 @@ function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFi
           <Icon icon={Music} size="sm" className="text-fg-subtle" />
           <span className="min-w-0 flex-1 truncate text-sm text-fg">{music.name}</span>
           <span className="text-caption font-normal text-fg-subtle tabular-nums">{formatTime(music.duration)}</span>
-          <IconButton icon={X} size="sm" label={`Tirar ${music.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onSound((current) => ({ ...current, music: null }))} />
+          <IconButton icon={X} size="sm" label={`Remover ${music.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onSound((current) => ({ ...current, music: null }))} />
         </div>
       ) : (
-        <Caption>Coloque música ou narração no vídeo, no lugar do som dele ou junto com ele.</Caption>
+        <Caption>Adicione música ou narração ao vídeo, substituindo o áudio original ou junto com ele.</Caption>
       )}
-      <div className="justify-self-start">{picker(music ? 'Trocar o som' : 'Escolher áudio')}</div>
+      <div className="justify-self-start">{picker(music ? 'Trocar o áudio' : 'Escolher áudio')}</div>
       {error && (
         <p role="alert" className="text-sm text-danger">
           {error}
@@ -418,16 +418,16 @@ function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFi
       {music && (
         <>
           <SegmentedControl
-            label="Som do vídeo"
+            label="Áudio original"
             options={MIX_CHOICES(mixable)}
             value={music.replace || !mixable ? 'replace' : 'mix'}
             disabled={disabled}
             onChange={(value) => setMusic({ replace: value === 'replace' })}
           />
-          <Slider label="Volume do som novo" min={MUSIC_LIMITS.volume.min} max={MUSIC_LIMITS.volume.max} step={5} value={music.volume} resetTo={100} formatValue={(value) => `${value}%`} disabled={disabled} onChange={(volume) => setMusic({ volume }, 'volume-musica')} />
+          <Slider label="Volume do novo áudio" min={MUSIC_LIMITS.volume.min} max={MUSIC_LIMITS.volume.max} step={5} value={music.volume} resetTo={100} formatValue={(value) => `${value}%`} disabled={disabled} onChange={(volume) => setMusic({ volume }, 'volume-musica')} />
           {!music.replace && mixable && (
             <Slider
-              label="Volume do som do vídeo"
+              label="Volume do áudio original"
               min={MUSIC_LIMITS.originalVolume.min}
               max={MUSIC_LIMITS.originalVolume.max}
               step={5}
@@ -438,11 +438,11 @@ function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFi
               onChange={(originalVolume) => setMusic({ originalVolume }, 'volume-video')}
             />
           )}
-          <NumberInput label="Começar em" value={music.start} min={0} max={MUSIC_LIMITS.maxStart} step={0.1} unit="s" hint="Segundo do vídeo editado em que o som novo começa." disabled={disabled} onChange={(start) => setMusic({ start }, 'inicio-musica')} />
-          {music.start >= total && <p className="text-sm text-danger">O som novo começaria depois do fim do vídeo.</p>}
+          <NumberInput label="Começar em" value={music.start} min={0} max={MUSIC_LIMITS.maxStart} step={0.1} unit="s" hint="Momento do vídeo editado em que o novo áudio começa." disabled={disabled} onChange={(start) => setMusic({ start }, 'inicio-musica')} />
+          {music.start >= total && <p className="text-sm text-danger">O novo áudio começaria depois do fim do vídeo.</p>}
           <Toggle label="Repetir até o fim" checked={music.loop} disabled={disabled} onChange={(loop) => setMusic({ loop })} />
-          <Toggle label="Terminar baixando o volume" hint="Nos últimos 2 segundos do vídeo." checked={music.fadeOut} disabled={disabled} onChange={(fadeOut) => setMusic({ fadeOut })} />
-          <Caption>A imagem continua copiada sem refazer quando só o som muda. Na prévia, volumes acima de 100% tocam a 100%; no arquivo, valem como escolhidos.</Caption>
+          <Toggle label="Reduzir o volume no final" hint="Nos últimos 2 segundos do vídeo." checked={music.fadeOut} disabled={disabled} onChange={(fadeOut) => setMusic({ fadeOut })} />
+          <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação. Na prévia, volumes acima de 100% são reproduzidos a 100%; no arquivo, o valor escolhido é mantido.</Caption>
         </>
       )}
     </div>
@@ -487,7 +487,7 @@ export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChang
       <Button icon={Plus} className="justify-self-start" disabled={disabled} onClick={onAdd}>
         Novo texto
       </Button>
-      <Caption>O texto entra no ponto da linha, por 3 s. Arraste o texto no vídeo para mudar o lugar, e as pontas do bloco dele, na barra, para mudar quando aparece.</Caption>
+      <Caption>O texto é inserido na posição da linha, com duração de 3 s. Arraste o texto no vídeo para mudar a posição e as extremidades do bloco, na barra, para definir quando ele aparece.</Caption>
       {texts.length > 0 && (
         <ul aria-label="Textos" className="grid gap-2">
           {texts.map((text) => (

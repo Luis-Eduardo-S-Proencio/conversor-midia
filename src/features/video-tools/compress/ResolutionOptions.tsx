@@ -30,7 +30,7 @@ export function ResolutionOptions({ originalBytes, current, plan, onResolutionCh
       <div className="grid gap-2">
         <SegmentedControl label="Resolução" options={options} value={String(plan.resolution)} onChange={select} disabled={disabled} />
         <p className="text-xs text-fg-muted">{ONLY_DOWNSCALE}</p>
-        <p className="text-xs text-fg-muted">A resolução vale para o lado menor: em pé, 720p fica com 720 de largura.</p>
+        <p className="text-xs text-fg-muted">A resolução se refere ao lado menor: em um vídeo vertical, 720p corresponde a 720 pixels de largura.</p>
       </div>
 
       <dl className="grid gap-2 border-t border-border pt-4 text-sm">

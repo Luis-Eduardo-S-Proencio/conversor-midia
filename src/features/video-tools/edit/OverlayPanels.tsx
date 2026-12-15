@@ -53,7 +53,7 @@ async function readImage(file: File): Promise<Pick<VideoImage, 'file' | 'name' |
 
 const SHOWN_CHOICES = (marked: boolean) => [
   { value: 'all', label: 'O vídeo todo' },
-  { value: 'part', label: 'Na parte marcada', disabled: !marked },
+  { value: 'part', label: 'Na parte selecionada', disabled: !marked },
 ]
 
 interface ImagesSectionProps {
@@ -80,7 +80,7 @@ function ImageCard({ image, marked, onChange, onRemove, disabled }: Omit<ImagesS
       </div>
       <Slider label="Tamanho da imagem" min={IMAGE_LIMITS.scale.min} max={IMAGE_LIMITS.scale.max} value={image.scale} resetTo={IMAGE_DEFAULTS.scale} formatValue={ofWidth} disabled={disabled} onChange={(scale) => change({ scale }, 'tamanho')} />
       <Slider label="Opacidade da imagem" min={IMAGE_LIMITS.opacity.min} max={IMAGE_LIMITS.opacity.max} value={image.opacity} resetTo={IMAGE_DEFAULTS.opacity} formatValue={percent} disabled={disabled} onChange={(opacity) => change({ opacity }, 'opacidade')} />
-      <Field label="Lugar da imagem">{(control) => <Select {...control} options={PLACES} value={image.place} disabled={disabled} onChange={(place) => change({ place: place as OverlayPlace })} />}</Field>
+      <Field label="Posição da imagem">{(control) => <Select {...control} options={PLACES} value={image.place} disabled={disabled} onChange={(place) => change({ place: place as OverlayPlace })} />}</Field>
       <div className="grid gap-2">
         <SegmentedControl
           label="Quando aparece"
@@ -93,11 +93,11 @@ function ImageCard({ image, marked, onChange, onRemove, disabled }: Omit<ImagesS
           <div className="flex flex-wrap items-center justify-between gap-2">
             <span className="text-sm text-fg-muted tabular-nums">{`De ${rangeLabel(image.range)} do original`}</span>
             <Button variant="ghost" disabled={disabled || !marked} onClick={() => marked && change({ range: marked })}>
-              Usar a parte marcada
+              Usar a parte selecionada
             </Button>
           </div>
         ) : (
-          !marked && <Caption>Para mostrar só num trecho, toque num pedaço na barra e ajuste as alças até a parte.</Caption>
+          !marked && <Caption>Para exibir apenas em um trecho, toque em um segmento na barra e ajuste as alças.</Caption>
         )}
       </div>
     </section>
@@ -125,7 +125,7 @@ export function ImagesSection({ images, marked, onAdd, onChange, onRemove, disab
 
   return (
     <div className="grid gap-4">
-      <Caption>Um logo ou uma figurinha por cima do vídeo. PNG com fundo transparente fica melhor.</Caption>
+      <Caption>Um logotipo ou uma figura sobre o vídeo. Imagens PNG com fundo transparente têm o melhor resultado.</Caption>
       {images.map((image) => (
         <ImageCard key={image.id} image={image} marked={marked} onChange={onChange} onRemove={onRemove} disabled={disabled} />
       ))}
@@ -203,10 +203,10 @@ export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSec
           <Icon icon={Captions} size="sm" className="text-fg-subtle" />
           <span className="min-w-0 flex-1 truncate text-sm text-fg">{subtitles.name}</span>
           <span className="text-caption font-normal text-fg-subtle tabular-nums">{subtitles.cues.length === 1 ? '1 legenda' : `${subtitles.cues.length} legendas`}</span>
-          <IconButton icon={X} size="sm" label="Tirar as legendas" disabled={disabled} tooltipAlign="end" onClick={() => onChange(() => null)} />
+          <IconButton icon={X} size="sm" label="Remover as legendas" disabled={disabled} tooltipAlign="end" onClick={() => onChange(() => null)} />
         </div>
       ) : (
-        <Caption>Grave as falas de um arquivo SRT ou VTT no próprio vídeo, para aparecerem em qualquer lugar.</Caption>
+        <Caption>Grave as legendas de um arquivo SRT ou VTT no próprio vídeo, para que apareçam em qualquer reprodutor.</Caption>
       )}
       {picker(subtitles ? 'Trocar o arquivo' : 'Escolher SRT ou VTT')}
       {error && (
@@ -216,7 +216,7 @@ export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSec
       )}
       {subtitles && (
         <>
-          <NumberInput label="Atrasar (ou adiantar, com −)" value={subtitles.shift} min={-SUBTITLE_LIMITS.shift} max={SUBTITLE_LIMITS.shift} step={0.1} unit="s" disabled={disabled} onChange={(shift) => set({ shift }, 'atraso')} />
+          <NumberInput label="Atraso (use − para adiantar)" value={subtitles.shift} min={-SUBTITLE_LIMITS.shift} max={SUBTITLE_LIMITS.shift} step={0.1} unit="s" disabled={disabled} onChange={(shift) => set({ shift }, 'atraso')} />
           <Slider
             label="Tamanho das legendas"
             min={SUBTITLE_LIMITS.size.min}
@@ -228,11 +228,11 @@ export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSec
             disabled={disabled}
             onChange={(size) => set({ size }, 'tamanho')}
           />
-          <Field label="Letra das legendas">{(control) => <Select {...control} options={FONTS} value={subtitles.font} disabled={disabled} onChange={(font) => set({ font: font as TextFontId })} />}</Field>
+          <Field label="Fonte das legendas">{(control) => <Select {...control} options={FONTS} value={subtitles.font} disabled={disabled} onChange={(font) => set({ font: font as TextFontId })} />}</Field>
           <ColorField label="Cor das legendas" value={subtitles.color} disabled={disabled} onChange={(color) => set({ color }, 'cor')} />
           <SegmentedControl label="Destaque" options={BACKGROUNDS} value={subtitles.background} disabled={disabled} onChange={(background) => set({ background })} />
-          <SegmentedControl label="Lugar das legendas" options={POSITIONS} value={subtitles.position} disabled={disabled} onChange={(position) => set({ position })} />
-          <Caption>Os tempos do arquivo contam do começo do vídeo original (com vários vídeos, do começo do primeiro), antes dos cortes: excluir uma parte leva junto as falas dela.</Caption>
+          <SegmentedControl label="Posição das legendas" options={POSITIONS} value={subtitles.position} disabled={disabled} onChange={(position) => set({ position })} />
+          <Caption>Os tempos do arquivo contam a partir do início do vídeo original (com vários vídeos, do início do primeiro), antes dos cortes. Ao excluir uma parte, as legendas dela também são removidas.</Caption>
         </>
       )}
     </div>
@@ -252,17 +252,17 @@ export function MarkSection({ mark, onChange, disabled }: MarkSectionProps) {
   const set = (patch: Partial<VideoMark>, group?: string) => onChange((current) => (current ? { ...current, ...patch } : current), group === undefined ? undefined : `marca-${group}`)
   return (
     <div className="grid gap-4">
-      <Toggle label="Colocar marca d’água de texto" checked={mark !== null} disabled={disabled} hint="No vídeo inteiro. Para colocar um logo, use Imagens." onChange={(on) => onChange(() => (on ? MARK_DEFAULTS : null))} />
+      <Toggle label="Adicionar marca d’água de texto" checked={mark !== null} disabled={disabled} hint="Aplicada ao vídeo inteiro. Para adicionar um logotipo, use Imagens." onChange={(on) => onChange(() => (on ? MARK_DEFAULTS : null))} />
       {mark && (
         <>
-          <Field label="Texto da marca" error={mark.text.trim() === '' ? 'Escreva o texto da marca.' : undefined}>
+          <Field label="Texto da marca" error={mark.text.trim() === '' ? 'Digite o texto da marca.' : undefined}>
             {(control) => <Input {...control} value={mark.text} maxLength={MARK_LIMITS.maxLength} autoComplete="off" disabled={disabled} onChange={(event) => set({ text: event.currentTarget.value }, 'texto')} />}
           </Field>
-          <Field label="Letra da marca">{(control) => <Select {...control} options={FONTS} value={mark.font} disabled={disabled} onChange={(font) => set({ font: font as TextFontId })} />}</Field>
+          <Field label="Fonte da marca">{(control) => <Select {...control} options={FONTS} value={mark.font} disabled={disabled} onChange={(font) => set({ font: font as TextFontId })} />}</Field>
           <ColorField label="Cor da marca" value={mark.color} disabled={disabled} onChange={(color) => set({ color }, 'cor')} />
           <Slider label="Tamanho da marca" min={MARK_LIMITS.scale.min} max={MARK_LIMITS.scale.max} value={mark.scale} resetTo={MARK_DEFAULTS.scale} formatValue={ofWidth} disabled={disabled} onChange={(scale) => set({ scale }, 'tamanho')} />
           <Slider label="Opacidade da marca" min={MARK_LIMITS.opacity.min} max={MARK_LIMITS.opacity.max} value={mark.opacity} resetTo={MARK_DEFAULTS.opacity} formatValue={percent} disabled={disabled} onChange={(opacity) => set({ opacity }, 'opacidade')} />
-          <Field label="Lugar da marca">{(control) => <Select {...control} options={PLACES} value={mark.place} disabled={disabled} onChange={(place) => set({ place: place as OverlayPlace })} />}</Field>
+          <Field label="Posição da marca">{(control) => <Select {...control} options={PLACES} value={mark.place} disabled={disabled} onChange={(place) => set({ place: place as OverlayPlace })} />}</Field>
         </>
       )}
     </div>

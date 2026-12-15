@@ -55,7 +55,7 @@ export function EditPage() {
       title={TOOL.title}
       backTo="/videos"
       media="video"
-      lead="Corte, divida, una vídeos, mude a velocidade, toque ao contrário, congele, mexa no som, coloque textos, legendas, imagens e efeitos e acerte o enquadramento, vendo na hora como fica."
+      lead="Corte, divida e una vídeos, altere a velocidade, reproduza ao contrário, congele quadros, edite o áudio, adicione textos, legendas, imagens e efeitos e ajuste o enquadramento, com prévia em tempo real."
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}

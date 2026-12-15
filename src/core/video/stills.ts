@@ -50,14 +50,14 @@ export function frameTimes(choice: FramesChoice, total: number): StillsResult {
     if (!(choice.every >= FRAMES_LIMITS.every.min && choice.every <= FRAMES_LIMITS.every.max)) return { ok: false, message: 'Escolha um intervalo de 0,1 a 600 segundos.' }
     times = [0, ...everySeconds(total, choice.every)]
   }
-  return times.length > MAX_STILLS ? { ok: false, message: `São mais de ${MAX_STILLS} quadros: aumente o intervalo.` } : { ok: true, times }
+  return times.length > MAX_STILLS ? { ok: false, message: `O limite é de ${MAX_STILLS} quadros. Aumente o intervalo.` } : { ok: true, times }
 }
 
 /** O instante da capa, no vídeo editado de `total` segundos. */
 export function coverTime(at: string, total: number): StillsResult {
   const seconds = parseSeconds(at)
-  if (seconds === null) return { ok: false, message: 'Escreva o momento, como 0:05.' }
-  if (seconds > total) return { ok: false, message: 'Esse momento passa do fim do vídeo.' }
+  if (seconds === null) return { ok: false, message: 'Informe o momento, como 0:05.' }
+  if (seconds > total) return { ok: false, message: 'Esse momento ultrapassa o fim do vídeo.' }
   // O fim exato já não tem quadro: vale o último.
   return { ok: true, times: [Math.max(0, Math.min(seconds, total - 0.001))] }
 }

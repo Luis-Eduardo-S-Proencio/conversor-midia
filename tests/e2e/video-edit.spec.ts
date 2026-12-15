@@ -32,8 +32,8 @@ const PROCESS_TIMEOUT = 60_000
 
 const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 const timeline = (page: Page) => page.getByRole('group', { name: 'Linha do tempo do vídeo editado', exact: true })
-const piece = (page: Page, index: number, total: number) => page.getByRole('button', { name: new RegExp(`^Pedaço ${index} de ${total}:`) })
-const player = (page: Page) => page.getByLabel('Vídeo segundos.mp4, como está ficando', { exact: true })
+const piece = (page: Page, index: number, total: number) => page.getByRole('button', { name: new RegExp(`^Segmento ${index} de ${total}:`) })
+const player = (page: Page) => page.getByLabel('Vídeo segundos.mp4, editado', { exact: true })
 /** A cópia leve, já invertida, que o player mostra nos pedaços ao contrário. */
 const reversedPlayer = (page: Page) => page.locator('video[aria-hidden="true"]')
 /** A duração do vídeo editado, no canto da barra. */
@@ -288,10 +288,10 @@ test.describe('Editar vídeo: edição', () => {
     await expect(piece(page, 2, 2)).toBeVisible()
     await expect.poll(() => playerTime(page)).toBeCloseTo(3, 1)
 
-    const result = await exportUnlessBlocked(page, /^Para salvar mais de um pedaço, o som também é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para salvar mais de um segmento, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Vídeo final')).toHaveText('0:03,01')
-      await expect(summary(sheet, 'Pedaços')).toHaveText('2')
-      await expect(sheet.getByText(/^O vídeo é refeito, o que pode demorar em vídeos longos\. As emendas/)).toBeVisible()
+      await expect(summary(sheet, 'Segmentos')).toHaveText('2')
+      await expect(sheet.getByText(/^O vídeo é recodificado\. Em vídeos longos, pode levar alguns minutos\. As emendas/)).toBeVisible()
     })
     if (!result) return
     await expect(said(page, 'Vídeo pronto')).toBeAttached()
@@ -314,7 +314,7 @@ test.describe('Editar vídeo: edição', () => {
     await selectPiece(page, 1, 2)
     await button(page, 'Excluir').click()
     const result = await exportVideo(page, async (sheet) => {
-      await expect(sheet.getByText(/^Sobrou um trecho só/)).toBeVisible()
+      await expect(sheet.getByText(/^Resta apenas um trecho/)).toBeVisible()
     })
     expect(result.name).toBe('segundos-editado.mp4')
     const probe = await probeVideo(result.bytes)
@@ -355,8 +355,8 @@ test.describe('Editar vídeo: edição', () => {
     await load(page)
     await selectPiece(page, 1, 1) // marca o vídeo inteiro: as alças ficam nas pontas
     await expect(button(page, 'Excluir')).toBeDisabled() // tirar tudo não pode
-    const start = page.getByRole('slider', { name: 'Começo da parte marcada' })
-    const end = page.getByRole('slider', { name: 'Fim da parte marcada' })
+    const start = page.getByRole('slider', { name: 'Início da parte selecionada' })
+    const end = page.getByRole('slider', { name: 'Fim da parte selecionada' })
     await start.focus()
     await page.keyboard.press('Shift+ArrowRight') // começo em 1 s
     await end.focus()
@@ -373,7 +373,7 @@ test.describe('Editar vídeo: edição', () => {
     await expect(piece(page, 2, 2)).toBeVisible()
     await expect(said(page, 'Parte de 0:01,00 a 0:02,01 excluída')).toBeAttached()
 
-    const result = await exportUnlessBlocked(page, /^Para salvar mais de um pedaço, o som também é refeito/)
+    const result = await exportUnlessBlocked(page, /^Para salvar mais de um segmento, o áudio também precisa ser recodificado/)
     if (!result) return
     expect((await probeVideo(result.bytes)).duration).toBeCloseTo(3, 1)
     // Fica 0–1 s (vermelho) e 2,01–4,01 s (azul, amarelo).
@@ -451,7 +451,7 @@ test.describe('Editar vídeo: edição', () => {
     await openPanel(page, 'Edição')
     await chooseBy(page, replace, videoFixture('segundos.webm'))
     await page.getByRole('alertdialog', { name: 'Trocar de vídeo?' }).getByRole('button', { name: 'Trocar', exact: true }).click()
-    await expect(page.getByLabel('Vídeo segundos.webm, como está ficando', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByLabel('Vídeo segundos.webm, editado', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(piece(page, 1, 1)).toBeVisible()
   })
 })
@@ -470,7 +470,7 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     await expect(reversedPlayer(page)).not.toHaveClass(/invisible/, { timeout: PROCESS_TIMEOUT })
     await expect.poll(() => playerTime(page)).toBeCloseTo(4, 0)
 
-    const result = await exportUnlessBlocked(page, /^Para tocar ao contrário, o som também é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para reproduzir ao contrário, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Ao contrário')).toHaveText('O vídeo todo')
     })
     if (!result) return
@@ -489,13 +489,13 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     await lineAt(page, 1, 5) // 1,5 s: verde
     await button(page, 'Congelar').click()
     await expect(said(page, 'Quadro congelado por 2 segundos')).toBeAttached()
-    await expect(piece(page, 2, 3)).toHaveAccessibleName('Pedaço 2 de 3: quadro parado de 0:01,50 do vídeo original, por 2 s')
+    await expect(piece(page, 2, 3)).toHaveAccessibleName('Segmento 2 de 3: quadro parado de 0:01,50 do vídeo original, por 2 s')
     await expect(piece(page, 2, 3)).toHaveAttribute('aria-pressed', 'true')
     await openPanel(page, 'Edição')
     await panel(page, 'Edição').getByRole('slider', { name: 'Tempo parado' }).fill('3')
     await expect(duration(page)).toHaveText('Duração: 0:07,01')
 
-    const result = await exportUnlessBlocked(page, /^Para congelar um quadro, o som também é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para congelar um quadro, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Quadros parados')).toHaveText('1')
     })
     if (!result) return
@@ -524,7 +524,7 @@ test.describe('Editar vídeo: velocidade', () => {
     await openPanel(page, 'Velocidade')
     const speed = panel(page, 'Velocidade')
     await speed.getByRole('radio', { name: '2×', exact: true }).click()
-    await expect(speed.getByText('A 2×, o vídeo fica com 0:02,01 (era 0:04,01). O som acompanha sem mudar o tom.')).toBeVisible()
+    await expect(speed.getByText('A 2×, o vídeo terá 0:02,01 (antes, 0:04,01). O áudio acompanha a velocidade sem alterar o tom.')).toBeVisible()
     await expect(duration(page)).toHaveText('Duração: 0:02,01')
     await closePanel(page)
     await expect(piece(page, 1, 1)).toHaveAccessibleName(/, a 2×$/)
@@ -533,7 +533,7 @@ test.describe('Editar vídeo: velocidade', () => {
     // Toca até o fim (2 s) e para.
     await expect(button(page, 'Tocar o vídeo editado')).toBeVisible({ timeout: 10_000 })
 
-    const result = await exportUnlessBlocked(page, /^Para mudar a velocidade, o som também é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para alterar a velocidade, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Velocidade')).toHaveText('2×')
     })
     if (!result) return
@@ -553,14 +553,14 @@ test.describe('Editar vídeo: velocidade', () => {
     await selectPiece(page, 2, 2)
     await openPanel(page, 'Velocidade')
     const speed = panel(page, 'Velocidade')
-    await speed.getByRole('radio', { name: 'Pedaço marcado' }).click()
+    await speed.getByRole('radio', { name: 'Segmento selecionado' }).click()
     await speed.getByRole('radio', { name: '0,5×', exact: true }).click()
-    await expect(speed.getByText(/^A 0,5×, o pedaço fica com 0:04,0\d \(era 0:02,0\d\)/)).toBeVisible()
-    await expect(piece(page, 2, 2)).toHaveAccessibleName('Pedaço 2 de 2: de 0:02,00 a 0:04,01 do vídeo original, a 0,5×')
+    await expect(speed.getByText(/^A 0,5×, o segmento terá 0:04,0\d \(antes, 0:02,0\d\)/)).toBeVisible()
+    await expect(piece(page, 2, 2)).toHaveAccessibleName('Segmento 2 de 2: de 0:02,00 a 0:04,01 do vídeo original, a 0,5×')
     await expect(duration(page)).toHaveText(/^Duração: 0:06,0\d$/)
 
-    const result = await exportUnlessBlocked(page, /^Para mudar a velocidade, o som também é refeito/, async (sheet) => {
-      await expect(summary(sheet, 'Velocidade')).toHaveText('Varia por pedaço')
+    const result = await exportUnlessBlocked(page, /^Para alterar a velocidade, o áudio também precisa ser recodificado/, async (sheet) => {
+      await expect(summary(sheet, 'Velocidade')).toHaveText('Varia por segmento')
     })
     if (!result) return
     expect(result.name).toBe('segundos-velocidade.mp4')
@@ -576,14 +576,14 @@ test.describe('Editar vídeo: som', () => {
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
-    await panel(page, 'Áudio').getByRole('switch', { name: 'Tirar o som do vídeo' }).check()
-    await expect(panel(page, 'Áudio').getByText('O som do vídeo foi tirado.')).toBeVisible()
+    await panel(page, 'Áudio').getByRole('switch', { name: 'Remover o áudio do vídeo' }).check()
+    await expect(panel(page, 'Áudio').getByText('O áudio do vídeo foi removido.')).toBeVisible()
     const result = await exportVideo(page, async (sheet) => {
-      await expect(summary(sheet, 'Som')).toHaveText('Tirado')
-      await expect(sheet.getByText(/^O som sai, e a imagem é copiada sem refazer/)).toBeVisible()
+      await expect(summary(sheet, 'Áudio')).toHaveText('Removido')
+      await expect(sheet.getByText(/^O áudio é removido, e a imagem é copiada sem recodificação/)).toBeVisible()
     })
     expect(result.name).toBe('segundos-sem-audio.mp4')
-    await expect(exportSheet(page).getByText('Copiada, sem refazer')).toBeVisible()
+    await expect(exportSheet(page).getByText('Copiada, sem recodificação')).toBeVisible()
     const probe = await probeVideo(result.bytes)
     expect(probe).toMatchObject({ videoCodec: 'avc', audioCodec: null, width: 320, height: 240 })
     expect(probe.duration).toBeCloseTo(4, 1)
@@ -595,18 +595,18 @@ test.describe('Editar vídeo: som', () => {
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    await expect(sound.getByRole('button', { name: 'Tirar musica.wav' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(sound.getByRole('button', { name: 'Remover musica.wav' })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(sound.getByRole('radio', { name: 'Substituir' })).toHaveAttribute('aria-checked', 'true')
     await expect(sound.getByRole('switch', { name: 'Repetir até o fim' })).toBeChecked()
     // Com o som novo no lugar, não há o que silenciar no som do vídeo.
-    await expect(sound.getByText('O som novo substitui o do vídeo.')).toBeVisible()
+    await expect(sound.getByText('O novo áudio substitui o do vídeo.')).toBeVisible()
 
-    const result = await exportUnlessBlocked(page, /^Para colocar um som novo, o som é refeito/, async (sheet) => {
-      await expect(summary(sheet, 'Som')).toHaveText('musica.wav (no lugar do som do vídeo)')
+    const result = await exportUnlessBlocked(page, /^Para adicionar um novo áudio, o áudio precisa ser recodificado/, async (sheet) => {
+      await expect(summary(sheet, 'Áudio')).toHaveText('musica.wav (substituindo o áudio original)')
     })
     if (!result) return
     expect(result.name).toBe('segundos-com-audio.mp4')
-    await expect(exportSheet(page).getByText('Copiada, sem refazer')).toBeVisible()
+    await expect(exportSheet(page).getByText('Copiada, sem recodificação')).toBeVisible()
     const probe = await probeVideo(result.bytes)
     expect(probe).toMatchObject({ videoCodec: 'avc', audioCodec: 'aac' })
     expect(probe.duration).toBeCloseTo(4, 1)
@@ -629,12 +629,12 @@ test.describe('Editar vídeo: som', () => {
     await expect(sound.getByRole('list', { name: 'Trechos silenciados' }).getByRole('listitem')).toHaveCount(1)
     await sound.getByRole('radio', { name: 'Bip' }).click()
 
-    const result = await exportUnlessBlocked(page, /^Para silenciar trechos, o som é refeito/, async (sheet) => {
-      await expect(summary(sheet, 'Som')).toHaveText('Mudo em 1 trecho, com bip')
+    const result = await exportUnlessBlocked(page, /^Para silenciar trechos, o áudio precisa ser recodificado/, async (sheet) => {
+      await expect(summary(sheet, 'Áudio')).toHaveText('Silenciado em 1 trecho, com bip')
     })
     if (result) {
       expect(result.name).toBe('segundos-silenciado.mp4')
-      await expect(exportSheet(page).getByText('Copiada, sem refazer')).toBeVisible()
+      await expect(exportSheet(page).getByText('Copiada, sem recodificação')).toBeVisible()
       const [before, inside, after] = await soundAt(page, result.bytes, [
         [0.2, 0.8],
         [1.2, 1.8],
@@ -647,7 +647,7 @@ test.describe('Editar vídeo: som', () => {
     }
 
     await openPanel(page, 'Áudio')
-    await panel(page, 'Áudio').getByRole('button', { name: 'Devolver o som de 0:01,00 a 0:02,00' }).click()
+    await panel(page, 'Áudio').getByRole('button', { name: 'Restaurar o áudio de 0:01,00 a 0:02,00' }).click()
     await expect(panel(page, 'Áudio').getByRole('list', { name: 'Trechos silenciados' })).toHaveCount(0)
   })
 })
@@ -763,7 +763,7 @@ test.describe('Editar vídeo: efeitos', () => {
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Filtro')).toHaveText('P&B')
-      await expect(sheet.getByText(/^Com texto, legendas, imagens, marca d’água, filtro ou ajustes, o vídeo é refeito/)).toBeVisible()
+      await expect(sheet.getByText(/^Com textos, legendas, imagens, marca d’água, filtro ou ajustes, o vídeo é recodificado/)).toBeVisible()
     })
     expect(result.name).toBe('segundos-editado.mp4')
     expect((await probeVideo(result.bytes)).duration).toBeCloseTo(4, 1)
@@ -795,7 +795,7 @@ test.describe('Editar vídeo: efeitos', () => {
 
 test.describe('Editar vídeo: unir vídeos', () => {
   /** Um pedaço pelo vídeo de onde vem (com vários vídeos, o nome dele entra no rótulo). */
-  const pieceOf = (page: Page, index: number, total: number, name: string) => page.getByRole('button', { name: new RegExp(`^Pedaço ${index} de ${total}, de ${name.replace('.', '\\.')}:`) })
+  const pieceOf = (page: Page, index: number, total: number, name: string) => page.getByRole('button', { name: new RegExp(`^Segmento ${index} de ${total}, de ${name.replace('.', '\\.')}:`) })
 
   test('dois vídeos de formatos diferentes, um depois do outro: o arquivo tem os dois, no formato e nas medidas do primeiro', async ({ page }) => {
     await openWithDecoding(page)
@@ -807,7 +807,7 @@ test.describe('Editar vídeo: unir vídeos', () => {
     await openPanel(page, 'Edição')
     await expect(panel(page, 'Edição').getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2)
 
-    const result = await exportUnlessBlocked(page, /^Para unir vídeos, o som também é refeito/, async (sheet) => {
+    const result = await exportUnlessBlocked(page, /^Para unir vídeos, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Vídeos')).toHaveText('2 vídeos, unidos')
       await expect(summary(sheet, 'Medidas')).toHaveText('320 × 240')
     })
@@ -892,7 +892,7 @@ test.describe('Editar vídeo: enquadramento', () => {
     await expect(field(page, 'Altura')).toHaveValue('320')
     await field(page, 'Altura').fill('161')
     await expect(panel(page, 'Enquadramento').getByText('240 × 160', { exact: true }).first()).toBeVisible() // com lados pares
-    await expect(panel(page, 'Enquadramento').getByText(/Vídeos saem com largura e altura pares/)).toBeVisible()
+    await expect(panel(page, 'Enquadramento').getByText(/Os vídeos são gerados com largura e altura pares/)).toBeVisible()
 
     const result = await exportVideo(page)
     expect(result.name).toBe('girado-recortado.mp4')
@@ -955,7 +955,7 @@ test.describe('Editar vídeo: enquadramento', () => {
     await frame.getByRole('tab', { name: 'Proporção' }).click()
     await frame.getByRole('radio', { name: '9:16' }).click()
     await frame.getByRole('radio', { name: 'Cor', exact: true }).click()
-    await expect(frame.getByText('O vídeo inteiro, com a cor em volta.')).toBeVisible()
+    await expect(frame.getByText('O vídeo inteiro, com uma cor de fundo.')).toBeVisible()
 
     const result = await exportVideo(page)
     expect(result.name).toBe('segundos-proporcao.mp4')
@@ -975,7 +975,7 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
     await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
-    await group.getByLabel('Lugar da imagem').selectOption('top-left')
+    await group.getByLabel('Posição da imagem').selectOption('top-left')
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Imagens')).toHaveText('1')
@@ -998,8 +998,8 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await selectPiece(page, 2, 2)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await group.getByLabel('Lugar da imagem').selectOption('top-left')
-    await group.getByRole('radio', { name: 'Na parte marcada' }).click()
+    await group.getByLabel('Posição da imagem').selectOption('top-left')
+    await group.getByRole('radio', { name: 'Na parte selecionada' }).click()
 
     const result = await exportVideo(page)
     // De 2 s em diante (o pedaço marcado), o logo; antes, só o vídeo.
@@ -1033,10 +1033,10 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await load(page)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await group.getByRole('switch', { name: 'Colocar marca d’água de texto' }).check()
+    await group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }).check()
     const text = group.getByRole('textbox', { name: 'Texto da marca' })
     await text.fill('')
-    await expect(group.getByText('Escreva o texto da marca.')).toBeVisible()
+    await expect(group.getByText('Digite o texto da marca.')).toBeVisible()
     await text.fill('MARCA')
     await group.getByRole('slider', { name: 'Opacidade da marca' }).fill('100')
 
@@ -1131,14 +1131,14 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
         await chooseBy(page, group.getByRole('button', { name: 'Adicionar vídeos' }), videoFixture('segundos.webm'))
         await expect(group.getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2, { timeout: OPEN_TIMEOUT })
       }
-      if (name === 'Velocidade') await group.getByRole('radio', { name: 'Pedaço marcado' }).click()
-      if (name === 'Áudio') await group.getByRole('button', { name: 'Silenciar a parte marcada' }).click()
+      if (name === 'Velocidade') await group.getByRole('radio', { name: 'Segmento selecionado' }).click()
+      if (name === 'Áudio') await group.getByRole('button', { name: 'Silenciar a parte selecionada' }).click()
       if (name === 'Texto e legendas') {
         await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
         await expect(group.getByRole('slider', { name: 'Tamanho da imagem' })).toBeVisible()
         await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
         await expect(group.getByText('2 legendas')).toBeVisible()
-        await group.getByRole('switch', { name: 'Colocar marca d’água de texto' }).check()
+        await group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }).check()
       }
       if (name === 'Efeitos') await group.getByRole('radio', { name: 'Vívido', exact: true }).click()
       if (name === 'Enquadramento') {

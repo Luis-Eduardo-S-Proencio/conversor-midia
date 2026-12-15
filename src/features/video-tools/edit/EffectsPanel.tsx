@@ -97,7 +97,7 @@ export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled
                 <p className="text-xs text-fg-muted">Toque duas vezes num controle para voltar ao zero. Os ajustes valem por cima do filtro.</p>
                 {adjusted && (
                   <Button size="sm" variant="ghost" icon={RotateCcw} className="justify-self-start pointer-coarse:h-11" disabled={disabled} onClick={() => setColor({ adjust: NO_ADJUSTMENTS })}>
-                    Zerar ajustes
+                    Redefinir ajustes
                   </Button>
                 )}
               </>
@@ -109,7 +109,7 @@ export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled
       {active && (
         <div className="flex justify-end border-t border-border pt-3">
           <Button variant="danger" size="sm" icon={RotateCcw} className="pointer-coarse:h-11" disabled={disabled} onClick={() => onChange(() => NO_COLOR)}>
-            Tirar os efeitos
+            Remover os efeitos
           </Button>
         </div>
       )}

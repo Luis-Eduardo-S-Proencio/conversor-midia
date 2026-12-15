@@ -30,7 +30,7 @@ export const SIZE_DESTINATIONS: Record<SizeDestinationId, SizeDestination> = {
     label: 'WhatsApp',
     maxBytes: 64 * MB,
     maxShortSide: 720,
-    summary: 'Até 64 MB em 720p: o WhatsApp envia como vídeo, mesmo em conexão lenta.',
+    summary: 'Até 64 MB em 720p: o WhatsApp envia como vídeo, mesmo em conexões lentas.',
   },
   email: {
     id: 'email',

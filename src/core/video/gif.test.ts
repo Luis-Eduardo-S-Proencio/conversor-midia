@@ -47,14 +47,14 @@ describe('trecho do GIF', () => {
     const tooLong = validateGifRange({ start: '0:10', end: '0:30' }, 60)
     expect(tooLong.ok).toBe(false)
     if (!tooLong.ok) {
-      expect(tooLong.error.message).toBe('O GIF pode ter no máximo 15 segundos, para não ficar pesado demais. O trecho marcado tem 0:20.')
+      expect(tooLong.error.message).toBe('O GIF pode ter no máximo 15 segundos, para que o arquivo não fique grande demais. O trecho marcado tem 0:20.')
       expect(tooLong.error.fields).toEqual(['end'])
     }
   })
 
   it('as regras dos campos de tempo continuam: início antes do fim, campo vazio, fora do vídeo', () => {
     const backwards = validateGifRange({ start: '0:05', end: '0:02' }, 60)
-    expect(backwards.ok || backwards.error.message).toBe('O início precisa vir antes do fim.')
+    expect(backwards.ok || backwards.error.message).toBe('O início precisa ser anterior ao fim.')
     const empty = validateGifRange({ start: '', end: '0:02' }, 60)
     expect(empty.ok || empty.error.missing).toBe(true)
     const outside = validateGifRange({ start: '0:00', end: '2:00' }, 60)

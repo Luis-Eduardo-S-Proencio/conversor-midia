@@ -5,7 +5,7 @@ describe('videoRejectionMessage', () => {
   it('explica a recusa em linguagem simples', () => {
     expect(videoRejectionMessage({ code: 'empty' })).toBe('O arquivo está vazio.')
     expect(videoRejectionMessage({ code: 'unsupported-format', formatName: 'AVI' })).toBe('AVI não é aceito. Use MP4, MOV ou WEBM.')
-    expect(videoRejectionMessage({ code: 'unsupported-format' })).toBe('Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use MP4, MOV ou WEBM.')
+    expect(videoRejectionMessage({ code: 'unsupported-format' })).toBe('Não foi possível abrir o arquivo: ele pode estar danificado ou não ser um vídeo. Use MP4, MOV ou WEBM.')
   })
 
   it('nas ferramentas que abrem MKV, a lista diz isso', () => {
@@ -19,7 +19,7 @@ describe('videoRejectionMessage', () => {
       'Este arquivo é uma imagem (JPG). Escolha um vídeo MP4, MOV ou WEBM.',
     )
     expect(videoRejectionMessage({ code: 'unsupported-format', formatName: 'MP3', category: 'audio' })).toBe(
-      'Este arquivo é só áudio (MP3). Escolha um vídeo MP4, MOV ou WEBM.',
+      'Este arquivo contém apenas áudio (MP3). Escolha um vídeo MP4, MOV ou WEBM.',
     )
   })
 })

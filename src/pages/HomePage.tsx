@@ -7,22 +7,21 @@ import { useMediaQuery } from '../components/ui/useMediaQuery'
 import { FileActionSheet } from '../features/open/FileActionSheet'
 import { useOpenMedia } from '../features/open/useOpenMedia'
 import { DesktopHome } from './home/DesktopHome'
+import { PHONE_HOME } from './home/home-layout'
 import { PhoneHome } from './home/PhoneHome'
 
-/** A partir daqui (o `md` do Tailwind, 768 px), o Início do computador. */
-const WIDE = '(min-width: 48rem)'
-
 /**
- * Início. No celular, as ferramentas como aplicativos (`PhoneHome`); a partir de 768 px, o título, a área de soltar,
- * as categorias e os destaques (`DesktopHome`), como o usuário pediu em 14/12/2026. Os dois mostram as ferramentas
- * da própria pessoa neste aparelho, e soltar e colar valem em qualquer ponto da página.
+ * Início. No celular, as ferramentas como aplicativos (`PhoneHome`); no computador, mesmo com a janela estreita, e no
+ * tablet, o título, a área de soltar, as categorias e os destaques (`DesktopHome`), como o usuário pediu (regra em
+ * `home-layout.ts`). Os dois mostram as ferramentas da própria pessoa neste aparelho, e soltar e colar valem em
+ * qualquer ponto da página.
  */
 export function HomePage() {
   const { opened, error, open, close } = useOpenMedia()
   const dragging = usePageFileDrop(open, true)
   usePasteFiles(open, true)
   const { recent, frequent } = useUsedTools()
-  const wide = useMediaQuery(WIDE)
+  const phone = useMediaQuery(PHONE_HOME)
   // As que a pessoa mais abre, depois as últimas: tudo deste aparelho, nada inventado.
   const personal = [...new Set([...frequent, ...recent])]
   const alert = error && (
@@ -36,11 +35,7 @@ export function HomePage() {
       <title>Media Tools · Ferramentas para imagens, vídeos, PDF e áudio</title>
       <div className="relative isolate">
         <div aria-hidden="true" className="stage-light" />
-        {wide ? (
-          <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />
-        ) : (
-          <PhoneHome personal={personal} alert={alert} onFiles={open} />
-        )}
+        {phone ? <PhoneHome personal={personal} alert={alert} onFiles={open} /> : <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />}
       </div>
 
       <FileActionSheet opened={opened} onClose={close} onChooseAnother={open} />

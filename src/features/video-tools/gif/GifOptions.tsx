@@ -13,8 +13,8 @@ import type { GifPlan } from './useGifTool'
 const FRAME_RATE_LABELS: Record<GifFrameRate, string> = { 10: 'Normal', 15: 'Suave' }
 
 const FRAME_RATE_DESCRIPTIONS: Record<GifFrameRate, string> = {
-  10: '10 quadros por segundo, o comum em GIF.',
-  15: '15 quadros por segundo: o movimento fica mais suave, e o GIF, mais pesado.',
+  10: '10 quadros por segundo, o padrão em GIFs.',
+  15: '15 quadros por segundo: movimento mais suave e arquivo maior.',
 }
 
 interface GifOptionsProps {
@@ -74,7 +74,7 @@ export function GifOptions({ plan, onFieldChange, onSizeChange, onFpsChange, foc
           </p>
         )}
         <p id={hintId} className="text-xs text-fg-subtle">
-          {`No máximo ${MAX_GIF_SECONDS} segundos. Digite como 0:05,30 ou use os botões abaixo do vídeo.`}
+          {`Duração máxima de ${MAX_GIF_SECONDS} segundos. Digite no formato 0:05,30 ou use os botões abaixo do vídeo.`}
         </p>
       </div>
 
@@ -82,11 +82,11 @@ export function GifOptions({ plan, onFieldChange, onSizeChange, onFpsChange, foc
         <div className="grid gap-2">
           <SegmentedControl label="Tamanho" options={sizes} value={String(plan.size)} onChange={selectSize} disabled={disabled} />
           <p className="text-xs text-fg-muted">
-            Medida do lado maior. Tamanhos maiores que o vídeo ficam desligados: aumentar só deixaria o GIF mais pesado.
+            Medida do lado maior. Tamanhos superiores ao do vídeo ficam indisponíveis, pois apenas aumentariam o arquivo.
           </p>
         </div>
       ) : (
-        <Note>{`O vídeo é pequeno: o GIF fica do tamanho dele, ${formatDimensions(dimensions.width, dimensions.height)}.`}</Note>
+        <Note>{`Como o vídeo é pequeno, o GIF mantém o tamanho original: ${formatDimensions(dimensions.width, dimensions.height)}.`}</Note>
       )}
 
       <div className="grid gap-2">
@@ -109,8 +109,8 @@ export function GifOptions({ plan, onFieldChange, onSizeChange, onFpsChange, foc
         </div>
       </dl>
 
-      <Note>O GIF é um formato antigo e pesado. Para mandar por mensagem, um vídeo curto (no Editar vídeo) costuma ficar bem menor.</Note>
-      <Note>O GIF não tem som e usa no máximo 256 cores: degradês, como um céu, podem aparecer em faixas.</Note>
+      <Note>O GIF é um formato antigo e gera arquivos grandes. Para enviar por mensagem, um vídeo curto, criado no Editar vídeo, costuma ser bem menor.</Note>
+      <Note>O GIF não tem áudio e usa no máximo 256 cores, por isso degradês, como o de um céu, podem aparecer em faixas.</Note>
     </div>
   )
 }

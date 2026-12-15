@@ -31,7 +31,7 @@ const cutOut = (start: number, end: number): VideoProject => {
 
 describe('o que impede exportar', () => {
   it('nada mudou', () => {
-    expect(blocker(startProject([clip()]))).toBe('Mude alguma coisa no vídeo antes de exportar.')
+    expect(blocker(startProject([clip()]))).toBe('Faça alguma alteração no vídeo antes de exportar.')
   })
 
   it('no Chrome, tudo dá', () => {
@@ -47,21 +47,21 @@ describe('o que impede exportar', () => {
 
   it('som novo depois do fim', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, sound: { ...project.sound, music: music({ start: 10 }) } })).toBe('O som novo começaria depois do fim do vídeo. Diminua o "Começar em" no grupo Áudio.')
+    expect(blocker({ ...project, sound: { ...project.sound, music: music({ start: 10 }) } })).toBe('O novo áudio começaria depois do fim do vídeo. Reduza o valor de "Começar em" no grupo Áudio.')
   })
 
   it('sem refazer a imagem: o motivo de cada mudança', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, texts: [newText(1, 0, 10, 'Oi')] }, NO_VIDEO)).toBe('Para salvar com texto, o vídeo é refeito, e este navegador não consegue refazer vídeos HEVC. Tente no Chrome, no Edge ou no Safari.')
-    expect(blocker(withPiece((piece) => ({ ...piece, speed: 2 })), NO_VIDEO)).toMatch(/^Para mudar a velocidade, o vídeo é refeito/)
-    expect(blocker(withPiece((piece) => ({ ...piece, reverse: true })), NO_VIDEO)).toMatch(/^Para tocar ao contrário, o vídeo é refeito/)
-    expect(blocker({ ...project, cut: freezeAt(project.cut, 5)?.edit ?? project.cut }, NO_VIDEO)).toMatch(/^Para congelar um quadro, o vídeo é refeito/)
-    expect(blocker(cutOut(4, 6), NO_VIDEO)).toBe('Para salvar mais de um pedaço, o vídeo é refeito, e este navegador não consegue refazer vídeos HEVC. Aqui dá para tirar só o final do vídeo.')
+    expect(blocker({ ...project, texts: [newText(1, 0, 10, 'Oi')] }, NO_VIDEO)).toBe('Para incluir textos, o vídeo precisa ser recodificado, e este navegador não processa vídeos HEVC. Use o Chrome, o Edge ou o Safari.')
+    expect(blocker(withPiece((piece) => ({ ...piece, speed: 2 })), NO_VIDEO)).toMatch(/^Para alterar a velocidade, o vídeo precisa ser recodificado/)
+    expect(blocker(withPiece((piece) => ({ ...piece, reverse: true })), NO_VIDEO)).toMatch(/^Para reproduzir ao contrário, o vídeo precisa ser recodificado/)
+    expect(blocker({ ...project, cut: freezeAt(project.cut, 5)?.edit ?? project.cut }, NO_VIDEO)).toMatch(/^Para congelar um quadro, o vídeo precisa ser recodificado/)
+    expect(blocker(cutOut(4, 6), NO_VIDEO)).toBe('Para salvar mais de um segmento, o vídeo precisa ser recodificado, e este navegador não processa vídeos HEVC. Neste navegador, é possível remover apenas o final do vídeo.')
   })
 
   it('sem refazer a imagem, tirar o final, tirar o som e pôr um som novo continuam copiando', () => {
     expect(blocker(cutOut(6, 10), NO_VIDEO)).toBeNull()
-    expect(blocker(cutOut(0, 4), NO_VIDEO)).toBe('Começar depois do início refaz o vídeo, e este navegador não consegue refazer vídeos HEVC. Aqui dá para tirar só o final do vídeo.')
+    expect(blocker(cutOut(0, 4), NO_VIDEO)).toBe('Começar depois do início exige recodificar o vídeo, e este navegador não processa vídeos HEVC. Neste navegador, é possível remover apenas o final do vídeo.')
     const project = startProject([clip()])
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_VIDEO)).toBeNull()
     expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_VIDEO)).toBeNull()
@@ -69,13 +69,13 @@ describe('o que impede exportar', () => {
 
   it('dividido sem refazer a imagem: as partes depois da primeira podem precisar', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, split: { mode: 'half', every: 30, points: '' } }, NO_VIDEO)).toMatch(/^Para dividir em partes, o começo de cada uma pode precisar ser refeito/)
+    expect(blocker({ ...project, split: { mode: 'half', every: 30, points: '' } }, NO_VIDEO)).toMatch(/^Para dividir em partes, o início de cada uma pode precisar ser recodificado/)
   })
 
   it('sem gerar AAC: o som refeito trava, e tirar o som do vídeo resolve', () => {
     const project = withPiece((piece) => ({ ...piece, speed: 2 }))
     expect(blocker(project, NO_AAC)).toBe(
-      'Para mudar a velocidade, o som também é refeito, e este navegador não consegue gerar o som deste vídeo. Tire o som do vídeo no grupo Áudio, ou tente no Chrome, no Edge ou no Safari.',
+      'Para alterar a velocidade, o áudio também precisa ser recodificado, e este navegador não consegue gerar o áudio deste vídeo. Remova o áudio do vídeo no grupo Áudio ou use o Chrome, o Edge ou o Safari.',
     )
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_AAC)).toBeNull()
     expect(blocker({ ...withPiece((piece) => ({ ...piece, speed: 2 })), clips: [clip(10, { hasAudio: false })] }, NO_AAC)).toBeNull()
@@ -85,19 +85,19 @@ describe('o que impede exportar', () => {
     const texts = [newText(1, 1, 10, 'Oi')]
     expect(blocker({ ...cutOut(0, 2), texts }, NO_AAC)).toBeNull()
     expect(blocker({ ...startProject([clip()]), color: { ...startProject([clip()]).color, filter: 'pb' } }, NO_AAC)).toBeNull()
-    expect(blocker({ ...cutOut(4, 6), texts }, NO_AAC)).toMatch(/^Para salvar com texto, o som também é refeito/)
+    expect(blocker({ ...cutOut(4, 6), texts }, NO_AAC)).toMatch(/^Para incluir textos, o áudio também precisa ser recodificado/)
   })
 
   it('sem gerar AAC: som novo e trechos mudos não dão; tirar o som continua copiando', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_AAC)).toBe('Para colocar um som novo, o som é refeito, e este navegador não consegue gerar o som deste vídeo. Tente no Chrome, no Edge ou no Safari.')
-    expect(blocker({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) }, NO_AAC)).toMatch(/^Para silenciar trechos, o som é refeito/)
+    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_AAC)).toBe('Para adicionar um novo áudio, o áudio precisa ser recodificado, e este navegador não consegue gerar o áudio deste vídeo. Use o Chrome, o Edge ou o Safari.')
+    expect(blocker({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) }, NO_AAC)).toMatch(/^Para silenciar trechos, o áudio precisa ser recodificado/)
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_AAC)).toBeNull()
   })
 
   it('som do vídeo que o navegador não lê', () => {
     const project = withPiece((piece) => ({ ...piece, speed: 2 }))
-    expect(blocker(project, { ...CHROME, canDecodeAudio: false, canTranscodeAudio: false })).toMatch(/não consegue ler o som deste vídeo\. Tire o som do vídeo no grupo Áudio/)
+    expect(blocker(project, { ...CHROME, canDecodeAudio: false, canTranscodeAudio: false })).toMatch(/não consegue ler o áudio deste vídeo\. Remova o áudio do vídeo no grupo Áudio/)
   })
 })
 
@@ -109,7 +109,7 @@ describe('vários vídeos', () => {
   it('o arquivo sai no formato do primeiro: no Firefox, MP4 com som não dá; WEBM primeiro, dá', () => {
     const project = join(clip(), clip(5, { id: 'b', name: 'b.webm' }))
     expect(saveBlocker(project, renderPlans(project), caps({ a: NO_AAC, b: webm }))).toBe(
-      'Para unir vídeos, o som também é refeito, e este navegador não consegue gerar o som deste vídeo. Tire o som do vídeo no grupo Áudio, ou tente no Chrome, no Edge ou no Safari.',
+      'Para unir vídeos, o áudio também precisa ser recodificado, e este navegador não consegue gerar o áudio deste vídeo. Remova o áudio do vídeo no grupo Áudio ou use o Chrome, o Edge ou o Safari.',
     )
     const webmFirst = join(clip(5, { id: 'b', name: 'b.webm' }), clip())
     expect(saveBlocker(webmFirst, renderPlans(webmFirst), caps({ a: NO_AAC, b: webm }))).toBeNull()
@@ -117,6 +117,6 @@ describe('vários vídeos', () => {
 
   it('um vídeo que o navegador não lê é apontado pelo nome', () => {
     const project = join(clip(), clip(5, { id: 'b', name: 'iphone.mov' }))
-    expect(saveBlocker(project, renderPlans(project), caps({ b: NO_VIDEO }))).toBe('Este navegador não consegue ler a imagem de iphone.mov (HEVC). Tire esse vídeo no grupo Edição, ou tente no Chrome, no Edge ou no Safari.')
+    expect(saveBlocker(project, renderPlans(project), caps({ b: NO_VIDEO }))).toBe('Este navegador não consegue ler a imagem de iphone.mov (HEVC). Remova esse vídeo no grupo Edição ou use o Chrome, o Edge ou o Safari.')
   })
 })

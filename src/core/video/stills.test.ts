@@ -16,7 +16,7 @@ describe('quadros do vídeo editado', () => {
   })
 
   it('mais de 300 quadros pede um intervalo maior', () => {
-    expect(frameTimes({ ...FRAMES_DEFAULTS, mode: 'every', every: 0.1 }, 60)).toEqual({ ok: false, message: 'São mais de 300 quadros: aumente o intervalo.' })
+    expect(frameTimes({ ...FRAMES_DEFAULTS, mode: 'every', every: 0.1 }, 60)).toEqual({ ok: false, message: 'O limite é de 300 quadros. Aumente o intervalo.' })
   })
 
   it('nomes como os do Extrair quadros', () => {
@@ -29,8 +29,8 @@ describe('capa', () => {
   it('o momento escrito, dentro do vídeo editado', () => {
     expect(coverTime('0:02', 8)).toEqual({ ok: true, times: [2] })
     expect(coverTime('8', 8)).toEqual({ ok: true, times: [7.999] })
-    expect(coverTime('0:09', 8)).toEqual({ ok: false, message: 'Esse momento passa do fim do vídeo.' })
-    expect(coverTime('amanhã', 8)).toEqual({ ok: false, message: 'Escreva o momento, como 0:05.' })
+    expect(coverTime('0:09', 8)).toEqual({ ok: false, message: 'Esse momento ultrapassa o fim do vídeo.' })
+    expect(coverTime('amanhã', 8)).toEqual({ ok: false, message: 'Informe o momento, como 0:05.' })
     expect(coverName('praia', 'png')).toBe('praia-miniatura.png')
   })
 })

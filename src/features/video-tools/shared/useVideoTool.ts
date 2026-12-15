@@ -76,7 +76,7 @@ export type DeliveryRule = string | ((output: { blob: Blob }, original: File) =>
 
 const EMPTY: VideoToolState = { phase: 'empty', fileId: 0, progress: 0 }
 
-const ONE_AT_A_TIME = 'Só o primeiro arquivo foi aberto: esta ferramenta trabalha com um vídeo por vez.'
+const ONE_AT_A_TIME = 'Apenas o primeiro arquivo foi aberto: esta ferramenta processa um vídeo por vez.'
 
 const errorMessage = (error: unknown, accepted: string) => videoErrorMessage(error instanceof VideoJobError ? error.code : 'unexpected', accepted)
 

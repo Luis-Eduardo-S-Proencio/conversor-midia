@@ -16,10 +16,10 @@ export const COMPRESS_MODES: ReadonlyArray<{ value: CompressMode; label: string 
 
 /** O que cada modo faz, embaixo da escolha (as duas últimas eram a descrição das ferramentas de antes). */
 export const MODE_HINTS: Record<CompressMode, string> = {
-  level: 'Quanto mais forte, menor o arquivo e mais detalhes se perdem.',
-  size: 'A resolução e a qualidade são calculadas para caber no limite.',
-  resolution: 'Diminua a resolução do vídeo para 1080p, 720p, 480p ou 360p.',
-  advanced: 'Escolha os quadros por segundo e a taxa de bits do vídeo.',
+  level: 'Quanto mais forte o nível, menor o arquivo e maior a perda de detalhes.',
+  size: 'A resolução e a qualidade são ajustadas para o arquivo caber no limite.',
+  resolution: 'Reduza a resolução do vídeo para 1080p, 720p, 480p ou 360p.',
+  advanced: 'Defina a taxa de quadros e a taxa de bits do vídeo.',
 }
 
 /** Limite escolhido no modo "Até X MB": um destino ou um tamanho escrito pela pessoa. */
@@ -46,19 +46,20 @@ export const COMPRESS_LABELS: VideoToolLabels = {
 
 /** Os de Mudar resolução, a ferramenta que virou o modo. */
 export const RESOLUTION_LABELS: VideoToolLabels = {
-  action: 'Mudar resolução',
+  action: 'Alterar resolução',
+  purpose: 'alterar a resolução',
   progress: 'Redimensionando',
   done: 'redimensionado',
-  cancelled: 'Mudança de resolução cancelada.',
+  cancelled: 'Alteração de resolução cancelada.',
 }
 
 /** Os de FPS e bitrate, a ferramenta que virou o modo Avançado. */
 export const ADVANCED_LABELS: VideoToolLabels = {
   action: 'Aplicar',
-  progress: 'Refazendo',
-  done: 'refeito',
+  progress: 'Recodificando',
+  done: 'recodificado',
   cancelled: 'Processamento cancelado.',
-  purpose: 'mudar os quadros e a taxa',
+  purpose: 'alterar a taxa de quadros e a taxa de bits',
 }
 
 export const MODE_LABELS: Record<CompressMode, VideoToolLabels> = {
@@ -85,4 +86,4 @@ export const ADVANCED_SUFFIX = '-fps'
 
 /** Por que só dá para diminuir: a pessoa pode achar que aumentar a resolução melhora o vídeo. */
 export const ONLY_DOWNSCALE =
-  'Só dá para diminuir a resolução. Aumentar não melhora a qualidade: não cria detalhes que o vídeo não tem e só deixa o arquivo maior. Por isso as resoluções iguais ou maiores que a do vídeo ficam desligadas.'
+  'Só é possível reduzir a resolução. Aumentá-la não melhora a qualidade: não cria detalhes que o vídeo não tem e apenas deixa o arquivo maior. Por isso, as resoluções iguais ou superiores à do vídeo ficam indisponíveis.'

@@ -119,7 +119,7 @@ describe('CropOptions', () => {
     const screen = await render(<CropOptions {...base} subject="video" />)
     await expect.element(screen.getByText(/Arraste a área e os cantos sobre o vídeo/)).toBeVisible()
     await expect.element(screen.getByRole('button', { name: 'Usar o vídeo inteiro' })).toBeVisible()
-    await expect.element(screen.getByText('O vídeo sai sem metadados, como localização e data da gravação.')).toBeVisible()
+    await expect.element(screen.getByText('Informações ocultas do arquivo, como localização e data da gravação, são removidas.')).toBeVisible()
   })
 
   it('desativado durante o processamento', async () => {

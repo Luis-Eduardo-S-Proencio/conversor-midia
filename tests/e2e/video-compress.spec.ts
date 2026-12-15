@@ -23,7 +23,7 @@ import {
 // numa taxa baixa: no nível Leve, o resultado não fica menor e o original é mantido. "quadrantes.webm" (640 × 480,
 // 1 s, com som) e "quadrantes.mkv" (320 × 240, H.264 e AAC, com título e localização) têm os quadrantes;
 // "segundos.mp4" (320 × 240, 4 s a 30 quadros por segundo) troca de cor a cada segundo.
-const KEPT_ORIGINAL = 'Já estava bem comprimido: mantido o original, com os metadados.'
+const KEPT_ORIGINAL = 'O vídeo já estava bem comprimido, por isso o arquivo original foi mantido, sem alterações.'
 
 /** Comprimir refaz o vídeo: com vários navegadores testando ao mesmo tempo, leva mais que o padrão de 5 s. */
 const PROCESS_TIMEOUT = 30_000
@@ -84,7 +84,7 @@ test.describe('Comprimir vídeo: Nível e Até X MB', () => {
     const field = page.getByRole('textbox', { name: 'Tamanho máximo (MB)' })
     await expect(button(page, 'Comprimir')).toBeDisabled()
     await field.fill('abc')
-    await expect(page.getByText('Escreva um tamanho entre 0,1 e 1024 MB.')).toBeVisible()
+    await expect(page.getByText('Informe um tamanho entre 0,1 e 1024 MB.')).toBeVisible()
     await expect(button(page, 'Comprimir')).toBeDisabled()
     await field.fill('0,2')
     await expectNoAxeViolations(page)
@@ -140,7 +140,7 @@ test.describe('Comprimir vídeo: Nível e Até X MB', () => {
     await openWithDecoding(page)
     await loadCompressible(page, 'ja-comprimido.mp4')
     await page.getByRole('radio', { name: 'Leve' }).click()
-    await expect(page.getByText(/Neste nível o vídeo quase não diminui/)).toBeVisible()
+    await expect(page.getByText(/Neste nível, o tamanho quase não diminui/)).toBeVisible()
     await button(page, 'Comprimir').click()
 
     await expect(page.getByRole('heading', { name: 'Vídeo comprimido' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
@@ -167,39 +167,39 @@ test.describe('Comprimir vídeo: Nível e Até X MB', () => {
     await openWithDecoding(page)
     await load(page, 'detalhado.mp4')
     test.skip(!(await page.getByText(UNAVAILABLE).isVisible()), 'este motor respeita a taxa pedida')
-    await expect(page.getByText(/Este navegador refaz o vídeo sem controlar o tamanho do arquivo/)).toBeVisible()
-    await expect(page.getByText(/Aqui ainda dá para mudar a resolução ou os quadros por segundo, nos modos Resolução e Avançado\./)).toBeVisible()
+    await expect(page.getByText(/Este navegador recodifica o vídeo sem controlar o tamanho do arquivo/)).toBeVisible()
+    await expect(page.getByText(/Neste navegador, ainda é possível alterar a resolução ou a taxa de quadros, nos modos Resolução e Avançado\./)).toBeVisible()
     await expect(button(page, 'Comprimir')).toBeDisabled()
     await chooseMode(page, 'Até X MB')
     await expect(button(page, 'Comprimir')).toBeDisabled()
     await chooseMode(page, 'Resolução')
-    await expect(button(page, 'Mudar resolução')).toBeEnabled()
+    await expect(button(page, 'Alterar resolução')).toBeEnabled()
 
     // No Avançado, a taxa escolhida vem com o aviso de que este navegador não a respeita.
     await chooseMode(page, 'Avançado')
     await page.getByRole('switch', { name: 'Escolher a taxa de bits' }).check()
-    await expect(page.getByText(/^Este navegador refaz o vídeo sem respeitar a taxa pedida/)).toBeVisible()
+    await expect(page.getByText(/^Este navegador recodifica o vídeo sem respeitar a taxa definida/)).toBeVisible()
   })
 
   test('sem decodificador de vídeo, a página explica que não dá para refazer o vídeo neste navegador, em cada modo', async ({ page }) => {
     await openTool(page)
     test.skip(await canDecodeVideo(page), 'este motor decodifica vídeo')
     await fileInput(page).setInputFiles(videoFixture('detalhado.mp4'))
-    await expect(page.getByText(/Comprimir refaz o vídeo, e este navegador não consegue refazer vídeos H\.264/)).toBeVisible({
+    await expect(page.getByText(/A compressão exige recodificar o vídeo, e este navegador não processa vídeos H\.264/)).toBeVisible({
       timeout: OPEN_TIMEOUT,
     })
     await expect(button(page, 'Comprimir')).toBeDisabled()
     await chooseMode(page, 'Resolução')
-    await expect(page.getByText(/Mudar a resolução refaz o vídeo, e este navegador não consegue refazer vídeos H\.264/)).toBeVisible()
-    await expect(button(page, 'Mudar resolução')).toBeDisabled()
+    await expect(page.getByText(/A alteração de resolução exige recodificar o vídeo, e este navegador não processa vídeos H\.264/)).toBeVisible()
+    await expect(button(page, 'Alterar resolução')).toBeDisabled()
     await chooseMode(page, 'Avançado')
-    await expect(page.getByText(/Mudar os quadros por segundo e a taxa refaz o vídeo/)).toBeVisible()
+    await expect(page.getByText(/A alteração da taxa de quadros e da taxa de bits exige recodificar o vídeo/)).toBeVisible()
     await expect(button(page, 'Aplicar')).toBeDisabled()
   })
 })
 
 test.describe('Comprimir vídeo: Resolução (era Mudar resolução)', () => {
-  const ONLY_DOWNSCALE = /^Só dá para diminuir a resolução\. Aumentar não melhora a qualidade/
+  const ONLY_DOWNSCALE = /^Só é possível reduzir a resolução\. Aumentá-la não melhora a qualidade/
   const resolutions = (page: Page) => page.getByRole('radiogroup', { name: 'Resolução', exact: true })
 
   /** Abre pelo endereço antigo do Mudar resolução, que leva ao modo. */
@@ -215,7 +215,7 @@ test.describe('Comprimir vídeo: Resolução (era Mudar resolução)', () => {
   }
 
   async function resize(page: Page) {
-    await button(page, 'Mudar resolução').click()
+    await button(page, 'Alterar resolução').click()
     await expect(page.getByRole('heading', { name: 'Vídeo redimensionado' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
   }
 
@@ -297,9 +297,9 @@ test.describe('Comprimir vídeo: Resolução (era Mudar resolução)', () => {
     await openResolution(page)
     await loadResolution(page, 'segundos.mp4') // 320 × 240
     await expect(page.getByRole('alert')).toContainText('Este vídeo já tem resolução baixa')
-    await expect(page.getByRole('alert')).toContainText('Ele tem 320 × 240, e a menor resolução oferecida é 360p. Só dá para diminuir a resolução')
+    await expect(page.getByRole('alert')).toContainText('O vídeo tem 320 × 240, e a menor resolução disponível é 360p. Só é possível reduzir a resolução')
     await expect(resolutions(page)).toHaveCount(0)
-    await expect(button(page, 'Mudar resolução')).toBeDisabled()
+    await expect(button(page, 'Alterar resolução')).toBeDisabled()
   })
 
   test('teclado: as setas escolhem a resolução e Enter muda', async ({ page }, testInfo) => {
@@ -310,7 +310,7 @@ test.describe('Comprimir vídeo: Resolução (era Mudar resolução)', () => {
     await page.keyboard.press('ArrowRight')
     await expect(radio(page, '480p')).toBeChecked()
     await expect(radio(page, '480p')).toBeFocused()
-    await tabTo(page, button(page, 'Mudar resolução'))
+    await tabTo(page, button(page, 'Alterar resolução'))
     await page.keyboard.press('Enter')
     await expect(page.getByRole('heading', { name: 'Vídeo redimensionado' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
   })
@@ -334,7 +334,7 @@ test.describe('Comprimir vídeo: Avançado (era FPS e bitrate)', () => {
     await expect(page.getByText(/^Original: 30 quadros por segundo e [\d.]+ kbit\/s\.$/)).toBeVisible()
     await page.getByLabel('Quadros por segundo').selectOption('15')
     await button(page, 'Aplicar').click()
-    await expect(page.getByRole('heading', { name: 'Vídeo refeito' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
+    await expect(page.getByRole('heading', { name: 'Vídeo recodificado' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
     await expect(detail(page, 'Quadros por segundo')).toHaveText('15')
 
     const result = await download(page, button(page, 'Baixar vídeo'))
@@ -361,11 +361,11 @@ test.describe('Comprimir vídeo: Avançado (era FPS e bitrate)', () => {
     await openAdvanced(page)
     await loadAdvanced(page, 'longo.mp4') // 30 s: dá tempo de cancelar
     await button(page, 'Aplicar').click()
-    await expect(page.getByRole('progressbar', { name: 'Refazendo o vídeo' })).toBeVisible()
+    await expect(page.getByRole('progressbar', { name: 'Recodificando o vídeo' })).toBeVisible()
     await button(page, 'Cancelar').click()
     await expect(page.getByRole('status')).toHaveText('Processamento cancelado.')
     await expect(button(page, 'Aplicar')).toBeEnabled()
-    await expect(page.getByRole('heading', { name: 'Vídeo refeito' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Vídeo recodificado' })).toHaveCount(0)
   })
 
   test('MKV: aceito, sai em MKV, sem metadados (título, localização)', async ({ page }) => {
@@ -373,7 +373,7 @@ test.describe('Comprimir vídeo: Avançado (era FPS e bitrate)', () => {
     await loadAdvanced(page, 'quadrantes.mkv')
     await page.getByLabel('Quadros por segundo').selectOption('15')
     await button(page, 'Aplicar').click()
-    await expect(page.getByRole('heading', { name: 'Vídeo refeito' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
+    await expect(page.getByRole('heading', { name: 'Vídeo recodificado' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
 
     const result = await download(page, button(page, 'Baixar vídeo'))
     expect(result.name).toBe('quadrantes-fps.mkv')
@@ -391,7 +391,7 @@ test.describe('Comprimir vídeo: arquivos, telas e acessibilidade', () => {
     await expect(page.getByText('MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible()
     await fileInput(page).setInputFiles(videoFixture('texto.mp4'))
     // Texto exato: o anúncio para leitor de tela repete a mensagem dentro de uma frase maior.
-    await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado ou não ser um vídeo. Use MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByText('Não foi possível abrir o arquivo: ele pode estar danificado ou não ser um vídeo. Use MP4, MOV, WEBM ou MKV.', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await fileInput(page).setInputFiles(videoFixture('vazio.mp4'))
     await expect(page.getByText('O arquivo está vazio.', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
   })
@@ -420,7 +420,7 @@ test.describe('Comprimir vídeo: arquivos, telas e acessibilidade', () => {
     await expectNoAxeViolations(page) // seleção do vídeo
     await loadCompressible(page, 'ja-comprimido.mp4')
     await page.getByRole('radio', { name: 'Leve' }).click()
-    await expect(page.getByText(/Neste nível o vídeo quase não diminui/)).toBeVisible()
+    await expect(page.getByText(/Neste nível, o tamanho quase não diminui/)).toBeVisible()
     await expectNoAxeViolations(page) // player, níveis, estimativa e aviso
     expect(await horizontalOverflow(page)).toBe(0)
 

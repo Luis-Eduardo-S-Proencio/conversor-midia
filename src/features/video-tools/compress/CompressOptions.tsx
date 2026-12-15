@@ -82,8 +82,8 @@ export function LevelOptions({ level, onLevelChange, plan, originalBytes, disabl
       {plan.estimate && !plan.estimate.worthIt && (
         <Note icon={TriangleAlert} tone="text-warning">
           {level === 'strong'
-            ? 'Este vídeo já está bem comprimido: deve diminuir pouco ou nada.'
-            : 'Neste nível o vídeo quase não diminui: ele já está bem comprimido. Experimente um nível mais forte.'}
+            ? 'Este vídeo já está bem comprimido: a redução deve ser pequena ou nenhuma.'
+            : 'Neste nível, o tamanho quase não diminui, porque o vídeo já está bem comprimido. Experimente um nível mais forte.'}
         </Note>
       )}
     </div>
@@ -109,7 +109,7 @@ export function SizeOptions({ choices, onChange, plan, originalBytes, disabled }
         {size !== 'custom' && <p className="text-xs text-fg-muted">{SIZE_DESTINATIONS[size].summary}</p>}
       </div>
       {size === 'custom' && (
-        <Field label="Tamanho máximo (MB)" hint="A resolução e a qualidade são calculadas para caber." error={invalid && megabytes !== '' ? 'Escreva um tamanho entre 0,1 e 1024 MB.' : undefined}>
+        <Field label="Tamanho máximo (MB)" hint="A resolução e a qualidade são ajustadas para o arquivo caber no limite." error={invalid && megabytes !== '' ? 'Informe um tamanho entre 0,1 e 1024 MB.' : undefined}>
           {(control) => (
             <Input {...control} inputMode="decimal" autoComplete="off" placeholder="Ex.: 10" value={megabytes} disabled={disabled} onChange={(event) => onChange({ megabytes: event.currentTarget.value })} />
           )}
@@ -118,7 +118,7 @@ export function SizeOptions({ choices, onChange, plan, originalBytes, disabled }
       {!invalid && <Estimate plan={plan} originalBytes={originalBytes} />}
       {plan.blocked === 'too-long' && plan.target && (
         <Note icon={TriangleAlert} tone="text-warning">
-          {`O vídeo é longo demais para caber em ${formatBytes(plan.target.maxBytes)} com imagem que dê para ver. Corte um trecho no Editar vídeo e comprima depois.`}
+          {`Este vídeo é longo demais para caber em ${formatBytes(plan.target.maxBytes)} com qualidade aceitável. Corte um trecho no Editar vídeo e comprima o resultado.`}
         </Note>
       )}
     </div>

@@ -67,7 +67,7 @@ export function validateGifRange(fields: TrimFields, duration: number): TrimVali
     return {
       ok: false,
       error: {
-        message: `O GIF pode ter no máximo ${MAX_GIF_SECONDS} segundos, para não ficar pesado demais. O trecho marcado tem ${formatDuration(length)}.`,
+        message: `O GIF pode ter no máximo ${MAX_GIF_SECONDS} segundos, para que o arquivo não fique grande demais. O trecho marcado tem ${formatDuration(length)}.`,
         fields: ['end'],
         missing: false,
       },

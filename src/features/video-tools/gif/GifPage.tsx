@@ -37,7 +37,7 @@ export function GifPage() {
             duration={info.duration}
             kept={plan.range ? [plan.range] : []}
             target="o trecho do GIF"
-            timelineLegend="Em destaque, o que vira GIF"
+            timelineLegend="Em destaque, o trecho do GIF"
             onMark={gif.mark}
             disabled={busy}
           />
@@ -46,7 +46,7 @@ export function GifPage() {
       options={
         blocked ? (
           <Alert variant="error" title="Criar GIF indisponível neste navegador">
-            {`Para criar o GIF, o vídeo precisa ser lido quadro a quadro, e este navegador não lê vídeos ${codecLabel(info.codec)}. Tente em outro navegador, como o Chrome, o Edge ou o Safari.`}
+            {`Para criar o GIF, o vídeo precisa ser lido quadro a quadro, e este navegador não lê vídeos ${codecLabel(info.codec)}. Use o Chrome, o Edge ou o Safari.`}
           </Alert>
         ) : (
           plan && (

@@ -41,22 +41,22 @@ describe('campos de início e fim', () => {
   it('texto que não é tempo: erro já ao digitar, no campo certo', () => {
     expect(validateTrim(fields('abc', '0:03,00'), 4.6)).toEqual({
       ok: false,
-      error: { message: 'Use minutos e segundos, como 1:05,30.', fields: ['start'], missing: false },
+      error: { message: 'Use o formato minutos e segundos, como 1:05,30.', fields: ['start'], missing: false },
     })
     expect(validateTrim(fields('0:01,00', '1:60'), 4.6)).toEqual({
       ok: false,
-      error: { message: 'Use minutos e segundos, como 1:05,30.', fields: ['end'], missing: false },
+      error: { message: 'Use o formato minutos e segundos, como 1:05,30.', fields: ['end'], missing: false },
     })
   })
 
   it('início no fim do vídeo ou depois, e fim depois do vídeo', () => {
     expect(validateTrim(fields('0:04,60', ''), 4.6)).toEqual({
       ok: false,
-      error: { message: 'O vídeo tem 0:04,60: o início precisa vir antes disso.', fields: ['start'], missing: false },
+      error: { message: 'O vídeo tem 0:04,60. O início precisa ser anterior a esse tempo.', fields: ['start'], missing: false },
     })
     expect(validateTrim(fields('0:01,00', '0:05,00'), 4.6)).toEqual({
       ok: false,
-      error: { message: 'O vídeo tem 0:04,60: o fim não pode passar disso.', fields: ['end'], missing: false },
+      error: { message: 'O vídeo tem 0:04,60. O fim não pode ultrapassar esse tempo.', fields: ['end'], missing: false },
     })
   })
 
@@ -74,7 +74,7 @@ describe('campos de início e fim', () => {
   it('o início vem antes do fim, e o trecho tem pelo menos 0,1 s', () => {
     expect(validateTrim(fields('0:03,00', '0:01,00'), 4.6)).toEqual({
       ok: false,
-      error: { message: 'O início precisa vir antes do fim.', fields: ['start', 'end'], missing: false },
+      error: { message: 'O início precisa ser anterior ao fim.', fields: ['start', 'end'], missing: false },
     })
     expect(validateTrim(fields('0:01,00', '0:01,05'), 4.6)).toEqual({
       ok: false,

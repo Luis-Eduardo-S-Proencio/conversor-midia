@@ -23,8 +23,8 @@ interface LevelSettings {
 
 /** Níveis em vez de números: mais fácil de escolher sem conhecer taxa de bits. */
 export const LEVEL_SETTINGS: Record<CompressionLevel, LevelSettings> = {
-  light: { label: 'Leve', hint: 'Mantém a resolução e reduz um pouco: a diferença quase não aparece.', maxShortSide: null, factor: 1.1 },
-  balanced: { label: 'Média', hint: 'Até 1080p e mais redução: bom equilíbrio para enviar.', maxShortSide: 1080, factor: 0.6 },
+  light: { label: 'Leve', hint: 'Mantém a resolução e reduz um pouco o tamanho: a diferença é quase imperceptível.', maxShortSide: null, factor: 1.1 },
+  balanced: { label: 'Média', hint: 'Até 1080p, com redução maior: bom equilíbrio para compartilhar.', maxShortSide: 1080, factor: 0.6 },
   strong: { label: 'Forte', hint: 'Até 720p: o menor arquivo, com perda de detalhes visível.', maxShortSide: 720, factor: 0.4 },
 }
 
@@ -59,7 +59,7 @@ export function estimateCompressedBytes(
 /** O resultado não ficou menor: entrega-se o original, intacto. */
 export const keepsOriginal = (resultBytes: number, originalBytes: number) => resultBytes >= originalBytes
 
-export const KEPT_ORIGINAL_VIDEO_NOTE = 'Já estava bem comprimido: mantido o original, com os metadados.'
+export const KEPT_ORIGINAL_VIDEO_NOTE = 'O vídeo já estava bem comprimido, por isso o arquivo original foi mantido, sem alterações.'
 
 /** Destino com limite de tamanho (WhatsApp, e-mail, Discord): o arquivo precisa caber em `maxBytes`. */
 export interface SizeTarget {

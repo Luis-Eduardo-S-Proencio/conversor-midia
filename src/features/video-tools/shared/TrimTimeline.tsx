@@ -17,7 +17,7 @@ const percent = (value: number, duration: number) => `${Math.min(100, Math.max(0
  * O vídeo inteiro numa barra: em destaque o que fica, o resto sai; a linha clara é o ponto do player.
  * Só visual: o leitor de tela recebe a mesma informação pelos campos e pela duração final.
  */
-export function TrimTimeline({ duration, kept, time, legend = 'Em destaque, o que fica no vídeo' }: TrimTimelineProps) {
+export function TrimTimeline({ duration, kept, time, legend = 'Em destaque, o trecho mantido' }: TrimTimelineProps) {
   return (
     <div aria-hidden="true" className="grid gap-1.5">
       <div className="relative h-3 overflow-hidden rounded-full bg-border">

@@ -35,9 +35,9 @@ const TURNS: readonly StepButton[] = [
 const RATIO_OPTIONS = FRAME_RATIOS.map(({ value, label }) => ({ value, label }))
 
 const FILL_HINTS: Record<FrameFill, string> = {
-  blur: 'O vídeo inteiro, sobre ele mesmo borrado.',
-  color: 'O vídeo inteiro, com a cor em volta.',
-  cover: 'O vídeo preenche o quadro, e as bordas que sobram são cortadas.',
+  blur: 'O vídeo inteiro, sobre uma versão desfocada dele.',
+  color: 'O vídeo inteiro, com uma cor de fundo.',
+  cover: 'O vídeo preenche o quadro, e as bordas excedentes são cortadas.',
 }
 
 interface FramePanelProps {
@@ -125,8 +125,8 @@ function CropTab({ frame, oriented, leadName, aspect, onAspect, onFrame, onTurn,
         notes={
           adjusted || leadName ? (
             <>
-              {adjusted && <Caption>Vídeos saem com largura e altura pares: a área perde 1 px onde a medida for ímpar.</Caption>}
-              {leadName && <Caption>{`As medidas são do primeiro vídeo, ${leadName}; nos outros, a mesma parte do quadro.`}</Caption>}
+              {adjusted && <Caption>Os vídeos são gerados com largura e altura pares, por isso a área perde 1 px onde a medida for ímpar.</Caption>}
+              {leadName && <Caption>{`As medidas se referem ao primeiro vídeo, ${leadName}; nos demais, é usada a mesma área do quadro.`}</Caption>}
             </>
           ) : undefined
         }
@@ -145,7 +145,7 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
         {hint && <Caption>{hint}</Caption>}
       </div>
       <div className="grid gap-2">
-        <SegmentedControl<FrameFill> label="O que sobra" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
+        <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
         <Caption>{FILL_HINTS[frame.fill]}</Caption>
       </div>
       {frame.fill === 'color' && <ColorField label="Cor do fundo" value={frame.color} disabled={disabled} onChange={(color) => onFrame((current) => ({ ...current, color }), 'cor-fundo')} />}
@@ -153,7 +153,7 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
         <dt className="text-fg-muted">Medidas do arquivo</dt>
         <dd className="text-fg tabular-nums">{formatDimensions(output.width, output.height)}</dd>
       </dl>
-      <Caption>Numa proporção nova, o quadro cresce até caber o vídeo, com no máximo 1920 px no lado maior. Com vídeos de tamanhos diferentes, o fundo também preenche em volta dos outros.</Caption>
+      <Caption>Em uma nova proporção, o quadro é ampliado até comportar o vídeo, com no máximo 1920 px no lado maior. Com vídeos de tamanhos diferentes, o fundo também preenche o espaço em volta dos demais.</Caption>
     </div>
   )
 }

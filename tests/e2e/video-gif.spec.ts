@@ -95,7 +95,7 @@ test.describe('Criar GIF', () => {
     await expect(timeField(page, 'Fim')).toHaveValue('0:05,00')
     await timeField(page, 'Fim').fill('0:20,00')
     const alert = page.getByRole('alert')
-    await expect(alert).toContainText('O GIF pode ter no máximo 15 segundos, para não ficar pesado demais. O trecho marcado tem 0:20.')
+    await expect(alert).toContainText('O GIF pode ter no máximo 15 segundos, para que o arquivo não fique grande demais. O trecho marcado tem 0:20.')
     await expect(timeField(page, 'Fim')).toHaveAttribute('aria-invalid', 'true')
     await button(page, 'Criar GIF').click()
     await expect(timeField(page, 'Fim')).toBeFocused()
@@ -120,7 +120,7 @@ test.describe('Criar GIF', () => {
   test('vídeo menor que todos os tamanhos: o GIF fica do tamanho dele', async ({ page }) => {
     await openWithDecoding(page)
     await load(page, 'com-som.mov') // 160 × 120
-    await expect(page.getByText('O vídeo é pequeno: o GIF fica do tamanho dele, 160 × 120.')).toBeVisible()
+    await expect(page.getByText('Como o vídeo é pequeno, o GIF mantém o tamanho original: 160 × 120.')).toBeVisible()
     await expect(page.getByRole('radiogroup', { name: 'Tamanho' })).toHaveCount(0)
   })
 

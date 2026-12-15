@@ -140,7 +140,7 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, onD
           value={text.text}
           maxLength={TEXT_LIMITS.maxLength}
           rows={2}
-          placeholder="Escreva o texto"
+          placeholder="Digite o texto"
           disabled={disabled}
           onChange={(event) => set({ text: event.currentTarget.value })}
           className="min-h-11 min-w-0 flex-1 resize-none rounded-md border border-stroke bg-surface-2 px-3 py-2 text-base text-fg placeholder:text-fg-subtle focus-visible:border-accent"

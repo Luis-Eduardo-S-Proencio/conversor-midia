@@ -88,7 +88,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
 
     await tools.first().click()
     await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
-    await expect(page.getByLabel('Vídeo segundos.mp4, como está ficando')).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByLabel('Vídeo segundos.mp4, editado')).toBeVisible({ timeout: OPEN_TIMEOUT })
   })
 
   test('voltar ao início não reabre o arquivo na próxima ferramenta', async ({ page }) => {

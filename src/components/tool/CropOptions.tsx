@@ -37,7 +37,7 @@ const SUBJECT_TEXT: Record<CropSubject, { hint: string; reset: string; metadata:
   video: {
     hint: 'Arraste a área e os cantos sobre o vídeo, use as setas do teclado ou digite as medidas, em pixels do vídeo original.',
     reset: 'Usar o vídeo inteiro',
-    metadata: 'O vídeo sai sem metadados, como localização e data da gravação.',
+    metadata: 'Informações ocultas do arquivo, como localização e data da gravação, são removidas.',
   },
 }
 

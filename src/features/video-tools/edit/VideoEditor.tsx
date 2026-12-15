@@ -193,7 +193,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         if (fresh.length === 0) return
         for (const { clip } of fresh) known.current.add(clip.id)
         change((present) => addClips(present, fresh.map(({ clip }) => clip)))
-        say(fresh.length === 1 ? `${fresh[0]?.clip.name} entrou no fim do vídeo.` : `${fresh.length} vídeos entraram no fim do vídeo.`)
+        say(fresh.length === 1 ? `${fresh[0]?.clip.name} foi adicionado ao fim do vídeo.` : `${fresh.length} vídeos foram adicionados ao fim do vídeo.`)
       },
     }),
     [change, say],
@@ -259,7 +259,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
 
   function split() {
     const next = splitAt(cut, shown)
-    if (next) changeCut(next, `Dividido em ${formatTime(shown)}. Toque num pedaço para marcá-lo.`)
+    if (next) changeCut(next, `Dividido em ${formatTime(shown)}. Toque em um segmento para selecioná-lo.`)
   }
 
   function remove() {
@@ -273,7 +273,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   function freeze() {
     const result = freezeAt(cut, shown)
     if (!result) return
-    changeCut(result.edit, 'Quadro congelado por 2 segundos. O tempo parado muda no grupo Edição.')
+    changeCut(result.edit, 'Quadro congelado por 2 segundos. A duração pode ser alterada no grupo Edição.')
     setMarked(selectPiece(result.edit, result.id))
     setTextId(undefined)
     setPanelRequest({ panel: 'edicao' })
@@ -287,7 +287,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     change((present) => ({ ...present, cut: next }))
     const index = next.pieces.findIndex((piece) => piece.id === selectedPiece.id)
     player.seek(pieceOffsets(next.pieces)[index] ?? 0)
-    say(`Pedaço movido para a posição ${index + 1} de ${next.pieces.length}.`)
+    say(`Segmento movido para a posição ${index + 1} de ${next.pieces.length}.`)
   }
 
   /** Tocar num pedaço marca ele inteiro; tocar de novo no marcado desmarca. */
@@ -322,7 +322,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     if (!next) return
     change(next)
     setMarked(undefined)
-    say(`${clips[index]?.name ?? 'O vídeo'} saiu da edição. Desfazer o traz de volta.`)
+    say(`${clips[index]?.name ?? 'O vídeo'} foi removido da edição. Use Desfazer para restaurá-lo.`)
   }
 
   /* Textos */
@@ -349,7 +349,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     setTextId(text.id)
     setMarked(undefined)
     setPanelRequest({ panel: 'texto', force: true })
-    say(`Texto novo, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Escreva no campo Texto.`)
+    say(`Novo texto, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Digite no campo Texto.`)
   }
 
   const changeText = useCallback(
@@ -381,7 +381,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
 
   const addImage = (image: Omit<VideoImage, 'id'>) => {
     change((present) => ({ ...present, images: [...present.images, { ...image, id: present.nextImageId }], nextImageId: present.nextImageId + 1 }))
-    say(`${image.name} entrou no vídeo.`)
+    say(`${image.name} foi adicionada ao vídeo.`)
   }
   const changeImage = (id: number, update: (image: VideoImage) => VideoImage, group?: string) => change((present) => ({ ...present, images: present.images.map((image) => (image.id === id ? update(image) : image)) }), group)
   const removeImage = (id: number) => change((present) => ({ ...present, images: present.images.filter((image) => image.id !== id) }))
@@ -430,7 +430,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   }, [sources])
   const cover = useMemo<CoverChoice>(() => ({ ...coverLook, at: coverAt ?? formatTime(shown) }), [coverLook, coverAt, shown])
   const unreadable = used.find((clip) => !capsOf(clip).canDecodeVideo)
-  const stillsProblem = unreadable ? `Este navegador não consegue ler a imagem de ${unreadable.name} (${codecLabel(capsOf(unreadable).codec)}). Tente no Chrome, no Edge ou no Safari.` : null
+  const stillsProblem = unreadable ? `Este navegador não consegue ler a imagem de ${unreadable.name} (${codecLabel(capsOf(unreadable).codec)}). Use o Chrome, o Edge ou o Safari.` : null
   const times = target === 'frames' ? frameTimes(frames, editedTotal) : coverTime(cover.at, editedTotal)
   const blocker = (target === 'video' ? saveBlocker(project, plans, capsOf) : (stillsProblem ?? (times.ok ? null : times.message))) ?? undefined
   const stamp = useStamp(plans, target, frames, cover)
@@ -559,7 +559,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     preview.reverseProgress !== null
       ? `Preparando a prévia ao contrário… ${Math.round(preview.reverseProgress * 100)}%`
       : preview.reverseFailed
-        ? 'Neste navegador, a prévia ao contrário mostra os quadros sem som. O arquivo sai com o som invertido.'
+        ? 'Neste navegador, a prévia ao contrário é exibida sem áudio. O arquivo final terá o áudio invertido.'
         : null
   const failed = shownClip && unplayable.has(shownClip.id) ? shownClip : undefined
   const many = clips.length > 1
@@ -586,7 +586,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                 frame={stageFrame}
                 output={stageOutput}
                 view={view}
-                label={(clip) => `Vídeo ${clip.name}, ${original ? 'original' : 'como está ficando'}`}
+                label={(clip) => `Vídeo ${clip.name}, ${original ? 'original' : 'editado'}`}
                 attachMain={player.attachMain}
                 attachReversed={player.attachReversed}
                 onUnplayable={(id) => setUnplayable((current) => new Set(current).add(id))}
@@ -615,7 +615,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               <audio ref={attachMusic} preload="auto" className="hidden" />
             </div>
             {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue mostrar ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
-            {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver como fica.</Caption>}
+            {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}
             {reverseStatus && !original && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{reverseStatus}</p>}
             <p role="status" className="sr-only">
               {spoken}
@@ -675,7 +675,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               </span>
             </div>
             <p id={hintId} className="sr-only">
-              Para tirar uma parte: toque no vídeo na barra, arraste as alças até cobrir só o que quer tirar e toque em Excluir. Arrastar a barra, ou as setas, leva a linha a um ponto; Dividir corta o vídeo ali, e Congelar para a imagem ali.
+              Para remover uma parte: toque no vídeo na barra, arraste as alças até cobrir apenas o que deseja remover e toque em Excluir. Arrastar a barra, ou usar as setas, leva a linha a um ponto; Dividir corta o vídeo nesse ponto, e Congelar congela a imagem nele.
             </p>
           </div>
         }
@@ -709,7 +709,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
       <ConfirmDialog
         open={replacing !== null}
         title="Trocar de vídeo?"
-        description="O que você mudou ainda não foi exportado e se perde."
+        description="As alterações ainda não foram exportadas e serão perdidas."
         confirmLabel="Trocar"
         cancelLabel="Continuar editando"
         destructive

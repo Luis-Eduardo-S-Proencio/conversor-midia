@@ -1,4 +1,4 @@
-/** O título do Início: o nome do site no celular e a frase do Início do computador a partir de 768 px. */
+/** O título do Início: o nome do site no celular e a frase do Início do computador no computador e no tablet. */
 export const HOME_HEADING = /^(Media Tools|Todas as ferramentas para seus arquivos)$/
 
 /** Páginas públicas verificadas em todas as larguras. */

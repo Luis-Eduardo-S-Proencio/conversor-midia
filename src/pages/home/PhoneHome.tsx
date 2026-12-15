@@ -107,7 +107,7 @@ interface PhoneHomeProps {
 }
 
 /**
- * Início no celular (escolhido pelo usuário entre protótipos em 14/12/2026): o nome do site, a pesquisa e "Abrir
+ * Início no celular, em pé ou deitado (escolhido pelo usuário entre protótipos em 14/12/2026): o nome do site, a pesquisa e "Abrir
  * arquivo"; embaixo, um filtro por categoria, a prateleira (as ferramentas da pessoa ou os destaques) e um painel
  * por categoria, com as ferramentas como aplicativos. Sem "Ver tudo": as abas de baixo levam às categorias.
  */

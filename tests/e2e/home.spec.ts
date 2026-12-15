@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
+import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { HOME_HEADING } from './routes.ts'
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
@@ -12,8 +13,8 @@ const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
 const HOME_TITLE = HOME_HEADING
 
-/** A partir de 768 px (o `md`), o Início do computador; abaixo, o do celular. */
-const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 768
+/** O Início de aplicativo, só no celular (tela de toque pequena); a mesma regra do site. */
+const isPhone = (page: Page) => page.evaluate((query) => matchMedia(query).matches, PHONE_HOME)
 
 const sheet = (page: Page, name = ONE_FILE) => page.getByRole('dialog', { name })
 /** Seletor de "Abrir arquivo", que aceita vários de uma vez. */
@@ -163,7 +164,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
 test.describe('Início: ferramentas', () => {
   test('celular: os destaques e um painel por categoria, cada ferramenta uma vez, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
-    test.skip(isWide(page), 'a partir de 768 px, o Início do computador')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
     const headings = page.getByRole('main').getByRole('heading', { level: 2 })
     await expect(headings).toHaveText(['Em destaque', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários'])
     // Os dois editores primeiro e mais seis; nada da própria pessoa num aparelho sem uso.
@@ -189,7 +190,7 @@ test.describe('Início: ferramentas', () => {
 
   test('celular: o filtro mostra só a categoria escolhida e volta a mostrar todas', async ({ page }) => {
     await page.goto('/')
-    test.skip(isWide(page), 'a partir de 768 px, o Início do computador')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
     const filter = page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })
     await expect(filter.getByRole('radio')).toHaveText(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
     await expect(filter.getByRole('radio', { name: 'Todas' })).toBeChecked()
@@ -211,7 +212,7 @@ test.describe('Início: ferramentas', () => {
 
   test('computador: as cinco categorias, com quantas ferramentas cada página mostra, e os destaques, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
-    test.skip(!isWide(page), 'no celular, o Início com os painéis')
+    test.skip(await isPhone(page), 'no celular, o Início de aplicativo')
     await expect(page.getByRole('heading', { level: 1, name: 'Todas as ferramentas para seus arquivos' })).toBeVisible()
     await expect(page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })).toHaveCount(0)
     const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
@@ -228,6 +229,17 @@ test.describe('Início: ferramentas', () => {
     await expect(featured.first()).toHaveText(/^Editar imagem/)
     await expect(featured.nth(1)).toHaveText(/^Editar vídeo/)
     await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true })).toHaveCount(0)
+    await expectNoAxeViolations(page)
+    expect(await horizontalOverflow(page)).toBe(0)
+  })
+
+  test('o computador com a janela estreita continua com o Início do computador; o celular deitado, com o de aplicativo', async ({ page }) => {
+    const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+    // Janela de computador mais estreita que um tablet; ou o celular deitado, mais largo que 768 px.
+    await page.setViewportSize(touch ? { width: 800, height: 360 } : { width: 520, height: 800 })
+    await page.goto('/')
+    await expect(page.getByRole('heading', { level: 1, name: touch ? 'Media Tools' : 'Todas as ferramentas para seus arquivos' })).toBeVisible()
+    await expect(page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })).toHaveCount(touch ? 1 : 0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
   })

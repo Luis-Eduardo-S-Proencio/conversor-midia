@@ -104,9 +104,9 @@ interface DesktopHomeProps {
 }
 
 /**
- * Início a partir de 768 px (o do redesenho v3, que o usuário pediu de volta em 14/12/2026): título, pesquisa e
- * abrir um arquivo, com a área de soltar ao lado no computador; as ferramentas da pessoa, as categorias e os
- * destaques.
+ * Início do computador e do tablet (o do redesenho v3, que o usuário pediu de volta em 14/12/2026), também com a
+ * janela estreita: título, pesquisa e abrir um arquivo, com a área de soltar ao lado a partir de 1024 px; as
+ * ferramentas da pessoa, as categorias e os destaques.
  */
 export function DesktopHome({ personal, alert, onFiles, dragging }: DesktopHomeProps) {
   const mine = personal.slice(0, PERSONAL)
@@ -127,7 +127,7 @@ export function DesktopHome({ personal, alert, onFiles, dragging }: DesktopHomeP
           <div className="rise-in grid gap-4" style={riseIndex(1)}>
             <ToolSearch shortcut />
             <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles}>
+              <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles} className="max-sm:w-full">
                 Abrir arquivo
               </FilePickerButton>
               <p className="text-secondary text-fg-subtle max-lg:hidden">{`ou cole com ${pasteShortcut()}`}</p>

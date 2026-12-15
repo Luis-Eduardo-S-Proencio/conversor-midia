@@ -2,7 +2,7 @@
 
 Pedido do usuário (14/12/2026): gastar o mínimo de tokens. Cada fase roda numa sessão nova do Claude Code, **sem subagentes**, com o prompt desta página. Ao terminar, a sessão marca o estado aqui e para.
 
-## Situação em 14/12/2026
+## Situação em 14/12/2026 (publicada em 15/12/2026; ver Andamento)
 
 - Branch `feat/auditoria` (a partir de `cee10c8`, com 4 commits ainda não publicados: termos, sem limites e Ampliar com IA, zoom, PDF para Word). Sem push. A `main` não foi tocada.
 - Os 4 agentes da auditoria pararam no limite de uso e deixaram trabalho **sem commit**, separado por área:
@@ -26,10 +26,10 @@ Pedido do usuário (14/12/2026): gastar o mínimo de tokens. Cada fase roda numa
 
 | Sessão | Estado |
 |---|---|
-| 1. Editores (seta presa e fluidez) | Não iniciada |
-| 2. PDF (limites e documentos grandes) | Não iniciada |
-| 3. Desempenho e medição da IA | Não iniciada |
-| 4. Fechamento da auditoria | Não iniciada |
+| 1. Editores (seta presa e fluidez) | Publicada na `main` em 15/12/2026 (commit "Auditoria, editores") |
+| 2. PDF (limites e documentos grandes) | Publicada na `main` em 15/12/2026 (commit "Auditoria, PDF") |
+| 3. Desempenho e medição da IA | Publicada na `main` em 15/12/2026 (commit "Auditoria, desempenho"); a medição da IA (WebGPU, várias linhas) não foi feita |
+| 4. Fechamento da auditoria | Feito em 15/12/2026, sem subagentes: as áreas foram aplicadas sobre a `main` (branch `feat/auditoria-final`), um commit por área; typecheck, lint, Vitest e o E2E inteiro; CLAUDE.md e roteiro (itens 169 a 173) atualizados |
 | R1. Redesenho: fundação (Fase 6) | Direção escolhida pelo usuário nas rodadas de protótipos (2 a 7): "Camadas" |
 | R2a. Início novo (filtro, prateleira, painéis por categoria, ícones como aplicativos) | Publicado na `main` pelos PRs #10 e #11 (15/12/2026, `57b71bb`), a pedido: formato de aplicativo só no celular (tela de toque com o lado menor abaixo de 768 px, em pé ou deitado); no computador, em qualquer largura de janela, e no tablet, de volta o Início de 10/12/2026. Validado na branch do PR: typecheck, lint, testes unitários, E2E de Início, navegação, acessibilidade, layout e tema em 360, 768 e 1280 px, capturas nos dois temas. Nesta cópia, os mesmos arquivos, sem commit e iguais aos da `main` (`HomePage.tsx`, `pages/home/` com a regra em `home-layout.ts`, `ToolApps.tsx`, `tokens.css` e o teste, os utilitários do Início em `base.css`, os testes E2E do Início e o título do Início em `routes.ts`) |
 | R2. Redesenho: identidade global e Início (Fases 7 e 8, Marco 2) | Não iniciada |
@@ -42,9 +42,10 @@ Ordem sugerida: 1, 2, 3, 4 e depois R1 a R6 (R4 mexe nas telas das áreas 1 a 3,
 
 ## Pendências
 
-- `npm run lint` reprova por um aviso em `src/features/image-tools/collage/CollageCanvas.test.tsx` (área da sessão 1, sem commit): `useMemo` sem função escrita no lugar. Corrigir na sessão 1.
+- `src/workers/util.worker.ts` ainda tem a própria cópia da regra da bomba de ZIP (mesmos valores de `core/zip-path.ts`): juntar numa só.
+- A medição da IA (WebGPU ou várias linhas de execução no Ampliar com IA e no Remover fundo) não foi feita.
 - As cores sóbrias dos ícones (`tone-*-fill`) valem só no Início do celular.
-- O Início já está na `main` (PRs #10 e #11). Antes de fazer os commits desta branch, trazer a `main` para cá (ou deixar fora dos commits os arquivos do Início, que já são iguais aos dela), para não haver conflito. Levar às outras telas (categorias, cabeçalho, editores) depende de decisão do usuário.
+- Levar o estilo do Início do celular às outras telas (categorias, cabeçalho, editores) depende de decisão do usuário.
 
 ## Prompts
 

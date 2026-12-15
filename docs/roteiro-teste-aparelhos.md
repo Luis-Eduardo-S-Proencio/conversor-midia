@@ -300,6 +300,14 @@ O app não limita mais o tamanho nem a quantidade dos arquivos: quem decide é a
 167. **PDF em hebraico ou árabe** (opcional, se tiver um): no Converter PDF, converta para Word e abra no Word do celular ou do computador. As frases saem na ordem certa (como no PDF), encostadas à direita, com números e palavras em inglês no lugar. **Anote no Resultado** o que saiu diferente do PDF.
 168. **PDF com fórmulas** (opcional, se tiver um, como uma lista de exercícios ou um trabalho da faculdade): no Converter PDF, converta para Word e abra o arquivo. As equações que ficam sozinhas na linha (frações, raízes, somatórios) aparecem como imagem, iguais às do PDF e nítidas ao ampliar; as que estão no meio de uma frase continuam texto. **Anote no Resultado** se alguma equação sumiu, saiu cortada ou virou letras soltas.
 
+### Auditoria dos editores, do PDF e do visual (14/12/2026, publicada em 15/12/2026)
+
+169. **Editar imagem com o dedo**: abra uma foto, coloque um texto e uma figura. Arraste cada um, gire pela alça de girar e mude o tamanho pela alça do canto, várias vezes seguidas e rápido. O elemento acompanha o dedo sem pular, e nada fica preso no dedo depois de soltar.
+170. **Editar PDF**: abra um PDF, desenhe uma linha e solte. Toque na linha (mesmo sendo fina, ela é escolhida) e arraste cada ponta pela bolinha da ponta: só aquela ponta se move.
+171. **Criar colagem, estilo livre**: com dois dedos sobre uma foto, gire e mude o tamanho. Tire um dedo e continue arrastando com o outro: a foto segue sem pular.
+172. **Word para PDF longo** (opcional, se tiver um documento com mais de 100 páginas): no Converter PDF, converta. Todas as páginas saem, sem parar no meio.
+173. **Internet lenta**: no celular, abra uma ferramenta que você ainda não usou. Enquanto ela carrega, uma linha fina corre no alto da tela.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.

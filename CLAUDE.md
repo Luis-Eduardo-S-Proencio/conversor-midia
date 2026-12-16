@@ -88,7 +88,7 @@ tests/fixtures/audio/  # falas geradas pela voz do Windows por scripts/generate-
 docs/                  # design-system.md (identidade e componentes), roteiro-teste-aparelhos.md
 public/licencas/       # textos das licenças do LAME (gerador de MP3, LGPL), do leitor de PDF (pdf.js, Apache 2.0; OpenJPEG e PDFium, BSD), da transcrição (transcricao.txt: Whisper, Silero VAD, pyannote, WeSpeaker (CC BY 4.0, com o crédito), Transformers.js, Jinja, ONNX Runtime), do Remover fundo (remover-fundo.txt: ISNet, rembg, ONNX Runtime), do Ampliar com IA (ampliar.txt: Real-ESRGAN, ONNX Runtime) e outros, ligados na página Licenças de código aberto (/sobre/licencas)
 public/modelos/        # modelos do Transcrever áudio, do Remover fundo e do Ampliar com IA, uma pasta por modelo, baixados e conferidos pelo build (fora do git, no .gitignore)
-vercel.json            # rotas da SPA, cabeçalhos de segurança (CSP etc.) e cache do sw.js
+vercel.json            # rotas da SPA, cabeçalhos de segurança (CSP etc.), cache do sw.js e ignoreCommand (só a main constrói; branches não geram prévia)
 ```
 Testes unitários ficam ao lado do código. Mudar esta estrutura é decisão arquitetural (ver abaixo).
 

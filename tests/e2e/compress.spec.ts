@@ -177,7 +177,7 @@ test.describe('Comprimir imagem', () => {
     const [low] = await generateImages(page, [LOW_QUALITY])
     await fileInput(page).setInputFiles(low!)
     await page.getByRole('radio', { name: 'Leve' }).click()
-    await expect(page.getByText(/já está leve: a original será mantida/)).toBeVisible()
+    await expect(page.getByText(/já está otimizada: a original será mantida/)).toBeVisible()
   })
 
   test('para sites: o endereço antigo abre no modo certo, e sai menor em WEBP e em AVIF', async ({ page }) => {

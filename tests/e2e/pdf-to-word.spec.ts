@@ -133,7 +133,7 @@ test('desenhos vetoriais entram como figura (onde o navegador desenha no Worker)
 test.describe('recusas, com o motivo e sem travar', () => {
   const cases: ReadonlyArray<readonly [title: string, file: () => Parameters<ReturnType<typeof fileInput>['setInputFiles']>[0], message: RegExp]> = [
     ['arquivo vazio', () => ({ name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }), /O arquivo está vazio/],
-    ['texto comum', () => ({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('só um texto') }), /Não deu para abrir: o arquivo pode estar danificado ou não ser de um tipo aceito/],
+    ['texto comum', () => ({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('só um texto') }), /Não foi possível abrir o arquivo: ele pode estar danificado ou não ser de um tipo aceito/],
     ['PDF corrompido', () => ({ name: 'quebrado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nlixo') }), /Não foi possível ler o PDF/],
     ['PDF com senha', () => pdf([contract()], 'senha.pdf', { locked: true }), /pede senha para abrir.*Proteger PDF/],
     ['ZIP que não é documento do Office', () => ({ name: 'pacote.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004resto') }), /não (abre|é de um formato aceito)/],

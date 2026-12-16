@@ -186,7 +186,7 @@ test('nada ligado: o botão explica; aumento grande demais também', async ({ pa
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await expect(page.getByText('Escolha a nitidez, a redução de ruído ou um tamanho maior.').filter({ visible: true })).toBeVisible()
   await page.getByRole('radio', { name: '4×' }).click()
-  await expect(page.getByText(/passaria de 268 megapixels/).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(/ultrapassaria 268 megapixels/).filter({ visible: true })).toBeVisible()
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await page.getByRole('radio', { name: '1,5×' }).click()
   await expect(button(page, 'Melhorar')).toBeEnabled()

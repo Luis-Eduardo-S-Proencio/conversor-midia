@@ -291,7 +291,7 @@ test.describe('tamanho', () => {
   test('a 50%: metade das medidas, cores e transparência no lugar', async ({ page }) => {
     await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
     await sizeTab(page)
-    await page.getByLabel('Mudar o tamanho').selectOption('percent')
+    await page.getByLabel('Redimensionar').selectOption('percent')
     await expect(page.getByText('32 × 32', { exact: true })).toBeVisible()
     const { bytes } = await exportImage(page)
     expectImage(bytes, 'png', 32, 32)
@@ -304,10 +304,10 @@ test.describe('tamanho', () => {
     await openEditor(page, [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('transparente.webp')], '?painel=recorte')
     await expect(page.getByRole('button', { name: 'Mostrar transparente.webp', includeHidden: true })).toBeEnabled()
     await sizeTab(page)
-    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    await page.getByLabel('Redimensionar').selectOption('pixels')
     await field(page, 'Largura').fill('48')
     const zip = await exportImage(page, 'Imagens prontas')
-    await expect(exportSheet(page).getByText('transparente.webp: sem mudanças, saiu a original, com os metadados.')).toBeVisible()
+    await expect(exportSheet(page).getByText('transparente.webp: sem alterações, a original foi mantida, com os metadados.')).toBeVisible()
     const files = unzip(zip.bytes)
     expect(Object.keys(files).toSorted()).toEqual(['foto-editada.jpg', 'quadrantes-editada.png', 'transparente.webp'])
     expectImage(files['foto-editada.jpg']!, 'jpeg', 48, 36)
@@ -318,7 +318,7 @@ test.describe('tamanho', () => {
   test('sem manter a proporção: medidas exatas; campos por preencher impedem exportar', async ({ page }) => {
     await openEditor(page, [fixture('foto.jpg')], '?painel=recorte')
     await sizeTab(page)
-    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    await page.getByLabel('Redimensionar').selectOption('pixels')
     const lock = page.getByRole('button', { name: 'Manter proporção' })
     await lock.click()
     await expect(lock).toHaveAttribute('aria-pressed', 'false')
@@ -347,7 +347,7 @@ test.describe('tamanho', () => {
     const buffer = await stripesPng(page, 800, 40)
     await openEditor(page, [{ name: 'listras.png', mimeType: 'image/png', buffer }], '?painel=recorte')
     await sizeTab(page)
-    await page.getByLabel('Mudar o tamanho').selectOption('pixels')
+    await page.getByLabel('Redimensionar').selectOption('pixels')
     await field(page, 'Largura').fill('103')
     const { bytes } = await exportImage(page)
     expectUniformGray(await redRowAt(page, bytes, 2))
@@ -357,9 +357,9 @@ test.describe('tamanho', () => {
     const image = await makeImage(page)
     await openEditor(page, [image], '?painel=recorte')
     await sizeTab(page)
-    await page.getByLabel('Mudar o tamanho').selectOption('social')
+    await page.getByLabel('Redimensionar').selectOption('social')
     await page.getByLabel('Destino da publicação').selectOption('story')
-    await page.getByRole('radio', { name: 'Fundo borrado' }).click()
+    await page.getByRole('radio', { name: 'Fundo desfocado' }).click()
     const { bytes } = await exportImage(page)
     expectImage(bytes, 'png', 1080, 1920)
     expectColor(await pixelAt(page, bytes, 540, 960), [208, 32, 32])
@@ -382,7 +382,7 @@ test.describe('cor e efeitos', () => {
     await openEditor(page, [image, { ...image, name: 'outra.png' }], '?painel=ajustes')
     await expect(page.getByRole('button', { name: 'Mostrar outra.png', includeHidden: true })).toBeEnabled()
     await page.getByRole('slider', { name: 'Preto e branco' }).fill('100')
-    await page.getByRole('radio', { name: 'Só esta' }).click()
+    await page.getByRole('radio', { name: 'Apenas esta' }).click()
     await page.getByRole('slider', { name: 'Preto e branco' }).fill('0')
     await page.getByRole('slider', { name: 'Exposição' }).fill('-50')
     await closePanel(page)
@@ -590,7 +590,7 @@ test.describe('texto e elementos', () => {
     // A elipse (a última) está escolhida; o retângulo entra junto: com Shift no computador, por "Escolher vários" no toque.
     if (isWide(page)) await rect.click({ modifiers: ['Shift'] })
     else {
-      await page.getByRole('button', { name: 'Escolher vários' }).click()
+      await page.getByRole('button', { name: 'Selecionar vários' }).click()
       await closePanel(page)
       await rect.click()
       await openPanel(page, 'Texto e elementos')
@@ -722,7 +722,7 @@ test.describe('privacidade', () => {
     const image = await makeImage(page)
     await openEditor(page, [image], '?painel=privacidade')
     await page.getByRole('button', { name: 'Adicionar área' }).click()
-    await page.getByRole('radio', { name: 'Tapar' }).click()
+    await page.getByRole('radio', { name: 'Tarja' }).click()
     const { bytes } = await exportImage(page)
     expectColor(await pixelAt(page, bytes, 100, 60), [0, 0, 0])
     expectColor(await pixelAt(page, bytes, 5, 5), [255, 255, 255])
@@ -740,7 +740,7 @@ test.describe('privacidade', () => {
     await page.mouse.move(stage.x + stage.width * 0.95, stage.y + stage.height * 0.95, { steps: 8 })
     await page.mouse.up()
     await openPanel(page, 'Privacidade')
-    await page.getByRole('radio', { name: 'Tapar' }).click()
+    await page.getByRole('radio', { name: 'Tarja' }).click()
     await openPanel(page, 'Recorte e tamanho')
     await field(page, 'Largura').fill('200')
     await field(page, 'Altura').fill('200')
@@ -904,10 +904,10 @@ test.describe('o editor', () => {
       if (name === 'Recorte e tamanho') {
         await sizeTab(page)
         for (const mode of ['pixels', 'social']) {
-          await page.getByLabel('Mudar o tamanho').selectOption(mode)
+          await page.getByLabel('Redimensionar').selectOption(mode)
           await check(`${name}: ${mode}`)
         }
-        await page.getByLabel('Mudar o tamanho').selectOption('original')
+        await page.getByLabel('Redimensionar').selectOption('original')
       }
       if (name === 'Texto e elementos') {
         for (const item of ['texto', 'retângulo', 'seta']) {

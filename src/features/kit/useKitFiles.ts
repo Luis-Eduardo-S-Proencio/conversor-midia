@@ -38,7 +38,7 @@ function rejection(file: File, kind: FileKind, input: InputSpec): string | null 
   const expected = `Escolha ${kindList(input.kinds)}.`
   if (kind === 'legacy-office') return 'É um documento do Office no formato antigo (.doc, .xls, .ppt) ou com senha. Salve uma cópia no formato atual, sem senha, e escolha a cópia.'
   // A mesma frase das ferramentas de imagem e de vídeo: a extensão pode estar certa e o arquivo, estragado.
-  if (kind === 'unknown') return `Não deu para abrir: o arquivo pode estar danificado ou não ser ${whatItShouldBe(input.noun)}. ${expected}`
+  if (kind === 'unknown') return `Não foi possível abrir o arquivo: ele pode estar danificado ou não ser ${whatItShouldBe(input.noun)}. ${expected}`
   return `Este arquivo é ${FILE_KINDS[kind].label}, que esta ferramenta não abre. ${expected}`
 }
 

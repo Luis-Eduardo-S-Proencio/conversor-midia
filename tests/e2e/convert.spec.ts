@@ -99,7 +99,7 @@ test.describe('Converter imagem', () => {
     await openTool(page)
     const cmyk = buildTiff({ width: 8, height: 8, channels: 4, photometric: 5, sample: () => 9 })
     await fileInput(page).setInputFiles({ name: 'grafica.tif', mimeType: 'image/tiff', buffer: Buffer.from(cmyk) })
-    await expect(page.getByText(/usa cores ou compressão que o site não lê/)).toBeVisible()
+    await expect(page.getByText(/usa um modo de cor ou de compressão não suportado/)).toBeVisible()
     await expect(button(page, 'Converter')).toBeDisabled()
   })
 

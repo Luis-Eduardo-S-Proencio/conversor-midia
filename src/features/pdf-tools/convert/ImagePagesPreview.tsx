@@ -73,7 +73,7 @@ export function ImagePagesPreview<O extends ConvertSettings>({ files, options }:
   const page = pages[current]
   if (!page) return null
   const count = page.images.length
-  const shape = settings.size === 'image' ? '' : page.width > page.height ? ', deitada' : ', em pé'
+  const shape = settings.size === 'image' ? '' : page.width > page.height ? ', paisagem' : ', retrato'
   const label = `Página ${current + 1} de ${pages.length}: ${count} ${count === 1 ? 'imagem' : 'imagens'}, ${SIZE_NAMES[settings.size]}${shape}`
   return (
     <div className="grid min-w-0 gap-2">

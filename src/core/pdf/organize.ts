@@ -116,15 +116,15 @@ export function boardProblem(mode: OrganizeMode, items: readonly BoardItem[], fi
       return marked === 0 ? 'Marque pelo menos uma página.' : null
     case 'excluir':
       if (marked === 0) return 'Marque pelo menos uma página.'
-      return marked === items.length ? 'Pelo menos uma página precisa ficar.' : null
+      return marked === items.length ? 'Pelo menos uma página precisa ser mantida.' : null
     case 'dividir': {
-      if (items.length < 2) return 'Este PDF tem só 1 página.'
-      if (split.split === 'every') return split.every >= items.length ? 'Com esse número, o PDF não se divide.' : null
+      if (items.length < 2) return 'Este PDF tem apenas 1 página.'
+      if (split.split === 'every') return split.every >= items.length ? 'Com esse número de páginas por arquivo, o PDF não é dividido.' : null
       const groups = splitGroups(split, items.length)
       return 'problem' in groups ? groups.problem : null
     }
     default:
-      return items.length === 0 ? 'Não sobrou nenhuma página.' : null
+      return items.length === 0 ? 'Não há nenhuma página para salvar.' : null
   }
 }
 

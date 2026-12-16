@@ -45,7 +45,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     opens: ['pdf', 'docx', 'xlsx', 'pptx'],
     keywords: 'converter transformar pdf word excel powerpoint imagem docx xlsx pptx jpg png salvar como',
     features: [
-      { id: 'document-pdf-to-word', title: 'PDF para Word', description: 'Um documento que dá para editar', query: 'para=word', icon: FileText, keywords: 'transformar pdf em word docx doc editavel converter texto' },
+      { id: 'document-pdf-to-word', title: 'PDF para Word', description: 'Documento editável', query: 'para=word', icon: FileText, keywords: 'transformar pdf em word docx doc editavel converter texto' },
       { id: 'pdf-to-excel', title: 'PDF para Excel', description: 'Tabelas em planilha editável', query: 'para=excel', icon: FileSpreadsheet, keywords: 'transformar pdf em planilha xlsx tabela excel converter' },
       { id: 'pdf-to-powerpoint', title: 'PDF para PowerPoint', description: 'Slides com texto editável', query: 'para=powerpoint', icon: FileChartColumn, keywords: 'transformar pdf em apresentacao slides pptx converter' },
       { id: 'pdf-to-image', title: 'PDF para imagem', description: 'Cada página em JPG ou PNG', query: 'para=imagem', icon: FileImage, keywords: 'pdf para jpg pdf para png transformar paginas em foto figura converter', alsoIn: ['document'] },
@@ -55,7 +55,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
       {
         id: 'images-to-pdf',
         title: 'Imagens para PDF',
-        description: 'Várias fotos num PDF só',
+        description: 'Várias imagens em um único PDF',
         query: 'de=imagens',
         icon: Images,
         keywords: 'jpg para pdf png para pdf foto para pdf juntar fotos imagens em um unico pdf converter transformar',
@@ -76,8 +76,8 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     features: [
       { id: 'pdf-merge', title: 'Unir PDF', description: 'Vários PDFs em um só', query: 'modo=unir', icon: Combine, keywords: 'juntar combinar mesclar pdfs merge um unico arquivo' },
       { id: 'pdf-split', title: 'Dividir PDF', description: 'Um PDF em vários arquivos', query: 'modo=dividir', icon: SquareSplitHorizontal, keywords: 'separar partir cortar split paginas' },
-      { id: 'pdf-extract-pages', title: 'Extrair páginas', description: 'Fique só com as que quiser', query: 'modo=extrair', icon: FileOutput, keywords: 'separar tirar paginas especificas selecionar' },
-      { id: 'pdf-delete-pages', title: 'Excluir páginas', description: 'Tire páginas do PDF', query: 'modo=excluir', icon: FileX, keywords: 'remover apagar deletar eliminar paginas' },
+      { id: 'pdf-extract-pages', title: 'Extrair páginas', description: 'Apenas as páginas escolhidas', query: 'modo=extrair', icon: FileOutput, keywords: 'separar tirar paginas especificas selecionar' },
+      { id: 'pdf-delete-pages', title: 'Excluir páginas', description: 'Remova páginas do PDF', query: 'modo=excluir', icon: FileX, keywords: 'remover apagar deletar eliminar paginas' },
       { id: 'pdf-rotate', title: 'Girar PDF', description: 'Páginas na posição certa', query: 'modo=girar', icon: RotateCw, keywords: 'rotacionar virar deitado de cabeca para baixo paginas' },
     ],
   },
@@ -94,7 +94,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     features: [
       { id: 'pdf-form', title: 'Preencher formulário', description: 'Complete campos do PDF', query: 'painel=formulario', icon: ClipboardList, keywords: 'preencher campos ficha formulario pdf' },
       { id: 'pdf-numbers', title: 'Numerar páginas', description: 'Número em cada página', query: 'painel=todas-as-paginas', icon: Hash, keywords: 'numero de pagina paginacao numeracao' },
-      { id: 'pdf-header', title: 'Cabeçalho e rodapé', description: 'Texto no alto e no pé', query: 'painel=todas-as-paginas', icon: PanelTop, keywords: 'cabecalho rodape topo pe da pagina' },
+      { id: 'pdf-header', title: 'Cabeçalho e rodapé', description: 'Texto no topo e no rodapé', query: 'painel=todas-as-paginas', icon: PanelTop, keywords: 'cabecalho rodape topo pe da pagina' },
       { id: 'pdf-watermark', title: 'Marca d’água no PDF', description: 'Texto ou imagem nas páginas', query: 'painel=todas-as-paginas', icon: Stamp, keywords: 'marca dagua marca de agua carimbo logo confidencial rascunho pdf' },
     ],
   },
@@ -106,13 +106,13 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
   {
     id: 'pdf-protect',
     title: 'Proteger PDF',
-    description: 'Coloque ou tire a senha',
+    description: 'Adicione ou remova a senha',
     icon: Lock,
     media: 'document',
     to: at('proteger'),
     single: true,
     keywords: 'colocar senha criptografar bloquear impressao permissao seguranca travar',
-    features: [{ id: 'pdf-unlock', title: 'Desbloquear PDF', description: 'Tire a senha que você sabe', query: 'modo=desbloquear', icon: LockOpen, keywords: 'remover tirar senha desproteger destravar liberar' }],
+    features: [{ id: 'pdf-unlock', title: 'Desbloquear PDF', description: 'Remova uma senha conhecida', query: 'modo=desbloquear', icon: LockOpen, keywords: 'remover tirar senha desproteger destravar liberar' }],
   },
 
   {
@@ -126,7 +126,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     features: [
       { id: 'pdf-scan-to-word', title: 'Escaneado para Word', description: 'OCR para documento editável', query: 'modo=word', icon: ScanText, keywords: 'ocr digitalizado foto scan imagem para word docx editavel reconhecer' },
       { id: 'pdf-text', title: 'Extrair texto', description: 'Copie ou baixe em TXT', query: 'modo=texto', icon: TextSelect, keywords: 'copiar texto do pdf txt tirar texto' },
-      { id: 'pdf-images', title: 'Extrair imagens', description: 'As figuras de dentro do PDF', query: 'modo=imagens', icon: ImageDown, keywords: 'tirar baixar salvar fotos figuras do pdf' },
+      { id: 'pdf-images', title: 'Extrair imagens', description: 'Figuras contidas no PDF', query: 'modo=imagens', icon: ImageDown, keywords: 'tirar baixar salvar fotos figuras do pdf' },
       { id: 'pdf-tables', title: 'Extrair tabelas', description: 'Tabelas do PDF em CSV', query: 'modo=tabelas', icon: Table, keywords: 'tabela csv dados do pdf' },
     ],
   },

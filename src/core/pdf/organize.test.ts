@@ -67,7 +67,7 @@ describe('o quadro do Organizar PDF', () => {
       [4, 5],
     ])
     expect(splitGroups({ ...SPLIT, split: 'ranges', ranges: '1-2, 4-' }, 5)).toEqual([[1, 2], [4, 5]])
-    expect(splitGroups({ ...SPLIT, split: 'ranges', ranges: '9' }, 5)).toEqual({ problem: expect.stringContaining('da página 1 à 5') })
+    expect(splitGroups({ ...SPLIT, split: 'ranges', ranges: '9' }, 5)).toEqual({ problem: expect.stringContaining('páginas de 1 a 5') })
   })
 
   it('o que falta para começar, em cada modo, com as mensagens de antes', () => {
@@ -77,12 +77,12 @@ describe('o quadro do Organizar PDF', () => {
     expect(boardProblem('girar', items, 1, SPLIT)).toBe('Gire pelo menos uma página.')
     expect(boardProblem('girar', rotateItems(items, new Set(['a:0']), 90), 1, SPLIT)).toBeNull()
     expect(boardProblem('extrair', items, 1, SPLIT)).toBe('Marque pelo menos uma página.')
-    expect(boardProblem('excluir', selectPositions(items, new Set([1, 2, 3])), 1, SPLIT)).toBe('Pelo menos uma página precisa ficar.')
+    expect(boardProblem('excluir', selectPositions(items, new Set([1, 2, 3])), 1, SPLIT)).toBe('Pelo menos uma página precisa ser mantida.')
     expect(boardProblem('excluir', selectPositions(items, new Set([2])), 1, SPLIT)).toBeNull()
-    expect(boardProblem('dividir', items.slice(0, 1), 1, SPLIT)).toBe('Este PDF tem só 1 página.')
-    expect(boardProblem('dividir', items, 1, { ...SPLIT, every: 3 })).toBe('Com esse número, o PDF não se divide.')
-    expect(boardProblem('dividir', items, 1, { ...SPLIT, split: 'ranges', ranges: '' })).toMatch(/^Diga quais páginas/)
-    expect(boardProblem('organizar', [], 1, SPLIT)).toBe('Não sobrou nenhuma página.')
+    expect(boardProblem('dividir', items.slice(0, 1), 1, SPLIT)).toBe('Este PDF tem apenas 1 página.')
+    expect(boardProblem('dividir', items, 1, { ...SPLIT, every: 3 })).toBe('Com esse número de páginas por arquivo, o PDF não é dividido.')
+    expect(boardProblem('dividir', items, 1, { ...SPLIT, split: 'ranges', ranges: '' })).toMatch(/^Informe as páginas/)
+    expect(boardProblem('organizar', [], 1, SPLIT)).toBe('Não há nenhuma página para salvar.')
   })
 
   it('para o Worker: a posição do arquivo na lista, a página e o giro', () => {

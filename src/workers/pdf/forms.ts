@@ -65,7 +65,7 @@ export function fillFields(doc: PDFDocument, { values, flatten }: FormEdit): { r
     if (flatten) form.flatten()
   } catch (error) {
     if (import.meta.env.DEV) console.warn(error)
-    if (flatten) throw new UserError('Este formulário não pode virar texto fixo. Desligue "Travar as respostas" e tente de novo.')
+    if (flatten) throw new UserError('Este formulário não pode ser convertido em texto fixo. Desative "Bloquear as respostas" e tente novamente.')
   }
   return { replaced, failed }
 }

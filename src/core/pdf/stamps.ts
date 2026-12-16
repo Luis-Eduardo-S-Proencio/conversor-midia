@@ -85,12 +85,12 @@ export const NO_STAMPS: StampChoices = {
 
 /** Os seis lugares do cabeçalho e rodapé. */
 export const HEADER_PLACES = [
-  ['topLeft', 'left', 'top', 'Alto, à esquerda'],
-  ['topCenter', 'center', 'top', 'Alto, no centro'],
-  ['topRight', 'right', 'top', 'Alto, à direita'],
-  ['bottomLeft', 'left', 'bottom', 'Pé, à esquerda'],
-  ['bottomCenter', 'center', 'bottom', 'Pé, no centro'],
-  ['bottomRight', 'right', 'bottom', 'Pé, à direita'],
+  ['topLeft', 'left', 'top', 'Superior, à esquerda'],
+  ['topCenter', 'center', 'top', 'Superior, no centro'],
+  ['topRight', 'right', 'top', 'Superior, à direita'],
+  ['bottomLeft', 'left', 'bottom', 'Inferior, à esquerda'],
+  ['bottomCenter', 'center', 'bottom', 'Inferior, no centro'],
+  ['bottomRight', 'right', 'bottom', 'Inferior, à direita'],
 ] as const
 
 /* O que vai para o Worker */
@@ -150,12 +150,12 @@ export function stampsProblem(choices: StampChoices, total: number): string | nu
     if (problem) return problem
   }
   if (header.on) {
-    if (HEADER_PLACES.every(([key]) => header[key].trim() === '')) return `${NAMES.header}: escreva pelo menos um texto.`
+    if (HEADER_PLACES.every(([key]) => header[key].trim() === '')) return `${NAMES.header}: digite pelo menos um texto.`
     const problem = pagesProblem('header', header.pages)
     if (problem) return problem
   }
   if (watermark.on) {
-    if (watermark.kind === 'text' && watermark.text.trim() === '') return `${NAMES.watermark}: escreva o texto da marca.`
+    if (watermark.kind === 'text' && watermark.text.trim() === '') return `${NAMES.watermark}: digite o texto da marca.`
     if (watermark.kind === 'image' && !watermark.image) return `${NAMES.watermark}: escolha a imagem da marca.`
     return pagesProblem('watermark', watermark.pages)
   }

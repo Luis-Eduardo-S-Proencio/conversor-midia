@@ -116,8 +116,8 @@ export async function toExcel({ files, options, signal, onProgress }: Context): 
       { label: 'Abas', value: sheets === 1 ? '1 aba' : `${sheets} abas` },
     ],
     notes: [
-      ...(tables === 0 ? ['Nenhuma tabela foi reconhecida: o texto foi levado em linhas.'] : []),
-      ...(scanned > 0 ? [`${scanned === 1 ? '1 página é' : `${scanned} páginas são`} só imagem e não têm texto. Use antes o OCR, em OCR e extrair conteúdo.`] : []),
+      ...(tables === 0 ? ['Nenhuma tabela foi reconhecida: o texto foi organizado em linhas.'] : []),
+      ...(scanned > 0 ? [`${scanned === 1 ? '1 página é apenas imagem e não tem' : `${scanned} páginas são apenas imagens e não têm`} texto. Para reconhecer o texto, use antes OCR e extrair conteúdo.`] : []),
     ],
   }
 }
@@ -129,7 +129,7 @@ export async function toPowerPoint({ files, signal, onProgress }: Context): Prom
     files: [{ name: `${baseName(file)}.pptx`, blob }],
     details: [{ label: 'Slides', value: slides === 1 ? '1 slide' : `${slides} slides` }],
     notes: [
-      ...(scanned > 0 ? [`${scanned === 1 ? '1 página não tem' : `${scanned} páginas não têm`} texto: o slide ficou só com as imagens dela.`] : []),
+      ...(scanned > 0 ? [`${scanned === 1 ? '1 página não tem texto: o slide correspondente contém apenas as imagens dela' : `${scanned} páginas não têm texto: os slides correspondentes contêm apenas as imagens delas`}.`] : []),
       ...(missing > 0 ? [`${missing === 1 ? '1 figura não pôde ser lida' : `${missing} figuras não puderam ser lidas`}.`] : []),
     ],
   }

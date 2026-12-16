@@ -38,7 +38,7 @@ interface ProtectInfo extends PdfInfo {
 async function inspect(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<ProtectInfo>> {
   try {
     const { thumbnail, ...info } = await runPdfReader('inspect', { file, allowLocked: true }, { signal })
-    if (info.locked) return { info, meta: [{ label: 'Proteção', value: 'Pede senha' }] }
+    if (info.locked) return { info, meta: [{ label: 'Proteção', value: 'Protegido por senha' }] }
     return { info, meta: [{ label: 'Páginas', value: pagesLabel(info.pages.length) }], ...(thumbnail && { thumbnail }) }
   } catch (error) {
     if (isAbort(error) || !(error instanceof UserError)) throw error
@@ -77,7 +77,7 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
     when: restricting,
     options: [
       { value: 'full', label: 'Permitir' },
-      { value: 'low', label: 'Só em baixa qualidade' },
+      { value: 'low', label: 'Apenas em baixa qualidade' },
       { value: 'none', label: 'Não permitir' },
     ],
   },
@@ -88,28 +88,28 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
     when: restricting,
     options: [
       { value: 'none', label: 'Não permitir' },
-      { value: 'form', label: 'Só preencher formulários' },
+      { value: 'form', label: 'Apenas preencher formulários' },
       { value: 'annotate', label: 'Comentar e preencher' },
       { value: 'all', label: 'Permitir' },
     ],
   },
   { type: 'toggle', key: 'extract', label: 'Permitir copiar texto e imagens', when: restricting },
-  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, maxLength: 120, when: restricting, hint: 'Serve para tirar as restrições depois. Sem ela, uma aleatória é usada.' },
-  { type: 'text', key: 'current', label: 'Senha do PDF', password: true, maxLength: 120, when: (o) => o.mode === 'desbloquear', hint: 'Deixe vazio se ele abre sem senha e só tem restrições de impressão ou edição.' },
+  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, maxLength: 120, when: restricting, hint: 'Permite remover as restrições depois. Se não for informada, uma senha aleatória é usada.' },
+  { type: 'text', key: 'current', label: 'Senha do PDF', password: true, maxLength: 120, when: (o) => o.mode === 'desbloquear', hint: 'Deixe em branco se o PDF abre sem senha e tem apenas restrições de impressão ou edição.' },
   { type: 'toggle', key: 'authorized', label: 'Tenho autorização para remover a proteção deste arquivo', when: (o) => o.mode === 'desbloquear' },
 ]
 
 const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string; busy: string; done: string }> = {
   proteger: {
-    lead: 'Coloque senha (criptografia AES de 256 bits) e escolha o que quem abrir pode fazer.',
-    caveat: 'Guarde a senha: sem ela não há como abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
+    lead: 'Proteja o PDF com senha (criptografia AES de 256 bits) e defina o que pode ser feito com ele.',
+    caveat: 'Guarde a senha: sem ela, não é possível abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
     action: 'Proteger PDF',
     busy: 'Protegendo o PDF',
     done: 'PDF protegido',
   },
   desbloquear: {
-    lead: 'Tire a senha ou as restrições de um PDF que você tem autorização para abrir.',
-    caveat: 'Esta ferramenta não descobre senhas: é preciso saber a do arquivo.',
+    lead: 'Remova a senha ou as restrições de um PDF que você tem autorização para abrir.',
+    caveat: 'Esta ferramenta não descobre senhas: é necessário saber a senha do arquivo.',
     action: 'Desbloquear PDF',
     busy: 'Desbloqueando o PDF',
     done: 'PDF desbloqueado',
@@ -119,7 +119,7 @@ const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string;
 function validate(options: ProtectOptions, [item]: ReadonlyArray<{ info?: ProtectInfo }>): string | null {
   if (options.mode === 'desbloquear') return options.authorized ? null : 'Confirme que você tem autorização.'
   if (item?.info?.unreadable) return item.info.unreadable
-  if (item?.info?.locked) return 'Este PDF já tem senha. Para proteger de novo, tire a senha antes, em Desbloquear.'
+  if (item?.info?.locked) return 'Este PDF já está protegido por senha. Para protegê-lo novamente, remova a senha antes, em Desbloquear.'
   if (options.password === '' && !options.restrict) return 'Escolha uma senha ou limite o que pode ser feito.'
   if (options.password !== '' && options.password.length < 4) return 'Use uma senha com pelo menos 4 caracteres.'
   if (options.password !== options.confirm && options.password !== '') return 'As duas senhas precisam ser iguais.'
@@ -133,12 +133,12 @@ async function protectFile(file: File, options: ProtectOptions, signal: AbortSig
     { file, password: options.password, owner: options.restrict ? options.owner : '', print: free ? 'full' : options.print, modify: free ? 'all' : options.modify, extract: free || options.extract },
     { signal, onProgress },
   )
-  return { files: [{ name: `${baseName(file)}-protegido.pdf`, blob }], message: options.password === '' ? undefined : 'O PDF foi protegido com a senha que você escolheu. Por isso não há prévia: ele só abre com ela.' }
+  return { files: [{ name: `${baseName(file)}-protegido.pdf`, blob }], message: options.password === '' ? undefined : 'O PDF foi protegido com a senha escolhida. Por isso, não há prévia: ele só pode ser aberto com essa senha.' }
 }
 
 async function unlockFile(file: File, options: ProtectOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {
   const { blob, wasProtected } = await runPdf('unlock', { file, password: options.current }, { signal, onProgress })
-  return { files: [{ name: `${baseName(file)}-desbloqueado.pdf`, blob }], notes: wasProtected ? [] : ['Este PDF não tinha proteção nenhuma.'] }
+  return { files: [{ name: `${baseName(file)}-desbloqueado.pdf`, blob }], notes: wasProtected ? [] : ['Este PDF não tinha nenhuma proteção.'] }
 }
 
 export const tool: ToolDefinition<ProtectOptions, ProtectInfo> = {

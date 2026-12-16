@@ -158,7 +158,7 @@ test('PDF escaneado: para o Word, explica e manda ao OCR; para o PowerPoint, con
   // Os outros destinos desenham as páginas: sem OffscreenCanvas (WebKit do Playwright), ficam desligados e explicados.
   if (!(await hasOffscreenCanvas(page))) {
     await expect(page.getByRole('radio', { name: 'PowerPoint' })).toBeDisabled()
-    await expect(page.getByText(/só a conversão para Word funciona/).first()).toBeVisible()
+    await expect(page.getByText(/apenas a conversão para Word está disponível/).first()).toBeVisible()
     return
   }
   await page.getByRole('radio', { name: 'PowerPoint' }).click()

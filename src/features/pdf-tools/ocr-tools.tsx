@@ -74,10 +74,10 @@ function fields({ files }: { files: ReadonlyArray<KitFile<Info>> }): readonly Fi
         { value: 'imagens', label: 'Extrair imagens', disabled: photos },
         { value: 'tabelas', label: 'Extrair tabelas', disabled: photos },
       ],
-      ...(photos && { hint: 'Extrair texto, imagens e tabelas funciona com PDF.' }),
+      ...(photos && { hint: 'Extrair texto, imagens e tabelas funciona apenas com PDF.' }),
     },
     { type: 'toggle', key: 'force', label: 'Reconhecer também páginas que já têm texto', when: (o) => o.mode === 'pesquisavel' },
-    { type: 'toggle', key: 'marks', label: 'Separar as páginas', hint: 'Escreve “Página 1”, “Página 2” antes de cada uma.', when: (o) => o.mode === 'texto' },
+    { type: 'toggle', key: 'marks', label: 'Separar as páginas', hint: 'Insere “Página 1”, “Página 2” antes de cada uma.', when: (o) => o.mode === 'texto' },
     {
       type: 'select',
       key: 'min',
@@ -88,7 +88,7 @@ function fields({ files }: { files: ReadonlyArray<KitFile<Info>> }): readonly Fi
         { value: '64', label: 'A partir de 64 px (sem ícones)' },
         { value: '256', label: 'A partir de 256 px' },
       ],
-      hint: 'A figura que se repete nas páginas sai uma vez só. Desenhos em vetor não são imagens e ficam de fora.',
+      hint: 'Figuras repetidas nas páginas são salvas uma única vez. Desenhos vetoriais não são imagens e não são incluídos.',
     },
     {
       type: 'select',
@@ -106,9 +106,9 @@ function fields({ files }: { files: ReadonlyArray<KitFile<Info>> }): readonly Fi
 
 function validate(options: OcrOptions, files: ReadonlyArray<KitFile<Info>>): string | null {
   const pdfs = files.filter((item) => item.kind === 'pdf')
-  if (pdfs.length > 0 && files.length > 1) return 'Use um PDF só, ou só imagens.'
+  if (pdfs.length > 0 && files.length > 1) return 'Use apenas um PDF ou apenas imagens.'
   if (!EXTRACTS.has(options.mode)) return null
-  return pdfs.length === 0 && files.length > 0 ? 'Extrair texto, imagens e tabelas funciona com PDF. Para ler o texto de fotos, use PDF pesquisável ou Escaneado para Word.' : null
+  return pdfs.length === 0 && files.length > 0 ? 'Extrair texto, imagens e tabelas funciona apenas com PDF. Para reconhecer o texto de fotos, use PDF pesquisável ou Escaneado para Word.' : null
 }
 
 interface Recognized {
@@ -160,7 +160,7 @@ function quality(pages: Recognized['pages']): string[] {
   const blank = read.filter((page) => page.words.length === 0).length
   const confidence = averageConfidence(read)
   return [
-    ...(read.length > 0 && confidence > 0 && confidence < 75 ? ['O reconhecimento teve dúvidas em várias palavras: confira o texto. Imagens mais nítidas, em pé e bem iluminadas dão resultado melhor.'] : []),
+    ...(read.length > 0 && confidence > 0 && confidence < 75 ? ['O reconhecimento teve baixa confiança em várias palavras: confira o texto. Imagens nítidas, na orientação correta e bem iluminadas produzem resultados melhores.'] : []),
     ...(blank > 0 ? [`${blank === 1 ? 'Em 1 página' : `Em ${blank} páginas`} nenhum texto foi reconhecido.`] : []),
   ]
 }
@@ -182,7 +182,7 @@ async function searchable(context: Context): Promise<RunResult> {
     ],
     zipName: `${base}-ocr.zip`,
     details: [{ label: 'Páginas', value: `${pagesLabel(read.length)} reconhecidas` }],
-    notes: [...quality(pages), ...(skipped > 0 ? [`${pagesLabel(skipped)} já ${skipped === 1 ? 'tinha' : 'tinham'} texto e ${skipped === 1 ? 'ficou' : 'ficaram'} como ${skipped === 1 ? 'estava' : 'estavam'}.`] : [])],
+    notes: [...quality(pages), ...(skipped > 0 ? [`${pagesLabel(skipped)} já ${skipped === 1 ? 'tinha' : 'tinham'} texto e ${skipped === 1 ? 'foi mantida' : 'foram mantidas'} sem alteração.`] : [])],
   }
 }
 
@@ -243,7 +243,7 @@ async function extractTables({ files, options, signal, onProgress }: Context): P
   }
 }
 
-const CAVEAT = 'Reconhece texto impresso em português. Letra de mão, páginas tortas ou de cabeça para baixo e fotos escuras dão resultado ruim.'
+const CAVEAT = 'Reconhece texto impresso em português. Textos manuscritos, páginas inclinadas ou invertidas e fotos escuras produzem resultados ruins.'
 
 interface ModeTexts {
   lead: string
@@ -257,7 +257,7 @@ interface ModeTexts {
 
 const MODE: Record<OcrMode, ModeTexts> = {
   pesquisavel: {
-    lead: 'Reconheça o texto de PDFs escaneados ou fotos. A página continua igual, e o texto passa a ser pesquisável e copiável.',
+    lead: 'Reconheça o texto de PDFs escaneados ou de fotos. A aparência da página é mantida, e o texto passa a ser pesquisável e copiável.',
     caveat: `${CAVEAT} Na primeira vez, o reconhecedor (cerca de 4 MB) é baixado.`,
     action: 'Reconhecer texto',
     busy: 'Reconhecendo o texto',
@@ -266,8 +266,8 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: searchable,
   },
   word: {
-    lead: 'Transforme páginas escaneadas ou fotos num documento do Word com texto editável.',
-    caveat: `${CAVEAT} Parágrafos e colunas alinhadas são reconstruídos; imagens, cores e negrito não. Para PDF que já tem texto, use o PDF para Word, em Converter PDF.`,
+    lead: 'Converta páginas escaneadas ou fotos em um documento do Word com texto editável.',
+    caveat: `${CAVEAT} Parágrafos e colunas alinhadas são reconstruídos; imagens, cores e negrito, não. Para PDFs que já têm texto, use PDF para Word, em Converter PDF.`,
     action: 'Converter para Word',
     busy: 'Reconhecendo o texto',
     done: 'Documento pronto',
@@ -275,7 +275,7 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: scanToWord,
   },
   texto: {
-    lead: 'Leve o texto do PDF, na ordem de leitura, para copiar ou baixar em TXT.',
+    lead: 'Extraia o texto do PDF, na ordem de leitura, para copiar ou baixar em TXT.',
     caveat: '',
     action: 'Extrair texto',
     busy: 'Lendo o texto',
@@ -284,7 +284,7 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: extractText,
   },
   imagens: {
-    lead: 'Salve as fotos e figuras que estão dentro do PDF, na resolução em que foram guardadas.',
+    lead: 'Salve as fotos e figuras contidas no PDF, na resolução original.',
     caveat: '',
     action: 'Extrair imagens',
     busy: 'Procurando imagens',
@@ -293,8 +293,8 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: extractImages,
   },
   tabelas: {
-    lead: 'Cada tabela do PDF num arquivo CSV, que abre no Excel, no Google Planilhas e em outros programas.',
-    caveat: 'O PDF guarda só o desenho das tabelas. Para uma planilha formatada, use o PDF para Excel, em Converter PDF.',
+    lead: 'Salve cada tabela do PDF em um arquivo CSV, compatível com o Excel, o Google Planilhas e outros programas.',
+    caveat: 'O PDF armazena apenas o desenho das tabelas. Para obter uma planilha formatada, use PDF para Excel, em Converter PDF.',
     action: 'Extrair tabelas',
     busy: 'Procurando tabelas',
     done: 'Tabelas extraídas',

@@ -32,7 +32,7 @@ describe('Worker de leitura de PDF', () => {
   it('o PDF que pede senha abre marcado como trancado só para quem aceita (Proteger PDF); os outros recebem a explicação', async () => {
     const locked = pdf([halves()], true)
     expect(await runPdfReader('inspect', { file: locked, allowLocked: true })).toEqual({ pages: [], hasText: false, hasForm: false, locked: true })
-    await expect(runPdfReader('inspect', { file: locked })).rejects.toThrow('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear, e volte com a cópia.')
+    await expect(runPdfReader('inspect', { file: locked })).rejects.toThrow('Este PDF está protegido por senha. Remova a senha em Proteger PDF, na opção Desbloquear, e abra a cópia desbloqueada.')
     const open = await runPdfReader('inspect', { file: pdf([halves()]), allowLocked: true })
     expect(open.locked).toBeUndefined()
     expect(open.pages).toEqual([expect.objectContaining({ width: 200, height: 100 })])

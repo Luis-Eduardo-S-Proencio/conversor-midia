@@ -12,7 +12,7 @@ describe('páginas escritas pela pessoa', () => {
   })
 
   it('fora do documento, texto e vazio são recusados com explicação', () => {
-    expect(parseRanges('0', 5)).toMatchObject({ ok: false, message: expect.stringContaining('da página 1 à 5') })
+    expect(parseRanges('0', 5)).toMatchObject({ ok: false, message: expect.stringContaining('páginas de 1 a 5') })
     expect(parseRanges('4-9', 5)).toMatchObject({ ok: false })
     expect(parseRanges('abc', 5)).toMatchObject({ ok: false, message: expect.stringContaining('"abc"') })
     expect(parseRanges('-', 5)).toMatchObject({ ok: false })

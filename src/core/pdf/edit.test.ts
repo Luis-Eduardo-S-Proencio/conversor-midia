@@ -150,6 +150,6 @@ describe('o que vai para o Worker', () => {
   })
 
   it('marca mal preenchida impede de exportar', () => {
-    expect(projectProblem(project(startPages(1), { stamps: { ...NO_STAMPS, header: { ...NO_STAMPS.header, on: true } } }))).toBe('Cabeçalho e rodapé: escreva pelo menos um texto.')
+    expect(projectProblem(project(startPages(1), { stamps: { ...NO_STAMPS, header: { ...NO_STAMPS.header, on: true } } }))).toBe('Cabeçalho e rodapé: digite pelo menos um texto.')
   })
 })

@@ -38,7 +38,7 @@ const SIMD_PROBE = new Uint8Array([0, 97, 115, 109, 1, 0, 0, 0, 1, 5, 1, 96, 0, 
 
 async function fetchBytes(url: string): Promise<Uint8Array> {
   const response = await fetch(url)
-  if (!response.ok) throw new UserError('Não foi possível baixar o reconhecedor de texto. Confira a internet e tente de novo.')
+  if (!response.ok) throw new UserError('Não foi possível baixar o reconhecedor de texto. Verifique a conexão com a internet e tente novamente.')
   return new Uint8Array(await response.arrayBuffer())
 }
 
@@ -111,7 +111,7 @@ const tasks = {
   async toDocx({ pages }: { pages: Array<{ ocr: OcrPage; width?: number; height?: number }> }): Promise<{ blob: Blob; letters: number }> {
     const contents = pages.map(({ ocr, width = DOCX_A4[0], height }) => contentFromOcr(ocr, width, height ?? (width * ocr.height) / ocr.width))
     const { doc, letters } = assemble(contents)
-    if (letters === 0) throw new UserError('Nenhum texto foi reconhecido. Confira se a imagem está nítida, em pé e bem iluminada.')
+    if (letters === 0) throw new UserError('Nenhum texto foi reconhecido. Verifique se a imagem está nítida, na orientação correta e bem iluminada.')
     return { blob: await packDocx(doc, new MediaStore(), 'pt-BR'), letters }
   },
 }

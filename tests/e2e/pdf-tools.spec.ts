@@ -77,7 +77,7 @@ test.describe('Organizar PDF', () => {
     await chooseFiles(page, [await makePdf(['P1', 'P2', 'P3', 'P4'])])
     await page.getByLabel('Como dividir').selectOption('ranges')
     await page.getByLabel('Intervalos').fill('1-2, 9')
-    await expect(page.getByText('Este PDF vai da página 1 à 4').filter({ visible: true })).toBeVisible()
+    await expect(page.getByText('Este PDF tem páginas de 1 a 4').filter({ visible: true })).toBeVisible()
     await page.getByLabel('Intervalos').fill('1-2, 3-')
     const parts = unzip((await process(page, 'Dividir PDF')).bytes)
     const texts = await Promise.all(Object.values(parts).map((part) => pdfText(part)))
@@ -161,7 +161,7 @@ test.describe('Organizar PDF', () => {
     await openOrganize(page, 'excluir')
     await chooseFiles(page, [await makePdf(['P1', 'P2'])])
     await page.getByRole('button', { name: 'Marcar todas' }).click()
-    await expect(page.getByText('Pelo menos uma página precisa ficar.').filter({ visible: true })).toBeVisible()
+    await expect(page.getByText('Pelo menos uma página precisa ser mantida.').filter({ visible: true })).toBeVisible()
     await expect(action(page, 'Excluir páginas')).toBeDisabled()
   })
 
@@ -195,7 +195,7 @@ test.describe('Organizar PDF', () => {
     await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
     await page.getByRole('button', { name: 'Página 1', exact: true }).click()
     await process(page, 'Extrair páginas')
-    await expect(page.getByText('Os campos de formulário viraram texto fixo').filter({ visible: true })).toBeVisible()
+    await expect(page.getByText('Os campos de formulário foram convertidos em texto fixo').filter({ visible: true })).toBeVisible()
   })
 })
 
@@ -380,12 +380,12 @@ test.describe('Proteger e otimizar', () => {
     await action(page, 'Escolher outro PDF').click()
     await chooseFiles(page, [{ name: 'protegido.pdf', mimeType: 'application/pdf', buffer: Buffer.from(locked.bytes) }])
     await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
-    await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/\bPede senha\b/)).toBeVisible()
+    await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/\bProtegido por senha\b/)).toBeVisible()
     await expect(action(page, 'Desbloquear PDF')).toBeDisabled()
     await page.getByRole('switch', { name: /Tenho autorização/ }).check()
     await page.getByLabel('Senha do PDF').fill('errada')
     await action(page, 'Desbloquear PDF').click()
-    await expect(page.getByRole('alert')).toContainText('A senha não abre este PDF', { timeout: 30_000 })
+    await expect(page.getByRole('alert')).toContainText('Senha incorreta para este PDF', { timeout: 30_000 })
     await page.getByLabel('Senha do PDF').fill('abc12345')
     const open = await process(page, 'Desbloquear PDF')
     expect((await pdfText(open.bytes))[0]).toContain('Segredo')
@@ -399,7 +399,7 @@ test.describe('Proteger e otimizar', () => {
     await page.getByRole('switch', { name: /Tenho autorização/ }).check()
     const { name } = await process(page, 'Desbloquear PDF')
     expect(name).toBe('teste-desbloqueado.pdf')
-    await expect(page.getByText('Este PDF não tinha proteção nenhuma.').first()).toBeVisible()
+    await expect(page.getByText('Este PDF não tinha nenhuma proteção.').first()).toBeVisible()
   })
 
   test('PDF com senha não pode ser protegido de novo sem tirar a senha', async ({ page }) => {
@@ -410,7 +410,7 @@ test.describe('Proteger e otimizar', () => {
     await chooseFiles(page, [{ name: 'trancado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
     await expect(page.getByRole('radio', { name: 'Desbloquear' })).toBeChecked({ timeout: 30_000 })
     await page.getByRole('radio', { name: 'Proteger' }).click()
-    await expect(page.getByText('Este PDF já tem senha. Para proteger de novo, tire a senha antes, em Desbloquear.').filter({ visible: true }).first()).toBeVisible()
+    await expect(page.getByText('Este PDF já está protegido por senha. Para protegê-lo novamente, remova a senha antes, em Desbloquear.').filter({ visible: true }).first()).toBeVisible()
     await expect(action(page, 'Proteger PDF')).toBeDisabled()
   })
 
@@ -445,7 +445,7 @@ test.describe('Proteger e otimizar', () => {
     source.encrypt({ userPassword: 'x1y2z3', ownerPassword: 'dono' })
     await openOrganize(page, 'girar')
     await chooseFiles(page, [{ name: 'trancado.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
-    await expect(page.getByText('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear').first()).toBeVisible({ timeout: 30_000 })
+    await expect(page.getByText('Este PDF está protegido por senha. Remova a senha em Proteger PDF, na opção Desbloquear').first()).toBeVisible({ timeout: 30_000 })
   })
 
   test('comprimir: fotos de dentro diminuem, o texto continua', async ({ page }) => {

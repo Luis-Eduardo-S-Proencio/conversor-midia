@@ -29,8 +29,8 @@ import { useCollage, type Collage } from './useCollage'
 const TITLE = 'Criar colagem'
 
 const MODES: readonly { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: LayoutGrid, title: 'Grade', text: 'Modelos prontos de 2 a 9 fotos, com borda, cantos e cor do seu jeito.' },
-  { icon: Shapes, title: 'Livre', text: 'Fotos soltas sobre um fundo: mova, gire e mude o tamanho de cada uma.' },
+  { icon: LayoutGrid, title: 'Grade', text: 'Modelos prontos de 2 a 9 fotos, com borda, cantos e cor personalizáveis.' },
+  { icon: Shapes, title: 'Livre', text: 'Fotos livres sobre um fundo: mova, gire e redimensione cada uma.' },
 ]
 
 /** Ação principal de cada fase. Na barra do celular (`lg`), o resultado fica só com Baixar e o ícone de compartilhar. */
@@ -151,7 +151,7 @@ export function CollagePage() {
       <TopAppBar title={TITLE} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">
-          Junte de 2 a 9 fotos numa imagem só, em grade ou do seu jeito.
+          Combine de 2 a 9 fotos em uma única imagem, em grade ou com layout livre.
         </p>
 
         {!supported ? (
@@ -240,7 +240,7 @@ export function CollagePage() {
                 </>
               )}
               {collage.error && (
-                <Alert variant="error" title="A colagem não saiu">
+                <Alert variant="error" title="Não foi possível criar a colagem">
                   {collage.error}
                 </Alert>
               )}
@@ -265,8 +265,8 @@ export function CollagePage() {
       <PageDropOverlay active={dragging} label="Solte as fotos para abrir" />
       <LeaveGuard
         active={busy}
-        title="Parar a colagem?"
-        description="A colagem ainda está sendo montada. Se sair agora, ela é cancelada."
+        title="Cancelar a colagem?"
+        description="A colagem ainda está sendo criada. Se sair agora, ela será cancelada."
         confirmLabel="Sair e cancelar"
         cancelLabel="Continuar aqui"
       />

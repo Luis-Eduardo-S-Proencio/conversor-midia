@@ -358,7 +358,7 @@ test.describe('tamanho', () => {
     await openEditor(page, [image], '?painel=recorte')
     await sizeTab(page)
     await page.getByLabel('Mudar o tamanho').selectOption('social')
-    await page.getByLabel('Onde vai publicar').selectOption('story')
+    await page.getByLabel('Destino da publicação').selectOption('story')
     await page.getByRole('radio', { name: 'Fundo borrado' }).click()
     const { bytes } = await exportImage(page)
     expectImage(bytes, 'png', 1080, 1920)
@@ -448,7 +448,7 @@ test.describe('texto e elementos', () => {
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('button', { name: 'Adicionar elipse' }).click()
     await field(page, 'Cor').fill('#0000ff')
-    await page.getByRole('switch', { name: 'Pintar por dentro' }).click()
+    await page.getByRole('switch', { name: 'Preencher' }).click()
     await page.getByRole('button', { name: 'Adicionar seta' }).click()
     await page.getByRole('slider', { name: 'Posição vertical' }).fill('90')
     // Desenhar com o mouse na prévia: no celular, com a folha fechada.
@@ -472,7 +472,7 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 600, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
-    await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Adicionar marca d’água' }).click()
     await page.getByLabel('Texto da marca').fill('MARCA')
     await field(page, 'Cor').fill('#0000ff')
     await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
@@ -485,7 +485,7 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 600, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
-    await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
+    await page.getByRole('switch', { name: 'Adicionar marca d’água' }).click()
     await page.getByLabel('Texto da marca').fill('MARCA')
     await field(page, 'Cor').fill('#0000ff')
     await page.getByRole('slider', { name: 'Opacidade' }).fill('100')
@@ -575,7 +575,7 @@ test.describe('texto e elementos', () => {
     for (const [kind, x, y] of [['retângulo', '20', '25'], ['elipse', '70', '75']] as const) {
       await page.getByRole('button', { name: `Adicionar ${kind}` }).click()
       await field(page, 'Cor').fill('#0000ff')
-      await page.getByRole('switch', { name: 'Pintar por dentro' }).click()
+      await page.getByRole('switch', { name: 'Preencher' }).click()
       await page.getByRole('slider', { name: 'Largura' }).fill('10')
       await page.getByRole('slider', { name: 'Altura' }).fill('10')
       await page.getByRole('slider', { name: 'Posição horizontal' }).fill(x)
@@ -596,7 +596,7 @@ test.describe('texto e elementos', () => {
       await openPanel(page, 'Texto e elementos')
     }
     await expect(group).toContainText('2 elementos escolhidos')
-    await group.getByRole('group', { name: 'Alinhar entre eles' }).getByRole('button', { name: 'Alinhar em cima' }).click()
+    await group.getByRole('group', { name: 'Alinhar entre si' }).getByRole('button', { name: 'Alinhar ao topo' }).click()
     await expect.poll(async () => Math.abs(((await ellipse.boundingBox())?.y ?? 0) - ((await rect.boundingBox())?.y ?? 99))).toBeLessThan(1)
 
     // Arrastar a elipse leva o retângulo: 40% da altura para baixo (centros em 260).
@@ -791,7 +791,7 @@ test.describe('o editor', () => {
     await openEditor(page, [fixture('foto.jpg')], '?painel=exportar')
     const sheet = exportSheet(page)
     await expect(sheet.getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
-    await expect(sheet.getByText('Mude alguma coisa na foto (ou o formato) antes de exportar.')).toBeVisible()
+    await expect(sheet.getByText('Faça alguma alteração na foto (ou no formato) antes de exportar.')).toBeVisible()
     await sheet.getByLabel('Salvar em').selectOption('webp')
     await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
     await expect(sheet.getByRole('heading', { name: 'Imagem pronta' })).toBeFocused({ timeout: EXPORT_TIMEOUT })
@@ -806,7 +806,7 @@ test.describe('o editor', () => {
     test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
     const input = page.locator('input[type="file"]').first()
     await input.setInputFiles(fixture('texto.png'))
-    await expect(page.getByRole('alert')).toContainText('texto.png: Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem')
+    await expect(page.getByRole('alert')).toContainText('texto.png: Não foi possível abrir o arquivo: ele pode estar danificado ou não ser uma imagem')
     await expectNoAxeViolations(page)
     await input.setInputFiles([fixture('vazio.png'), fixture('foto.jpg')])
     await expect(preview(page, 'foto.jpg')).toBeVisible()
@@ -917,7 +917,7 @@ test.describe('o editor', () => {
           await page.getByRole('button', { name: /^Excluir (texto|elemento)$/ }).click()
         }
         await page.getByRole('tab', { name: 'Marca d’água' }).click()
-        await page.getByRole('switch', { name: 'Colocar marca d’água' }).click()
+        await page.getByRole('switch', { name: 'Adicionar marca d’água' }).click()
         await check(`${name}: marca d’água`)
       }
       if (name === 'Privacidade') {

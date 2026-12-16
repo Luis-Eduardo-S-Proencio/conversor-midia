@@ -14,8 +14,8 @@ import { formatBytes, formatFileMeta } from '../../../core/format'
 import type { BatchItem } from './batch-state'
 import { ACCEPTED_TYPES } from './constants'
 
-const ANIMATION_WARNING = 'Só o primeiro quadro da animação será usado.'
-const PAGES_WARNING = 'O arquivo tem mais de uma página: só a primeira será usada.'
+const ANIMATION_WARNING = 'Apenas o primeiro quadro da animação será usado.'
+const PAGES_WARNING = 'O arquivo tem mais de uma página: apenas a primeira será usada.'
 
 interface ItemView {
   state: FileItemState

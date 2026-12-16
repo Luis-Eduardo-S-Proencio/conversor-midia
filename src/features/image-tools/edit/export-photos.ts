@@ -39,7 +39,7 @@ export const EXPORT_CHECKS: OptionChecks<ExportOptions> = {
   quality: (value) => typeof value === 'number' && Number.isInteger(value) && value >= QUALITY_RANGE.min && value <= QUALITY_RANGE.max,
 }
 
-const KEPT_NOTE = 'sem mudanças, saiu a original, com os metadados.'
+const KEPT_NOTE = 'sem alterações, a original foi mantida, com os metadados.'
 
 /** Nada editado, no mesmo formato e na qualidade de sempre: gravar de novo só tiraria qualidade. */
 export function keepsOriginal(photo: PhotoFile, state: EditorState, { format, quality }: ExportOptions): boolean {
@@ -68,7 +68,7 @@ export async function exportPhotos(photos: readonly PhotoFile[], state: EditorSt
       if (isAbort(error) || signal.aborted) throw error
       if (import.meta.env.DEV) console.error(error)
       failure = error
-      say(photo, `não deu certo. ${userMessage(error)}`)
+      say(photo, `não foi possível processar. ${userMessage(error)}`)
     }
     onProgress((index + 1) / photos.length)
   }

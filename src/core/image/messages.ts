@@ -22,7 +22,7 @@ export const PROCESSING_ERROR_CODES = [
 
 export type ProcessingErrorCode = (typeof PROCESSING_ERROR_CODES)[number]
 
-export const TIFF_UNSUPPORTED = 'Este TIFF usa cores ou compressão que o site não lê. Salve uma cópia em PNG, JPG ou TIFF comum (RGB, sem compressão, LZW ou ZIP).'
+export const TIFF_UNSUPPORTED = 'Este TIFF usa um modo de cor ou de compressão não suportado. Salve uma cópia em PNG, JPG ou TIFF comum (RGB, sem compressão, LZW ou ZIP).'
 
 const ACCEPTED_FORMATS = 'Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.'
 const megapixelFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
@@ -34,31 +34,31 @@ export function rejectionMessage(reason: RejectionReason): string {
     case 'unsupported-format':
       return reason.formatName
         ? `${reason.formatName} não é aceito. ${ACCEPTED_FORMATS}`
-        : `Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. ${ACCEPTED_FORMATS}`
+        : `Não foi possível abrir o arquivo: ele pode estar danificado ou não ser uma imagem. ${ACCEPTED_FORMATS}`
     case 'corrupt':
       return 'Não foi possível ler a imagem. O arquivo pode estar corrompido.'
     case 'too-many-pixels':
-      return `A imagem tem ${megapixelFormat.format(reason.megapixels)} megapixels, mais do que um navegador consegue abrir (${megapixelFormat.format(reason.maxMegapixels)} megapixels).`
+      return `A imagem tem ${megapixelFormat.format(reason.megapixels)} megapixels, acima do limite que um navegador consegue abrir (${megapixelFormat.format(reason.maxMegapixels)} megapixels).`
   }
 }
 
 /** Aviso para arquivos além do que a ferramenta usa (a colagem, até 9 fotos). */
 export function batchLimitMessage(skipped: number, maxFiles: number): string {
-  const subject = skipped === 1 ? '1 arquivo ficou' : `${skipped} arquivos ficaram`
-  return `${subject} de fora: esta ferramenta trabalha com ${maxFiles} por vez.`
+  const subject = skipped === 1 ? '1 arquivo não foi incluído' : `${skipped} arquivos não foram incluídos`
+  return `${subject}: esta ferramenta processa até ${maxFiles} por vez.`
 }
 
 const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
   'decode-failed': 'Não foi possível ler a imagem. O arquivo pode estar corrompido.',
   'tiff-unsupported': TIFF_UNSUPPORTED,
-  'too-large-output': 'A imagem passaria do tamanho máximo que um navegador desenha. Escolha um aumento menor.',
+  'too-large-output': 'A imagem ultrapassaria o tamanho máximo que um navegador consegue gerar. Escolha um aumento menor.',
   'canvas-unavailable':
-    'Este aparelho não tem memória suficiente para esta imagem. Tente em um computador ou com uma imagem menor.',
+    'Este aparelho não tem memória suficiente para esta imagem. Use um computador ou uma imagem menor.',
   'encode-unsupported': 'Este navegador não consegue gerar esse formato. Escolha outro formato.',
-  'encode-failed': 'Não foi possível converter este arquivo. Tente de novo.',
-  'avif-failed': 'Não foi possível gerar o AVIF: pode ter faltado memória para esta imagem, ou o gerador não carregou. Escolha WEBP.',
-  'worker-failed': 'A conversão foi interrompida inesperadamente. Tente de novo.',
-  unexpected: 'Algo deu errado ao converter este arquivo. Tente de novo.',
+  'encode-failed': 'Não foi possível converter este arquivo. Tente novamente.',
+  'avif-failed': 'Não foi possível gerar o AVIF: a memória pode ter sido insuficiente para esta imagem, ou o gerador não carregou. Escolha WEBP.',
+  'worker-failed': 'A conversão foi interrompida inesperadamente. Tente novamente.',
+  unexpected: 'Ocorreu um erro ao converter este arquivo. Tente novamente.',
 }
 
 export function processingErrorMessage(code: ProcessingErrorCode): string {
@@ -67,5 +67,5 @@ export function processingErrorMessage(code: ProcessingErrorCode): string {
 
 /** Observação quando um WEBP sai em outro formato porque o navegador (Safari) não gera WEBP. */
 export function webpFallbackNote(format: ImageFormat): string {
-  return `Este navegador não gera WEBP: a imagem saiu em ${IMAGE_FORMATS[format].label}.`
+  return `Este navegador não gera WEBP: a imagem foi salva em ${IMAGE_FORMATS[format].label}.`
 }

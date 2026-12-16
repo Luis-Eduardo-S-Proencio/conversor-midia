@@ -47,7 +47,7 @@ function preparedAnnouncement(results: readonly PrepareResult[], skipped: number
 
 function finishedAnnouncement(succeeded: number, total: number, labels: BatchLabels): string {
   if (succeeded === 0) return 'Nenhuma imagem pôde ser processada.'
-  if (succeeded < total) return `${succeeded} de ${total} imagens ${labels.done}s. As demais tiveram erro.`
+  if (succeeded < total) return `${succeeded} de ${total} imagens ${labels.done}s. As demais apresentaram erro.`
   return total === 1 ? `Imagem ${labels.done}. Pronta para baixar.` : `${total} imagens ${labels.done}s. Prontas para baixar.`
 }
 

@@ -38,7 +38,7 @@ const fillOf = (options: BackgroundOptions) => (options.result === 'color' ? opt
 
 const colorTool = editTool<BackgroundOptions>({
   id: 'image-background',
-  lead: 'Tire o fundo da foto e fique com o objeto em PNG transparente, ou troque a cor do fundo.',
+  lead: 'Remova o fundo da foto e mantenha apenas o objeto, em PNG transparente ou com outra cor de fundo.',
   defaults: { ...FORMAT_DEFAULTS, method: 'ai', auto: true, color: '#ffffff', tolerance: 18, connected: true, feather: 1, result: 'transparent', fill: '#ffffff' },
   fields: [
     {
@@ -49,17 +49,17 @@ const colorTool = editTool<BackgroundOptions>({
         { value: 'ai', label: 'Inteligência artificial' },
         { value: 'color', label: 'Fundo liso' },
       ],
-      hint: (o) => (byColor(o) ? 'Apaga uma cor: produto, logo ou documento sobre um fundo de uma cor só. Na hora, sem baixar nada.' : 'Acha o objeto principal da foto, com qualquer fundo.'),
+      hint: (o) => (byColor(o) ? 'Remove uma cor: ideal para produto, logotipo ou documento sobre fundo de cor única. Instantâneo, sem download.' : 'Identifica o objeto principal da foto, com qualquer fundo.'),
     },
-    { type: 'slider', key: 'tolerance', label: 'Tolerância', min: 1, max: 100, format: (v) => `${v}%`, hint: 'Aumente se sobrar fundo; diminua se comer o objeto.', when: byColor },
-    { type: 'toggle', key: 'connected', label: 'Só o fundo em volta', hint: 'Desligado, apaga a cor também dentro do objeto.', when: byColor },
+    { type: 'slider', key: 'tolerance', label: 'Tolerância', min: 1, max: 100, format: (v) => `${v}%`, hint: 'Aumente se restar fundo; diminua se parte do objeto for removida.', when: byColor },
+    { type: 'toggle', key: 'connected', label: 'Apenas o fundo ao redor', hint: 'Quando desativado, a cor também é removida dentro do objeto.', when: byColor },
     { type: 'slider', key: 'feather', label: 'Suavizar contorno', min: 0, max: 6, format: (v) => (v === 0 ? 'Não' : `${v} px`), when: byColor },
-    { type: 'toggle', key: 'auto', label: 'Achar a cor do fundo sozinho', when: byColor },
+    { type: 'toggle', key: 'auto', label: 'Detectar a cor do fundo automaticamente', when: byColor },
     { type: 'color', key: 'color', label: 'Cor do fundo', when: (o) => byColor(o) && !o.auto },
     {
       type: 'segmented',
       key: 'result',
-      label: 'No lugar do fundo',
+      label: 'Substituir o fundo por',
       options: [
         { value: 'transparent', label: 'Transparente' },
         { value: 'color', label: 'Cor' },
@@ -68,7 +68,7 @@ const colorTool = editTool<BackgroundOptions>({
     { type: 'color', key: 'fill', label: 'Cor nova', when: (o) => o.result === 'color' },
   ],
   toEdit: (o) => ({ kind: 'background', tolerance: o.tolerance, connected: o.connected, feather: o.feather, fill: fillOf(o), ...(!o.auto && { color: o.color }) }),
-  note: (removed) => (removed !== null && removed < 0.03 ? 'Quase nada foi apagado: o fundo pode não ser liso. Aumente a tolerância ou escolha a cor.' : removed !== null && removed > 0.97 ? 'Quase tudo foi apagado: diminua a tolerância.' : null),
+  note: (removed) => (removed !== null && removed < 0.03 ? 'Quase nada foi removido: o fundo pode não ser uniforme. Aumente a tolerância ou escolha a cor.' : removed !== null && removed > 0.97 ? 'Quase tudo foi removido: diminua a tolerância.' : null),
   validate: (o) => (o.result === 'transparent' && o.format === 'jpeg' ? 'JPG não tem transparência: escolha PNG, WEBP ou AVIF.' : null),
   suffix: SUFFIX,
   action: 'Remover fundo',
@@ -78,8 +78,8 @@ const colorTool = editTool<BackgroundOptions>({
 })
 
 function caveat(options: BackgroundOptions): string {
-  if (byColor(options)) return 'Funciona com fundo liso (produto, logo, documento, parede uniforme): fundo com paisagem, móveis ou pessoas não é separado. Para esses, use Inteligência artificial.'
-  return `Na primeira vez, o modelo de inteligência artificial (${formatBytes(AI_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. Separa o objeto principal: cabelo, pelos e partes finas podem sair menos precisos. Cada foto leva alguns segundos (no celular, mais).`
+  if (byColor(options)) return 'Funciona com fundo liso (produto, logotipo, documento, parede uniforme): fundos com paisagem, móveis ou pessoas não são separados. Nesses casos, use Inteligência artificial.'
+  return `Na primeira vez, o modelo de inteligência artificial (${formatBytes(AI_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo separa o objeto principal: cabelo, pelos e partes finas podem ficar menos precisos. Cada foto leva alguns segundos (no celular, mais).`
 }
 
 /** Antes do primeiro uso, diz o tamanho do que vai ser baixado e pede confirmação. */
@@ -94,8 +94,8 @@ async function confirmDownload(options: BackgroundOptions): Promise<ConfirmReque
   }
   if (missing.bytes === 0) return null
   const need = `Para separar o objeto do fundo, este navegador precisa baixar uma vez o modelo de inteligência artificial: ${formatBytes(missing.bytes)}.${missing.bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
-  const kept = missing.stored ? 'Ele fica guardado no aparelho e não é baixado de novo nas próximas vezes.' : 'Este navegador não deixa guardar o modelo (pode ser uma janela anônima): ele será baixado de novo a cada vez.'
-  return { title: 'Baixar o modelo de remover fundo?', description: `${need} ${kept} A sua foto não é enviada: tudo acontece no aparelho.`, confirmLabel: 'Baixar e remover', cancelLabel: 'Agora não' }
+  const kept = missing.stored ? 'Ele fica guardado no aparelho e não precisará ser baixado novamente.' : 'Este navegador não permite guardar o modelo (talvez seja uma janela anônima): ele será baixado novamente a cada uso.'
+  return { title: 'Baixar o modelo de remoção de fundo?', description: `${need} ${kept} Sua foto não é enviada: todo o processamento ocorre no aparelho.`, confirmLabel: 'Baixar e remover', cancelLabel: 'Agora não' }
 }
 
 /** O quanto achar o objeto pesa no progresso da etapa (recortar e gravar as fotos levam o resto). */
@@ -130,8 +130,8 @@ async function cutAll({ files, options, signal, onProgress }: RunContext<Backgro
     results.push({ name: `${imageBase(item.file)}-${SUFFIX}.${output.extension}`, blob: output.blob })
     only = output
     const where = files.length > 1 ? `Em ${item.file.name}, q` : 'Q'
-    if (output.removed !== undefined && output.removed > 0.97) notes.push(`${where}uase tudo virou fundo: o modelo não achou um objeto em destaque.`)
-    if (output.removed !== undefined && output.removed < 0.03) notes.push(`${where}uase nada virou fundo: o objeto pode ocupar a foto inteira.`)
+    if (output.removed !== undefined && output.removed > 0.97) notes.push(`${where}uase tudo foi considerado fundo: o modelo não encontrou um objeto em destaque.`)
+    if (output.removed !== undefined && output.removed < 0.03) notes.push(`${where}uase nada foi considerado fundo: o objeto pode ocupar a foto inteira.`)
     cut(index + 1)
   }
   return {
@@ -146,7 +146,7 @@ async function cutAll({ files, options, signal, onProgress }: RunContext<Backgro
 function Workspace(props: WorkspaceProps<BackgroundOptions, ImageInfo>) {
   const ColorWorkspace = colorTool.Workspace
   if (byColor(props.options) && ColorWorkspace) return <ColorWorkspace {...props} />
-  return <EditPreview files={props.files} edit={null} info="O recorte aparece no resultado: separar o objeto leva alguns segundos por foto." />
+  return <EditPreview files={props.files} edit={null} info="O recorte será exibido no resultado: a separação do objeto leva alguns segundos por foto." />
 }
 
 export const background: ToolDefinition<BackgroundOptions, ImageInfo> = {

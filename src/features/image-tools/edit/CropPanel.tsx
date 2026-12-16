@@ -127,13 +127,13 @@ const MODES: ReadonlyArray<{ value: SizeMode; label: string }> = [
 const FITS: ReadonlyArray<{ value: SocialFit; label: string }> = [
   { value: 'cover', label: 'Preencher' },
   { value: 'contain', label: 'Inteira' },
-  { value: 'blur', label: 'Fundo borrado' },
+  { value: 'blur', label: 'Fundo desfocado' },
 ]
 
 const FIT_HINTS: Record<SocialFit, string> = {
-  cover: 'As bordas que sobram são cortadas.',
-  contain: 'A foto inteira, com a cor do fundo em volta.',
-  blur: 'A foto inteira, sobre ela mesma borrada.',
+  cover: 'As bordas excedentes são cortadas.',
+  contain: 'A foto inteira, com uma cor de fundo.',
+  blur: 'A foto inteira, sobre uma versão desfocada dela.',
 }
 
 const PRESET_OPTIONS = SOCIAL_PRESETS.map(({ id, label, width, height }) => ({ value: id, label: `${label}, ${formatDimensions(width, height)}` }))
@@ -175,7 +175,7 @@ function PixelFields({ size, onChange }: { size: SizeEdit; onChange: (changes: P
         </p>
       )}
       <p id={`${id}-dica`} className="text-xs text-fg-subtle">
-        {size.keepRatio ? 'A imagem cabe nessas medidas sem deformar nem ampliar. Basta preencher uma.' : 'A imagem fica exatamente com essas medidas e pode deformar.'}
+        {size.keepRatio ? 'A imagem se ajusta a essas medidas sem distorcer nem ampliar. Basta preencher uma delas.' : 'A imagem fica exatamente com essas medidas e pode ser distorcida.'}
       </p>
     </div>
   )
@@ -187,14 +187,14 @@ function SizeTabContent({ edit: { size }, plan, changeShared, scope }: CropPanel
   return (
     <div className="grid gap-5">
       {scope}
-      <Field label="Mudar o tamanho">{(control) => <Select {...control} options={MODES} value={size.mode} onChange={(mode) => change({ mode: mode as SizeMode })} />}</Field>
+      <Field label="Redimensionar">{(control) => <Select {...control} options={MODES} value={size.mode} onChange={(mode) => change({ mode: mode as SizeMode })} />}</Field>
       {size.mode === 'percent' && (
         <Slider label="Novo tamanho" value={size.percent} min={PERCENT_RANGE.min} max={PERCENT_RANGE.max} step={PERCENT_RANGE.step} formatValue={(value) => `${value}%`} hint="Porcentagem da largura e da altura." onChange={(percent) => change({ percent })} />
       )}
       {size.mode === 'pixels' && <PixelFields size={size} onChange={change} />}
       {size.mode === 'social' && (
         <>
-          <Field label="Onde vai publicar">{(control) => <Select {...control} options={PRESET_OPTIONS} value={size.preset} onChange={(preset) => change({ preset })} />}</Field>
+          <Field label="Destino da publicação">{(control) => <Select {...control} options={PRESET_OPTIONS} value={size.preset} onChange={(preset) => change({ preset })} />}</Field>
           <div className="grid gap-2">
             <SegmentedControl label="Enquadramento" columns={3} options={FITS} value={size.fit} onChange={(fit) => change({ fit })} />
             <p className="text-xs text-fg-subtle">{FIT_HINTS[size.fit]}</p>

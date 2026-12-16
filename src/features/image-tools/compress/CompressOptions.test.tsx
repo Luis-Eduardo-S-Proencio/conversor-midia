@@ -29,17 +29,17 @@ describe('CompressOptions: equilibrado', () => {
 
   it('explica que PNG sai em WEBP só quando há PNG', async () => {
     const screen = await render(<CompressOptions settings={at()} onChange={() => {}} formats={['jpeg']} webpSupported />)
-    expect(screen.getByText(/PNG sai em WEBP/).elements()).toHaveLength(0)
+    expect(screen.getByText(/PNG é salvo em WEBP/).elements()).toHaveLength(0)
 
     await screen.rerender(<CompressOptions settings={at()} onChange={() => {}} formats={['jpeg', 'png']} webpSupported />)
-    await expect.element(screen.getByText(/PNG sai em WEBP/)).toBeVisible()
+    await expect.element(screen.getByText(/PNG é salvo em WEBP/)).toBeVisible()
     await screen.rerender(<CompressOptions settings={at()} onChange={() => {}} formats={['tiff']} webpSupported />)
-    await expect.element(screen.getByText(/TIFF saem em WEBP/)).toBeVisible()
+    await expect.element(screen.getByText(/TIFF são salvos em WEBP/)).toBeVisible()
   })
 
   it('sem WEBP no navegador, explica o que acontece com PNG e WEBP', async () => {
     const screen = await render(<CompressOptions settings={at()} onChange={() => {}} formats={['png']} webpSupported={false} />)
-    await expect.element(screen.getByText(/Neste navegador, PNG e WEBP sem transparência saem em JPG/)).toBeVisible()
+    await expect.element(screen.getByText(/Neste navegador, PNG e WEBP sem transparência são salvos em JPG/)).toBeVisible()
   })
 
   it('avisa sobre metadados e sobre manter a original quando não houver ganho', async () => {
@@ -76,7 +76,7 @@ describe('CompressOptions: para sites', () => {
     const screen = await render(<CompressOptions settings={{ ...SITES, format: 'png' }} onChange={() => {}} formats={['jpeg']} webpSupported />)
     expect(screen.getByRole('slider', { name: 'Qualidade' }).elements()).toHaveLength(0)
     await screen.rerender(<CompressOptions settings={{ ...SITES, format: 'avif' }} onChange={() => {}} formats={['jpeg']} webpSupported />)
-    await expect.element(screen.getByText(/demora mais para gravar/)).toBeVisible()
+    await expect.element(screen.getByText(/leva mais tempo para salvar/)).toBeVisible()
   })
 
   it('sem WEBP no navegador, o campo mostra o que vai acontecer de verdade', async () => {

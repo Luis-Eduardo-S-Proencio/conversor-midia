@@ -21,7 +21,7 @@ function SizeLine({ item, plan, state }: { item: BatchItem; plan: CompressPlan; 
         {size === undefined || !change ? (
           <span>{state.error && !state.stale ? 'sem prévia' : 'calculando…'}</span>
         ) : kept ? (
-          <span>já está leve: a original será mantida{plan.keep === 'clean' ? ', sem os metadados' : ''}.</span>
+          <span>já está otimizada: a original será mantida{plan.keep === 'clean' ? ', sem os metadados' : ''}.</span>
         ) : (
           <>
             <span>{formatBytes(item.size)}</span>

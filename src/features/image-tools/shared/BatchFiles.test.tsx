@@ -69,7 +69,7 @@ describe('BatchFiles', () => {
       { id: 'b', name: 'scan.tif', size: 1000, status: 'ready', image: { ...image, format: 'tiff', pages: 3 } },
     ])
     await expect.element(screen.getByText(/^HEIC · 64 × 48/)).toBeVisible()
-    await expect.element(screen.getByText(/só a primeira será usada/)).toBeVisible()
+    await expect.element(screen.getByText(/apenas a primeira será usada/)).toBeVisible()
   })
 
   it('várias imagens: a primeira aparece grande, e tocar noutra miniatura a leva para a prévia', async () => {

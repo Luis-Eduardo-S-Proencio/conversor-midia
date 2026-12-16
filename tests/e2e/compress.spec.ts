@@ -6,7 +6,7 @@ import { button, download, expectColor, expectImage, expectNoAxeViolations, file
 
 const openTool = (page: Page) => openImageTool(page, '/imagens/comprimir', 'Comprimir imagem')
 
-const KEPT_ORIGINAL = 'Já estava otimizada: mantida a original, com os metadados.'
+const KEPT_ORIGINAL = 'A imagem já estava otimizada, por isso a original foi mantida, com os metadados.'
 
 const WIDTH = 320
 const HEIGHT = 240
@@ -96,7 +96,7 @@ test.describe('Comprimir imagem', () => {
 
     await expect(page.getByRole('status')).toHaveText('3 arquivos prontos para comprimir.')
     await expect(page.getByRole('radio', { name: 'Média' })).toBeChecked()
-    await expect(page.getByText(/PNG sai em WEBP/)).toBeVisible()
+    await expect(page.getByText(/PNG é salvo em WEBP/)).toBeVisible()
     await page.getByRole('radio', { name: 'Leve' }).click()
     await button(page, 'Comprimir 3 imagens').click()
 

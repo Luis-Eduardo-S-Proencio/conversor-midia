@@ -367,8 +367,8 @@ export const watermarkApplies = ({ on, mark, text, image }: WatermarkEdit) => on
 /** Por que a marca não serve para exportar; `null` quando serve. */
 export function watermarkProblem({ on, mark, text, image }: WatermarkEdit): string | null {
   if (!on) return null
-  if (mark === 'text') return text.trim() === '' ? 'Escreva o texto da marca d’água.' : null
-  return image ? null : 'Escolha o logo da marca d’água.'
+  if (mark === 'text') return text.trim() === '' ? 'Digite o texto da marca d’água.' : null
+  return image ? null : 'Escolha o logotipo da marca d’água.'
 }
 
 /** A foto sairia igual: nada foi editado (ou o tamanho pedido já é o dela). */

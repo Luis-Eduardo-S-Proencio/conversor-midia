@@ -24,12 +24,12 @@ const orOff = (value: number) => (value === 0 ? 'Não' : `${value}%`)
 function tooLargeNote(images: readonly Dimensions[], factor: number): string | undefined {
   const count = images.filter((image) => !fitsImproved(image, factor)).length
   if (count === 0 || count === images.length) return undefined
-  return count === 1 ? `Com este aumento, 1 das imagens passaria de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha, e não será feita.` : `Com este aumento, ${count} das imagens passariam de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha, e não serão feitas.`
+  return count === 1 ? `Com este aumento, 1 das imagens ultrapassaria ${MAX_IMPROVED_LABEL}, o máximo que um navegador consegue gerar, e não será processada.` : `Com este aumento, ${count} das imagens ultrapassariam ${MAX_IMPROVED_LABEL}, o máximo que um navegador consegue gerar, e não serão processadas.`
 }
 
-const MATH_NOTE = 'Tudo é feito por cálculo, sem inteligência artificial: realça e limpa o que existe na foto. O que ficou fora de foco não volta, e detalhes novos não são criados. Os metadados são removidos.'
+const MATH_NOTE = 'O processamento é feito por cálculo, sem inteligência artificial: realça e limpa o que já existe na foto. Áreas fora de foco não são recuperadas, e nenhum detalhe novo é criado. Os metadados são removidos.'
 
-const AI_NOTE = `Na primeira vez, o modelo de inteligência artificial (${formatBytes(UPSCALE_DOWNLOAD_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. Ele tira o ruído e os quadradinhos da compressão e recria os detalhes finos, que podem não ser iguais aos de verdade (letras pequenas, rostos ao longe). Leva bem mais tempo que o cálculo. Os metadados são removidos.`
+const AI_NOTE = `Na primeira vez, o modelo de inteligência artificial (${formatBytes(UPSCALE_DOWNLOAD_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo remove o ruído e os artefatos de compressão e recria detalhes finos, que podem não corresponder aos reais (letras pequenas, rostos distantes). O processamento é bem mais demorado que o cálculo. Os metadados são removidos.`
 
 /**
  * A partir daqui, o modelo leva vários minutos por foto no computador (medido: cerca de 1 minuto e 40 segundos por megapixel numa
@@ -39,7 +39,7 @@ const SLOW_PIXELS = 2_000_000
 
 const isSlowForModel = ({ width, height }: Dimensions) => width * height > SLOW_PIXELS
 
-const SLOW_NOTE = 'Foto grande: com a inteligência artificial, cada uma leva vários minutos (no celular, mais ainda). Ela rende mais em fotos pequenas ou de baixa qualidade; nas outras, o cálculo é bem mais rápido.'
+const SLOW_NOTE = 'Foto grande: com a inteligência artificial, cada uma leva vários minutos (no celular, ainda mais). O modelo tem melhor resultado em fotos pequenas ou de baixa qualidade; nas demais, o cálculo é bem mais rápido.'
 
 /** Três coisas que podem ser usadas juntas: cada uma com a força dela, e o detalhe só quando está ligada. */
 export function ImproveOptions({ values, onChange, images, webpSupported, disabled = false }: ImproveOptionsProps) {
@@ -57,7 +57,7 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
           max={12}
           resetTo={2}
           formatValue={(value) => `${value} px`}
-          hint="Maior para fotos grandes ou mais desfocadas."
+          hint="Use valores maiores para fotos grandes ou mais desfocadas."
           onChange={(radius) => onChange({ radius })}
           disabled={disabled}
         />
@@ -70,7 +70,7 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
         step={5}
         resetTo={50}
         formatValue={ai ? () => 'Pelo modelo' : orOff}
-        hint={ai ? 'A inteligência artificial já tira o ruído ao ampliar.' : 'Tira o grão e as manchas de cor de fotos escuras. Muita força apaga texturas finas.'}
+        hint={ai ? 'A inteligência artificial já remove o ruído ao ampliar.' : 'Remove o granulado e as manchas de cor de fotos escuras. Intensidade alta pode apagar texturas finas.'}
         onChange={(denoise) => onChange({ denoise })}
         disabled={disabled || ai}
       />
@@ -92,7 +92,7 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
           max={100}
           resetTo={40}
           formatValue={orOff}
-          hint="Deixa os contornos firmes ao aumentar."
+          hint="Mantém os contornos nítidos ao ampliar."
           onChange={(crisp) => onChange({ crisp })}
           disabled={disabled}
         />

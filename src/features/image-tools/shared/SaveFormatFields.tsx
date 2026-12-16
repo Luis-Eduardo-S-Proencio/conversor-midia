@@ -14,8 +14,8 @@ interface SaveFormatFieldsProps {
   disabled: boolean
 }
 
-const AVIF_NOTE = 'AVIF é o mais leve, mas demora mais para gravar.'
-const NO_WEBP_NOTE = 'Este navegador não gera WEBP: imagens em WEBP saem em JPG ou, com transparência, em PNG.'
+const AVIF_NOTE = 'AVIF gera o arquivo mais leve, mas leva mais tempo para salvar.'
+const NO_WEBP_NOTE = 'Este navegador não gera WEBP: imagens em WEBP são salvas em JPG ou, com transparência, em PNG.'
 
 /** Em que formato e com que qualidade as imagens são gravadas. */
 export function SaveFormatFields({ format, quality, defaultQuality, onChange, webpSupported, disabled }: SaveFormatFieldsProps) {

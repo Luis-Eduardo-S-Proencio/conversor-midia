@@ -14,7 +14,7 @@ import { PlaceFields } from './PlaceFields'
 const MODES: ReadonlyArray<{ value: HideRegion['mode']; label: string }> = [
   { value: 'pixelate', label: 'Pixelar' },
   { value: 'blur', label: 'Desfocar' },
-  { value: 'solid', label: 'Tapar' },
+  { value: 'solid', label: 'Tarja' },
 ]
 
 interface PrivacyPanelProps extends PanelContext {
@@ -37,10 +37,10 @@ export function PrivacyPanel({ edit, plan, changeContent, selectedId, onSelect, 
         </Button>
         <p className="text-caption font-normal text-fg-subtle">Ou arraste sobre o que quer esconder.</p>
       </div>
-      <PickList label="Áreas escondidas" items={regions.map((region, index) => ({ id: region.id, name: `Área ${index + 1}` }))} selectedId={selectedId} onSelect={onSelect} onRemove={onRemove} />
+      <PickList label="Áreas ocultas" items={regions.map((region, index) => ({ id: region.id, name: `Área ${index + 1}` }))} selectedId={selectedId} onSelect={onSelect} onRemove={onRemove} />
       {selected && (
         <section aria-label="Ajustes da área" className="grid gap-4">
-          <SegmentedControl label="Como esconder" options={MODES} value={selected.mode} columns={3} onChange={(mode) => update({ ...selected, mode })} />
+          <SegmentedControl label="Como ocultar" options={MODES} value={selected.mode} columns={3} onChange={(mode) => update({ ...selected, mode })} />
           {selected.mode === 'solid' && <ColorField label="Cor" value={selected.color} onChange={(color) => update({ ...selected, color }, 'cor')} />}
           <Toggle label="Formato oval" checked={selected.ellipse} onChange={(ellipse) => update({ ...selected, ellipse })} />
           <PlaceFields plan={plan} box={regionBox(plan, selected)} onMove={(to, group) => update(moveRegionTo(plan, selected, to), group)} onResize={(box, group) => update({ ...selected, ...regionFromBox(plan, box) }, group)} />
@@ -52,7 +52,7 @@ export function PrivacyPanel({ edit, plan, changeContent, selectedId, onSelect, 
       {regions.some((region) => region.mode !== 'solid') && <Slider label="Intensidade" value={strength} formatValue={(value) => `${value}%`} onChange={(value) => changeContent({ strength: value }, 'strength')} />}
       <p className="flex gap-2 text-xs text-fg-subtle">
         <Icon icon={Info} size="sm" className="mt-px" />
-        <span>O que é escondido é apagado dos pixels do arquivo. Para números e documentos, tapar é o mais seguro.</span>
+        <span>O conteúdo ocultado é apagado dos pixels do arquivo. Para números e documentos, a tarja é a opção mais segura.</span>
       </p>
     </div>
   )

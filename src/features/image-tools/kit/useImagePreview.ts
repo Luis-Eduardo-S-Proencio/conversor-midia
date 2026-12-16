@@ -41,7 +41,7 @@ export function useImagePreview(file: File | undefined, edit: ImageEdit | null, 
     opening.then(
       (size) => setPreview((current) => ({ ...current, size })),
       (error: unknown) => {
-        if (!isAbort(error)) setPreview({ ...EMPTY, error: error instanceof UserError ? error.message : 'Não foi possível mostrar esta imagem.' })
+        if (!isAbort(error)) setPreview({ ...EMPTY, error: error instanceof UserError ? error.message : 'Não foi possível exibir esta imagem.' })
       },
     )
     return () => {

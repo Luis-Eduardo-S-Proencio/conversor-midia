@@ -11,11 +11,11 @@ import { BatchItemError, type BatchOutput } from '../shared/batch-process'
 import { saveTarget } from '../shared/save-format'
 import { balancedQuality, type CompressSettings } from './settings'
 
-export const KEPT_ORIGINAL_NOTE = 'Já estava otimizada: mantida a original, com os metadados.'
-export const KEPT_CLEAN_NOTE = 'Já estava leve: mantida a original, sem os metadados.'
+export const KEPT_ORIGINAL_NOTE = 'A imagem já estava otimizada, por isso a original foi mantida, com os metadados.'
+export const KEPT_CLEAN_NOTE = 'A imagem já estava otimizada, por isso a original foi mantida, sem os metadados.'
 
 export const TRANSPARENCY_UNSUPPORTED =
-  'Este navegador não consegue reduzir imagens com transparência. Tente no Chrome, no Edge ou no Firefox.'
+  'Este navegador não consegue comprimir imagens com transparência. Use o Chrome, o Edge ou o Firefox.'
 
 /** O que se grava de uma imagem muito comprimida e reduzida: menos que isto estragaria o que a redução melhora. */
 const LEAST_QUALITY = 0.6

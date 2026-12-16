@@ -45,9 +45,9 @@ export interface CollageResult {
 
 /** O que dizer quando a colagem não sai: falta de memória e foto ilegível têm saída própria. */
 export function collageErrorMessage(code: ProcessingErrorCode): string {
-  if (code === 'canvas-unavailable') return 'Este aparelho não tem memória suficiente para montar esta colagem. Tente com menos fotos ou em um computador.'
-  if (code === 'decode-failed') return 'Não foi possível ler uma das fotos. Tire essa foto e tente de novo.'
-  return 'Não foi possível montar a colagem. Tente de novo.'
+  if (code === 'canvas-unavailable') return 'Este aparelho não tem memória suficiente para criar esta colagem. Use menos fotos ou um computador.'
+  if (code === 'decode-failed') return 'Não foi possível ler uma das fotos. Remova essa foto e tente novamente.'
+  return 'Não foi possível criar a colagem. Tente novamente.'
 }
 
 function isReady(item: BatchItem): item is BatchItem & { image: NonNullable<BatchItem['image']>; previewUrl: string } {

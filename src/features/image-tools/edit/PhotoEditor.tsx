@@ -44,7 +44,7 @@ const PANEL_ICONS: Record<string, LucideIcon> = { ajustes: SlidersHorizontal, re
 
 const SCOPES: ReadonlyArray<{ value: Scope; label: string }> = [
   { value: 'all', label: 'Todas as fotos' },
-  { value: 'one', label: 'Só esta' },
+  { value: 'one', label: 'Apenas esta' },
 ]
 
 /** Cor de formas e caneta novas: aparece sobre foto clara ou escura. */
@@ -54,7 +54,7 @@ const DRAW_COLOR = '#ff453a'
 const NUDGE = 0.005
 
 /** No celular, com a folha fechada: o que arrastar faz agora, e o botão para terminar. */
-const MODE_HINTS: Partial<Record<StageMode, string>> = { crop: 'Arraste os cantos para recortar.', hide: 'Arraste sobre o que quer esconder.', draw: 'Arraste para desenhar.' }
+const MODE_HINTS: Partial<Record<StageMode, string>> = { crop: 'Arraste os cantos para recortar.', hide: 'Arraste sobre a área que deseja ocultar.', draw: 'Arraste para desenhar.' }
 
 interface PhotoEditorProps {
   /** As que abriram. */
@@ -246,7 +246,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     return sizeProblem(wanted) ?? watermarkProblem(watermark) ?? []
   })[0]
   const opening = files.some((item) => item.status === 'opening')
-  const blocker = opening ? 'Espere as fotos abrirem.' : (problem ?? (photos.every((item) => keepsOriginal(item, state, options)) ? 'Mude alguma coisa na foto (ou o formato) antes de exportar.' : undefined))
+  const blocker = opening ? 'Aguarde a abertura das fotos.' : (problem ?? (photos.every((item) => keepsOriginal(item, state, options)) ? 'Faça alguma alteração na foto (ou no formato) antes de exportar.' : undefined))
 
   /* Grupos */
 
@@ -338,7 +338,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       preview={
         <div className="flex size-full flex-col gap-2">
           {problems.length > 0 && (
-            <Alert variant="error" title="Nem tudo foi aberto" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+            <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
               <ul className="grid gap-1">
                 {problems.map((text) => (
                   <li key={text}>{text}</li>
@@ -411,13 +411,13 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       exportBlocker={blocker}
       exportOptions={
         <div className="grid gap-5">
-          <Field label="Salvar em" hint={options.format === 'avif' ? 'AVIF é o mais leve, mas demora mais para gravar.' : undefined}>
+          <Field label="Salvar em" hint={options.format === 'avif' ? 'AVIF gera o arquivo mais leve, mas leva mais tempo para salvar.' : undefined}>
             {(control) => <Select {...control} options={FORMAT_CHOICES} value={options.format} onChange={(format) => setOptions({ format: format as ImageFormatChoice })} />}
           </Field>
           {options.format !== 'png' && (
-            <Slider label="Qualidade" min={QUALITY_RANGE.min} max={QUALITY_RANGE.max} value={options.quality} resetTo={EXPORT_DEFAULTS.quality} formatValue={(value) => `${value}%`} hint="Vale para JPG, WEBP e AVIF. Uma foto JPG nunca é gravada com qualidade acima da dela." onChange={(quality) => setOptions({ quality })} />
+            <Slider label="Qualidade" min={QUALITY_RANGE.min} max={QUALITY_RANGE.max} value={options.quality} resetTo={EXPORT_DEFAULTS.quality} formatValue={(value) => `${value}%`} hint="Aplica-se a JPG, WEBP e AVIF. Uma foto JPG nunca é salva com qualidade acima da original." onChange={(quality) => setOptions({ quality })} />
           )}
-          <p className="text-caption font-normal text-fg-subtle">A imagem editada sai sem metadados, como localização e data da foto.</p>
+          <p className="text-caption font-normal text-fg-subtle">Informações ocultas do arquivo, como localização e data da foto, são removidas.</p>
         </div>
       }
     />

@@ -31,7 +31,7 @@ export function AdjustPanel({ edit: { look }, changeShared }: PanelContext) {
       ))}
       {isAdjusted(look) && (
         <Button variant="ghost" icon={RotateCcw} className="justify-self-start" onClick={() => change(NEUTRAL_ADJUSTMENTS)}>
-          Zerar ajustes
+          Redefinir ajustes
         </Button>
       )}
       <p className="text-caption font-normal text-fg-subtle">Toque duas vezes num controle para voltar ao zero.</p>
@@ -48,7 +48,7 @@ export function EffectsPanel({ edit: { look, blur }, changeShared, thumbnailUrl 
     <div className="grid gap-5">
       <FilterGrid value={look.filter} onChange={(filter) => change({ filter, intensity: 100 })} sample={{ backgroundImage: thumbnailUrl ? `url(${thumbnailUrl})` : SAMPLE, backgroundPosition: 'center', aspectRatio: '1' }} />
       {look.filter !== 'original' && <Slider label="Força do filtro" value={look.intensity} resetTo={100} formatValue={percent} onChange={(intensity) => change({ intensity }, 'intensity')} />}
-      <Slider label="Desfoque" value={blur} resetTo={0} formatValue={(value) => (value === 0 ? 'Não' : `${value}%`)} hint="Borra a foto inteira. Para esconder só uma parte, use Privacidade." onChange={(value) => changeShared({ blur: value }, 'blur')} />
+      <Slider label="Desfoque" value={blur} resetTo={0} formatValue={(value) => (value === 0 ? 'Não' : `${value}%`)} hint="Desfoca a foto inteira. Para ocultar apenas uma parte, use Privacidade." onChange={(value) => changeShared({ blur: value }, 'blur')} />
     </div>
   )
 }
@@ -68,7 +68,7 @@ const BORDER_FIELDS: readonly FieldSpec<BorderEdit>[] = [
   { type: 'slider', key: 'radius', label: 'Arredondamento', min: 1, max: 50, format: percent, when: ({ shape }) => shape === 'rounded' },
   { type: 'slider', key: 'width', label: 'Espessura da moldura', min: 0, max: 25, format: (value) => (value === 0 ? 'Sem moldura' : `${value}%`) },
   { type: 'color', key: 'color', label: 'Cor da moldura', when: ({ width }) => width > 0 },
-  { type: 'note', text: 'Cantos redondos precisam de transparência: no formato original, JPG vira PNG. Salvando em JPG, o canto fica branco.', when: ({ shape }) => shape !== 'rect' },
+  { type: 'note', text: 'Cantos arredondados exigem transparência: no formato original, JPG é salvo em PNG. Ao salvar em JPG, os cantos ficam brancos.', when: ({ shape }) => shape !== 'rect' },
 ]
 
 export function BorderPanel({ edit: { border }, changeShared }: PanelContext) {

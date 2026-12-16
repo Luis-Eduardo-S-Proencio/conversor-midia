@@ -128,7 +128,7 @@ function LayoutTab({ collage }: { collage: Collage }) {
         {ratio}
         <div className="grid gap-2">
           <Button icon={Shuffle} className="justify-self-start" onClick={() => dispatch({ type: 'scatter', photos })}>
-            Espalhar de novo
+            Redistribuir as fotos
           </Button>
           <p className="text-xs text-fg-muted">Volta as fotos para a disposição inicial, cada uma no seu canto.</p>
         </div>

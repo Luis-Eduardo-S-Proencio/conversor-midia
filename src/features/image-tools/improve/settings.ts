@@ -82,7 +82,7 @@ export const improveSettings = ({ sharpen, radius, denoise, factor, crisp }: Imp
 export function improveProblem(values: ImproveOptionValues, images: readonly Dimensions[]): string | undefined {
   const settings = improveSettings(values)
   if (isImproveIdle(settings)) return 'Escolha a nitidez, a redução de ruído ou um tamanho maior.'
-  if (images.length > 0 && images.every((image) => !fitsImproved(image, settings.factor))) return `Com este aumento, a imagem passaria de ${MAX_IMPROVED_LABEL}, o máximo que um navegador desenha. Escolha um menor.`
+  if (images.length > 0 && images.every((image) => !fitsImproved(image, settings.factor))) return `Com este aumento, a imagem ultrapassaria ${MAX_IMPROVED_LABEL}, o máximo que um navegador consegue gerar. Escolha um aumento menor.`
   return undefined
 }
 

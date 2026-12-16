@@ -767,7 +767,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
             <div
               ref={stage}
               role="group"
-              aria-label={mode === 'hide' ? 'Foto com as áreas escondidas' : 'Foto editada'}
+              aria-label={mode === 'hide' ? 'Foto com as áreas ocultas' : 'Foto editada'}
               tabIndex={-1}
               onPointerDownCapture={guardDown}
               onPointerDown={handleDown}

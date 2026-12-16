@@ -17,7 +17,7 @@ export const LANGUAGES: ReadonlyArray<{ value: TranscribeLanguage; label: string
   { value: 'pt', label: 'Português', whisper: 'pt' },
   { value: 'en', label: 'Inglês', whisper: 'en' },
   { value: 'es', label: 'Espanhol', whisper: 'es' },
-  { value: 'auto', label: 'Detectar sozinho' },
+  { value: 'auto', label: 'Detectar automaticamente' },
 ]
 
 /** O código do idioma para o Whisper, ou `null` para descobrir; valor desconhecido (vindo de fora do Worker) vira português. */

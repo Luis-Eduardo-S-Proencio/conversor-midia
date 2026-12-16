@@ -15,7 +15,7 @@ interface ConvertOptions extends AudioOptions {
 
 export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
   id: 'audio-convert',
-  lead: 'Converta MP3, WAV, M4A, AAC, OGG e FLAC (e o som de vídeos) para o formato que precisar.',
+  lead: 'Converta MP3, WAV, M4A, AAC, OGG e FLAC (e o áudio de vídeos) para o formato desejado.',
   input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { ...AUDIO_DEFAULTS, channels: 'same' },
@@ -26,7 +26,7 @@ export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
       key: 'channels',
       label: 'Canais',
       options: [
-        { value: 'same', label: 'Como está' },
+        { value: 'same', label: 'Manter' },
         { value: 'mono', label: 'Mono' },
       ],
     },
@@ -52,7 +52,7 @@ interface CompressOptions extends AudioOptions {
 
 export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
   id: 'audio-compress',
-  lead: 'Diminua o arquivo escolhendo a qualidade. O tamanho aproximado aparece antes.',
+  lead: 'Reduza o tamanho do arquivo escolhendo a qualidade. O tamanho aproximado é exibido antes.',
   input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { target: 'mp3', bitrate: '96', mono: false },
@@ -74,7 +74,7 @@ export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
         ],
       },
       { type: 'select', key: 'bitrate', label: 'Qualidade', options: BITRATE_CHOICES.slice(1), hint: change ? `Cerca de ${(after / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB (${change.value}).` : undefined },
-      { type: 'toggle', key: 'mono', label: 'Juntar os canais (mono)', hint: 'Bom para voz.' },
+      { type: 'toggle', key: 'mono', label: 'Converter para mono', hint: 'Indicado para voz.' },
     ]
   },
   action: 'Comprimir',
@@ -93,7 +93,7 @@ export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
       files: outputs,
       zipName: 'audios-comprimidos.zip',
       beforeBytes: files.reduce((sum, item) => sum + item.file.size, 0),
-      notes: larger > 0 ? [`${larger === 1 ? '1 arquivo já era menor' : `${larger} arquivos já eram menores`} que isso e ${larger === 1 ? 'foi mantido' : 'foram mantidos'} como estava. Escolha uma qualidade mais baixa.`] : [],
+      notes: larger > 0 ? [`${larger === 1 ? '1 arquivo já era menor' : `${larger} arquivos já eram menores`} que isso e ${larger === 1 ? 'foi mantido' : 'foram mantidos'} sem alteração. Escolha uma qualidade mais baixa.`] : [],
     }
   },
 }

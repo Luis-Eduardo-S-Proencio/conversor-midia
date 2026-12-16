@@ -63,9 +63,9 @@ export async function openAudio(file: Blob): Promise<OpenedAudio> {
   try {
     if ((await input.getTracks()).length === 0) throw new Error('Sem faixas')
     const track = await input.getPrimaryAudioTrack()
-    if (!track) throw new UserError('Este arquivo não tem som.')
-    if ((await track.getCodec()) === null) throw new UserError('O som deste arquivo usa uma compressão que não é suportada.')
-    if (!(await track.canDecode())) throw new UserError('Este navegador não consegue ler o som deste arquivo. Tente em outro navegador, como o Chrome, o Edge ou o Safari.')
+    if (!track) throw new UserError('Este arquivo não tem áudio.')
+    if ((await track.getCodec()) === null) throw new UserError('O áudio deste arquivo usa uma compressão não suportada.')
+    if (!(await track.canDecode())) throw new UserError('Este navegador não consegue ler o áudio deste arquivo. Use outro navegador, como o Chrome, o Edge ou o Safari.')
     const duration = await track.computeDuration()
     return { input, track, duration, rate: await track.getSampleRate(), channels: Math.min(2, await track.getNumberOfChannels()) }
   } catch (error) {
@@ -277,7 +277,7 @@ export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate
   await output.start()
   const writer = new PcmWriter(source, rate)
   for await (const planes of blocks) await writer.write(matchChannels(planes, channels))
-  if (writer.seconds === 0) throw new UserError('O resultado ficaria vazio. Mude as opções.')
+  if (writer.seconds === 0) throw new UserError('O resultado ficaria vazio. Altere as opções.')
   source.close()
   await output.finalize()
   if (parts) return { blob: parts.blob(info.mimeType), duration: writer.seconds }

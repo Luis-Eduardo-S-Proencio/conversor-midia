@@ -36,10 +36,10 @@ export const TARGET_CHOICES = [
 ]
 
 export const TARGET_NOTES: Record<AudioTarget, string> = {
-  mp3: 'Toca em qualquer aparelho.',
-  m4a: 'Bom som com arquivo menor. Não disponível no Firefox.',
-  wav: 'Sem perdas: o arquivo fica bem maior.',
-  ogg: 'O menor arquivo, em Opus. Alguns aparelhos antigos não tocam.',
+  mp3: 'Compatível com qualquer aparelho.',
+  m4a: 'Boa qualidade com arquivo menor. Não disponível no Firefox.',
+  wav: 'Sem perda de qualidade, mas o arquivo fica bem maior.',
+  ogg: 'O menor arquivo, em Opus. Alguns aparelhos antigos não reproduzem este formato.',
 }
 
 export const BITRATE_CHOICES = [

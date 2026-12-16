@@ -179,18 +179,18 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   function cut() {
     change((present) => cutRange(present, sound, selection))
     setMarked(null)
-    setSpoken('Trecho tirado.')
+    setSpoken('Trecho removido.')
   }
 
   function keep() {
     change((present) => keepRange(present, sound, selection))
     setMarked(null)
-    setSpoken('Ficou só o trecho marcado.')
+    setSpoken('Apenas o trecho selecionado foi mantido.')
   }
 
   function restore(range: TimeRange) {
     change((present) => restoreRange(present, sound, range))
-    setSpoken('Trecho devolvido.')
+    setSpoken('Trecho restaurado.')
   }
 
   const changeProject = (changes: Partial<AudioProject>, group?: string) => change((present) => ({ ...present, ...changes }), group)
@@ -220,19 +220,19 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   const missing = (denoiseOn && ordered.some(({ id }) => !measured.noise(id))) || (needsLevels && inputs.some(({ levels }) => !levels))
   const failedName = ordered.find(({ id }) => analysis.failed.includes(id))?.file.name
   const blocker = opening
-    ? 'Espere os sons abrirem.'
+    ? 'Aguarde a abertura dos áudios.'
     : missing && failedName
-      ? `Não deu para medir ${failedName}. Desligue a limpeza e o nivelar, ou tire esse som.`
+      ? `Não foi possível analisar ${failedName}. Desative a redução de ruído e o nivelamento, ou remova esse áudio.`
       : missing
-        ? 'Espere terminar de medir o som.'
+        ? 'Aguarde o fim da análise do áudio.'
         : plan.tracks.length === 0
-          ? 'O resultado ficaria vazio. Mude as opções.'
-          : (problemOfSplit ?? (isUntouched(project, ordered) ? 'Mude alguma coisa no som antes de exportar.' : undefined))
+          ? 'O resultado ficaria vazio. Altere as opções.'
+          : (problemOfSplit ?? (isUntouched(project, ordered) ? 'Faça alguma alteração no áudio antes de exportar.' : undefined))
 
   /* O que está sendo medido */
 
   const { working } = analysis
-  const waveStatus = measured.levels(current.id) ? null : analysis.failed.includes(current.id) ? 'Não deu para desenhar a onda deste som.' : working?.kind === 'levels' && working.id === current.id ? `Lendo o som… ${percent(working.progress)}` : 'Lendo o som…'
+  const waveStatus = measured.levels(current.id) ? null : analysis.failed.includes(current.id) ? 'Não foi possível exibir a forma de onda deste áudio.' : working?.kind === 'levels' && working.id === current.id ? `Lendo o áudio… ${percent(working.progress)}` : 'Lendo o áudio…'
   const workStatus = working && !(working.kind === 'levels' && working.id === current.id) ? `${working.label}${many ? ` (${working.name})` : ''}… ${percent(working.progress)}` : null
 
   /* Grupos */
@@ -257,7 +257,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
       preview={
         <div className="flex size-full flex-col gap-3">
           {problems.length > 0 && (
-            <Alert variant="error" title="Nem tudo foi aberto" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+            <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
               <ul className="grid gap-1">
                 {problems.map((text) => (
                   <li key={text}>{text}</li>
@@ -276,7 +276,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
                     <p className="text-sm text-fg tabular-nums">
                       {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
                     </p>
-                    <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as mudanças' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para marcar um trecho.'}</p>
+                    <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
                   </div>
                 </div>
               }
@@ -307,20 +307,20 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
             {!original && (
               <>
                 <Button icon={Scissors} disabled={busy || !canCut} onClick={cut}>
-                  Tirar o trecho
+                  Remover o trecho
                 </Button>
                 <Button icon={Crop} disabled={busy || !canKeep} onClick={keep}>
-                  Ficar só com o trecho
+                  Manter apenas o trecho
                 </Button>
                 {canRestore && (
                   <Button icon={Undo2} disabled={busy} onClick={() => restore(selection)}>
-                    Devolver o trecho
+                    Restaurar o trecho
                   </Button>
                 )}
               </>
             )}
           </div>
-          {wouldEmpty && markedPart && !original && <p className="shrink-0 text-caption font-normal text-fg-subtle">Marque só uma parte: não dá para tirar o áudio inteiro.</p>}
+          {wouldEmpty && markedPart && !original && <p className="shrink-0 text-caption font-normal text-fg-subtle">Selecione apenas uma parte: não é possível remover o áudio inteiro.</p>}
           <p role="status" className="sr-only">
             {spoken}
           </p>

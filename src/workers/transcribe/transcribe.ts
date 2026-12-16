@@ -36,7 +36,7 @@ export interface TranscribeOutput {
   language: string
 }
 
-const NO_SPEECH = 'Não foi encontrada fala nesta gravação.'
+const NO_SPEECH = 'Nenhuma fala foi encontrada nesta gravação.'
 
 /** Conferido também aqui: a escolha vem de fora do Worker. */
 const modelChoice = (input: ModelChoice): ModelChoice => ({ precision: input.precision === 'high' ? 'high' : 'normal', speakers: input.speakers === true })

@@ -162,7 +162,7 @@ async function outputFormat({ track, sources }: RenderInput, output: AudioOutput
     })
   }
   const format = settings({ rate, channels }, output)
-  if (output.target === 'wav' && track.duration * format.rate * format.channels * 2 > WAV_LIMIT) throw new UserError('Este áudio é longo demais para WAV, que vai até 4 GB. Salve em MP3, M4A ou OGG, ou divida em partes.')
+  if (output.target === 'wav' && track.duration * format.rate * format.channels * 2 > WAV_LIMIT) throw new UserError('Este áudio é longo demais para WAV, que tem limite de 4 GB. Salve em MP3, M4A ou OGG, ou divida em partes.')
   return format
 }
 
@@ -185,7 +185,7 @@ export async function renderAudio({ split, output, ...input }: RenderAudioInput,
     if (first) results.push(await encodePcm(startingWith(first, rest), { ...output, ...format }))
     from = to
   }
-  if (results.length === 0) throw new UserError('O resultado ficaria vazio. Mude as opções.')
+  if (results.length === 0) throw new UserError('O resultado ficaria vazio. Altere as opções.')
   return results
 }
 

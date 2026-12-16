@@ -74,10 +74,10 @@ async function confirmDownload(options: TranscribeOptions): Promise<ConfirmReque
   const names = what.flatMap((pack) => PACK_NAMES.get(pack) ?? [])
   const need =
     names.length === 0
-      ? `Uma parte do motor de transcrição foi atualizada e precisa ser baixada de novo: ${size}.`
+      ? `Uma parte do motor de transcrição foi atualizada e precisa ser baixada novamente: ${size}.`
       : `Para transcrever, este navegador precisa baixar uma vez ${listOf(names)}: ${size}.${missing.bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
-  const kept = missing.stored ? 'Fica tudo guardado no aparelho e não é baixado de novo nas próximas transcrições.' : 'Este navegador não deixa guardar os modelos (pode ser uma janela anônima): eles serão baixados de novo a cada transcrição.'
-  return { title: 'Baixar os modelos de transcrição?', description: `${need} ${kept} O seu áudio não é enviado: tudo acontece no aparelho.`, confirmLabel: 'Baixar e transcrever', cancelLabel: 'Agora não' }
+  const kept = missing.stored ? 'Tudo fica guardado no aparelho e não precisará ser baixado novamente.' : 'Este navegador não permite guardar os modelos (talvez seja uma janela anônima): eles serão baixados novamente a cada transcrição.'
+  return { title: 'Baixar os modelos de transcrição?', description: `${need} ${kept} Seu áudio não é enviado: todo o processamento ocorre no aparelho.`, confirmLabel: 'Baixar e transcrever', cancelLabel: 'Agora não' }
 }
 
 function caveat({ precision, speakers }: TranscribeOptions): string {
@@ -86,10 +86,10 @@ function caveat({ precision, speakers }: TranscribeOptions): string {
   return [
     `Na primeira vez, os modelos de transcrição (${size}${speakers ? `, mais ${formatBytes(SPEAKERS_BYTES)} para separar quem fala` : ''}) são baixados e ficam guardados no aparelho.`,
     high
-      ? `Precisa de ${HIGH_MEMORY} de memória livre e, mesmo no computador, pode levar quase o tempo da própria gravação (no celular, bem mais).`
-      : `Precisa de ${NORMAL_MEMORY} de memória livre e, no celular, pode levar mais tempo que a própria gravação.`,
-    'Música e barulho ficam de fora.',
-    'Confira o texto: nenhum reconhecimento de fala acerta tudo.',
+      ? `Requer ${HIGH_MEMORY} de memória livre e, mesmo no computador, pode levar quase a duração da própria gravação (no celular, bem mais).`
+      : `Requer ${NORMAL_MEMORY} de memória livre e, no celular, pode levar mais tempo que a duração da gravação.`,
+    'Música e ruídos são ignorados.',
+    'Revise o texto: nenhum reconhecimento de fala é perfeito.',
   ].join(' ')
 }
 
@@ -109,7 +109,7 @@ function languageName(code: string): string {
 
 export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   id: 'audio-transcribe',
-  lead: 'Transforme a fala de uma gravação (aula, reunião, áudio do WhatsApp, vídeo) em texto e em legenda. Tudo acontece no seu aparelho: o áudio não é enviado a lugar nenhum.',
+  lead: 'Converta a fala de uma gravação (aula, reunião, áudio do WhatsApp, vídeo) em texto e legenda. Todo o processamento ocorre no seu aparelho: o áudio não é enviado a nenhum servidor.',
   input: audioInput(1),
   inspect: inspectAudio,
   defaults: { language: 'pt', precision: 'normal', speakers: false, words: '' },
@@ -119,7 +119,7 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
       key: 'language',
       label: 'Idioma da fala',
       options: LANGUAGES.map(({ value, label }) => ({ value, label })),
-      hint: ({ language }) => (language === 'auto' ? 'O idioma é descoberto pela primeira fala e vale para a gravação inteira.' : undefined),
+      hint: ({ language }) => (language === 'auto' ? 'O idioma é identificado pela primeira fala e aplicado à gravação inteira.' : undefined),
     },
     {
       type: 'segmented',
@@ -132,14 +132,14 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
       ],
       hint: ({ precision }) =>
         precision === 'high'
-          ? `Erra menos, principalmente em gravações difíceis, mas leva cerca de ${HIGH_SLOWER} mais tempo, usa mais memória e baixa um modelo maior (${formatBytes(HIGH_BYTES)} ao todo).`
-          : 'Boa para a maioria das gravações, e mais rápida.',
+          ? `Mais precisa, principalmente em gravações difíceis, mas leva cerca de ${HIGH_SLOWER} mais tempo, usa mais memória e exige um modelo maior (${formatBytes(HIGH_BYTES)} no total).`
+          : 'Adequada para a maioria das gravações, e mais rápida.',
     },
     {
       type: 'toggle',
       key: 'speakers',
       label: 'Separar quem fala',
-      hint: 'Marca “Pessoa 1”, “Pessoa 2”… no texto e nas legendas. Acerta mais quando uma pessoa fala de cada vez, e deixa a transcrição um pouco mais lenta.',
+      hint: 'Identifica “Pessoa 1”, “Pessoa 2”… no texto e nas legendas. Funciona melhor quando uma pessoa fala de cada vez e deixa a transcrição um pouco mais lenta.',
     },
     {
       type: 'text',
@@ -147,7 +147,7 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
       label: 'Nomes e palavras difíceis (opcional)',
       placeholder: 'Ex.: Kwiatkowski, Guarapuava',
       maxLength: MAX_WORDS_LENGTH,
-      hint: 'Nomes de pessoas, lugares ou termos técnicos que aparecem na fala, separados por vírgula. Ajuda a escrevê-los certo, mas não garante.',
+      hint: 'Nomes de pessoas, lugares ou termos técnicos mencionados na fala, separados por vírgula. Ajuda a transcrevê-los corretamente, mas não garante.',
     },
   ],
   caveat,

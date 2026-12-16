@@ -28,7 +28,7 @@ export function SoundStrip({ sounds, currentId, onSelect, onMove, onRemove, onAd
   const many = ready.length > 1
   return (
     <div className="flex items-center gap-2 px-2 py-1.5 lg:px-3">
-      <div role="group" aria-label="Sons abertos" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]">
+      <div role="group" aria-label="Áudios abertos" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]">
         {sounds.map((sound, position) => {
           const shown = sound.id === currentId
           const opening = sound.status === 'opening'
@@ -67,7 +67,7 @@ export function SoundStrip({ sounds, currentId, onSelect, onMove, onRemove, onAd
           <IconButton icon={ArrowRight} label="Mover para depois" disabled={busy || index === ready.length - 1} onClick={() => onMove(current.id, 1)} />
         </div>
       )}
-      <FilePickerButton variant="ghost" icon={Plus} accept={accept} multiple disabled={busy || !canAdd} onFiles={onAdd} className="shrink-0 px-3" aria-label="Adicionar sons">
+      <FilePickerButton variant="ghost" icon={Plus} accept={accept} multiple disabled={busy || !canAdd} onFiles={onAdd} className="shrink-0 px-3" aria-label="Adicionar áudios">
         <span className="max-sm:sr-only">Adicionar</span>
       </FilePickerButton>
       {current && <IconButton icon={Trash2} label={`Remover ${current.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => onRemove(current.id)} className="shrink-0" />}

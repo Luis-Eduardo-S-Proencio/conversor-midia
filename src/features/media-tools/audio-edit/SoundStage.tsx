@@ -220,13 +220,13 @@ function Legend({ cuts, silences }: { cuts: boolean; silences: boolean }) {
       {cuts && (
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-3 rounded-sm bg-danger-subtle ring-1 ring-danger" />
-          Tirado
+          Removido
         </li>
       )}
       {silences && (
         <li className="flex items-center gap-1.5">
           <span aria-hidden="true" className="size-3 rounded-sm bg-warning-subtle ring-1 ring-warning" />
-          Pausa tirada
+          Pausa removida
         </li>
       )}
     </ul>
@@ -316,7 +316,7 @@ function EdgeHandle({ edge, value, duration, left, height, pps, disabled, onChan
     <span
       role="slider"
       tabIndex={disabled ? -1 : 0}
-      aria-label={edge === 'start' ? 'Começo do trecho' : 'Fim do trecho'}
+      aria-label={edge === 'start' ? 'Início do trecho' : 'Fim do trecho'}
       aria-valuemin={0}
       aria-valuemax={Math.round(duration * 100) / 100}
       aria-valuenow={Math.round(value * 100) / 100}

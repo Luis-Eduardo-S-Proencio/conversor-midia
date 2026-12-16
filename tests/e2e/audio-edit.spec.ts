@@ -18,7 +18,7 @@ test.afterEach(({ page }) => {
 const EXPORT_TIMEOUT = 60_000
 const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 const exportSheet = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
-const startHandle = (page: Page) => page.getByRole('slider', { name: 'Começo do trecho' })
+const startHandle = (page: Page) => page.getByRole('slider', { name: 'Início do trecho' })
 const endHandle = (page: Page) => page.getByRole('slider', { name: 'Fim do trecho' })
 /** O botão de um som na faixa de baixo ("Mostrar 2. b.wav, 0:01"). */
 const soundButton = (page: Page, name: string) => page.getByRole('button', { name: new RegExp(`^Mostrar (\\d+\\. )?${name.replaceAll('.', '\\.')}\\b`) })
@@ -88,7 +88,7 @@ test.describe('cortes', () => {
     await openEditor(page, [makeWav([[300, 2], [600, 2]])])
     await mark(page, 2, 4, 4)
     await expect(page.getByText('Trecho: 0:02,00 a 0:04,00')).toBeVisible()
-    await page.getByRole('button', { name: 'Ficar só com o trecho' }).click()
+    await page.getByRole('button', { name: 'Manter apenas o trecho' }).click()
     const { name, bytes } = await exportAudio(page)
     expect(name).toBe('som-editado.wav')
     const sound = readWav(bytes)
@@ -99,10 +99,10 @@ test.describe('cortes', () => {
   test('vários cortes no mesmo som; desfazer, refazer e devolver um deles', async ({ page }) => {
     await openEditor(page, [makeWav([[300, 1], [600, 1], [900, 1], [1200, 1]])])
     await mark(page, 1, 2, 4)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
-    await expect(page.getByRole('status').filter({ hasText: 'Trecho tirado.' })).toBeAttached()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
+    await expect(page.getByRole('status').filter({ hasText: 'Trecho removido.' })).toBeAttached()
     await mark(page, 3, 4, 4)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
     await expect(page.getByText('de 0:02,00')).toBeVisible()
 
     await page.getByRole('button', { name: 'Desfazer' }).click()
@@ -116,9 +116,9 @@ test.describe('cortes', () => {
     expect(Math.abs(pitch(sound, 1.2, 1.8) - 900)).toBeLessThan(5)
 
     await openPanel(page, 'Cortes')
-    const removed = page.getByRole('list', { name: 'Partes tiradas de som.wav' }).getByRole('listitem')
+    const removed = page.getByRole('list', { name: 'Partes removidas de som.wav' }).getByRole('listitem')
     await expect(removed).toHaveCount(2)
-    await page.getByRole('button', { name: 'Devolver 0:03,00 a 0:04,00' }).click()
+    await page.getByRole('button', { name: 'Restaurar 0:03,00 a 0:04,00' }).click()
     await expect(removed).toHaveCount(1)
     await closePanel(page)
     await expect(page.getByText('de 0:03,00')).toBeVisible()
@@ -144,10 +144,10 @@ test.describe('cortes', () => {
   test('não deixa tirar o som inteiro', async ({ page }) => {
     await openEditor(page, [makeWav([[440, 3]])])
     await mark(page, 1, 3, 3)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
     await mark(page, 0, 1, 3)
-    await expect(page.getByRole('button', { name: 'Tirar o trecho' })).toBeDisabled()
-    await expect(page.getByText('Marque só uma parte: não dá para tirar o áudio inteiro.')).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Remover o trecho' })).toBeDisabled()
+    await expect(page.getByText('Selecione apenas uma parte: não é possível remover o áudio inteiro.')).toBeVisible()
   })
 })
 
@@ -156,7 +156,7 @@ test.describe('juntar', () => {
     await openEditor(page, [makeWav([[300, 1]], 'a.wav'), makeWav([[600, 1]], 'b.wav')])
     await expect(soundButton(page, 'b.wav')).toBeEnabled()
     await openPanel(page, 'Cortes')
-    await page.getByRole('slider', { name: 'Pausa entre os sons' }).fill('1')
+    await page.getByRole('slider', { name: 'Pausa entre os áudios' }).fill('1')
     const joined = await exportAudio(page)
     expect(joined.name).toBe('a-editado.wav')
     const sound = readWav(joined.bytes)
@@ -172,7 +172,7 @@ test.describe('juntar', () => {
     expect(Math.abs(pitch(reordered, 2.2, 2.8) - 300)).toBeLessThan(5)
 
     await openPanel(page, 'Cortes')
-    await page.getByRole('radio', { name: 'Um para cada' }).click()
+    await page.getByRole('radio', { name: 'Um arquivo para cada' }).click()
     await openPanel(page, 'Volume')
     await page.getByRole('slider', { name: 'Volume' }).fill('6')
     const files = unzip((await exportAudio(page, { doneLabel: 'Áudios prontos' })).bytes)
@@ -213,7 +213,7 @@ test('volume: aumentar 6 dB dobra o som; nivelar leva ao padrão', async ({ page
   expect(rms(louder, 0.5, 1.5) / (0.1 / Math.SQRT2)).toBeCloseTo(1.995, 1)
   await openPanel(page, 'Volume')
   await page.getByRole('radio', { name: 'Nivelar' }).click()
-  await expect(page.getByText(/^Neste som: \+/)).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/^Neste áudio: \+/)).toBeVisible({ timeout: 30_000 })
   const leveled = readWav((await exportAudio(page)).bytes)
   expect(20 * Math.log10(rms(leveled, 0.5, 1.5))).toBeCloseTo(-16, 0)
 })
@@ -222,7 +222,7 @@ test('velocidade: metade do tempo, com o mesmo tom; sem manter o tom, fica agudo
   await openEditor(page, [makeWav([[440, 4]])], '?painel=velocidade')
   await openPanel(page, 'Velocidade')
   await page.getByRole('slider', { name: 'Velocidade' }).fill('2')
-  await expect(page.getByText('Duração depois: 0:02,00')).toBeVisible()
+  await expect(page.getByText('Duração final: 0:02,00')).toBeVisible()
   const sound = readWav((await exportAudio(page)).bytes)
   expect(sound.seconds).toBeCloseTo(2, 1)
   expect(Math.abs(pitch(sound, 0.5, 1.5) - 440)).toBeLessThan(12)
@@ -237,10 +237,10 @@ test.describe('limpeza', () => {
   test('as pausas longas saem, e a tela diz quanto', async ({ page }) => {
     await openEditor(page, [makeWav([[440, 1], [0, 3], [440, 1]])], '?painel=limpeza')
     await openPanel(page, 'Limpeza')
-    await page.getByRole('switch', { name: 'Tirar as pausas longas' }).check()
-    await expect(page.getByText('Neste som: 1 pausa, 0:02,80 a menos.')).toBeVisible({ timeout: 30_000 })
+    await page.getByRole('switch', { name: 'Remover pausas longas' }).check()
+    await expect(page.getByText('Neste áudio: 1 pausa, 0:02,80 a menos.')).toBeVisible({ timeout: 30_000 })
     await closePanel(page)
-    await expect(page.getByText('Pausa tirada')).toBeVisible()
+    await expect(page.getByText('Pausa removida')).toBeVisible()
     const sound = readWav((await exportAudio(page)).bytes)
     expect(sound.seconds).toBeGreaterThan(2)
     expect(sound.seconds).toBeLessThan(2.5)
@@ -249,7 +249,7 @@ test.describe('limpeza', () => {
   test('sem pausa com esses ajustes, o resultado avisa', async ({ page }) => {
     await openEditor(page, [makeWav([[440, 2]])], '?painel=limpeza')
     await openPanel(page, 'Limpeza')
-    await page.getByRole('switch', { name: 'Tirar as pausas longas' }).check()
+    await page.getByRole('switch', { name: 'Remover pausas longas' }).check()
     await closePanel(page)
     await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     const sheet = exportSheet(page)
@@ -276,9 +276,9 @@ test.describe('o editor', () => {
   test('várias mudanças numa exportação só: corte, pausas, velocidade e volume', async ({ page }) => {
     await openEditor(page, [makeWav([[440, 1, 0.1], [0, 3], [440, 1, 0.1], [660, 2, 0.1]])])
     await mark(page, 5, 7, 7)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
     await openPanel(page, 'Limpeza')
-    await page.getByRole('switch', { name: 'Tirar as pausas longas' }).check()
+    await page.getByRole('switch', { name: 'Remover pausas longas' }).check()
     await openPanel(page, 'Velocidade')
     await page.getByRole('slider', { name: 'Velocidade' }).fill('2')
     await openPanel(page, 'Volume')
@@ -294,7 +294,7 @@ test.describe('o editor', () => {
   test('ouvir antes de exportar: a agulha anda, pausa e o original também toca', async ({ page }) => {
     await openEditor(page, [makeWav([[440, 6]])])
     await mark(page, 1, 3, 6)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
     const playhead = page.getByRole('slider', { name: 'Posição' })
     await page.getByRole('button', { name: 'Ouvir', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -305,7 +305,7 @@ test.describe('o editor', () => {
     const original = page.getByRole('button', { name: 'Original' })
     await original.click()
     await expect(original).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByText('Original, sem as mudanças')).toBeVisible()
+    await expect(page.getByText('Original, sem as alterações')).toBeVisible()
     await expect(page.getByText('de 0:06,00')).toBeVisible()
     await page.getByRole('button', { name: 'Ouvir', exact: true }).click()
     await expect(page.getByRole('button', { name: 'Pausar' })).toBeVisible()
@@ -318,7 +318,7 @@ test.describe('o editor', () => {
     await openEditor(page, [makeWav([[440, 1]])], '?painel=exportar')
     const sheet = exportSheet(page)
     await expect(sheet.getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
-    await expect(sheet.getByText('Mude alguma coisa no som antes de exportar.')).toBeVisible()
+    await expect(sheet.getByText('Faça alguma alteração no áudio antes de exportar.')).toBeVisible()
   })
 
   test('endereço antigo abre o grupo certo', async ({ page }) => {
@@ -364,7 +364,7 @@ test.describe('o editor', () => {
     broken.buffer.fill(0xff, 12, 60)
     const input = page.locator('input[type="file"]').first()
     await input.setInputFiles([broken])
-    await expect(page.getByRole('alert')).toContainText(/estragado\.wav: .*(Não foi possível ler o arquivo|não tem som|não é suportad|Não foi possível abrir o arquivo)/, { timeout: 30_000 })
+    await expect(page.getByRole('alert')).toContainText(/estragado\.wav: .*(Não foi possível ler o arquivo|não tem áudio|não suportad|Não foi possível abrir o arquivo)/, { timeout: 30_000 })
     await expectNoAxeViolations(page)
     await input.setInputFiles([broken, makeWav([[440, 1]])])
     await expect(startHandle(page)).toBeVisible({ timeout: 30_000 })
@@ -393,7 +393,7 @@ test.describe('o editor', () => {
     }
 
     await mark(page, 1, 3, 6)
-    await page.getByRole('button', { name: 'Tirar o trecho' }).click()
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
     await check('trecho tirado')
     for (const name of ['Cortes', 'Volume', 'Velocidade', 'Limpeza']) {
       await openPanel(page, name)
@@ -404,7 +404,7 @@ test.describe('o editor', () => {
       if (name === 'Volume') await page.getByRole('radio', { name: 'Nivelar' }).click()
       if (name === 'Limpeza') {
         await page.getByRole('switch', { name: 'Reduzir ruído' }).check()
-        await page.getByRole('switch', { name: 'Tirar as pausas longas' }).check()
+        await page.getByRole('switch', { name: 'Remover pausas longas' }).check()
       }
       await check(name)
     }

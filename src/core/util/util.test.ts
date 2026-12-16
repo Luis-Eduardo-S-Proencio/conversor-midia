@@ -13,7 +13,7 @@ describe('código de barras', () => {
   })
 
   it('recusa dígito verificador errado, dizendo o certo', () => {
-    expect(makeBarcode('ean13', '5901234123450')).toEqual({ ok: false, message: 'O último número (dígito verificador) deveria ser 7.' })
+    expect(makeBarcode('ean13', '5901234123450')).toEqual({ ok: false, message: 'O último número (dígito verificador) deve ser 7.' })
     expect(makeBarcode('ean8', 'abc').ok).toBe(false)
   })
 

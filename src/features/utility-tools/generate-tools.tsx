@@ -126,13 +126,13 @@ function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
 
 function contrastProblem(o: QrOptions): string | null {
   const luma = (hex: string) => [1, 3, 5].reduce((sum, from, index) => sum + (Number.parseInt(hex.slice(from, from + 2), 16) / 255) * ([0.2126, 0.7152, 0.0722][index] ?? 0), 0)
-  return luma(o.background) - luma(o.foreground) < 0.35 ? 'Use cores com mais contraste (código escuro sobre fundo claro): assim os celulares não leem.' : null
+  return luma(o.background) - luma(o.foreground) < 0.35 ? 'Use cores com mais contraste (código escuro sobre fundo claro): com as cores atuais, os celulares podem não conseguir ler o código.' : null
 }
 
 export const qr: ToolDefinition<QrOptions, unknown> = {
   id: 'util-qr',
   disposableResult: true,
-  lead: 'Crie um QR Code de link, Wi-Fi, contato, WhatsApp ou texto. Ele não expira e não passa por nenhum site.',
+  lead: 'Crie QR Codes de link, Wi-Fi, contato, WhatsApp ou texto. O código não expira e não depende de nenhum site.',
   stageTitle: 'QR Code',
   Workspace: QrWorkspace,
   defaults: { kind: 'link', text: '', ssid: '', password: '', security: 'WPA', name: '', phone: '', email: '', subject: '', company: '', level: 'M', foreground: '#000000', background: '#ffffff', size: '1024' },
@@ -169,7 +169,7 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
     },
     { type: 'text', key: 'name', label: 'Nome', maxLength: 80, when: (o) => o.kind === 'contact' },
     { type: 'text', key: 'company', label: 'Empresa', maxLength: 80, when: (o) => o.kind === 'contact' },
-    { type: 'text', key: 'phone', label: 'Telefone', placeholder: '+55 11 99999-9999', maxLength: 30, when: (o) => o.kind === 'contact' || o.kind === 'phone' || o.kind === 'whatsapp', hint: ({ kind }) => (kind === 'whatsapp' ? 'Com o código do país e o DDD.' : undefined) },
+    { type: 'text', key: 'phone', label: 'Telefone', placeholder: '+55 11 99999-9999', maxLength: 30, when: (o) => o.kind === 'contact' || o.kind === 'phone' || o.kind === 'whatsapp', hint: ({ kind }) => (kind === 'whatsapp' ? 'Informe com o código do país e o DDD.' : undefined) },
     { type: 'text', key: 'email', label: 'E-mail', maxLength: 120, when: (o) => o.kind === 'contact' || o.kind === 'email' },
     { type: 'text', key: 'subject', label: 'Assunto', maxLength: 120, when: (o) => o.kind === 'email' },
     { type: 'text', key: 'text', label: 'Mensagem', maxLength: 500, when: (o) => o.kind === 'whatsapp' },
@@ -183,7 +183,7 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
         { value: 'L', label: 'Baixa (código mais simples)' },
         { value: 'M', label: 'Média' },
         { value: 'Q', label: 'Alta' },
-        { value: 'H', label: 'Muito alta (para logo no meio)' },
+        { value: 'H', label: 'Muito alta (para logotipo no centro)' },
       ],
     },
     {
@@ -251,7 +251,7 @@ function BarcodeWorkspace({ options }: WorkspaceProps<BarcodeOptions, unknown>) 
       {'svg' in result ? (
         <SvgImage svg={result.svg} alt="Prévia do código de barras" className="w-full max-w-lg" />
       ) : (
-        <p className="max-w-xs text-sm text-fg-muted">{options.text.trim() === '' ? 'Escreva o conteúdo para ver o código.' : 'O código aparece aqui quando o conteúdo estiver certo.'}</p>
+        <p className="max-w-xs text-sm text-fg-muted">{options.text.trim() === '' ? 'Digite o conteúdo para ver o código.' : 'O código será exibido aqui quando o conteúdo estiver correto.'}</p>
       )}
     </div>
   )
@@ -286,13 +286,13 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
       ],
     },
     { type: 'text', key: 'text', label: 'Conteúdo', maxLength: 80, error: barcodeError, hint: ({ kind }) => (kind === 'ean13' ? '12 números (o 13º é calculado) ou os 13.' : kind === 'ean8' ? '7 números (o 8º é calculado) ou os 8.' : kind === 'upca' ? '11 números (o 12º é calculado) ou os 12.' : undefined) },
-    { type: 'toggle', key: 'showText', label: 'Escrever o conteúdo embaixo' },
+    { type: 'toggle', key: 'showText', label: 'Exibir o conteúdo abaixo das barras' },
     { type: 'slider', key: 'height', label: 'Altura das barras', min: 20, max: 120, step: 5 },
     { type: 'slider', key: 'scale', label: 'Tamanho', min: 1, max: 10, format: (v) => `${v}×` },
   ],
-  caveat: 'Para vender um produto, o número EAN precisa ser registrado na GS1.',
+  caveat: 'Para comercializar um produto, o código EAN precisa ser registrado na GS1.',
   validate(options) {
-    if (options.text.trim() === '') return 'Escreva o conteúdo.'
+    if (options.text.trim() === '') return 'Digite o conteúdo.'
     return barcodeError(options) === null ? null : 'Corrija o conteúdo para gerar o código.'
   },
   action: 'Gerar código',
@@ -353,7 +353,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
       await navigator.clipboard.writeText(text)
       toast({ message: 'Senha copiada.', tone: 'success' })
     } catch {
-      toast({ message: 'O navegador não deixou copiar. Selecione a senha e copie.' })
+      toast({ message: 'O navegador não permitiu copiar. Selecione a senha e copie manualmente.' })
     }
   }
   return (
@@ -361,7 +361,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
       <ul aria-label="Senhas geradas" className="grid gap-2">
         {current.passwords.map((password, index) => (
           <li key={index} className="flex items-center gap-3 rounded-lg border border-border bg-bg py-2 pr-2 pl-4">
-            <code className="min-w-0 flex-1 font-mono text-lg break-all text-fg">{password === '' ? 'Escolha pelo menos um tipo de letra.' : password}</code>
+            <code className="min-w-0 flex-1 font-mono text-lg break-all text-fg">{password === '' ? 'Escolha pelo menos um tipo de caractere.' : password}</code>
             {password !== '' && (
               <Button size="sm" icon={Copy} onClick={() => void copy(password)}>
                 Copiar
@@ -373,7 +373,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
       <div className="flex flex-wrap items-center justify-between gap-3">
         <StrengthMeter bits={bits} />
         <Button icon={RefreshCw} onClick={() => onChange({ turn: options.turn + 1 })}>
-          Gerar de novo
+          Gerar novamente
         </Button>
       </div>
     </div>
@@ -383,7 +383,7 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
 export const password: ToolDefinition<PasswordToolOptions, unknown> = {
   id: 'util-password',
   disposableResult: true,
-  lead: 'Senhas fortes e aleatórias, criadas no seu aparelho. Nada é guardado nem enviado.',
+  lead: 'Gere senhas fortes e aleatórias no seu aparelho. Nenhuma senha é armazenada ou enviada.',
   stageTitle: 'Senhas',
   Workspace: PasswordWorkspace,
   defaults: { length: 16, lower: true, upper: true, digits: true, symbols: true, clear: true, count: 1, turn: 0 },
@@ -396,7 +396,7 @@ export const password: ToolDefinition<PasswordToolOptions, unknown> = {
     { type: 'toggle', key: 'clear', label: 'Evitar letras parecidas', hint: 'Sem l, 1, I, O e 0.' },
     { type: 'slider', key: 'count', label: 'Quantidade', min: 1, max: 20 },
   ],
-  validate: (o) => (o.lower || o.upper || o.digits || o.symbols ? null : 'Escolha pelo menos um tipo de letra.'),
+  validate: (o) => (o.lower || o.upper || o.digits || o.symbols ? null : 'Escolha pelo menos um tipo de caractere.'),
   action: 'Salvar em TXT',
   busyLabel: 'Gerando',
   doneLabel: 'Senhas geradas',

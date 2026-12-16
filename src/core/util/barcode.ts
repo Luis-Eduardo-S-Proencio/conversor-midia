@@ -29,11 +29,11 @@ export function checkDigit(digits: string): number {
 const fail = (message: string): BarcodeResult => ({ ok: false, message })
 
 function withCheck(text: string, length: number, name: string): { ok: true; digits: string } | { ok: false; message: string } {
-  if (!/^\d+$/.test(text)) return { ok: false, message: `${name} só tem números.` }
+  if (!/^\d+$/.test(text)) return { ok: false, message: `${name} aceita apenas números.` }
   if (text.length === length - 1) return { ok: true, digits: text + checkDigit(text) }
-  if (text.length !== length) return { ok: false, message: `${name} tem ${length - 1} números, mais o dígito verificador (calculado sozinho).` }
+  if (text.length !== length) return { ok: false, message: `${name} tem ${length - 1} números, mais o dígito verificador (calculado automaticamente).` }
   const expected = checkDigit(text.slice(0, -1))
-  return Number(text.at(-1)) === expected ? { ok: true, digits: text } : { ok: false, message: `O último número (dígito verificador) deveria ser ${expected}.` }
+  return Number(text.at(-1)) === expected ? { ok: true, digits: text } : { ok: false, message: `O último número (dígito verificador) deve ser ${expected}.` }
 }
 
 const span = (from: number, count: number) => Array.from({ length: count }, (_, index) => from + index)
@@ -75,7 +75,7 @@ const STOP = 106
 const widthsToModules = (widths: string) => Array.from(widths, (width, index) => (index % 2 === 0 ? '1' : '0').repeat(Number(width))).join('')
 
 function code128(text: string): BarcodeResult {
-  if (text === '') return fail('Escreva o conteúdo.')
+  if (text === '') return fail('Digite o conteúdo.')
   if (!/^[\x20-\x7e]+$/.test(text)) return fail('O Code 128 aceita letras sem acento, números e sinais comuns.')
   if (text.length > 80) return fail('Use até 80 caracteres.')
   const codes: number[] = []
@@ -121,7 +121,7 @@ const CODE39 = ['nnnwwnwnn','wnnwnnnnw','nnwwnnnnw','wnwwnnnnn','nnnwwnnnw','wnn
 
 function code39(text: string): BarcodeResult {
   const upper = text.toUpperCase()
-  if (upper === '') return fail('Escreva o conteúdo.')
+  if (upper === '') return fail('Digite o conteúdo.')
   if (upper.length > 43) return fail('Use até 43 caracteres.')
   if (Array.from(upper).some((char) => char === '*' || !CODE39_CHARS.includes(char))) return fail('O Code 39 aceita letras sem acento, números, espaço e os sinais - . $ / + %.')
   const modules = Array.from(`*${upper}*`, (char) => Array.from(CODE39[CODE39_CHARS.indexOf(char)] ?? '', (size, index) => (index % 2 === 0 ? '1' : '0').repeat(size === 'w' ? 3 : 1)).join('')).join('0')
@@ -131,7 +131,7 @@ function code39(text: string): BarcodeResult {
 const ITF = ['nnwwn', 'wnnnw', 'nwnnw', 'wwnnn', 'nnwnw', 'wnwnn', 'nwwnn', 'nnnww', 'wnnwn', 'nwnwn']
 
 function itf(text: string): BarcodeResult {
-  if (!/^\d+$/.test(text)) return fail('O ITF só tem números.')
+  if (!/^\d+$/.test(text)) return fail('O ITF aceita apenas números.')
   if (text.length % 2 !== 0) return fail('O ITF precisa de uma quantidade par de números (o ITF-14 tem 14).')
   let modules = '1010'
   for (let at = 0; at < text.length; at += 2) {

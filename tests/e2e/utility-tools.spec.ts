@@ -46,7 +46,7 @@ test('código de barras: EAN-13 com o dígito conferido', async ({ page }) => {
   await page.getByLabel('Conteúdo', { exact: true }).fill('5901234123450')
   // O erro fica no campo: marcado, com o motivo ligado a ele.
   await expect(page.getByLabel('Conteúdo', { exact: true })).toHaveAttribute('aria-invalid', 'true')
-  await expect(page.getByLabel('Conteúdo', { exact: true })).toHaveAccessibleDescription(/deveria ser 7/)
+  await expect(page.getByLabel('Conteúdo', { exact: true })).toHaveAccessibleDescription(/deve ser 7/)
   await page.getByLabel('Conteúdo', { exact: true }).fill('590123412345')
   await expect(page.getByLabel('Conteúdo', { exact: true })).not.toHaveAttribute('aria-invalid')
   const files = unzip((await process(page, 'Gerar código')).bytes)
@@ -58,7 +58,7 @@ test('senhas: tamanho e quantidade pedidos, e outra a cada vez', async ({ page }
   await openTool(page, '/utilitarios/senhas', 'Gerador de senhas')
   const first = await page.getByRole('list', { name: 'Senhas geradas' }).getByRole('code').first().innerText()
   expect(first).toHaveLength(16)
-  await page.getByRole('button', { name: 'Gerar de novo' }).click()
+  await page.getByRole('button', { name: 'Gerar novamente' }).click()
   await expect(page.getByRole('list', { name: 'Senhas geradas' }).getByRole('code').first()).not.toHaveText(first)
   await page.getByRole('slider', { name: 'Quantidade' }).fill('5')
   await expect(page.getByRole('list', { name: 'Senhas geradas' }).getByRole('listitem')).toHaveCount(5)
@@ -78,7 +78,7 @@ test('informações: tipo verdadeiro, medidas e soma de verificação', async ({
   await openTool(page, '/utilitarios/informacoes', 'Informações do arquivo')
   await chooseFiles(page, [{ name: 'disfarce.png', mimeType: 'image/png', buffer: bytes }])
   await expect(page.getByText('JPG', { exact: true }).first()).toBeVisible({ timeout: 30_000 })
-  await expect(page.getByText('A extensão ".png" não combina com o conteúdo.')).toBeVisible()
+  await expect(page.getByText('A extensão ".png" não corresponde ao conteúdo.')).toBeVisible()
   await expect(page.getByText(createHash('sha256').update(bytes).digest('hex'))).toBeVisible()
 })
 
@@ -129,7 +129,7 @@ test.describe('Compactar e extrair ZIP', () => {
   test('o endereço do Extrair ZIP de antes abre no Extrair', async ({ page }) => {
     await openTool(page, '/utilitarios/extrair', ZIP)
     await expect(page).toHaveURL(/\/utilitarios\/compactar\?modo=extrair$/)
-    await expect(page.getByText('Abra um ZIP, veja o que há dentro')).toBeVisible()
+    await expect(page.getByText('Abra um ZIP, veja o conteúdo')).toBeVisible()
     await chooseFiles(page, [{ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }])
     await expect(page.getByText('Este arquivo não é um ZIP').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
   })

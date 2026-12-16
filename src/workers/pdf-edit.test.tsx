@@ -58,7 +58,7 @@ describe('Editar PDF: uma tarefa com tudo', () => {
     expect(texts[2]).toContain('Olá')
     expect(texts[1]).not.toContain('Olá')
     expect(texts.map((value) => /\d de 5/.exec(value)?.[0])).toEqual(['1 de 5', '2 de 5', '3 de 5', '4 de 5', '5 de 5'])
-    // Com as páginas mudadas, o formulário vira texto fixo, já com a resposta.
+    // Com as páginas alteradas, o formulário vira texto fixo, já com a resposta.
     expect(flattened).toBe(true)
     expect(doc.getForm().getFields()).toHaveLength(0)
     expect({ failed, replaced }).toEqual({ failed: 0, replaced: 0 })

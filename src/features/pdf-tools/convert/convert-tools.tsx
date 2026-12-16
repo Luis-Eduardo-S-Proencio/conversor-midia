@@ -29,9 +29,9 @@ interface ConvertOptions extends ConvertSettings {
 const canDraw = () => typeof OffscreenCanvas !== 'undefined'
 
 const NO_CANVAS = 'Este navegador não tem os recursos necessários para converter este arquivo. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
-const ONLY_WORD = 'Neste navegador, só a conversão para Word funciona. Para as outras, use uma versão recente do Chrome, Edge, Firefox ou Safari.'
+const ONLY_WORD = 'Neste navegador, apenas a conversão para Word está disponível. Para as demais, use uma versão recente do Chrome, Edge, Firefox ou Safari.'
 
-const OFFICE_CAVEAT = 'As fontes do Office são trocadas por equivalentes livres de mesma largura. Documentos de layout complexo podem quebrar linhas e páginas em pontos diferentes: confira antes de enviar.'
+const OFFICE_CAVEAT = 'As fontes do Office são substituídas por equivalentes gratuitas de mesma largura. Em documentos com layout complexo, as quebras de linha e de página podem mudar: confira antes de enviar.'
 
 /** Cada conversão: um destino do PDF, ou a origem de quem vai para PDF. */
 type Conversion = PdfTarget | Exclude<ConvertSource, 'pdf'>
@@ -47,33 +47,33 @@ interface Texts {
 
 const TEXTS: Record<Conversion, Texts> = {
   word: {
-    lead: 'Transforme um PDF num documento do Word (.docx) que dá para editar.',
+    lead: 'Converta um PDF em um documento do Word (.docx) editável.',
     action: 'Converter para Word',
     busy: 'Convertendo o PDF',
     done: 'Documento convertido',
     download: 'Baixar Word',
-    caveat: 'Texto, listas, tabelas e figuras ficam editáveis. O PDF não guarda parágrafos nem tabelas: páginas de layout complexo podem precisar de ajuste.',
+    caveat: 'Textos, listas, tabelas e figuras ficam editáveis. Como o PDF não armazena parágrafos nem tabelas, páginas com layout complexo podem exigir ajustes.',
   },
   excel: {
-    lead: 'Transforme as tabelas do PDF numa planilha do Excel (.xlsx). Números, moedas, porcentagens e datas viram valores de verdade.',
+    lead: 'Converta as tabelas do PDF em uma planilha do Excel (.xlsx). Números, moedas, porcentagens e datas são reconhecidos como valores, e não como texto.',
     action: 'Converter para Excel',
     busy: 'Convertendo o PDF',
     done: 'Planilha pronta',
     download: 'Baixar Excel',
-    caveat: 'O PDF não guarda tabelas, só o desenho delas: confira colunas e células mescladas. Gráficos não são levados.',
+    caveat: 'O PDF armazena apenas o desenho das tabelas: confira colunas e células mescladas. Gráficos não são incluídos.',
   },
   powerpoint: {
-    lead: 'Cada página vira um slide (.pptx) com textos, tabelas, imagens, fundos e linhas editáveis.',
+    lead: 'Cada página é convertida em um slide (.pptx), com textos, tabelas, imagens, fundos e linhas editáveis.',
     action: 'Converter para PowerPoint',
     busy: 'Convertendo o PDF',
     done: 'Apresentação pronta',
     download: 'Baixar PowerPoint',
-    caveat: 'Os textos ficam em caixas editáveis, no lugar do original. Gráficos e desenhos complexos entram como imagem, e fontes que não existem no computador são trocadas pelo PowerPoint.',
+    caveat: 'Os textos ficam em caixas editáveis, na mesma posição do original. Gráficos e desenhos complexos são incluídos como imagem, e o PowerPoint substitui as fontes que não estão instaladas no computador.',
   },
-  imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na nitidez que precisar.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
-  docx: { lead: 'Transforme um documento do Word (.docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
+  imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na resolução necessária.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
+  docx: { lead: 'Converta um documento do Word (.docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
   pptx: {
-    lead: 'Transforme uma apresentação (.pptx) em PDF: um slide por página, com texto selecionável.',
+    lead: 'Converta uma apresentação (.pptx) em PDF, com um slide por página e texto selecionável.',
     action: 'Converter para PDF',
     busy: 'Convertendo a apresentação',
     done: 'PDF pronto',
@@ -81,18 +81,18 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: OFFICE_CAVEAT,
   },
   xlsx: {
-    lead: 'Transforme planilhas (.xlsx) em PDF, com as cores, bordas e formatos das células.',
+    lead: 'Converta planilhas (.xlsx) em PDF, mantendo as cores, as bordas e os formatos das células.',
     action: 'Converter para PDF',
     busy: 'Convertendo a planilha',
     done: 'PDF pronto',
     download: 'Baixar PDF',
-    caveat: 'As fórmulas saem com o último valor salvo no arquivo. Gráficos e imagens das planilhas não são levados.',
+    caveat: 'As fórmulas exibem o último valor salvo no arquivo. Gráficos e imagens das planilhas não são incluídos.',
   },
-  images: { lead: 'Junte fotos num PDF só, na ordem da lista. O JPG entra como está, sem perder qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
+  images: { lead: 'Reúna imagens em um único PDF, na ordem da lista. Arquivos JPG são incluídos sem recompressão, sem perda de qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
 }
 
 const GENERAL: Texts = {
-  lead: 'Transforme PDF em Word, Excel, PowerPoint ou imagens, e documentos do Office ou fotos em PDF. Abra o arquivo: aparecem os destinos possíveis para ele.',
+  lead: 'Converta PDF em Word, Excel, PowerPoint ou imagens, e documentos do Office ou imagens em PDF. Ao abrir o arquivo, são exibidos os formatos disponíveis para ele.',
   action: 'Converter',
   busy: 'Convertendo',
   done: 'Pronto',
@@ -164,8 +164,8 @@ const isImages = (files: ReadonlyArray<KitFile<ConvertInfo>>) => files.length > 
 
 const ORIENTATIONS = [
   { value: 'auto', label: 'Automática' },
-  { value: 'portrait', label: 'Em pé' },
-  { value: 'landscape', label: 'Deitada' },
+  { value: 'portrait', label: 'Retrato' },
+  { value: 'landscape', label: 'Paisagem' },
 ] as const
 
 function targetField(): FieldSpec<ConvertOptions> {
@@ -193,10 +193,10 @@ const FIELDS: Partial<Record<Conversion, readonly FieldSpec<ConvertOptions>[]>> 
       label: 'Como montar a planilha',
       options: [
         { value: 'pages', label: 'Uma aba por página' },
-        { value: 'single', label: 'Tudo numa aba só' },
-        { value: 'tables', label: 'Só as tabelas, uma por aba' },
+        { value: 'single', label: 'Tudo em uma única aba' },
+        { value: 'tables', label: 'Apenas as tabelas, uma por aba' },
       ],
-      hint: 'Códigos com zero à esquerda, CPF e números longos ficam como texto, para nada se perder.',
+      hint: 'Códigos com zero à esquerda, CPF e números longos são mantidos como texto, para preservar todos os dígitos.',
     },
   ],
   imagem: [
@@ -224,13 +224,13 @@ const FIELDS: Partial<Record<Conversion, readonly FieldSpec<ConvertOptions>[]>> 
       columns: 3,
       hint: ({ dpi }) => `${dpi} pontos por polegada.`,
     },
-    { type: 'text', key: 'pages', label: 'Páginas', placeholder: 'Todas', hint: 'Vazio para todas, ou como 1-3, 5, 8-.' },
+    { type: 'text', key: 'pages', label: 'Páginas', placeholder: 'Todas', hint: 'Deixe em branco para todas, ou informe como 1-3, 5, 8-.' },
   ],
   xlsx: [
     { type: 'segmented', key: 'sheetOrientation', label: 'Página', columns: 3, options: ORIENTATIONS },
-    { type: 'toggle', key: 'fitWidth', label: 'Ajustar à largura', hint: 'Encolhe as colunas para caberem numa página.' },
+    { type: 'toggle', key: 'fitWidth', label: 'Ajustar à largura', hint: 'Reduz as colunas para caberem em uma página.' },
     { type: 'toggle', key: 'gridLines', label: 'Linhas de grade' },
-    { type: 'toggle', key: 'titles', label: 'Nome da planilha no alto' },
+    { type: 'toggle', key: 'titles', label: 'Nome da planilha no topo' },
   ],
   images: [
     {
@@ -264,7 +264,7 @@ const FIELDS: Partial<Record<Conversion, readonly FieldSpec<ConvertOptions>[]>> 
         { value: 'contain', label: 'Inteira' },
         { value: 'cover', label: 'Preencher' },
       ],
-      hint: (o) => (o.fit === 'cover' ? 'Preencher ocupa o espaço todo e corta as bordas que não cabem.' : 'A imagem aparece inteira; sobra espaço em volta quando a proporção é outra.'),
+      hint: (o) => (o.fit === 'cover' ? 'Preencher ocupa todo o espaço e corta as bordas excedentes.' : 'A imagem aparece inteira, com espaço ao redor quando a proporção é diferente.'),
     },
     { type: 'slider', key: 'margin', label: 'Margem', min: 0, max: 72, step: 2, format: toMillimeters },
     { type: 'slider', key: 'gap', label: 'Espaço entre as imagens', min: 0, max: 36, step: 2, format: toMillimeters, when: (o) => o.pageSize !== 'image' && !o.separate && o.perPage !== '1' },

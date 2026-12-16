@@ -127,7 +127,7 @@ test('desenhos vetoriais entram como figura (onde o navegador desenha no Worker)
   const result = await download(page, action(page, 'Baixar Word'))
   const media = Object.keys(unzipSync(result.bytes)).filter((path) => path.startsWith('word/media/'))
   if (await hasOffscreenCanvas(page)) expect(media).toHaveLength(2)
-  else await expect(page.getByText(/Desenhos de 1 página .* ficaram de fora/).first()).toBeVisible()
+  else await expect(page.getByText(/Os desenhos de 1 página .* não foram incluídos/).first()).toBeVisible()
 })
 
 test.describe('recusas, com o motivo e sem travar', () => {
@@ -135,7 +135,7 @@ test.describe('recusas, com o motivo e sem travar', () => {
     ['arquivo vazio', () => ({ name: 'vazio.pdf', mimeType: 'application/pdf', buffer: Buffer.alloc(0) }), /O arquivo está vazio/],
     ['texto comum', () => ({ name: 'nota.pdf', mimeType: 'application/pdf', buffer: Buffer.from('só um texto') }), /Não foi possível abrir o arquivo: ele pode estar danificado ou não ser de um tipo aceito/],
     ['PDF corrompido', () => ({ name: 'quebrado.pdf', mimeType: 'application/pdf', buffer: Buffer.from('%PDF-1.7\nlixo') }), /Não foi possível ler o PDF/],
-    ['PDF com senha', () => pdf([contract()], 'senha.pdf', { locked: true }), /pede senha para abrir.*Proteger PDF/],
+    ['PDF com senha', () => pdf([contract()], 'senha.pdf', { locked: true }), /está protegido por senha.*Proteger PDF/],
     ['ZIP que não é documento do Office', () => ({ name: 'pacote.docx', mimeType: 'application/octet-stream', buffer: Buffer.from('PK\u0003\u0004resto') }), /não (abre|é de um formato aceito)/],
   ]
   for (const [title, file, message] of cases) {
@@ -158,7 +158,7 @@ test('PDF escaneado: para o Word, explica e manda ao OCR; para o PowerPoint, con
   // Os outros destinos desenham as páginas: sem OffscreenCanvas (WebKit do Playwright), ficam desligados e explicados.
   if (!(await hasOffscreenCanvas(page))) {
     await expect(page.getByRole('radio', { name: 'PowerPoint' })).toBeDisabled()
-    await expect(page.getByText(/só a conversão para Word funciona/).first()).toBeVisible()
+    await expect(page.getByText(/apenas a conversão para Word está disponível/).first()).toBeVisible()
     return
   }
   await page.getByRole('radio', { name: 'PowerPoint' }).click()
@@ -169,7 +169,7 @@ test('página escaneada no meio: avisa no resultado e entra como figura', async 
   await openTool(page)
   await openPdf(page, pdf([contract(), A4().image(flatImage(8, 8, [180, 180, 180]), 0, 0, 595, 842)]))
   await convert(page)
-  await expect(page.getByText(/1 página é uma imagem \(escaneada\)/).first()).toBeVisible()
+  await expect(page.getByText(/1 página é uma imagem escaneada e foi incluída como figura/).first()).toBeVisible()
 })
 
 test('cancelar volta a poder converter; outro PDF toma o lugar do anterior', async ({ page }) => {

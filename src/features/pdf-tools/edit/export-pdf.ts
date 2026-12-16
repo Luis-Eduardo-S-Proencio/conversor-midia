@@ -32,8 +32,8 @@ export function outputSuffix({ project, count, initialForm }: Omit<PdfExport, 'f
   return changes.length === 1 ? (changes[0] ?? 'editado') : 'editado'
 }
 
-const REPLACED_NOTE = 'Algumas letras não existem nas fontes padrão do PDF e viraram "?".'
-const FLATTENED_NOTE = 'Com as páginas mudadas, os campos do formulário viraram texto fixo.'
+const REPLACED_NOTE = 'Alguns caracteres não existem nas fontes padrão do PDF e foram substituídos por "?".'
+const FLATTENED_NOTE = 'Como as páginas foram alteradas, os campos do formulário foram convertidos em texto fixo.'
 
 /** Uma exportação só, com tudo: o Worker abre o PDF uma vez e grava uma vez. */
 export async function exportPdf(input: PdfExport, task: RunTask): Promise<RunResult> {

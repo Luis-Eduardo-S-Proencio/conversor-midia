@@ -55,8 +55,8 @@ async function load(file: Blob, password?: string): Promise<PDFDocumentProxy> {
   } catch (error) {
     const name = error instanceof Error ? error.name : ''
     if (name === 'PasswordException') {
-      if (password) throw new UserError('A senha não abre este PDF.')
-      throw new NeedsPassword('Este PDF pede senha para abrir. Tire a senha em Proteger PDF, em Desbloquear, e volte com a cópia.')
+      if (password) throw new UserError('Senha incorreta para este PDF.')
+      throw new NeedsPassword('Este PDF está protegido por senha. Remova a senha em Proteger PDF, na opção Desbloquear, e abra a cópia desbloqueada.')
     }
     if (name === 'InvalidPDFException' || name === 'FormatError' || name === 'MissingPDFException') {
       throw new UserError('Não foi possível ler o PDF: o arquivo está danificado ou incompleto. A ferramenta Reparar PDF pode ajudar.')
@@ -165,7 +165,7 @@ async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskCo
   return contents
 }
 
-const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de um papel escaneado. Reconheça o texto antes, em OCR e extrair conteúdo.'
+const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de um documento escaneado. Reconheça o texto antes, em OCR e extrair conteúdo.'
 
 const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
@@ -279,7 +279,7 @@ const tasks = {
       const layouts = contents.map(({ content, tags }) => layoutPage(content, tags ? { tags } : {}))
       if (!contents.some(({ content }) => content.runs.length + content.hiddenRuns.length > 0)) throw new UserError(NO_TEXT)
       const { sheets, tables } = input.mode === 'tables' ? assembleTables(layouts) : assembleSheets(layouts, input.mode === 'single')
-      if (sheets.length === 0) throw new UserError('Nenhuma tabela foi encontrada neste PDF. Escolha outra opção para levar também o texto.')
+      if (sheets.length === 0) throw new UserError('Nenhuma tabela foi encontrada neste PDF. Escolha outra opção para incluir também o texto.')
       const blob = await zipParts(xlsxParts(sheets).map((part) => ({ path: part.path, data: part.xml })), XLSX_TYPE)
       return { blob, tables, sheets: sheets.length, scanned: layouts.filter((layout) => layout.scanned).length }
     }),

@@ -23,7 +23,7 @@ export async function protect(input: ProtectInput): Promise<Blob> {
   // Senha de dono aleatória quando a pessoa não escolheu uma: a de abrir não dá direito a tirar as restrições.
   const owner = input.owner || Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, '0')).join('')
   const result = await runQpdf(bytes, ['--encrypt', input.password, owner, '256', `--print=${input.print}`, `--modify=${input.modify}`, `--extract=${input.extract ? 'y' : 'n'}`, '--'])
-  if (!result.output) throw new UserError(isPasswordError(result) ? 'Este PDF já tem senha. Tire a senha antes, em Desbloquear.' : DAMAGED)
+  if (!result.output) throw new UserError(isPasswordError(result) ? 'Este PDF já está protegido por senha. Remova a senha antes, em Desbloquear.' : DAMAGED)
   return toBlob(result.output)
 }
 
@@ -31,7 +31,7 @@ export async function unlock({ file, password }: { file: Blob; password: string 
   const bytes = await readBytes(file)
   const result = await runQpdf(bytes, [...(password === '' ? [] : [`--password=${password}`]), '--decrypt'])
   if (!result.output) {
-    if (isPasswordError(result)) throw new UserError(password === '' ? 'Este PDF pede senha para abrir. Digite a senha dele.' : 'A senha não abre este PDF. Confira letras maiúsculas e minúsculas.')
+    if (isPasswordError(result)) throw new UserError(password === '' ? 'Este PDF está protegido por senha. Digite a senha.' : 'Senha incorreta para este PDF. Confira as letras maiúsculas e minúsculas.')
     throw new UserError(DAMAGED)
   }
   const original = await PDFDocument.load(bytes, { ignoreEncryption: true, updateMetadata: false }).catch(() => null)
@@ -43,7 +43,7 @@ export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pa
   const result = await runQpdf(bytes, ['--object-streams=generate'])
   let output = result.output
   if (!output) {
-    if (isPasswordError(result)) throw new UserError('Este PDF pede senha para abrir. Tire a senha antes, em Proteger PDF, em Desbloquear.')
+    if (isPasswordError(result)) throw new UserError('Este PDF está protegido por senha. Remova a senha antes, em Proteger PDF, na opção Desbloquear.')
     // Segunda tentativa: outro leitor, que reconstrói a lista de objetos ignorando os quebrados.
     try {
       const doc = await PDFDocument.load(bytes, { ignoreEncryption: true, throwOnInvalidObject: false, updateMetadata: false })
@@ -52,7 +52,7 @@ export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pa
       if (import.meta.env.DEV) console.warn(error)
     }
   }
-  if (!output) throw new UserError('Não foi possível recuperar este PDF: falta a estrutura das páginas. Se você tem outra cópia do arquivo, tente com ela.')
+  if (!output) throw new UserError('Não foi possível recuperar este PDF: a estrutura das páginas está ausente. Se tiver outra cópia do arquivo, tente com ela.')
   const doc = await PDFDocument.load(output, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false })
   const pages = doc.getPageCount()
   if (pages === 0) throw new UserError('Não foi possível recuperar nenhuma página deste PDF.')

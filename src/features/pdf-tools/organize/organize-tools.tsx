@@ -33,7 +33,7 @@ interface OrganizeOptions extends Board, SplitChoice {
 
 const MODE_CHOICES: ReadonlyArray<{ value: OrganizeMode; label: string }> = [
   { value: 'organizar', label: 'Organizar as páginas' },
-  { value: 'unir', label: 'Unir PDFs num só' },
+  { value: 'unir', label: 'Unir PDFs em um só' },
   { value: 'dividir', label: 'Dividir em vários PDFs' },
   { value: 'extrair', label: 'Extrair páginas' },
   { value: 'excluir', label: 'Excluir páginas' },
@@ -52,7 +52,7 @@ const LABELS: Record<OrganizeMode, { action: string; busy: string; done: string 
   girar: { action: 'Salvar PDF', busy: 'Girando as páginas', done: 'Páginas giradas' },
 }
 
-const FORM_NOTE = 'Os campos de formulário viraram texto fixo: eles não passam para o PDF novo.'
+const FORM_NOTE = 'Os campos de formulário foram convertidos em texto fixo, pois não são transferidos para o novo PDF.'
 
 const boardFiles = (files: ReadonlyArray<KitFile<PdfInfo>>) => files.map((item) => ({ id: item.id, pages: item.info?.pages.length ?? 0 }))
 const boardOf = (options: OrganizeOptions, files: ReadonlyArray<KitFile<PdfInfo>>) => syncBoard(options, boardFiles(files))
@@ -61,7 +61,7 @@ const boardOf = (options: OrganizeOptions, files: ReadonlyArray<KitFile<PdfInfo>
 function PagesField({ items, selection, busy, onChange }: { items: readonly BoardItem[]; selection: 'keep' | 'remove'; busy: boolean; onChange: (items: BoardItem[]) => void }) {
   const written = useMemo(() => formatPages(selectedPositions(items)), [items])
   return (
-    <Field label={selection === 'keep' ? 'Páginas a extrair' : 'Páginas a excluir'} hint="Toque nas miniaturas ou escreva, como 1-3, 5, 8-.">
+    <Field label={selection === 'keep' ? 'Páginas a extrair' : 'Páginas a excluir'} hint="Toque nas miniaturas ou informe as páginas, como 1-3, 5, 8-.">
       {(control) => (
         <Input
           {...control}
@@ -166,19 +166,19 @@ function fields({ options, files }: { options: OrganizeOptions; files: ReadonlyA
       key: 'split',
       label: 'Como dividir',
       options: [
-        { value: 'every', label: 'A cada tantas páginas' },
-        { value: 'ranges', label: 'Nos intervalos que eu escrever' },
+        { value: 'every', label: 'Por quantidade de páginas' },
+        { value: 'ranges', label: 'Por intervalos' },
         { value: 'half', label: 'Ao meio' },
       ],
     },
     { type: 'number', key: 'every', label: 'Páginas em cada arquivo', min: 1, max: Math.max(1, total), when: (current) => current.split === 'every' },
-    { type: 'text', key: 'ranges', label: 'Intervalos', placeholder: '1-3, 4-10, 11-', when: (current) => current.split === 'ranges', hint: `Cada intervalo, separado por vírgula, vira um PDF. Este tem ${pagesLabel(total)}.` },
+    { type: 'text', key: 'ranges', label: 'Intervalos', placeholder: '1-3, 4-10, 11-', when: (current) => current.split === 'ranges', hint: `Cada intervalo, separado por vírgula, gera um PDF. Este tem ${pagesLabel(total)}.` },
   ]
 }
 
 export const tool: ToolDefinition<OrganizeOptions, PdfInfo> = {
   id: 'pdf-organize',
-  lead: 'Junte PDFs, mude a ordem, gire, duplique, extraia ou exclua páginas, ou divida um PDF em vários.',
+  lead: 'Una PDFs, reordene, gire, duplique, extraia ou exclua páginas, ou divida um PDF em vários.',
   input: { ...PDF_INPUT, max: MANY, ordered: true },
   inspect: inspectPdf,
   Workspace: OrganizeWorkspace,

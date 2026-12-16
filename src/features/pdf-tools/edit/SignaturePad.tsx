@@ -110,7 +110,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
 
   function finish(signature: Signature | null) {
     if (!signature) {
-      setError('Não deu para criar a assinatura. Tente de outro jeito.')
+      setError('Não foi possível criar a assinatura. Tente de outra forma.')
       return
     }
     setStrokes([])
@@ -193,7 +193,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
           {error}
         </p>
       )}
-      <p className="text-xs text-fg-subtle">É uma assinatura visual: não tem certificado digital (ICP-Brasil). A imagem fica só neste aparelho.</p>
+      <p className="text-xs text-fg-subtle">Esta é uma assinatura visual, sem certificado digital (ICP-Brasil). A imagem fica apenas neste aparelho.</p>
     </section>
   )
 }

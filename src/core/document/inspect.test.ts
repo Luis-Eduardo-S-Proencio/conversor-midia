@@ -22,8 +22,8 @@ describe('mensagens', () => {
   it('observações do resultado, no singular e no plural', () => {
     expect(conversionNotes({ scannedPages: 0, drawingPages: 0, missingImages: 0 })).toEqual([])
     expect(conversionNotes({ scannedPages: 1, drawingPages: 0, missingImages: 1 })).toEqual([
-      '1 página é uma imagem (escaneada): entrou como figura, sem texto para editar.',
-      '1 figura não pôde ser lida e ficou de fora.',
+      '1 página é uma imagem escaneada e foi incluída como figura, sem texto editável.',
+      '1 figura não pôde ser lida e não foi incluída.',
     ])
     expect(conversionNotes({ scannedPages: 3, drawingPages: 2, missingImages: 2 })[0]).toMatch(/^3 páginas são imagens/)
     expect(conversionNotes({ scannedPages: 3, drawingPages: 2, missingImages: 2 })).toHaveLength(3)

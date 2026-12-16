@@ -15,11 +15,11 @@ export function parseRanges(text: string, total: number): RangesResult {
     const dash = match[2] !== undefined
     const start = match[1] === undefined ? 1 : Number(match[1])
     const end = match[3] !== undefined ? Number(match[3]) : dash ? total : start
-    if (start < 1 || end < 1 || start > total || end > total) return { ok: false, message: `Este PDF vai da página 1 à ${total}: "${trimmed}" fica de fora.` }
+    if (start < 1 || end < 1 || start > total || end > total) return { ok: false, message: `Este PDF tem páginas de 1 a ${total}: "${trimmed}" está fora desse intervalo.` }
     const step = start <= end ? 1 : -1
     ranges.push(Array.from({ length: Math.abs(end - start) + 1 }, (_, index) => start + index * step))
   }
-  return ranges.length === 0 ? { ok: false, message: `Diga quais páginas. ${EXAMPLE}` } : { ok: true, ranges }
+  return ranges.length === 0 ? { ok: false, message: `Informe as páginas. ${EXAMPLE}` } : { ok: true, ranges }
 }
 
 /** Todas as páginas pedidas, sem repetir, na ordem escrita. Vazio = todas. */

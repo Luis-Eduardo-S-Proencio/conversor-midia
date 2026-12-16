@@ -24,7 +24,7 @@ export interface OfficeOutput {
 type Input = { kind: 'docx'; file: Blob } | { kind: 'pptx'; file: Blob } | { kind: 'xlsx'; file: Blob; options: XlsxOptions }
 
 const DAMAGED = 'Não foi possível abrir o documento: ele está danificado ou não é um arquivo do Office atual (DOCX, XLSX ou PPTX).'
-const BOMB = 'Este documento parece armado para travar o aparelho: o conteúdo cresce muito mais do que um arquivo comum. Ele não foi aberto.'
+const BOMB = 'Este documento parece ter sido criado para sobrecarregar o aparelho: o conteúdo se expande muito mais do que o de um arquivo comum. Ele não foi aberto.'
 
 /**
  * Falta de memória não é arquivo danificado: o erro segue como está, e a mensagem de memória (de user-error.ts, com
@@ -111,23 +111,23 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
     if (input.kind === 'docx') {
       const document = new DocxReader(read).document()
       pages = layoutDocx(document, measure)
-      if (document.charts > 0) notes.push(`${count(document.charts, 'gráfico ou diagrama não foi levado', 'gráficos ou diagramas não foram levados')}.`)
-      if (document.equations > 0) notes.push(`${count(document.equations, 'fórmula saiu', 'fórmulas saíram')} como texto simples.`)
+      if (document.charts > 0) notes.push(`${count(document.charts, 'gráfico ou diagrama não foi incluído', 'gráficos ou diagramas não foram incluídos')}.`)
+      if (document.equations > 0) notes.push(`${count(document.equations, 'fórmula foi convertida', 'fórmulas foram convertidas')} em texto simples.`)
     } else if (input.kind === 'pptx') {
       const result = layoutPptx(read, measure)
       pages = result.pages
-      if (result.skipped > 0) notes.push(`${count(result.skipped, 'gráfico ou objeto não foi levado', 'gráficos ou objetos não foram levados')}. Animações e vídeos também ficam de fora.`)
+      if (result.skipped > 0) notes.push(`${count(result.skipped, 'gráfico ou objeto não foi incluído', 'gráficos ou objetos não foram incluídos')}. Animações e vídeos também não são incluídos.`)
     } else {
       const result = layoutXlsx(read, input.options, measure)
       pages = result.pages
-      if (result.drawings > 0) notes.push('Gráficos e imagens das planilhas não foram levados.')
+      if (result.drawings > 0) notes.push('Gráficos e imagens das planilhas não foram incluídos.')
     }
   } catch (error) {
     if (error instanceof UserError || outOfMemory(error)) throw error
     if (import.meta.env.DEV) console.error(error)
     throw new UserError(DAMAGED)
   }
-  if (pages.length === 0) throw new UserError('Este documento está vazio: não há o que colocar no PDF.')
+  if (pages.length === 0) throw new UserError('Este documento está vazio: não há conteúdo para gerar o PDF.')
   context.progress(0.4)
 
   const images = new OfficeImages(doc, (path) => {
@@ -136,8 +136,8 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
     return bytes && type ? new Blob([bytes as Uint8Array<ArrayBuffer>], { type }) : null
   })
   await writePages(doc, pages, fonts, images, (done) => context.progress(0.4 + (done / pages.length) * 0.55))
-  if (images.missing > 0) notes.push(`${count(images.missing, 'figura está num formato que o navegador não lê e ficou de fora', 'figuras estão em formatos que o navegador não lê e ficaram de fora')}.`)
-  if (fonts.missing > 0) notes.push('Algumas letras não existem nas fontes disponíveis e viraram "?".')
+  if (images.missing > 0) notes.push(`${count(images.missing, 'figura está em um formato que o navegador não lê e não foi incluída', 'figuras estão em formatos que o navegador não lê e não foram incluídas')}.`)
+  if (fonts.missing > 0) notes.push('Alguns caracteres não existem nas fontes disponíveis e foram substituídos por "?".')
   return { blob: await savePdf(doc), pages: pages.length, notes }
 }
 

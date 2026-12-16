@@ -210,7 +210,7 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
   const busy = exporter.phase === 'processing'
   useEffect(() => onBusy(busy), [busy, onBusy])
 
-  const blocker = projectProblem(project) ?? (projectChanged(project, count, initialForm) ? undefined : signing ? 'Coloque a assinatura na página antes de exportar.' : 'Mude alguma coisa no PDF antes de exportar.')
+  const blocker = projectProblem(project) ?? (projectChanged(project, count, initialForm) ? undefined : signing ? 'Coloque a assinatura na página antes de exportar.' : 'Faça alguma alteração no PDF antes de exportar.')
 
   /* Grupos */
 
@@ -318,12 +318,12 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
         panels={panels}
         exporter={exporter}
         exportBlocker={blocker ?? undefined}
-        exportOptions={<p className="text-secondary text-fg-muted">Tudo o que você mudou vai num PDF só. O arquivo original continua como estava.</p>}
+        exportOptions={<p className="text-secondary text-fg-muted">Todas as alterações são salvas em um único PDF. O arquivo original não é modificado.</p>}
       />
       <ConfirmDialog
         open={replacing !== null}
         title="Trocar de PDF?"
-        description="O que você mudou neste PDF ainda não foi exportado e se perde."
+        description="As alterações feitas neste PDF ainda não foram exportadas e serão perdidas."
         confirmLabel="Trocar"
         cancelLabel="Continuar editando"
         destructive

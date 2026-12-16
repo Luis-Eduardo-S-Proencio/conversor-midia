@@ -117,7 +117,7 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
       {item.kind === 'text' && (
         <>
           <Field label="Letra">{(control) => <Select {...control} options={FAMILIES} value={item.family} disabled={busy} onChange={(family) => set({ family })} />}</Field>
-          <Slider label="Tamanho da letra" min={4} max={120} value={item.size} disabled={busy} formatValue={(value) => `${value} pt`} onChange={(value) => set({ size: value }, 'tamanho')} />
+          <Slider label="Tamanho da fonte" min={4} max={120} value={item.size} disabled={busy} formatValue={(value) => `${value} pt`} onChange={(value) => set({ size: value }, 'tamanho')} />
           <Toggle label="Negrito" checked={item.bold} disabled={busy} onChange={(bold) => set({ bold })} />
           <Toggle label="Itálico" checked={item.italic} disabled={busy} onChange={(italic) => set({ italic })} />
         </>
@@ -152,7 +152,7 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
           <Slider label="Altura" min={0} value={share(item.height, size.height)} disabled={busy} formatValue={percent} onChange={(value) => set({ height: (value / 100) * size.height }, 'altura')} />
         </>
       )}
-      {item.kind === 'cover' && <p className="text-xs text-fg-subtle">Cobrir só tapa o que está embaixo: o texto continua dentro do arquivo. Não use para esconder dados sigilosos.</p>}
+      {item.kind === 'cover' && <p className="text-xs text-fg-subtle">A cobertura apenas oculta o conteúdo visualmente: o texto continua no arquivo. Não use para ocultar dados sigilosos.</p>}
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={Copy} disabled={busy} onClick={onDuplicate}>
           Duplicar
@@ -331,7 +331,7 @@ function FieldControl({ field, value, disabled, onChange }: { field: FormField; 
 /** Formulário: os campos do PDF, com as respostas; travar faz deles texto fixo. */
 export function FormPanel({ state, form, onChange, busy }: { state: FormState; form: FormEdit; onChange: (form: FormEdit, group?: string) => void; busy: boolean }) {
   if (state.status === 'loading') return <p className="text-secondary text-fg-muted">Lendo os campos do formulário…</p>
-  if (state.status === 'failed') return <p className="text-secondary text-fg-muted">Não deu para ler os campos deste formulário.</p>
+  if (state.status === 'failed') return <p className="text-secondary text-fg-muted">Não foi possível ler os campos deste formulário.</p>
   if (state.status === 'none') return <p className="text-secondary text-fg-muted">Este PDF não tem campos de formulário. Para escrever por cima da página, use Inserir.</p>
   return (
     <div className="grid gap-5">
@@ -340,7 +340,7 @@ export function FormPanel({ state, form, onChange, busy }: { state: FormState; f
           <FieldControl key={field.name} field={field} value={form.values[field.name] ?? field.value} disabled={busy} onChange={(value) => onChange({ ...form, values: { ...form.values, [field.name]: value } }, `campo-${field.name}`)} />
         ))}
       </section>
-      <Toggle label="Travar as respostas" hint="Os campos viram texto fixo, que não dá mais para mudar." checked={form.flatten} disabled={busy} onChange={(flatten) => onChange({ ...form, flatten })} />
+      <Toggle label="Bloquear as respostas" hint="Os campos são convertidos em texto fixo e não poderão mais ser alterados." checked={form.flatten} disabled={busy} onChange={(flatten) => onChange({ ...form, flatten })} />
     </div>
   )
 }
@@ -405,7 +405,7 @@ export function PagesPanel({ count, index, onTurn, onTurnAll, onMove, onDuplicat
         </div>
       </section>
       <p className="text-xs text-fg-subtle">
-        Toque numa miniatura embaixo para mostrar a página.<span className="max-lg:hidden"> Arraste uma miniatura com o mouse para mudar a ordem.</span> O que você pôs na página vai junto com ela.
+        Toque em uma miniatura abaixo para exibir a página.<span className="max-lg:hidden"> Arraste uma miniatura com o mouse para alterar a ordem.</span> Os itens adicionados à página são movidos junto com ela.
       </p>
     </div>
   )
@@ -413,7 +413,7 @@ export function PagesPanel({ count, index, onTurn, onTurnAll, onMove, onDuplicat
 
 /* Em todas as páginas: numeração, cabeçalho e rodapé, marca d'água */
 
-const PAGES_FIELD = { type: 'text', key: 'pages', label: 'Páginas', placeholder: 'Todas', hint: 'Vazio para todas, ou como 2-, 1-3, 5.' } as const
+const PAGES_FIELD = { type: 'text', key: 'pages', label: 'Páginas', placeholder: 'Todas', hint: 'Deixe em branco para todas, ou informe como 2-, 1-3, 5.' } as const
 
 function lookFields<O extends NumbersChoice | HeaderChoice>(): FieldSpec<O>[] {
   const on = (options: O) => options.on
@@ -446,8 +446,8 @@ const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
     key: 'vertical',
     label: 'Altura',
     options: [
-      { value: 'top', label: 'No alto' },
-      { value: 'bottom', label: 'No pé' },
+      { value: 'top', label: 'No topo' },
+      { value: 'bottom', label: 'No rodapé' },
     ],
     when: ({ on }) => on,
   },
@@ -463,20 +463,20 @@ const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
     ],
     when: ({ on }) => on,
   },
-  { type: 'number', key: 'start', label: 'Começar em', min: 0, max: 9999, hint: 'Para pular a capa, escreva 2- em Páginas.', when: ({ on }) => on },
+  { type: 'number', key: 'start', label: 'Começar em', min: 0, max: 9999, hint: 'Para não numerar a capa, informe 2- em Páginas.', when: ({ on }) => on },
   ...lookFields<NumbersChoice>(),
 ]
 
 const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
-  { type: 'toggle', key: 'on', label: 'Colocar cabeçalho e rodapé' },
-  { type: 'note', text: 'Use {pagina}, {total}, {data} e {arquivo} no texto: cada página mostra o valor dela.', when: ({ on }) => on },
+  { type: 'toggle', key: 'on', label: 'Adicionar cabeçalho e rodapé' },
+  { type: 'note', text: 'Use {pagina}, {total}, {data} e {arquivo} no texto: cada página exibe o próprio valor.', when: ({ on }) => on },
   ...HEADER_PLACES.map(([key, , , label]): FieldSpec<HeaderChoice> => ({ type: 'text', key, label, maxLength: 200, when: ({ on }) => on })),
   { type: 'toggle', key: 'bold', label: 'Negrito', when: ({ on }) => on },
   ...lookFields<HeaderChoice>(),
 ]
 
 const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
-  { type: 'toggle', key: 'on', label: 'Colocar marca d’água' },
+  { type: 'toggle', key: 'on', label: 'Adicionar marca d’água' },
   {
     type: 'segmented',
     key: 'kind',
@@ -488,10 +488,10 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
     when: ({ on }) => on,
   },
   { type: 'text', key: 'text', label: 'Texto da marca', maxLength: 80, when: ({ on, kind }) => on && kind === 'text' },
-  { type: 'select', key: 'family', label: 'Letra da marca', options: FAMILIES, when: ({ on, kind }) => on && kind === 'text' },
+  { type: 'select', key: 'family', label: 'Fonte da marca', options: FAMILIES, when: ({ on, kind }) => on && kind === 'text' },
   { type: 'toggle', key: 'bold', label: 'Marca em negrito', when: ({ on, kind }) => on && kind === 'text' },
   { type: 'color', key: 'color', label: 'Cor da marca', when: ({ on, kind }) => on && kind === 'text' },
-  { type: 'file', key: 'image', label: 'Imagem da marca', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher imagem', hint: 'PNG com fundo transparente fica melhor.', when: ({ on, kind }) => on && kind === 'image' },
+  { type: 'file', key: 'image', label: 'Imagem da marca', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher imagem', hint: 'Prefira PNG com fundo transparente.', when: ({ on, kind }) => on && kind === 'image' },
   { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
   { type: 'slider', key: 'scale', label: 'Tamanho da marca', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
   { type: 'slider', key: 'rotation', label: 'Inclinação', min: -90, max: 90, step: 5, format: (value) => `${value}°`, when: ({ on }) => on },
@@ -501,7 +501,7 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
     label: 'Repetição',
     options: [
       { value: 'single', label: 'Uma vez' },
-      { value: 'tile', label: 'Página toda' },
+      { value: 'tile', label: 'Em toda a página' },
     ],
     when: ({ on }) => on,
   },
@@ -512,17 +512,17 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
     when: ({ on, layout }) => on && layout === 'single',
     options: [
       { value: 'middle-center', label: 'No centro' },
-      { value: 'top-left', label: 'Alto, à esquerda' },
-      { value: 'top-center', label: 'Alto, no centro' },
-      { value: 'top-right', label: 'Alto, à direita' },
-      { value: 'middle-left', label: 'Meio, à esquerda' },
-      { value: 'middle-right', label: 'Meio, à direita' },
-      { value: 'bottom-left', label: 'Pé, à esquerda' },
-      { value: 'bottom-center', label: 'Pé, no centro' },
-      { value: 'bottom-right', label: 'Pé, à direita' },
+      { value: 'top-left', label: 'Superior, à esquerda' },
+      { value: 'top-center', label: 'Superior, no centro' },
+      { value: 'top-right', label: 'Superior, à direita' },
+      { value: 'middle-left', label: 'Centro, à esquerda' },
+      { value: 'middle-right', label: 'Centro, à direita' },
+      { value: 'bottom-left', label: 'Inferior, à esquerda' },
+      { value: 'bottom-center', label: 'Inferior, no centro' },
+      { value: 'bottom-right', label: 'Inferior, à direita' },
     ],
   },
-  { type: 'toggle', key: 'behind', label: 'Atrás do conteúdo', hint: 'Em página escaneada ou com fundo pintado, a marca pode ficar escondida. A prévia mostra a marca por cima.', when: ({ on }) => on },
+  { type: 'toggle', key: 'behind', label: 'Atrás do conteúdo', hint: 'Em páginas escaneadas ou com fundo colorido, a marca pode ficar oculta. A prévia exibe a marca sobre o conteúdo.', when: ({ on }) => on },
   { ...PAGES_FIELD, key: 'pages', when: ({ on }) => on },
 ]
 

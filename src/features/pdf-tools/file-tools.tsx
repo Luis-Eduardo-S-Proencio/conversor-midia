@@ -13,14 +13,14 @@ interface CompressOptions {
 }
 
 const LEVEL_HINTS: Record<CompressOptions['level'], string> = {
-  light: 'Imagens quase iguais. Para imprimir.',
-  medium: 'Bom equilíbrio. Para ler na tela e enviar por e-mail.',
+  light: 'Imagens praticamente iguais. Ideal para impressão.',
+  medium: 'Bom equilíbrio. Ideal para leitura na tela e envio por e-mail.',
   strong: 'O menor tamanho, com perda visível nas fotos.',
 }
 
 export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
   id: 'pdf-compress',
-  lead: 'Diminua o PDF: as imagens de dentro são otimizadas e o texto continua nítido e selecionável.',
+  lead: 'Reduza o tamanho do PDF: as imagens internas são otimizadas, e o texto continua nítido e selecionável.',
   input: PDF_INPUT,
   inspect: inspectPdf,
   Workspace: PdfWorkspace,
@@ -51,7 +51,7 @@ export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
       files: [{ name: kept ? file.name : `${baseName(file)}-comprimido.pdf`, blob }],
       beforeBytes: file.size,
       details: images > 0 ? [{ label: 'Imagens', value: images === 1 ? '1 imagem otimizada' : `${images} imagens otimizadas` }] : [],
-      notes: kept ? ['Este PDF já está enxuto: nada do que dá para fazer o deixaria menor. O arquivo original foi mantido.'] : [],
+      notes: kept ? ['Este PDF já está otimizado e não pode ser reduzido. O arquivo original foi mantido.'] : [],
       extra: { kept } satisfies CompressExtra,
     }
   },
@@ -64,7 +64,7 @@ export const repair: ToolDefinition<object, unknown> = {
   lead: 'Reconstrua a estrutura de um PDF que não abre ou abre com erros.',
   input: PDF_INPUT,
   defaults: {},
-  caveat: 'O que se perdeu do arquivo (por exemplo, um download pela metade) não volta: recupera-se o que ainda está nele.',
+  caveat: 'Partes perdidas do arquivo (por exemplo, em um download incompleto) não podem ser recuperadas: apenas o conteúdo existente é restaurado.',
   action: 'Reparar PDF',
   busyLabel: 'Reparando o PDF',
   doneLabel: 'PDF reparado',
@@ -75,7 +75,7 @@ export const repair: ToolDefinition<object, unknown> = {
     return {
       files: [{ name: `${baseName(file)}-reparado.pdf`, blob }],
       details: [{ label: 'Páginas', value: pagesLabel(pages) }],
-      notes: problems > 0 ? ['O arquivo tinha erros, que foram corrigidos. Confira as páginas: alguma pode ter vindo incompleta.'] : ['Nenhum erro de estrutura foi encontrado neste PDF. Ele foi regravado mesmo assim.'],
+      notes: problems > 0 ? ['O arquivo tinha erros, que foram corrigidos. Confira as páginas: alguma pode estar incompleta.'] : ['Nenhum erro de estrutura foi encontrado neste PDF. O arquivo foi salvo novamente mesmo assim.'],
     }
   },
 }

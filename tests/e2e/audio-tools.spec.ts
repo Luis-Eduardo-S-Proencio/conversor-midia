@@ -107,5 +107,5 @@ test('arquivo corrompido e vídeo sem som são recusados com explicação', asyn
   const broken = makeWav([[440, 1]])
   broken.buffer.fill(0xff, 12, 60)
   await chooseFiles(page, [broken])
-  await expect(page.getByText(/Não foi possível ler o arquivo|não tem som|não é suportada/).first()).toBeVisible({ timeout: 30_000 })
+  await expect(page.getByText(/Não foi possível ler o arquivo|não tem áudio|não suportada/).first()).toBeVisible({ timeout: 30_000 })
 })

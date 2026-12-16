@@ -105,7 +105,7 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
       stream.current = await navigator.mediaDevices.getUserMedia({ audio: { echoCancellation: true, noiseSuppression: true } })
     } catch (failure) {
       const denied = failure instanceof DOMException && failure.name === 'NotAllowedError'
-      setError(denied ? 'O microfone foi bloqueado. Libere o microfone para este site nas permissões do navegador e tente de novo.' : 'Nenhum microfone foi encontrado neste aparelho.')
+      setError(denied ? 'O microfone foi bloqueado. Libere o microfone para este site nas permissões do navegador e tente novamente.' : 'Nenhum microfone foi encontrado neste aparelho.')
       setState('idle')
       return
     }
@@ -156,7 +156,7 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
       </div>
       <p className="text-display text-fg tabular-nums">{formatTime(live ? seconds : options.seconds)}</p>
       <p role="status" className="text-sm text-fg-muted">
-        {state === 'recording' ? 'Gravando' : state === 'paused' ? 'Em pausa' : state === 'asking' ? 'Esperando a permissão do microfone…' : options.recording ? 'Gravação pronta. Ouça e salve.' : 'O som fica só neste aparelho.'}
+        {state === 'recording' ? 'Gravando' : state === 'paused' ? 'Em pausa' : state === 'asking' ? 'Aguardando a permissão do microfone…' : options.recording ? 'Gravação pronta. Ouça e salve.' : 'O áudio fica apenas neste aparelho.'}
       </p>
       <div className="flex flex-wrap justify-center gap-3">
         {live ? (
@@ -170,7 +170,7 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
           </>
         ) : (
           <Button size="lg" variant={options.recording ? 'secondary' : 'primary'} icon={Mic} disabled={busy || state === 'asking'} onClick={() => void start()}>
-            {options.recording ? 'Gravar de novo' : 'Gravar'}
+            {options.recording ? 'Gravar novamente' : 'Gravar'}
           </Button>
         )}
       </div>
@@ -178,7 +178,7 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
       {/* oxlint-disable-next-line jsx-a11y/media-has-caption */}
       <audio ref={audio} controls className={cx('w-full max-w-md', (!options.recording || live) && 'hidden')} aria-label="Gravação" />
       {error && (
-        <Alert variant="error" title="Não deu para gravar">
+        <Alert variant="error" title="Não foi possível gravar">
           {error}
         </Alert>
       )}
@@ -193,8 +193,8 @@ export const record: ToolDefinition<RecordOptions, unknown> = {
   Workspace: RecordWorkspace,
   defaults: { ...AUDIO_DEFAULTS, recording: null, seconds: 0 },
   fields: audioFields<RecordOptions>(),
-  caveat: 'A gravação não é enviada a lugar nenhum e se perde ao sair da página sem salvar.',
-  validate: (options) => (options.recording ? null : 'Grave alguma coisa primeiro.'),
+  caveat: 'A gravação não é enviada a nenhum servidor e será perdida se você sair da página sem salvar.',
+  validate: (options) => (options.recording ? null : 'Faça uma gravação primeiro.'),
   // Antes de gravar, o rosa é do "Gravar", no palco; depois, do "Salvar gravação".
   secondaryAction: (options) => options.recording === null,
   action: 'Salvar gravação',

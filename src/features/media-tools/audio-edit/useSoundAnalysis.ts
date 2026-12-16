@@ -24,7 +24,7 @@ interface Job {
   strength: number
 }
 
-const LABELS: Record<JobKind, string> = { levels: 'Lendo o som', noise: 'Aprendendo o ruído', clean: 'Medindo o som sem o ruído' }
+const LABELS: Record<JobKind, string> = { levels: 'Lendo o áudio', noise: 'Analisando o ruído', clean: 'Analisando o áudio sem o ruído' }
 
 /** Mexer na intensidade espera um pouco: arrastar o controle não mede o som a cada passo. */
 const SETTLE_MS = 400

@@ -38,14 +38,14 @@ const Caption = ({ children }: { children: ReactNode }) => <p className="text-ca
 
 const SPLIT_CHOICES: ReadonlyArray<{ value: SplitEdit['mode']; label: string }> = [
   { value: 'none', label: 'Não dividir' },
-  { value: 'every', label: 'A cada tantos segundos' },
-  { value: 'points', label: 'Nos tempos que eu escrever' },
+  { value: 'every', label: 'Por duração' },
+  { value: 'points', label: 'Em tempos definidos' },
   { value: 'half', label: 'Ao meio' },
 ]
 
 const TOGETHER = [
-  { value: 'one', label: 'Num arquivo só' },
-  { value: 'each', label: 'Um para cada' },
+  { value: 'one', label: 'Em um único arquivo' },
+  { value: 'each', label: 'Um arquivo para cada' },
 ] as const
 
 interface CutsPanelProps extends AudioPanelProps {
@@ -64,15 +64,15 @@ export function CutsPanel({ project, change, name, cuts, onRestore, count, split
   const changeSplit = (changes: Partial<SplitEdit>) => change({ split: { ...split, ...changes } }, 'split')
   return (
     <div className="grid gap-5">
-      <Section title="Tirar partes">
-        <Caption>Marque um trecho na onda pelas alças (com o mouse, também arrastando) e escolha "Tirar o trecho" ou "Ficar só com o trecho". Dá para tirar quantas partes quiser.</Caption>
+      <Section title="Remover partes">
+        <Caption>Selecione um trecho na forma de onda pelas alças (com o mouse, também é possível arrastar) e escolha "Remover o trecho" ou "Manter apenas o trecho". É possível remover quantas partes quiser.</Caption>
         {cuts.length > 0 && (
-          <ul aria-label={`Partes tiradas de ${name}`} className="grid gap-2">
+          <ul aria-label={`Partes removidas de ${name}`} className="grid gap-2">
             {cuts.map((range) => (
               <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
                 <span className="text-sm text-fg tabular-nums">{rangeLabel(range)}</span>
-                <Button variant="ghost" icon={Undo2} aria-label={`Devolver ${rangeLabel(range)}`} onClick={() => onRestore(range)}>
-                  Devolver
+                <Button variant="ghost" icon={Undo2} aria-label={`Restaurar ${rangeLabel(range)}`} onClick={() => onRestore(range)}>
+                  Restaurar
                 </Button>
               </li>
             ))}
@@ -82,16 +82,16 @@ export function CutsPanel({ project, change, name, cuts, onRestore, count, split
 
       {count > 1 && (
         <Section title="Juntar">
-          <SegmentedControl label="Os sons saem" options={TOGETHER} value={project.together ? 'one' : 'each'} onChange={(value) => change({ together: value === 'one' })} />
+          <SegmentedControl label="Salvar os áudios" options={TOGETHER} value={project.together ? 'one' : 'each'} onChange={(value) => change({ together: value === 'one' })} />
           {project.together ? (
-            <Slider label="Pausa entre os sons" min={0} max={5} step={0.5} value={project.gap} resetTo={0} formatValue={(value) => seconds(value, 'Nenhuma')} hint="Os sons tocam na ordem da faixa de baixo." onChange={(gap) => change({ gap }, 'gap')} />
+            <Slider label="Pausa entre os áudios" min={0} max={5} step={0.5} value={project.gap} resetTo={0} formatValue={(value) => seconds(value, 'Nenhuma')} hint="Os áudios são reproduzidos na ordem da faixa abaixo." onChange={(gap) => change({ gap }, 'gap')} />
           ) : (
-            <Caption>Cada som vira um arquivo, com as mesmas mudanças.</Caption>
+            <Caption>Cada áudio gera um arquivo, com as mesmas alterações.</Caption>
           )}
         </Section>
       )}
 
-      <Section title="Começo e fim">
+      <Section title="Início e fim">
         <Slider label="Entrada gradual" min={0} max={5} step={0.5} value={project.fadeIn} resetTo={0} formatValue={(value) => seconds(value)} onChange={(fadeIn) => change({ fadeIn }, 'fadeIn')} />
         <Slider label="Saída gradual" min={0} max={5} step={0.5} value={project.fadeOut} resetTo={0} formatValue={(value) => seconds(value)} onChange={(fadeOut) => change({ fadeOut }, 'fadeOut')} />
       </Section>
@@ -115,7 +115,7 @@ export function CutsPanel({ project, change, name, cuts, onRestore, count, split
 /* Volume */
 
 const VOLUME_MODES = [
-  { value: 'manual', label: 'Eu escolho' },
+  { value: 'manual', label: 'Manual' },
   { value: 'normalize', label: 'Nivelar' },
 ] as const
 
@@ -133,11 +133,11 @@ export function VolumePanel({ project, change, normalized }: VolumePanelProps) {
         <Slider label="Volume" min={-30} max={24} value={volume.gain} resetTo={0} formatValue={(value) => `${value > 0 ? '+' : ''}${value} dB (${Math.round(10 ** (value / 20) * 100)}%)`} onChange={(gain) => change({ volume: { ...volume, gain } }, 'gain')} />
       ) : (
         <div className="grid gap-1">
-          <Caption>Mede o som e leva a média ao nível comum de podcasts (−16 dB). Com vários sons, cada um é medido: todos ficam com o mesmo volume.</Caption>
-          <p className="text-sm text-fg-muted">{normalized === null ? 'Medindo o som…' : `Neste som: ${signedDb(normalized)}`}</p>
+          <Caption>Analisa o áudio e ajusta o volume médio ao nível padrão de podcasts (−16 dB). Com vários áudios, cada um é analisado, e todos ficam com o mesmo volume.</Caption>
+          <p className="text-sm text-fg-muted">{normalized === null ? 'Analisando o áudio…' : `Neste áudio: ${signedDb(normalized)}`}</p>
         </div>
       )}
-      <Caption>Os picos são limitados com suavidade, para o som aumentado não estalar.</Caption>
+      <Caption>Os picos são limitados suavemente, para evitar distorção no áudio amplificado.</Caption>
     </div>
   )
 }
@@ -154,8 +154,8 @@ export function SpeedPanel({ project, change, duration }: SpeedPanelProps) {
   return (
     <div className="grid gap-5">
       <Slider label="Velocidade" min={0.25} max={4} step={0.05} value={speed.value} resetTo={1} formatValue={(value) => `${value.toLocaleString('pt-BR')}×`} onChange={(value) => change({ speed: { ...speed, value } }, 'speed')} />
-      <Toggle label="Manter o tom" checked={speed.keepPitch} hint="Desligado, mais rápido fica agudo e mais lento fica grave." onChange={(keepPitch) => change({ speed: { ...speed, keepPitch } })} />
-      <p className="text-sm text-fg-muted tabular-nums">Duração depois: {durationLabel(duration)}</p>
+      <Toggle label="Manter o tom" checked={speed.keepPitch} hint="Quando desativado, o áudio acelerado fica mais agudo e o desacelerado, mais grave." onChange={(keepPitch) => change({ speed: { ...speed, keepPitch } })} />
+      <p className="text-sm text-fg-muted tabular-nums">Duração final: {durationLabel(duration)}</p>
     </div>
   )
 }
@@ -173,18 +173,18 @@ export function CleanPanel({ project, change, pauses }: CleanPanelProps) {
     <div className="grid gap-5">
       <Section title="Ruído">
         <Toggle label="Reduzir ruído" checked={denoise.on} onChange={(on) => change({ denoise: { ...denoise, on } })} />
-        {denoise.on && <Slider label="Intensidade" min={10} max={100} value={denoise.strength} resetTo={NEUTRAL_PROJECT.denoise.strength} formatValue={(value) => `${value}%`} hint="Muito forte deixa a voz metálica." onChange={(strength) => change({ denoise: { ...denoise, strength } }, 'denoise')} />}
-        <Caption>Diminui chiado, ventilador e zumbido constantes, por cálculo (sem IA). O ruído é aprendido nos momentos mais quietos da gravação; vozes ao fundo, latidos e trânsito não saem.</Caption>
+        {denoise.on && <Slider label="Intensidade" min={10} max={100} value={denoise.strength} resetTo={NEUTRAL_PROJECT.denoise.strength} formatValue={(value) => `${value}%`} hint="Intensidade muito alta pode deixar a voz metálica." onChange={(strength) => change({ denoise: { ...denoise, strength } }, 'denoise')} />}
+        <Caption>Reduz chiados, ruído de ventilador e zumbidos constantes, por cálculo (sem IA). O ruído é identificado nos momentos mais silenciosos da gravação; vozes ao fundo, latidos e trânsito não são removidos.</Caption>
       </Section>
       <Section title="Silêncio">
-        <Toggle label="Tirar as pausas longas" checked={silence.on} onChange={(on) => change({ silence: { ...silence, on } })} />
+        <Toggle label="Remover pausas longas" checked={silence.on} onChange={(on) => change({ silence: { ...silence, on } })} />
         {silence.on && (
           <>
-            <Slider label="É silêncio abaixo de" min={-70} max={-20} value={silence.threshold} resetTo={NEUTRAL_PROJECT.silence.threshold} formatValue={(value) => `${value} dB`} hint="Mais perto de −20 tira também sons baixos." onChange={(threshold) => change({ silence: { ...silence, threshold } }, 'threshold')} />
+            <Slider label="Silêncio abaixo de" min={-70} max={-20} value={silence.threshold} resetTo={NEUTRAL_PROJECT.silence.threshold} formatValue={(value) => `${value} dB`} hint="Valores próximos de −20 removem também sons baixos." onChange={(threshold) => change({ silence: { ...silence, threshold } }, 'threshold')} />
             <Slider label="Pausas a partir de" min={0.2} max={5} step={0.1} value={silence.minimum} resetTo={NEUTRAL_PROJECT.silence.minimum} formatValue={(value) => `${value.toLocaleString('pt-BR')} s`} onChange={(minimum) => change({ silence: { ...silence, minimum } }, 'minimum')} />
-            <Slider label="Deixar em cada pausa" min={0} max={1} step={0.05} value={silence.pause} resetTo={NEUTRAL_PROJECT.silence.pause} formatValue={(value) => `${value.toLocaleString('pt-BR')} s`} onChange={(pause) => change({ silence: { ...silence, pause } }, 'pause')} />
+            <Slider label="Manter em cada pausa" min={0} max={1} step={0.05} value={silence.pause} resetTo={NEUTRAL_PROJECT.silence.pause} formatValue={(value) => `${value.toLocaleString('pt-BR')} s`} onChange={(pause) => change({ silence: { ...silence, pause } }, 'pause')} />
             <p className="text-sm text-fg-muted">
-              {pauses === null ? 'Procurando as pausas…' : pauses.count === 0 ? 'Neste som, nenhuma pausa com esses ajustes. Aumente o limite de volume ou diminua a duração mínima.' : `Neste som: ${pausesLabel(pauses.count)}, ${durationLabel(pauses.removed)} a menos.`}
+              {pauses === null ? 'Procurando as pausas…' : pauses.count === 0 ? 'Nenhuma pausa encontrada neste áudio com esses ajustes. Aumente o limite de volume ou diminua a duração mínima.' : `Neste áudio: ${pausesLabel(pauses.count)}, ${durationLabel(pauses.removed)} a menos.`}
             </p>
           </>
         )}

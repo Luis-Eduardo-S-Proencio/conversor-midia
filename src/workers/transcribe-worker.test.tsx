@@ -140,7 +140,7 @@ describe('Transcrever áudio (Worker real)', () => {
     expect(segments.some((segment) => segment.start > 30)).toBe(true)
   })
 
-  it('"Detectar sozinho" descobre o idioma pela fala', SLOW, async () => {
+  it('"Detectar automaticamente" descobre o idioma pela fala', SLOW, async () => {
     const english = await transcribe(await fixture(inglesUrl, 'fala-ingles.wav'), { language: 'auto' })
     expect(english.language).toBe('en')
     const text = plain(transcriptText(english.segments))
@@ -162,7 +162,7 @@ describe('Transcrever áudio (Worker real)', () => {
 
   it('música e barulho sem fala: nada é inventado', SLOW, async () => {
     const noise = Float32Array.from({ length: 5 * RATE }, (_, index) => 0.05 * Math.sin(index * 12.9898) * Math.sin(index * 78.233))
-    await expect(transcribe(wavFile(joined(music(20), noise), 'musica.wav'))).rejects.toThrow('Não foi encontrada fala')
+    await expect(transcribe(wavFile(joined(music(20), noise), 'musica.wav'))).rejects.toThrow('Nenhuma fala foi encontrada')
   })
 
   it('fala seguida de música: só a fala vira texto', SLOW, async () => {

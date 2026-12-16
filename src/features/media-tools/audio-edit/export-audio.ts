@@ -45,7 +45,7 @@ const sourcesOf = (track: TrackPlan, sources: AudioExport['sources']): Record<st
  */
 export async function exportAudio({ sounds, inputs, sources, project, options }: AudioExport, { signal, onProgress }: RunTask): Promise<RunResult> {
   const plan = planAudio(project, inputs)
-  if (plan.tracks.length === 0) throw new UserError('O resultado ficaria vazio. Mude as opções.')
+  if (plan.tracks.length === 0) throw new UserError('O resultado ficaria vazio. Altere as opções.')
   const total = plan.tracks.reduce((sum, track) => sum + track.duration, 0)
   const files: RunResult['files'] = []
   let done = 0
@@ -66,8 +66,8 @@ export async function exportAudio({ sounds, inputs, sources, project, options }:
   const details: MetaItem[] = [
     { label: 'Duração', value: durationLabel(total) },
     ...(files.length > plan.tracks.length ? [{ label: 'Partes', value: `${files.length} partes` }] : []),
-    ...(only && changedVolume ? [{ label: 'Mudança', value: signedDb(only.gain) }] : []),
-    ...(project.silence.on && pauses > 0 ? [{ label: 'Tirado', value: `${durationLabel(removed)} em ${pausesLabel(pauses)}` }] : []),
+    ...(only && changedVolume ? [{ label: 'Ajuste', value: signedDb(only.gain) }] : []),
+    ...(project.silence.on && pauses > 0 ? [{ label: 'Removido', value: `${durationLabel(removed)} em ${pausesLabel(pauses)}` }] : []),
   ]
   const zipBase = sounds.length === 1 && sounds[0] ? `${mediaBase(sounds[0].file, 'audio')}-partes` : 'audios-editados'
   return { files, zipName: `${zipBase}.zip`, details, notes: project.silence.on && pauses === 0 ? [NO_PAUSE_NOTE] : [] }

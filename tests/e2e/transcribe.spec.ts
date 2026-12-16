@@ -178,12 +178,12 @@ test('separar quem fala: cada pessoa com o nome no texto e nas legendas', async 
   expect(srt.some((cue) => cue.text.startsWith('Pessoa 2: '))).toBe(true)
 })
 
-test('"Detectar sozinho" mostra o idioma, e a lista de nomes ajuda a escrevê-los', async ({ page }, testInfo) => {
+test('"Detectar automaticamente" mostra o idioma, e a lista de nomes ajuda a escrevê-los', async ({ page }, testInfo) => {
   onlyOnce(testInfo.project.name)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-ingles.wav')])
   await page.getByLabel('Idioma da fala').selectOption('auto')
-  await expect(page.getByText('O idioma é descoberto pela primeira fala e vale para a gravação inteira.')).toBeVisible()
+  await expect(page.getByText('O idioma é identificado pela primeira fala e aplicado à gravação inteira.')).toBeVisible()
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
   await waitResult(page)
@@ -211,7 +211,7 @@ test('vídeo aberto no Início: "Transcrever vídeo" leva o vídeo, e som sem fa
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
   // O som do vídeo de teste é um apito: o detector de fala não deixa o modelo escrever nada.
-  await expect(page.getByRole('alert').filter({ hasText: 'Não foi encontrada fala nesta gravação.' })).toBeVisible({ timeout: TRANSCRIBE_TIMEOUT })
+  await expect(page.getByRole('alert').filter({ hasText: 'Nenhuma fala foi encontrada nesta gravação.' })).toBeVisible({ timeout: TRANSCRIBE_TIMEOUT })
 })
 
 test('arquivo que não é áudio é recusado antes de começar', async ({ page }) => {

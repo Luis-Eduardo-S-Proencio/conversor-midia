@@ -29,14 +29,14 @@ const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; text: string }> 
   {
     icon: MonitorSmartphone,
     title: 'Feito no seu aparelho',
-    text: 'Fotos, vídeos, sons e documentos são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado para servidor.',
+    text: 'Fotos, vídeos, áudios e documentos são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado a servidores.',
   },
   {
     icon: ArchiveX,
     title: 'Nada fica guardado',
-    text: 'Ao fechar a página, as cópias usadas no processamento somem. Fica só o que você baixou.',
+    text: 'Ao fechar a página, as cópias usadas no processamento são descartadas. Ficam apenas os arquivos que você baixou.',
   },
-  { icon: UserRoundX, title: 'Sem conta', text: 'Não precisa de cadastro nem de login.' },
+  { icon: UserRoundX, title: 'Sem conta', text: 'Não é necessário cadastro nem login.' },
 ]
 
 // Formatos e limites vêm do núcleo: a página acompanha o que as ferramentas realmente aceitam.
@@ -45,7 +45,7 @@ const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
   { subject: 'Fotos salvas', value: joinList(OUTPUT_FORMATS.map((format) => OUTPUT_FORMAT_INFO[format].label)) },
   { subject: 'Vídeos abertos', value: joinList(labels(VIDEO_FORMATS)) },
   { subject: 'Vídeos salvos', value: joinList([...labels(VIDEO_FORMATS), 'GIF']) },
-  { subject: 'Som do vídeo', value: joinList(labels(AUDIO_FORMATS)) },
+  { subject: 'Áudio do vídeo', value: joinList(labels(AUDIO_FORMATS)) },
   { subject: 'Áudio aberto', value: kindNames(AUDIO_KINDS) },
   { subject: 'Áudio salvo', value: 'MP3, WAV, M4A e OGG' },
   { subject: 'Documentos abertos', value: 'PDF, Word (DOCX), Excel (XLSX) e PowerPoint (PPTX)' },
@@ -53,8 +53,8 @@ const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
 ]
 
 const LIMITS: ReadonlyArray<{ subject: string; value: string }> = [
-  { subject: 'Tamanho e quantidade', value: 'sem limite: vale a memória do aparelho' },
-  { subject: 'Foto', value: `até ${Math.floor(IMAGE_LIMITS.maxPixels / 1_000_000)} megapixels, o máximo que um navegador desenha` },
+  { subject: 'Tamanho e quantidade', value: 'sem limite: depende da memória do aparelho' },
+  { subject: 'Foto', value: `até ${Math.floor(IMAGE_LIMITS.maxPixels / 1_000_000)} megapixels, o máximo suportado pelos navegadores` },
   { subject: 'GIF', value: `até ${MAX_GIF_SECONDS} segundos de vídeo` },
   { subject: 'Colagem', value: `de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos` },
 ]
@@ -65,7 +65,7 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Meus arquivos vão para algum servidor?',
     content: (
       <p>
-        Não. O Media Tools abre e processa fotos, vídeos, sons e documentos no próprio navegador, no seu aparelho. Nenhum
+        Não. O Media Tools abre e processa fotos, vídeos, áudios e documentos no próprio navegador, no seu aparelho. Nenhum
         arquivo é enviado, e nada fica guardado depois que você fecha a página. Isso vale também para o reconhecimento de
         texto escaneado (OCR) e para as senhas dos PDFs.
       </p>
@@ -76,9 +76,9 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Por que meu vídeo demora?',
     content: (
       <p>
-        Comprimir, converter ou recortar refaz o vídeo quadro a quadro, com o processador do seu aparelho. Vídeos longos ou em
-        alta resolução levam mais tempo, principalmente no celular. Cortar um trecho e trocar entre MP4 e MOV costumam ser
-        rápidos, porque copiam o vídeo sem refazer.
+        Comprimir, converter ou recortar recodifica o vídeo quadro a quadro, com o processador do seu aparelho. Vídeos longos ou em
+        alta resolução levam mais tempo, principalmente no celular. Cortar um trecho e converter entre MP4 e MOV costumam ser
+        rápidos, porque o vídeo é copiado sem recodificação.
       </p>
     ),
   },
@@ -87,9 +87,9 @@ const FAQ: readonly AccordionItem[] = [
     title: 'A conversão de PDF para Word, Excel ou PowerPoint fica idêntica?',
     content: (
       <p>
-        Nem sempre. O PDF guarda letras em posições, não parágrafos nem tabelas: eles são deduzidos para o documento ficar editável.
-        Textos e tabelas comuns saem bem; páginas com layout complexo podem precisar de ajuste, e cada ferramenta avisa o que ficou de
-        fora. Confira o resultado antes de usar.
+        Nem sempre. O PDF armazena letras em posições, e não parágrafos ou tabelas: eles são deduzidos para que o documento fique editável.
+        Textos e tabelas comuns são convertidos corretamente; páginas com layout complexo podem exigir ajustes, e cada ferramenta avisa o que não foi
+        incluído. Confira o resultado antes de usar.
       </p>
     ),
   },
@@ -98,11 +98,11 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Remover fundo e Melhorar imagem usam inteligência artificial?',
     content: (
       <p>
-        Remover fundo, sim, no modo padrão: um modelo de inteligência artificial acha o objeto principal da foto, com qualquer fundo,
-        e roda no seu aparelho (é baixado uma vez, depois de você confirmar, e a foto não é enviada). A outra opção, Fundo liso, apaga
-        uma cor, sem baixar nada. Melhorar imagem usa só para ampliar, se você deixar a escolha padrão: o modelo aumenta a foto, tira o
-        ruído e recria os detalhes finos, que podem não ser iguais aos de verdade. A nitidez, a redução de ruído e a ampliação por cálculo
-        não usam: realçam e limpam o que já existe na foto.
+        Remover fundo, sim, no modo padrão: um modelo de inteligência artificial identifica o objeto principal da foto, com qualquer fundo,
+        e é executado no seu aparelho (ele é baixado uma vez, após a sua confirmação, e a foto não é enviada). A outra opção, Fundo liso, remove
+        uma cor, sem baixar nada. Melhorar imagem usa inteligência artificial apenas para ampliar, na opção padrão: o modelo amplia a foto, remove o
+        ruído e recria os detalhes finos, que podem não corresponder exatamente aos originais. A nitidez, a redução de ruído e a ampliação por cálculo
+        não usam inteligência artificial: apenas realçam e limpam o que já existe na foto.
       </p>
     ),
   },
@@ -111,8 +111,8 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Como instalar no celular ou no computador?',
     content: (
       <p>
-        Toque no menu, no canto de cima do Início, e depois em Instalar app. Quando o navegador não abre a instalação sozinho, o
-        próprio menu mostra o passo a passo do seu aparelho.
+        Toque no menu, no canto superior do Início, e depois em Instalar app. Quando o navegador não abre a instalação automaticamente, o
+        próprio menu exibe o passo a passo para o seu aparelho.
       </p>
     ),
   },

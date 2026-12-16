@@ -32,7 +32,7 @@ export async function encodeAvif(image: ImageData, quality: number): Promise<Blo
   } catch (error) {
     module = null
     if (import.meta.env.DEV) console.error(error)
-    throw new UserError('Não foi possível carregar o gerador de AVIF. Confira a internet e tente de novo.')
+    throw new UserError('Não foi possível carregar o gerador de AVIF. Verifique a conexão com a internet e tente novamente.')
   }
   let output: Uint8Array | null
   try {

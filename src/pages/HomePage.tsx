@@ -25,7 +25,7 @@ export function HomePage() {
   // As que a pessoa mais abre, depois as últimas: tudo deste aparelho, nada inventado.
   const personal = [...new Set([...frequent, ...recent])]
   const alert = error && (
-    <Alert variant="error" title="Não deu para abrir">
+    <Alert variant="error" title="Não foi possível abrir">
       {error}
     </Alert>
   )

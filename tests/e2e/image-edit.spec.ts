@@ -230,7 +230,7 @@ test.describe('recorte', () => {
   test('medida errada aparece na hora; "Usar a imagem inteira" desfaz o recorte', async ({ page }) => {
     await openEditor(page, [fixture('quadrantes.png')], '?painel=recorte')
     await field(page, 'Margem esquerda').fill('40') // com 64 px de largura, passa da borda
-    await expect(page.getByRole('alert')).toHaveText('A área passa da borda direita da imagem, que tem 64 px de largura. Diminua a margem esquerda ou a largura.')
+    await expect(page.getByRole('alert')).toHaveText('A área ultrapassa a borda direita da imagem, que tem 64 px de largura. Diminua a margem esquerda ou a largura.')
     await expect(field(page, 'Largura')).toHaveAttribute('aria-invalid', 'true')
     await field(page, 'Largura').fill('24')
     await expect(page.getByRole('alert')).toHaveCount(0)

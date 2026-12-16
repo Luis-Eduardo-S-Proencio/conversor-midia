@@ -34,9 +34,9 @@ export interface VideoToolLabels {
 export const purposeOf = (labels: VideoToolLabels) => labels.purpose ?? `${labels.action.charAt(0).toLowerCase()}${labels.action.slice(1)}`
 
 const OUTPUT_TEXTS = {
-  video: { noun: 'Vídeo', object: 'o vídeo', download: 'Baixar vídeo', view: 'Ver como ficou' },
-  audio: { noun: 'Áudio', object: 'o áudio', download: 'Baixar áudio', view: 'Ouvir como ficou' },
-  gif: { noun: 'GIF', object: 'o GIF', download: 'Baixar GIF', view: 'Ver como ficou' },
+  video: { noun: 'Vídeo', object: 'o vídeo', download: 'Baixar vídeo', view: 'Ver resultado' },
+  audio: { noun: 'Áudio', object: 'o áudio', download: 'Baixar áudio', view: 'Ouvir resultado' },
+  gif: { noun: 'GIF', object: 'o GIF', download: 'Baixar GIF', view: 'Ver resultado' },
 } as const
 
 /** Textos que dependem do que a ferramenta entrega (vídeo, som ou GIF). */

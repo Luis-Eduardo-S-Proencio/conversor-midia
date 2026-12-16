@@ -81,7 +81,7 @@ describe('CropOptions', () => {
 
   it('valor errado: anunciado ao surgir e ligado só aos campos com problema', async () => {
     const error: CropError = {
-      message: 'A área passa da borda direita da imagem, que tem 400 px de largura. Diminua a margem esquerda ou a largura.',
+      message: 'A área ultrapassa a borda direita da imagem, que tem 400 px de largura. Diminua a margem esquerda ou a largura.',
       fields: ['width', 'x'],
       missing: false,
     }
@@ -90,7 +90,7 @@ describe('CropOptions', () => {
     await expect.element(screen.getByRole('textbox', { name: 'Largura' })).toHaveAttribute('aria-invalid', 'true')
     await expect.element(screen.getByRole('textbox', { name: 'Margem esquerda' })).toHaveAttribute('aria-invalid', 'true')
     await expect.element(screen.getByRole('textbox', { name: 'Altura' })).not.toHaveAttribute('aria-invalid')
-    await expect.element(screen.getByRole('textbox', { name: 'Largura' })).toHaveAccessibleDescription(/passa da borda direita/)
+    await expect.element(screen.getByRole('textbox', { name: 'Largura' })).toHaveAccessibleDescription(/ultrapassa a borda direita/)
   })
 
   it('aviso de tentativa (nada a recortar) não é alerta: o foco vai ao campo, que o lê', async () => {

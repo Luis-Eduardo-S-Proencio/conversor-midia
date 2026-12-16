@@ -71,9 +71,9 @@ test.describe('Criar GIF', () => {
     await create(page)
 
     await expect(page.getByRole('status')).toHaveText('GIF criado. Pronto para baixar.')
-    await expect(page.getByRole('img', { name: 'Como ficou: segundos.gif' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Resultado: segundos.gif' })).toBeVisible()
     await button(page, 'Pausar animação').click()
-    await expect(page.getByRole('img', { name: 'Como ficou (parado): segundos.gif' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Resultado (pausado): segundos.gif' })).toBeVisible()
     await expect(button(page, 'Reproduzir animação')).toBeVisible()
 
     const result = await download(page, button(page, 'Baixar GIF'))
@@ -130,9 +130,9 @@ test.describe('Criar GIF', () => {
     await load(page, 'segundos.mp4')
     await setRange(page, '0:00,00', '0:01,00')
     await create(page)
-    await expect(page.getByRole('img', { name: 'Como ficou (parado): segundos.gif' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Resultado (pausado): segundos.gif' })).toBeVisible()
     await button(page, 'Reproduzir animação').click()
-    await expect(page.getByRole('img', { name: 'Como ficou: segundos.gif' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Resultado: segundos.gif' })).toBeVisible()
   })
 
   test('teclado: as setas escolhem a fluidez e Enter cria o GIF', async ({ page }, testInfo) => {

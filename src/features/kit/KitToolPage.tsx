@@ -34,9 +34,9 @@ import { useKitTool } from './useKitTool'
 
 const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
 
-/** O mesmo nome em todas as ferramentas: "Escolher outra imagem", "Escolher outros arquivos"; sem arquivo, "Começar de novo". */
+/** O mesmo nome em todas as ferramentas: "Escolher outra imagem", "Escolher outros arquivos"; sem arquivo, "Recomeçar". */
 function againLabel(noun: { one: string; many: string; female?: boolean }, several: boolean, opensFiles: boolean): string {
-  if (!opensFiles) return 'Começar de novo'
+  if (!opensFiles) return 'Recomeçar'
   return several ? `Escolher ${noun.female ? 'outras' : 'outros'} ${noun.many}` : `Escolher ${noun.female ? 'outra' : 'outro'} ${noun.one}`
 }
 
@@ -222,7 +222,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 </div>
 
                 {kit.notice && (
-                  <Alert variant="warning" title="Nem tudo foi aberto" live={false}>
+                  <Alert variant="warning" title="Alguns arquivos não foram abertos" live={false}>
                     {kit.notice}
                   </Alert>
                 )}
@@ -310,7 +310,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
                   {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
                   {phase === 'failed' && (
-                    <Alert variant="error" title="Não deu certo">
+                    <Alert variant="error" title="Não foi possível concluir">
                       {kit.error}
                     </Alert>
                   )}
@@ -351,7 +351,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
         onCancel={() => setConfirming(null)}
       />
       {busy ? (
-        <LeaveGuard active title="Parar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele é cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+        <LeaveGuard active title="Cancelar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele será cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
       ) : (
         <LeaveGuard active={unsaved} letHandOffThrough {...LEAVE_UNSAVED} />
       )}

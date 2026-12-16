@@ -38,6 +38,6 @@ test.describe('Sobre', () => {
     await page.goto('/sobre')
     const formats = page.getByRole('region', { name: 'Formatos' })
     await expect(formats.getByRole('definition').first()).toHaveText('JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP e TIFF')
-    await expect(page.getByRole('region', { name: 'Limites' }).getByText('sem limite: vale a memória do aparelho', { exact: true })).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Limites' }).getByText('sem limite: depende da memória do aparelho', { exact: true })).toBeVisible()
   })
 })

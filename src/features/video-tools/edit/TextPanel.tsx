@@ -230,7 +230,7 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, onD
                       Terminar aqui
                     </Button>
                   </div>
-                  <p className="text-xs text-fg-muted">Leve a linha da barra até o ponto e toque num dos botões, ou arraste as pontas do bloco do texto na barra.</p>
+                  <p className="text-xs text-fg-muted">Posicione a linha da barra no ponto desejado e toque em um dos botões, ou arraste as pontas do bloco do texto na barra.</p>
                 </div>
               </>
             ),

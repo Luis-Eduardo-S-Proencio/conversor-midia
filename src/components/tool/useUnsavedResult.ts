@@ -3,7 +3,7 @@ import { useCallback, useState } from 'react'
 /** Textos do aviso de sair com o resultado ainda não baixado (`LeaveGuard`). */
 export const LEAVE_UNSAVED = {
   title: 'Sair sem baixar?',
-  description: 'O resultado ainda não foi baixado. Se sair agora, ele se perde e será preciso fazer de novo.',
+  description: 'O resultado ainda não foi baixado. Se sair agora, ele será perdido e o processamento precisará ser refeito.',
   confirmLabel: 'Sair sem baixar',
   cancelLabel: 'Continuar aqui',
 } as const

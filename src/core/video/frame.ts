@@ -41,7 +41,7 @@ export const FRAME_RATIOS: readonly { value: FrameRatio; label: string; hint: st
 ]
 
 export const FRAME_FILLS: readonly { value: FrameFill; label: string }[] = [
-  { value: 'blur', label: 'Borrado' },
+  { value: 'blur', label: 'Desfocado' },
   { value: 'color', label: 'Cor' },
   { value: 'cover', label: 'Cortar' },
 ]

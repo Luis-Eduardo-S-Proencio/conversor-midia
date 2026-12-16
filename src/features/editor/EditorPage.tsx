@@ -46,7 +46,7 @@ export function EditorPage({ editor, title, backTo, media, lead, input, supporte
             ) : (
               <>
                 {problems.length > 0 && (
-                  <Alert variant="error" title="Não deu para abrir">
+                  <Alert variant="error" title="Não foi possível abrir">
                     <ul className="grid gap-1">
                       {problems.map((text) => (
                         <li key={text}>{text}</li>

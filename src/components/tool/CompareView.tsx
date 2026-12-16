@@ -4,9 +4,9 @@ import { SegmentedControl } from '../ui/SegmentedControl'
 type View = 'result' | 'original' | 'overlay'
 
 const OPTIONS: ReadonlyArray<{ value: View; label: string }> = [
-  { value: 'result', label: 'Como ficou' },
+  { value: 'result', label: 'Resultado' },
   { value: 'original', label: 'Original' },
-  // Curto para caber numa linha no celular, ao lado de "Como ficou" e "Original" (a divisória que se arrasta).
+  // Curto para caber numa linha no celular, ao lado de "Resultado" e "Original" (a divisória que se arrasta).
   { value: 'overlay', label: 'Comparar' },
 ]
 
@@ -16,12 +16,12 @@ interface CompareViewProps {
   original: ReactNode
   /**
    * Antes e depois sobrepostos, com a divisória que se arrasta (imagem com a mesma moldura antes e
-   * depois). Sem isso, só "Como ficou" e "Original".
+   * depois). Sem isso, só "Resultado" e "Original".
    */
   overlay?: ReactNode
-  /** Muda a cada resultado novo: a vista volta para "Como ficou". */
+  /** Muda a cada resultado novo: a vista volta para "Resultado". */
   resultKey: string
-  /** Para levar a pessoa até aqui (ex.: botão "Ver como ficou" no painel do resultado). */
+  /** Para levar a pessoa até aqui (ex.: botão "Ver resultado" no painel do resultado). */
   containerRef?: Ref<HTMLDivElement>
 }
 

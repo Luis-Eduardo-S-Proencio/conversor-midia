@@ -32,7 +32,7 @@ const STEPS: Record<InstallPlatform, { ordered: boolean; steps: readonly ReactNo
     ordered: true,
     steps: [
       <>
-        Toque no menu <BrowserIcon icon={EllipsisVertical} /> do navegador, no canto de cima.
+        Toque no menu <BrowserIcon icon={EllipsisVertical} /> do navegador, no canto superior.
       </>,
       <>
         Toque em <Strong>Instalar app</Strong> ou em <Strong>Adicionar à tela inicial</Strong>.

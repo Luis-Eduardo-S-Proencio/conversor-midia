@@ -31,9 +31,9 @@ export function downloadsFor(packs: readonly ModelPack[]): Download[] {
 /** Tudo o que pode ficar guardado: o que não estiver aqui é de uma versão anterior e sai do cache. */
 export const ALL_DOWNLOADS: readonly Download[] = downloadsFor(ALL_MODEL_PACKS)
 
-const NO_SPACE = 'Falta espaço no aparelho para guardar o modelo. Libere espaço e tente de novo.'
-const BROKEN = 'O modelo não chegou inteiro. Confira a internet e tente de novo.'
-const OFFLINE = 'Não foi possível baixar o modelo. Confira a internet e tente de novo.'
+const NO_SPACE = 'Não há espaço suficiente no aparelho para guardar o modelo. Libere espaço e tente novamente.'
+const BROKEN = 'O download do modelo não foi concluído. Verifique a conexão com a internet e tente novamente.'
+const OFFLINE = 'Não foi possível baixar o modelo. Verifique a conexão com a internet e tente novamente.'
 
 /** O cache dos modelos, ou `null` onde o navegador não deixa guardar (a janela anônima de alguns navegadores). */
 export async function openModelCache(): Promise<Cache | null> {

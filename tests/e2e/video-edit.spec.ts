@@ -420,7 +420,7 @@ test.describe('Editar vídeo: edição', () => {
     const result = await exportVideo(
       page,
       async (sheet) => {
-        await expect(summary(sheet, 'Partes')).toHaveText('2 partes, num ZIP')
+        await expect(summary(sheet, 'Partes')).toHaveText('2 partes, em um ZIP')
       },
       'Vídeos prontos',
     )

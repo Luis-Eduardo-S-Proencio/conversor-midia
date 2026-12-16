@@ -7,10 +7,10 @@ describe('rejectionMessage', () => {
     expect(rejectionMessage({ code: 'unsupported-format', formatName: 'SVG' })).toBe(
       'SVG não é aceito. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.',
     )
-    expect(rejectionMessage({ code: 'unsupported-format' })).toBe('Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')
+    expect(rejectionMessage({ code: 'unsupported-format' })).toBe('Não foi possível abrir o arquivo: ele pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')
     expect(rejectionMessage({ code: 'corrupt' })).toBe('Não foi possível ler a imagem. O arquivo pode estar corrompido.')
     expect(rejectionMessage({ code: 'too-many-pixels', megapixels: 400, maxMegapixels: 268.435456 })).toBe(
-      'A imagem tem 400 megapixels, mais do que um navegador consegue abrir (268,4 megapixels).',
+      'A imagem tem 400 megapixels, acima do limite que um navegador consegue abrir (268,4 megapixels).',
     )
   })
 })
@@ -31,14 +31,14 @@ describe('processingErrorMessage', () => {
 
 describe('batchLimitMessage', () => {
   it('diz quantos ficaram de fora e quantos a ferramenta usa', () => {
-    expect(batchLimitMessage(1, 9)).toBe('1 arquivo ficou de fora: esta ferramenta trabalha com 9 por vez.')
-    expect(batchLimitMessage(3, 9)).toBe('3 arquivos ficaram de fora: esta ferramenta trabalha com 9 por vez.')
+    expect(batchLimitMessage(1, 9)).toBe('1 arquivo não foi incluído: esta ferramenta processa até 9 por vez.')
+    expect(batchLimitMessage(3, 9)).toBe('3 arquivos não foram incluídos: esta ferramenta processa até 9 por vez.')
   })
 })
 
 describe('webpFallbackNote', () => {
   it('explica por que um WEBP saiu em outro formato (Safari, que não gera WEBP)', () => {
-    expect(webpFallbackNote('jpeg')).toBe('Este navegador não gera WEBP: a imagem saiu em JPG.')
-    expect(webpFallbackNote('png')).toBe('Este navegador não gera WEBP: a imagem saiu em PNG.')
+    expect(webpFallbackNote('jpeg')).toBe('Este navegador não gera WEBP: a imagem foi salva em JPG.')
+    expect(webpFallbackNote('png')).toBe('Este navegador não gera WEBP: a imagem foi salva em PNG.')
   })
 })

@@ -49,7 +49,7 @@ function createRenderer(file: File, show: (bitmap: ImageBitmap, edit: PhotoEdit)
         else show(bitmap, edit)
       }
     } catch (error) {
-      if (!disposed && !isAbort(error)) fail(error instanceof UserError ? error.message : 'Não foi possível mostrar esta imagem.')
+      if (!disposed && !isAbort(error)) fail(error instanceof UserError ? error.message : 'Não foi possível exibir esta imagem.')
     } finally {
       busy = false
     }

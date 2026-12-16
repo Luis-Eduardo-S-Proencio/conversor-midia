@@ -118,7 +118,7 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
     }
     if (!selected) {
       dispatch({ type: 'select', id: photo.id })
-      onAnnounce(`Foto ${position + 1} marcada. Toque em outra foto para trocar as duas de lugar.`)
+      onAnnounce(`Foto ${position + 1} selecionada. Toque em outra foto para trocar as duas de lugar.`)
       return
     }
     if (selected === photo.id) {
@@ -353,7 +353,7 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
     }
     if (selected === photo.id) return
     dispatch({ type: 'select', id: photo.id })
-    onAnnounce(`Foto ${position + 1} marcada. Arraste para mover; use os botões embaixo para girar e mudar o tamanho.`)
+    onAnnounce(`Foto ${position + 1} selecionada. Arraste para mover; use os botões abaixo para girar e redimensionar.`)
   }
 
   /** Tocar no fundo desmarca; com uma foto sendo movida, o dedo no fundo vira pinça dela. */
@@ -450,7 +450,7 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
                 <IconButton icon={ZoomIn} label="Aumentar" disabled={disabled} onClick={() => nudge(selectedPhoto, { width: selectedPhoto.placement.width * SIZE_STEP })} />
                 <IconButton icon={RotateCcw} label="Girar para a esquerda" disabled={disabled} onClick={() => nudge(selectedPhoto, { rotation: selectedPhoto.placement.rotation - 15 })} />
                 <IconButton icon={RotateCw} label="Girar para a direita" disabled={disabled} onClick={() => nudge(selectedPhoto, { rotation: selectedPhoto.placement.rotation + 15 })} />
-                <IconButton icon={SendToBack} label="Mandar para trás" disabled={disabled} onClick={() => dispatch({ type: 'back', id: selectedPhoto.id })} />
+                <IconButton icon={SendToBack} label="Enviar para trás" disabled={disabled} onClick={() => dispatch({ type: 'back', id: selectedPhoto.id })} />
               </>
             ) : (
               <>
@@ -475,10 +475,10 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
 function hintFor(free: boolean, selected: boolean): string {
   if (free) {
     return selected
-      ? 'Arraste para mover. A alça do canto, ou dois dedos, gira e muda o tamanho.'
-      : 'Toque numa foto para mover, girar e mudar o tamanho.'
+      ? 'Arraste para mover. Use a alça do canto, ou dois dedos, para girar e redimensionar.'
+      : 'Toque em uma foto para mover, girar e redimensionar.'
   }
-  return selected ? 'Toque em outra foto para trocar as duas de lugar.' : 'Toque numa foto e depois em outra para trocar de lugar. Arraste para enquadrar.'
+  return selected ? 'Toque em outra foto para trocar as duas de lugar.' : 'Toque em uma foto e depois em outra para trocá-las de lugar. Arraste para enquadrar.'
 }
 
 interface PieceHandlers {

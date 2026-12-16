@@ -85,7 +85,7 @@ test('remover fundo com IA: pergunta antes de baixar, separa o objeto de um fund
   const start = action(page, 'Remover fundo')
   await expect(start).toBeEnabled({ timeout: 30_000 })
   await start.click()
-  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de remover fundo?' })
+  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de remoção de fundo?' })
   await expect(question).toContainText('57,4 MB')
   await question.getByRole('button', { name: 'Agora não' }).click()
   await expect(question).toHaveCount(0)
@@ -174,5 +174,5 @@ test('HEIC: abre nas ferramentas de sempre e converte para JPG e PNG', async ({ 
 test('arquivo que não é imagem é recusado', async ({ page }) => {
   await openTool(page, '/imagens/remover-fundo', 'Remover fundo')
   await chooseFiles(page, [fixture('texto.png')])
-  await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado').first()).toBeVisible()
+  await expect(page.getByText('Não foi possível abrir o arquivo: ele pode estar danificado').first()).toBeVisible()
 })

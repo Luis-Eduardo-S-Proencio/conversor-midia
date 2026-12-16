@@ -75,7 +75,7 @@ function ShapeFields({ item, plan, onChange }: FieldsProps<ShapeElement>) {
   return (
     <>
       <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
-      <Toggle label="Pintar por dentro" checked={item.filled} onChange={(filled) => onChange({ ...item, filled })} />
+      <Toggle label="Preencher" checked={item.filled} onChange={(filled) => onChange({ ...item, filled })} />
       {!item.filled && <ThicknessField plan={plan} thickness={item.thickness} onChange={(thickness) => onChange({ ...item, thickness }, 'espessura')} />}
       <Slider label="Inclinação" min={-180} max={180} resetTo={0} value={item.rotation} formatValue={degrees} onChange={(rotation) => onChange({ ...item, rotation }, 'inclinacao')} />
     </>
@@ -96,7 +96,7 @@ function LineFields({ item, plan, onChange }: FieldsProps<LineElement>) {
 }
 
 const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
-  { type: 'toggle', key: 'on', label: 'Colocar marca d’água' },
+  { type: 'toggle', key: 'on', label: 'Adicionar marca d’água' },
   {
     type: 'segmented',
     key: 'mark',
@@ -110,10 +110,10 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
   { type: 'text', key: 'text', label: 'Texto da marca', maxLength: 80, when: ({ on, mark }) => on && mark === 'text' },
   { type: 'select', key: 'font', label: 'Letra', options: FONTS, when: ({ on, mark }) => on && mark === 'text' },
   { type: 'color', key: 'color', label: 'Cor', when: ({ on, mark }) => on && mark === 'text' },
-  { type: 'file', key: 'image', label: 'Logo', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher logo', hint: 'PNG com fundo transparente fica melhor.', when: ({ on, mark }) => on && mark === 'image' },
+  { type: 'file', key: 'image', label: 'Logotipo', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher logotipo', hint: 'Imagens PNG com fundo transparente têm o melhor resultado.', when: ({ on, mark }) => on && mark === 'image' },
   { type: 'slider', key: 'scale', label: 'Tamanho', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
   { type: 'toggle', key: 'keepRatio', label: 'Manter a proporção', when: ({ on }) => on },
-  { type: 'slider', key: 'stretch', label: 'Altura', min: 20, max: 400, format: (value) => `${value}% da natural`, when: ({ on, keepRatio }) => on && !keepRatio },
+  { type: 'slider', key: 'stretch', label: 'Altura', min: 20, max: 400, format: (value) => `${value}% da original`, when: ({ on, keepRatio }) => on && !keepRatio },
   { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
   { type: 'slider', key: 'rotation', label: 'Inclinação', min: -180, max: 180, step: 1, format: degrees, when: ({ on }) => on },
   {
@@ -122,7 +122,7 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkEdit>[] = [
     label: 'Repetição',
     options: [
       { value: 'single', label: 'Uma vez' },
-      { value: 'tile', label: 'Foto toda' },
+      { value: 'tile', label: 'Em toda a foto' },
     ],
     when: ({ on }) => on,
   },
@@ -160,9 +160,9 @@ const ALIGN_EDGES: ReadonlyArray<{ edge: AlignEdge; label: string; icon: LucideI
   { edge: 'left', label: 'Alinhar à esquerda', icon: AlignStartVertical },
   { edge: 'center', label: 'Centralizar na horizontal', icon: AlignCenterVertical },
   { edge: 'right', label: 'Alinhar à direita', icon: AlignEndVertical },
-  { edge: 'top', label: 'Alinhar em cima', icon: AlignStartHorizontal },
+  { edge: 'top', label: 'Alinhar ao topo', icon: AlignStartHorizontal },
   { edge: 'middle', label: 'Centralizar na vertical', icon: AlignCenterHorizontal },
-  { edge: 'bottom', label: 'Alinhar embaixo', icon: AlignEndHorizontal },
+  { edge: 'bottom', label: 'Alinhar à base', icon: AlignEndHorizontal },
 ]
 
 function AlignButtons({ label, onAlign }: { label: string; onAlign: (edge: AlignEdge) => void }) {
@@ -185,7 +185,7 @@ interface ElementsPanelProps extends PanelContext {
   /** Os escolhidos, o principal primeiro. */
   selectedIds: readonly string[]
   onSelect: (id: string | null) => void
-  /** "Escolher vários": tocar põe ou tira da escolha. */
+  /** "Selecionar vários": tocar põe ou tira da escolha. */
   picking: boolean
   onPicking: (picking: boolean) => void
   onToggle: (id: string) => void
@@ -295,7 +295,7 @@ function ElementsTabContent(props: ElementsPanelProps) {
       {elements.length > 1 && (
         <div role="group" aria-label="Escolher" className="grid grid-cols-2 gap-2">
           <Button icon={ListChecks} aria-pressed={picking} onClick={() => onPicking(!picking)} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
-            Escolher vários
+            Selecionar vários
           </Button>
           <Button icon={BoxSelect} disabled={chosen.length === elements.length} onClick={onSelectAll} className="px-2">
             Selecionar todos
@@ -309,7 +309,7 @@ function ElementsTabContent(props: ElementsPanelProps) {
       {chosen.length > 1 && (
         <section aria-label="Elementos escolhidos" className="grid gap-4">
           <p className="text-sm font-semibold text-fg">{chosen.length} elementos escolhidos</p>
-          <AlignButtons label="Alinhar entre eles" onAlign={onAlign} />
+          <AlignButtons label="Alinhar entre si" onAlign={onAlign} />
           <div role="group" aria-label="Organizar" className="grid grid-cols-2 gap-2">
             <Button icon={Copy} onClick={() => onDuplicate(selectedIds)} className="px-2">
               Duplicar

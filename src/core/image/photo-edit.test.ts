@@ -147,8 +147,8 @@ describe('o que muda de verdade', () => {
   it('a marca d’água ligada precisa de texto ou de logo', () => {
     expect(watermarkProblem(NO_WATERMARK)).toBeNull()
     expect(watermarkProblem({ ...NO_WATERMARK, on: true })).toBeNull()
-    expect(watermarkProblem({ ...NO_WATERMARK, on: true, text: ' ' })).toBe('Escreva o texto da marca d’água.')
-    expect(watermarkProblem({ ...NO_WATERMARK, on: true, mark: 'image' })).toBe('Escolha o logo da marca d’água.')
+    expect(watermarkProblem({ ...NO_WATERMARK, on: true, text: ' ' })).toBe('Digite o texto da marca d’água.')
+    expect(watermarkProblem({ ...NO_WATERMARK, on: true, mark: 'image' })).toBe('Escolha o logotipo da marca d’água.')
   })
 
   it('recortando, a tela mostra a foto inteira com o resto da edição', () => {

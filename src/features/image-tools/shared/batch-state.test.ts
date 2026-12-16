@@ -29,7 +29,7 @@ describe('batchReducer', () => {
 
   it('ferramenta que usa um número certo (a colagem): o aviso diz quantos', () => {
     const state = apply({ type: 'added', files: [{ id: 'a', name: 'a.png', size: 10 }], overflow: 1, limit: 9 })
-    expect(state.notice).toBe('1 arquivo ficou de fora: esta ferramenta trabalha com 9 por vez.')
+    expect(state.notice).toBe('1 arquivo não foi incluído: esta ferramenta processa até 9 por vez.')
   })
 
   it('percorre o fluxo completo de um arquivo, guardando a observação do resultado', () => {

@@ -48,7 +48,7 @@ describe('ImproveOptions', () => {
     await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveAttribute('aria-valuetext', 'Pelo modelo')
     expect(screen.getByRole('slider', { name: 'Realce da ampliação' }).elements()).toHaveLength(0)
     await expect.element(screen.getByText(/modelo de inteligência artificial \(18,2 MB\) é baixado/)).toBeVisible()
-    await expect.element(screen.getByText(/podem não ser iguais aos de verdade/)).toBeVisible()
+    await expect.element(screen.getByText(/podem não corresponder aos reais/)).toBeVisible()
     expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
     await screen.getByRole('radio', { name: 'Cálculo' }).click()
     expect(onChange).toHaveBeenLastCalledWith({ method: 'math' })
@@ -66,9 +66,9 @@ describe('ImproveOptions', () => {
     const values = { ...improveDefaults('upscale'), factor: '4' as const }
     const [small, large] = [{ width: 800, height: 600 }, { width: 5000, height: 4000 }]
     const screen = await render(options(values, { images: [small, large] }))
-    await expect.element(screen.getByText(/1 das imagens passaria de 268 megapixels/)).toBeVisible()
+    await expect.element(screen.getByText(/1 das imagens ultrapassaria 268 megapixels/)).toBeVisible()
     await screen.rerender(options(values, { images: [small, large, large] }))
-    await expect.element(screen.getByText(/2 das imagens passariam de 268 megapixels/)).toBeVisible()
+    await expect.element(screen.getByText(/2 das imagens ultrapassariam 268 megapixels/)).toBeVisible()
     await screen.rerender(options(values, { images: [small] }))
     expect(screen.getByText(/megapixels/).elements()).toHaveLength(0)
   })

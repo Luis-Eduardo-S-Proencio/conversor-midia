@@ -59,7 +59,7 @@ test.describe('Converter imagem', () => {
     ])
 
     await expect(page.getByText('O arquivo está vazio.')).toBeVisible()
-    await expect(page.getByText('Não deu para abrir: o arquivo pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')).toBeVisible()
+    await expect(page.getByText('Não foi possível abrir o arquivo: ele pode estar danificado ou não ser uma imagem. Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.')).toBeVisible()
     // Quem usa leitor de tela também fica sabendo das recusas.
     await expect(page.getByRole('status')).toHaveText(
       '4 arquivos prontos para converter. 2 arquivos recusados; os motivos estão na lista.',
@@ -82,7 +82,7 @@ test.describe('Converter imagem', () => {
     await openTool(page)
     await fileInput(page).setInputFiles(fixture('quadrantes.tif'))
     await expect(page.getByText(/^TIFF · 64 × 64/)).toBeVisible()
-    await expect(page.getByText(/só a primeira será usada/)).toBeVisible()
+    await expect(page.getByText(/apenas a primeira será usada/)).toBeVisible()
     await expect(page.getByRole('radiogroup', { name: 'Fundo das áreas transparentes' })).toBeVisible()
     await page.getByRole('radio', { name: 'PNG' }).click()
     await button(page, 'Converter').click()
@@ -99,7 +99,7 @@ test.describe('Converter imagem', () => {
     await openTool(page)
     const cmyk = buildTiff({ width: 8, height: 8, channels: 4, photometric: 5, sample: () => 9 })
     await fileInput(page).setInputFiles({ name: 'grafica.tif', mimeType: 'image/tiff', buffer: Buffer.from(cmyk) })
-    await expect(page.getByText(/usa cores ou compressão que o site não lê/)).toBeVisible()
+    await expect(page.getByText(/usa um modo de cor ou de compressão não suportado/)).toBeVisible()
     await expect(button(page, 'Converter')).toBeDisabled()
   })
 
@@ -168,7 +168,7 @@ test.describe('Converter imagem', () => {
     await openTool(page)
     await fileInput(page).setInputFiles(bombPath)
 
-    await expect(page.getByText('A imagem tem 400 megapixels, mais do que um navegador consegue abrir (268,4 megapixels).')).toBeVisible()
+    await expect(page.getByText('A imagem tem 400 megapixels, acima do limite que um navegador consegue abrir (268,4 megapixels).')).toBeVisible()
     await expect(page.getByText(/o limite por arquivo/)).toHaveCount(0)
     await expect(button(page, 'Converter')).toBeDisabled()
   })

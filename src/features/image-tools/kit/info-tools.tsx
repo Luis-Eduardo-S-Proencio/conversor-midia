@@ -29,7 +29,7 @@ function Swatch({ hex, detail }: { hex: string; detail?: string }) {
       await navigator.clipboard.writeText(text)
       toast({ message: `${text} copiado.`, tone: 'success' })
     } catch {
-      toast({ message: 'O navegador não deixou copiar.' })
+      toast({ message: 'O navegador não permitiu copiar.' })
     }
   }
   return (
@@ -73,7 +73,7 @@ function Picker({ url, alt }: { url: string; alt: string }) {
       </div>
       <p className="flex items-center gap-2 text-xs text-fg-subtle">
         <Icon icon={Pipette} size="sm" />
-        Toque num ponto da imagem para saber a cor.
+        Toque em um ponto da imagem para identificar a cor.
       </p>
       {color && (
         <ul aria-label="Cor do ponto tocado" className="max-w-sm">
@@ -117,7 +117,7 @@ function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOption
 
 export const colors: ToolDefinition<ColorsOptions, ImageInfo> = {
   id: 'image-colors',
-  lead: 'Veja a paleta da imagem em HEX e RGB e descubra a cor de qualquer ponto.',
+  lead: 'Veja a paleta da imagem em HEX e RGB e identifique a cor de qualquer ponto.',
   input: imageInput(1),
   inspect: inspectImage,
   Workspace: ColorsWorkspace,
@@ -125,7 +125,7 @@ export const colors: ToolDefinition<ColorsOptions, ImageInfo> = {
   defaults: { count: 8 },
   fields: [{ type: 'slider', key: 'count', label: 'Cores na paleta', min: 3, max: 16 }],
   action: 'Exportar paleta',
-  busyLabel: 'Lendo as cores',
+  busyLabel: 'Analisando as cores',
   doneLabel: 'Paleta pronta',
   async run({ files, options, signal }): Promise<RunResult> {
     const [item] = files
@@ -222,7 +222,7 @@ export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
     { type: 'color', key: 'background', label: 'Cor do fundo', when: (o) => !o.transparent },
     { type: 'slider', key: 'padding', label: 'Margem', min: 0, max: 30, format: (v) => `${v}%` },
     { type: 'slider', key: 'radius', label: 'Cantos', min: 0, max: 50, format: (v) => (v === 0 ? 'Retos' : `${v}%`) },
-    { type: 'text', key: 'name', label: 'Nome do site', maxLength: 60, hint: 'Vai no arquivo site.webmanifest.' },
+    { type: 'text', key: 'name', label: 'Nome do site', maxLength: 60, hint: 'Usado no arquivo site.webmanifest.' },
   ],
   action: 'Criar ícones',
   busyLabel: 'Criando os ícones',
@@ -314,7 +314,7 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
       {result && (
         <p role="status" className="text-sm text-fg-muted">
           {result.share === 0 ? 'As imagens são iguais.' : `${percent}% dos pixels são diferentes.`}
-          {!result.sameSize && ' As medidas são diferentes: a segunda foi ajustada à primeira para comparar.'}
+          {!result.sameSize && ' As medidas são diferentes: a segunda imagem foi ajustada à primeira para a comparação.'}
         </p>
       )}
     </div>
@@ -328,7 +328,7 @@ export const compare: ToolDefinition<CompareOptions, ImageInfo> = {
   inspect: inspectImage,
   Workspace: CompareWorkspace,
   defaults: { threshold: 24 },
-  fields: [{ type: 'slider', key: 'threshold', label: 'Ignorar diferenças pequenas', min: 0, max: 150, step: 2, format: (v) => (v === 0 ? 'Nada' : `Até ${v}`) }],
+  fields: [{ type: 'slider', key: 'threshold', label: 'Ignorar diferenças pequenas', min: 0, max: 150, step: 2, format: (v) => (v === 0 ? 'Nenhuma' : `Até ${v}`) }],
   action: 'Salvar diferenças',
   busyLabel: 'Comparando',
   doneLabel: 'Comparação pronta',

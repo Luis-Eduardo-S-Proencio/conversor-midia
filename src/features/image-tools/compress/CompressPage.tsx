@@ -14,7 +14,7 @@ export function CompressPage() {
   return (
     <ImageToolPage
       title="Comprimir imagem"
-      description="Deixe as fotos mais leves, ou no tamanho e no formato certos para sites, lojas e blogs."
+      description="Reduza o tamanho das fotos ou prepare-as no tamanho e no formato ideais para sites, lojas e blogs."
       labels={COMPRESS_LABELS}
       actionIcon={Minimize2}
       batch={batch}

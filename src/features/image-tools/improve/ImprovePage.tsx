@@ -52,8 +52,8 @@ function ImprovePreview({ item, file, values }: { item: BatchItem; file: File | 
 /** A pergunta antes de baixar o modelo pela primeira vez, como no Remover fundo. */
 function downloadDescription({ bytes, stored }: UpscaleDownload): string {
   const need = `Para ampliar com inteligência artificial, este navegador precisa baixar uma vez o modelo: ${formatBytes(bytes)}.${bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
-  const kept = stored ? 'Ele fica guardado no aparelho e não é baixado de novo nas próximas vezes.' : 'Este navegador não deixa guardar o modelo (pode ser uma janela anônima): ele será baixado de novo a cada vez.'
-  return `${need} ${kept} A sua foto não é enviada: tudo acontece no aparelho.`
+  const kept = stored ? 'Ele fica guardado no aparelho e não precisará ser baixado novamente.' : 'Este navegador não permite guardar o modelo (talvez seja uma janela anônima): ele será baixado novamente a cada uso.'
+  return `${need} ${kept} Sua foto não é enviada: todo o processamento ocorre no aparelho.`
 }
 
 export function ImprovePage() {
@@ -65,7 +65,7 @@ export function ImprovePage() {
     <>
       <ImageToolPage
         title="Melhorar imagem"
-        description="Realce a nitidez, tire o ruído e amplie em até 4 vezes, uma foto ou várias de uma vez."
+        description="Aumente a nitidez, reduza o ruído e amplie em até 4 vezes, uma ou várias fotos de uma vez."
         labels={IMPROVE_LABELS}
         actionIcon={Focus}
         batch={batch}
@@ -79,7 +79,7 @@ export function ImprovePage() {
       />
       <ConfirmDialog
         open={download !== undefined}
-        title="Baixar o modelo de ampliar?"
+        title="Baixar o modelo de ampliação?"
         description={download && downloadDescription(download)}
         confirmLabel="Baixar e ampliar"
         cancelLabel="Agora não"

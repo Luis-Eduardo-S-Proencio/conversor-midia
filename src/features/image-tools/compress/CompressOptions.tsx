@@ -27,11 +27,11 @@ const isPhoto = (format: SourceFormat) => format === 'jpeg' || format === 'heic'
 function formatNote(formats: readonly SourceFormat[], webpSupported: boolean | undefined): string | undefined {
   if (webpSupported === false) {
     return formats.some((format) => !isPhoto(format))
-      ? 'Neste navegador, PNG e WEBP sem transparência saem em JPG; com transparência, não podem ser reduzidos aqui.'
+      ? 'Neste navegador, PNG e WEBP sem transparência são salvos em JPG; com transparência, não podem ser comprimidos.'
       : undefined
   }
-  if (formats.includes('png')) return 'PNG sai em WEBP: mantém a transparência e ocupa bem menos.'
-  return formats.some((format) => format === 'gif' || format === 'bmp' || format === 'tiff') ? 'GIF, BMP e TIFF saem em WEBP, que ocupa bem menos.' : undefined
+  if (formats.includes('png')) return 'PNG é salvo em WEBP, que mantém a transparência e ocupa bem menos espaço.'
+  return formats.some((format) => format === 'gif' || format === 'bmp' || format === 'tiff') ? 'GIF, BMP e TIFF são salvos em WEBP, que ocupa bem menos espaço.' : undefined
 }
 
 function BalancedOptions({ settings, onChange, formats, webpSupported, disabled }: Required<CompressOptionsProps>) {
@@ -89,7 +89,7 @@ function SitesOptions({ settings, onChange, webpSupported, disabled }: Required<
       />
       <p className="flex gap-2 text-xs text-fg-subtle">
         <Icon icon={Info} size="sm" className="mt-px" />
-        <span>As imagens saem sem metadados, como localização e data da foto.</span>
+        <span>Informações ocultas do arquivo, como localização e data da foto, são removidas.</span>
       </p>
     </>
   )

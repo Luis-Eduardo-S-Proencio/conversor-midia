@@ -167,7 +167,7 @@ test.describe('Sem internet', () => {
       const start = action(page, 'Remover fundo')
       await expect(start).toBeEnabled({ timeout: OPEN_TIMEOUT })
       await start.click()
-      const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de remover fundo?' })
+      const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de remoção de fundo?' })
       if (confirm) await question.getByRole('button', { name: 'Baixar e remover' }).click()
       const result = await download(page, action(page, 'Baixar'))
       await expect(question).toHaveCount(0)

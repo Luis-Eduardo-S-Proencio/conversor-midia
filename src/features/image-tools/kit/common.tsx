@@ -44,7 +44,7 @@ export function formatFields<O extends FormatOptions>(): FieldSpec<O>[] {
         { value: 'webp', label: 'WEBP' },
         { value: 'avif', label: 'AVIF' },
       ],
-      hint: (options) => (options.format === 'avif' ? 'AVIF é o mais leve, mas demora mais para gravar.' : undefined),
+      hint: (options) => (options.format === 'avif' ? 'AVIF gera o arquivo mais leve, mas leva mais tempo para salvar.' : undefined),
     },
     { type: 'slider', key: 'quality' as Extract<keyof O, string>, label: 'Qualidade', min: 30, max: 100, format: (value) => `${value}%`, when: (options) => options.format !== 'png' },
   ]

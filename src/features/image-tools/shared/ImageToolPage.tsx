@@ -243,8 +243,8 @@ export function ImageToolPage({
       {busy ? (
         <LeaveGuard
           active
-          title="Parar o processamento?"
-          description="As imagens ainda estão sendo processadas. Se sair agora, o processamento é cancelado."
+          title="Cancelar o processamento?"
+          description="As imagens ainda estão sendo processadas. Se sair agora, o processamento será cancelado."
           confirmLabel="Sair e cancelar"
           cancelLabel="Continuar aqui"
         />

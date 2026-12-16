@@ -364,7 +364,7 @@ test.describe('o editor', () => {
     broken.buffer.fill(0xff, 12, 60)
     const input = page.locator('input[type="file"]').first()
     await input.setInputFiles([broken])
-    await expect(page.getByRole('alert')).toContainText(/estragado\.wav: .*(Não foi possível ler o arquivo|não tem som|não é suportad|Não deu para abrir)/, { timeout: 30_000 })
+    await expect(page.getByRole('alert')).toContainText(/estragado\.wav: .*(Não foi possível ler o arquivo|não tem som|não é suportad|Não foi possível abrir o arquivo)/, { timeout: 30_000 })
     await expectNoAxeViolations(page)
     await input.setInputFiles([broken, makeWav([[440, 1]])])
     await expect(startHandle(page)).toBeVisible({ timeout: 30_000 })

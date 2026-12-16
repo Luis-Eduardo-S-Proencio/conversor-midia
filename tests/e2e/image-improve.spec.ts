@@ -186,7 +186,7 @@ test('nada ligado: o botão explica; aumento grande demais também', async ({ pa
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await expect(page.getByText('Escolha a nitidez, a redução de ruído ou um tamanho maior.').filter({ visible: true })).toBeVisible()
   await page.getByRole('radio', { name: '4×' }).click()
-  await expect(page.getByText(/passaria de 268 megapixels/).filter({ visible: true })).toBeVisible()
+  await expect(page.getByText(/ultrapassaria 268 megapixels/).filter({ visible: true })).toBeVisible()
   await expect(button(page, 'Melhorar')).toBeDisabled()
   await page.getByRole('radio', { name: '1,5×' }).click()
   await expect(button(page, 'Melhorar')).toBeEnabled()
@@ -266,9 +266,9 @@ test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, nã
 
   // "Agora não" não baixa nada.
   await button(page, 'Melhorar').click()
-  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de ampliar?' })
+  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de ampliação?' })
   await expect(question).toContainText('18,2 MB')
-  await expect(question).toContainText('A sua foto não é enviada')
+  await expect(question).toContainText('Sua foto não é enviada')
   await question.getByRole('button', { name: 'Agora não' }).click()
   await expect(question).toHaveCount(0)
   expect(models()).toBe(0)

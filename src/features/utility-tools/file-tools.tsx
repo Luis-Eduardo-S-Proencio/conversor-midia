@@ -45,7 +45,7 @@ async function facts(file: File, kind: FileKind, signal: AbortSignal): Promise<F
         { label: 'Duração', value: formatTime(info.duration) },
         { label: 'Quadros por segundo', value: info.frameRate.toLocaleString('pt-BR', { maximumFractionDigits: 2 }) },
         { label: 'Taxa total', value: `${Math.round(info.bitrate / 1000).toLocaleString('pt-BR')} kbit/s` },
-        { label: 'Som', value: info.hasAudio ? 'Sim' : 'Não' },
+        { label: 'Áudio', value: info.hasAudio ? 'Sim' : 'Não' },
       ]
     }
     if (media === 'audio') {
@@ -69,7 +69,7 @@ async function facts(file: File, kind: FileKind, signal: AbortSignal): Promise<F
     }
   } catch (error) {
     if (signal.aborted) throw error
-    return [{ label: 'Conteúdo', value: error instanceof Error && error.name === 'UserError' ? error.message : 'Não foi possível ler por dentro.' }]
+    return [{ label: 'Conteúdo', value: error instanceof Error && error.name === 'UserError' ? error.message : 'Não foi possível ler o conteúdo do arquivo.' }]
   }
   return []
 }
@@ -93,7 +93,7 @@ function FactsWorkspace({ files: [item] }: WorkspaceProps<object, FileFacts>) {
 
 export const fileInfo: ToolDefinition<object, FileFacts> = {
   id: 'util-file-info',
-  lead: 'Descubra o tipo verdadeiro de um arquivo (mesmo com a extensão errada), os dados dele e a soma de verificação.',
+  lead: 'Identifique o tipo real de um arquivo (mesmo com a extensão incorreta), as informações dele e a soma de verificação.',
   input: { ...ANY_INPUT, max: 1 },
   async inspect(file, kind, signal) {
     const actual = kind as FileKind
@@ -103,11 +103,11 @@ export const fileInfo: ToolDefinition<object, FileFacts> = {
     const rows = [
       { label: 'Nome', value: file.name },
       { label: 'Tipo pelo conteúdo', value: actual === 'unknown' ? 'Não reconhecido' : FILE_KINDS[actual].label },
-      ...(actual !== 'unknown' && extension !== '' && !expected.includes(extension) ? [{ label: 'Atenção', value: `A extensão ".${extension}" não combina com o conteúdo.` }] : []),
+      ...(actual !== 'unknown' && extension !== '' && !expected.includes(extension) ? [{ label: 'Atenção', value: `A extensão ".${extension}" não corresponde ao conteúdo.` }] : []),
       { label: 'Tamanho', value: `${formatBytes(file.size)} (${file.size.toLocaleString('pt-BR')} bytes)` },
       { label: 'Alterado em', value: new Date(file.lastModified).toLocaleString('pt-BR') },
       ...own,
-      ...(hash ? [{ label: 'SHA-256', value: hash.sha256 }, { label: 'SHA-1', value: hash.sha1 }] : [{ label: 'Soma de verificação', value: 'Não deu para calcular: o arquivo inteiro não coube na memória deste aparelho.' }]),
+      ...(hash ? [{ label: 'SHA-256', value: hash.sha256 }, { label: 'SHA-1', value: hash.sha1 }] : [{ label: 'Soma de verificação', value: 'Não foi possível calcular: o arquivo é grande demais para a memória deste aparelho.' }]),
     ]
     return { info: { rows } }
   },
@@ -176,16 +176,16 @@ const ZIP_FIELDS: readonly FieldSpec<ZipOptions>[] = [
     label: 'Compressão',
     options: [
       { value: 'deflate', label: 'Comprimir' },
-      { value: 'store', label: 'Só juntar' },
+      { value: 'store', label: 'Sem compressão' },
     ],
-    hint: 'Fotos, vídeos e PDFs já são comprimidos: o ZIP quase não os diminui.',
+    hint: 'Fotos, vídeos e PDFs já são comprimidos: o ZIP quase não reduz o tamanho deles.',
     when: compacting,
   },
 ]
 
 const ZIP_TEXTS: Record<ZipMode, { lead: string; caveat: string; action: string; busy: string; done: string; download: string }> = {
-  compactar: { lead: 'Junte vários arquivos, de qualquer tipo, num ZIP. Ou abra um ZIP para tirar o que há dentro.', caveat: '', action: 'Criar ZIP', busy: 'Compactando', done: 'ZIP pronto', download: 'Baixar ZIP' },
-  extrair: { lead: 'Abra um ZIP, veja o que há dentro e baixe só o que precisar. Nada é executado.', caveat: 'ZIP com senha não é aberto. RAR e 7z também não.', action: 'Extrair tudo', busy: 'Extraindo', done: 'Arquivos extraídos', download: 'Baixar' },
+  compactar: { lead: 'Reúna vários arquivos, de qualquer tipo, em um ZIP, ou abra um ZIP para extrair o conteúdo.', caveat: '', action: 'Criar ZIP', busy: 'Compactando', done: 'ZIP pronto', download: 'Baixar ZIP' },
+  extrair: { lead: 'Abra um ZIP, veja o conteúdo e baixe apenas o que precisar. Nenhum arquivo é executado.', caveat: 'Arquivos ZIP com senha, RAR e 7z não são suportados.', action: 'Extrair tudo', busy: 'Extraindo', done: 'Arquivos extraídos', download: 'Baixar' },
 }
 
 const contentsOf = (item: KitFile<ZipContents | null> | undefined) => (item?.info && 'files' in item.info ? item.info : null)
@@ -196,9 +196,9 @@ const zipFileProblem = (item: KitFile<ZipContents | null>, options: ZipOptions):
 function zipProblem(options: ZipOptions, files: ReadonlyArray<KitFile<ZipContents | null>>): string | null {
   if (options.mode === 'compactar') return null
   const [item] = files
-  if (files.length > 1) return 'Extraia um ZIP por vez: deixe só ele aberto, ou escolha Compactar.'
-  if (!item || !ZIP_KINDS.includes(item.kind)) return 'Este arquivo não é um ZIP. Para guardá-lo num ZIP, escolha Compactar.'
-  if (item.info && 'problem' in item.info) return 'Escolha um ZIP que abra.'
+  if (files.length > 1) return 'Extraia um ZIP por vez: mantenha apenas ele aberto ou escolha Compactar.'
+  if (!item || !ZIP_KINDS.includes(item.kind)) return 'Este arquivo não é um ZIP. Para colocá-lo em um ZIP, escolha Compactar.'
+  if (item.info && 'problem' in item.info) return 'Escolha um ZIP válido.'
   return contentsOf(item)?.files.length === 0 ? 'Não há arquivos neste ZIP.' : null
 }
 
@@ -227,7 +227,7 @@ async function extract(item: KitFile<ZipContents | null> | undefined): Promise<R
   return {
     files: await Promise.all(extracted.map(async ({ path, blob }) => ({ name: path.split('/').at(-1) ?? path, blob: await typed(blob) }))),
     zipName: 'extraidos.zip',
-    notes: contents && contents.skipped > 0 ? [`${contents.skipped === 1 ? '1 item ficou de fora' : `${contents.skipped} itens ficaram de fora`}, por usar compressão ou nome que não é seguro abrir.`] : [],
+    notes: contents && contents.skipped > 0 ? [`${contents.skipped === 1 ? '1 item não foi extraído' : `${contents.skipped} itens não foram extraídos`} por usar uma compressão não suportada ou um nome de arquivo inseguro.`] : [],
   }
 }
 
@@ -323,7 +323,7 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
       <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="grid gap-3">
           <Field label="De">{(control) => <Select {...control} options={units} value={options.from} onChange={(from) => onChange({ from })} />}</Field>
-          <Field label="Valor" error={options.value.trim() !== '' && value === null ? 'Escreva um número.' : undefined}>
+          <Field label="Valor" error={options.value.trim() !== '' && value === null ? 'Digite um número.' : undefined}>
             {(control) => <Input {...control} inputMode="decimal" autoComplete="off" value={options.value} onChange={(event) => onChange({ value: event.currentTarget.value })} />}
           </Field>
         </div>
@@ -356,7 +356,7 @@ export const units: ToolDefinition<UnitOptions, unknown> = {
   stageTitle: 'Conversão',
   Workspace: UnitsWorkspace,
   defaults: { quantity: 'length', value: '1', from: 'm', to: 'ft' },
-  validate: (options) => (parseNumber(options.value) === null ? 'Escreva um número.' : null),
+  validate: (options) => (parseNumber(options.value) === null ? 'Digite um número.' : null),
   // A conversão é na hora: baixar a tabela é um extra, sem o destaque do botão principal.
   action: 'Baixar tabela',
   actionIcon: Download,

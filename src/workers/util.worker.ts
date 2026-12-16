@@ -23,8 +23,8 @@ export interface ExtractedFile {
   blob: Blob
 }
 
-const BROKEN = 'Não foi possível abrir o ZIP: ele está danificado, tem senha ou usa uma compressão que não é suportada.'
-const BOMB = 'Este ZIP parece armado para travar o aparelho: o conteúdo cresce muito mais do que um arquivo comum. Ele não foi aberto.'
+const BROKEN = 'Não foi possível abrir o ZIP: ele está danificado, tem senha ou usa uma compressão não suportada.'
+const BOMB = 'Este ZIP parece ter sido criado para sobrecarregar o aparelho: o conteúdo se expande muito mais do que o de um arquivo comum. Ele não foi aberto.'
 
 async function unzip({ file }: { file: Blob }, context: TaskContext): Promise<{ files: ExtractedFile[]; skipped: number }> {
   const files: ExtractedFile[] = []

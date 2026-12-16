@@ -10,11 +10,11 @@ import type { Dimensions } from '../../core/image/resize'
 const ARIA_LABELS = {
   cropArea: 'Área de recorte. Use as setas para mover.',
   nwDragHandle: 'Canto superior esquerdo. Use as setas para ajustar.',
-  nDragHandle: 'Borda de cima. Use as setas para ajustar.',
+  nDragHandle: 'Borda superior. Use as setas para ajustar.',
   neDragHandle: 'Canto superior direito. Use as setas para ajustar.',
   eDragHandle: 'Borda direita. Use as setas para ajustar.',
   seDragHandle: 'Canto inferior direito. Use as setas para ajustar.',
-  sDragHandle: 'Borda de baixo. Use as setas para ajustar.',
+  sDragHandle: 'Borda inferior. Use as setas para ajustar.',
   swDragHandle: 'Canto inferior esquerdo. Use as setas para ajustar.',
   wDragHandle: 'Borda esquerda. Use as setas para ajustar.',
 }

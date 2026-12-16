@@ -71,7 +71,7 @@ export function CategoryPage({ category }: { category: Category }) {
             </FilePickerButton>
           )}
           {media.error && (
-            <Alert variant="error" title="Não deu para abrir" className="lg:col-span-2">
+            <Alert variant="error" title="Não foi possível abrir" className="lg:col-span-2">
               {media.error}
             </Alert>
           )}

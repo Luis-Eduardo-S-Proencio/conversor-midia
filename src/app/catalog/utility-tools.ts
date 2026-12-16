@@ -10,7 +10,7 @@ export const UTILITY_TOOLS: readonly ToolEntry[] = [
   {
     id: 'util-zip',
     title: 'Compactar e extrair ZIP',
-    description: 'Junte arquivos ou abra um ZIP',
+    description: 'Compacte arquivos ou abra um ZIP',
     icon: FileArchive,
     media: 'utility',
     to: '/utilitarios/compactar',

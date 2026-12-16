@@ -91,11 +91,11 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     // Sem esperar nada antes: o navegador só abre o pedido dentro do toque da pessoa.
     requestInstall().then(
       (outcome) => {
-        if (outcome === 'accepted') toast({ message: 'Pronto! O Media Tools está instalado.', tone: 'success' })
+        if (outcome === 'accepted') toast({ message: 'O Media Tools foi instalado.', tone: 'success' })
       },
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error)
-        toast({ message: 'Não deu para abrir a instalação. Use o menu do navegador e toque em Instalar app.' })
+        toast({ message: 'Não foi possível abrir a instalação. Use o menu do navegador e toque em Instalar app.' })
       },
     )
     onClose()

@@ -596,7 +596,7 @@ export function DesignPage() {
 
         <Section title="Mensagens e vazio">
           <Card className="grid gap-4">
-            <Alert variant="error" title="Não deu para abrir este arquivo" live={false}>
+            <Alert variant="error" title="Não foi possível abrir este arquivo" live={false}>
               Aceitamos MP4, MOV e WEBM.
             </Alert>
             <Alert variant="warning" title="A transparência será perdida" live={false}>

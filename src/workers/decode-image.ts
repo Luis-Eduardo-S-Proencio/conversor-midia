@@ -28,7 +28,7 @@ interface HeifModule {
 
 async function decodeHeic(file: Blob): Promise<ImageBitmap> {
   const [{ default: createHeif }, response] = await Promise.all([import('libheif-js/libheif-wasm/libheif.js'), fetch(heifWasmUrl)])
-  if (!response.ok) throw new UserError('Não foi possível baixar o leitor de fotos HEIC. Confira a internet e tente de novo.')
+  if (!response.ok) throw new UserError('Não foi possível baixar o leitor de fotos HEIC. Verifique a conexão com a internet e tente novamente.')
   const heif = (await createHeif({ wasmBinary: await response.arrayBuffer() })) as HeifModule
   const images = new heif.HeifDecoder().decode(new Uint8Array(await file.arrayBuffer()))
   const [image] = images

@@ -279,7 +279,7 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     await expect(page.getByRole('heading', { name: 'Áudio extraído' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
   }
 
-  const UNPLAYABLE_AUDIO = 'Este navegador não consegue tocar este áudio. Baixe para ouvir como ficou.'
+  const UNPLAYABLE_AUDIO = 'Este navegador não consegue reproduzir este áudio. Baixe o arquivo para ouvir o resultado.'
 
   /** O player de som de "Como ficou" abre o arquivo gerado; num motor que não toca som, o aviso no lugar dele. */
   async function expectPlayableResult(page: Page, duration: number) {
@@ -308,14 +308,14 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     // O som não se compara ao vídeo de onde saiu: só o tamanho dele, sem "Antes" e "Depois".
     await expect(page.getByRole('term').filter({ hasText: 'Tamanho' })).toBeVisible()
     await expect(page.getByText('Antes', { exact: true })).toHaveCount(0)
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked()
     await expectPlayableResult(page, 4)
     // O original continua a um toque, para comparar.
     const plays = await canPlayMedia(page)
     await page.getByRole('radio', { name: 'Original' }).click()
-    await expect(plays ? page.locator('video') : page.getByText('Este navegador não consegue mostrar este vídeo.')).toBeVisible()
+    await expect(plays ? page.locator('video') : page.getByText('Este navegador não consegue exibir este vídeo.')).toBeVisible()
     await expect(page.locator('audio')).toHaveCount(0)
-    await button(page, 'Ouvir como ficou').click()
+    await button(page, 'Ouvir resultado').click()
     await expect(plays ? page.locator('audio') : page.getByText(UNPLAYABLE_AUDIO)).toBeVisible()
 
     const result = await download(page, button(page, 'Baixar áudio'))

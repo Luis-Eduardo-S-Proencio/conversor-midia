@@ -296,8 +296,8 @@ export function VideoToolPage({
       {busy ? (
         <LeaveGuard
           active
-          title="Parar o processamento?"
-          description="O vídeo ainda está sendo processado. Se sair agora, o processamento é cancelado."
+          title="Cancelar o processamento?"
+          description="O vídeo ainda está sendo processado. Se sair agora, o processamento será cancelado."
           confirmLabel="Sair e cancelar"
           cancelLabel="Continuar aqui"
         />

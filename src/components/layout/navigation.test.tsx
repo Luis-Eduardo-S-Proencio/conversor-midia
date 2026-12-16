@@ -166,7 +166,7 @@ describe('instalar o app', () => {
     const menu = await openMenu(screen)
     await menu.getByRole('button', { name: 'Instalar app' }).click()
     expect(accepted.prompt).toHaveBeenCalledOnce()
-    await expect.element(screen.getByText('Pronto! O Media Tools está instalado.')).toBeVisible()
+    await expect.element(screen.getByText('O Media Tools foi instalado.')).toBeVisible()
 
     window.dispatchEvent(new Event('appinstalled'))
     const again = await openMenu(screen)

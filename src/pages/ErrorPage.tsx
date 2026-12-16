@@ -12,11 +12,11 @@ export function ErrorPage() {
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-xl content-center justify-items-start gap-6 px-4 py-16">
-      <title>Algo deu errado · Media Tools</title>
+      <title>Ocorreu um erro · Media Tools</title>
       <Logo />
       <PageHeader
-        title="Algo deu errado"
-        description="A página encontrou um erro inesperado. Recarregue para tentar de novo. Nenhum arquivo seu foi enviado."
+        title="Ocorreu um erro"
+        description="A página encontrou um erro inesperado. Recarregue a página para tentar novamente. Nenhum arquivo seu foi enviado."
       />
       <div className="flex flex-wrap gap-3">
         <Button variant="primary" onClick={() => window.location.reload()}>

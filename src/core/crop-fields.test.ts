@@ -59,7 +59,7 @@ describe('validateCropFields', () => {
     expect(validateCropFields(fields('300', '0', '101', '10'), landscape)).toEqual({
       ok: false,
       error: {
-        message: 'A área passa da borda direita da imagem, que tem 400 px de largura. Diminua a margem esquerda ou a largura.',
+        message: 'A área ultrapassa a borda direita da imagem, que tem 400 px de largura. Diminua a margem esquerda ou a largura.',
         fields: ['width', 'x'],
         missing: false,
       },
@@ -67,7 +67,7 @@ describe('validateCropFields', () => {
     expect(validateCropFields(fields('0', '250', '10', '51'), landscape)).toEqual({
       ok: false,
       error: {
-        message: 'A área passa da borda de baixo da imagem, que tem 300 px de altura. Diminua a margem superior ou a altura.',
+        message: 'A área ultrapassa a borda inferior da imagem, que tem 300 px de altura. Diminua a margem superior ou a altura.',
         fields: ['height', 'y'],
         missing: false,
       },
@@ -79,11 +79,11 @@ describe('textos para imagem e para vídeo', () => {
   it('as mensagens falam do que está sendo recortado', () => {
     expect(validateCropFields(fields('300', '0', '101', '10'), landscape, 'video')).toMatchObject({
       ok: false,
-      error: { message: 'A área passa da borda direita do vídeo, que tem 400 px de largura. Diminua a margem esquerda ou a largura.' },
+      error: { message: 'A área ultrapassa a borda direita do vídeo, que tem 400 px de largura. Diminua a margem esquerda ou a largura.' },
     })
     expect(validateCropFields(fields('0', '250', '10', '51'), landscape, 'video')).toMatchObject({
       ok: false,
-      error: { message: 'A área passa da borda de baixo do vídeo, que tem 300 px de altura. Diminua a margem superior ou a altura.' },
+      error: { message: 'A área ultrapassa a borda inferior do vídeo, que tem 300 px de altura. Diminua a margem superior ou a altura.' },
     })
   })
 

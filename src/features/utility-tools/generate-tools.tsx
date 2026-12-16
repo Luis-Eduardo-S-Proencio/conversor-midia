@@ -402,6 +402,6 @@ export const password: ToolDefinition<PasswordToolOptions, unknown> = {
   doneLabel: 'Senhas geradas',
   async run({ options }): Promise<RunResult> {
     const text = Array.from({ length: options.count }, () => makePassword(options)).join('\n')
-    return { files: [{ name: 'senhas.txt', blob: new Blob([text], { type: 'text/plain' }) }], text, notes: ['Guarde num gerenciador de senhas e apague este arquivo depois.'] }
+    return { files: [{ name: 'senhas.txt', blob: new Blob([text], { type: 'text/plain' }) }], text, notes: ['Guarde as senhas em um gerenciador de senhas e apague este arquivo depois.'] }
   },
 }

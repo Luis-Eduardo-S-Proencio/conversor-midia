@@ -17,17 +17,17 @@ test.describe('Ver como ficou', () => {
     await button(page, 'Converter').click()
     await expect(page.getByRole('heading', { name: 'Imagem convertida' })).toBeFocused()
 
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
-    await expect.poll(() => naturalSize(page, 'Como ficou: foto.png')).toEqual([64, 48])
+    await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked()
+    await expect.poll(() => naturalSize(page, 'Resultado: foto.png')).toEqual([64, 48])
     await page.getByRole('radio', { name: 'Original' }).click()
     await expect.poll(() => naturalSize(page, 'Pré-visualização de foto.jpg')).toEqual([64, 48])
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toHaveCount(0)
+    await expect(page.getByRole('img', { name: 'Resultado: foto.png' })).toHaveCount(0)
 
     // "Ver como ficou", no painel do resultado, volta ao resultado e leva o foco até a escolha.
-    await button(page, 'Ver como ficou').click()
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeChecked()
-    await expect(page.getByRole('radio', { name: 'Como ficou' })).toBeFocused()
-    await expect(page.getByRole('img', { name: 'Como ficou: foto.png' })).toBeVisible()
+    await button(page, 'Ver resultado').click()
+    await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked()
+    await expect(page.getByRole('radio', { name: 'Resultado' })).toBeFocused()
+    await expect(page.getByRole('img', { name: 'Resultado: foto.png' })).toBeVisible()
 
     // Mudar as opções descarta o resultado: a comparação some e a prévia volta a ser a de antes de processar.
     await button(page, 'Alterar opções').click()
@@ -42,14 +42,14 @@ test.describe('Ver como ficou', () => {
     await button(page, 'Converter 2 imagens').click()
     await expect(page.getByRole('heading', { name: '2 imagens convertidas' })).toBeFocused()
 
-    await button(page, 'Ver como ficou foto.png').click()
-    await expect(page.getByRole('heading', { name: 'Como ficou: foto.png' })).toBeFocused()
-    await expect.poll(() => naturalSize(page, 'Como ficou: foto.png')).toEqual([64, 48])
+    await button(page, 'Ver resultado de foto.png').click()
+    await expect(page.getByRole('heading', { name: 'Resultado: foto.png' })).toBeFocused()
+    await expect.poll(() => naturalSize(page, 'Resultado: foto.png')).toEqual([64, 48])
     await page.getByRole('radio', { name: 'Original' }).click()
     await expect(page.getByRole('img', { name: 'Pré-visualização de foto.jpg' })).toBeVisible()
 
     await button(page, 'Fechar a comparação').click()
-    await expect(page.getByRole('heading', { name: 'Como ficou: foto.png' })).toHaveCount(0)
+    await expect(page.getByRole('heading', { name: 'Resultado: foto.png' })).toHaveCount(0)
     await expect(page.getByRole('heading', { name: 'Resultado' })).toBeFocused()
   })
 
@@ -59,7 +59,7 @@ test.describe('Ver como ficou', () => {
     await fileInput(page).setInputFiles(fixture('foto.jpg'))
     await page.getByRole('radio', { name: 'TIFF' }).click()
     await button(page, 'Converter').click()
-    await expect(page.getByText('Este navegador não mostra este formato de arquivo. Baixe para ver como ficou.')).toBeVisible()
+    await expect(page.getByText('Este navegador não exibe este formato de arquivo. Baixe o arquivo para ver o resultado.')).toBeVisible()
     await expect(button(page, 'Baixar imagem')).toBeVisible()
   })
 
@@ -80,7 +80,7 @@ test.describe('Ver como ficou', () => {
     await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
     await expect(sheet.getByRole('heading', { name: 'Vídeo pronto' })).toBeFocused({ timeout: PROCESS_TIMEOUT })
 
-    const result = sheet.getByLabel('Como ficou: segundos-editado.mp4')
+    const result = sheet.getByLabel('Resultado: segundos-editado.mp4')
     // O player toca o arquivo gerado: 1 s, e não os 4 s do original.
     await expect.poll(() => result.evaluate((video: HTMLVideoElement) => video.duration)).toBeCloseTo(1, 1)
 

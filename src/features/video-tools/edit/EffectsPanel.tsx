@@ -94,7 +94,7 @@ export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled
                     disabled={disabled}
                   />
                 ))}
-                <p className="text-xs text-fg-muted">Toque duas vezes num controle para voltar ao zero. Os ajustes valem por cima do filtro.</p>
+                <p className="text-xs text-fg-muted">Toque duas vezes em um controle para redefini-lo. Os ajustes são aplicados sobre o filtro.</p>
                 {adjusted && (
                   <Button size="sm" variant="ghost" icon={RotateCcw} className="justify-self-start pointer-coarse:h-11" disabled={disabled} onClick={() => setColor({ adjust: NO_ADJUSTMENTS })}>
                     Redefinir ajustes

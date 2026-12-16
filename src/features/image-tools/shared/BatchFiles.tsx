@@ -64,7 +64,7 @@ interface BatchFilesProps {
   renderPreview?: (item: BatchItem) => ReactNode
   /** Gerúndio da ferramenta ("Comprimindo"), para o nome da barra de progresso. */
   progressVerb: string
-  /** A comparação do arquivo único, para o botão "Ver como ficou" do painel levar até ela. */
+  /** A comparação do arquivo único, para o botão "Ver resultado" do painel levar até ela. */
   compareRef?: Ref<HTMLDivElement>
   onAdd: (files: File[]) => void
   onRemove: (id: string) => void
@@ -159,7 +159,7 @@ export function BatchFiles({
           actions={
             <>
               {item.status === 'done' && !single && item.output?.url && (
-                <IconButton icon={Eye} label={`Ver como ficou ${item.output.name}`} onClick={() => setViewingId(item.id)} />
+                <IconButton icon={Eye} label={`Ver resultado de ${item.output.name}`} onClick={() => setViewingId(item.id)} />
               )}
               {item.status === 'done' && (
                 <IconButton icon={Download} label={`Baixar ${item.output?.name ?? item.name}`} onClick={() => onDownload(item.id)} />
@@ -206,7 +206,7 @@ export function BatchFiles({
         <section aria-labelledby={viewingHeadingId} className="grid gap-3 rounded-lg border border-border bg-surface-1 p-3">
           <div className="flex items-center justify-between gap-3">
             <h3 id={viewingHeadingId} ref={viewingHeading} tabIndex={-1} className="min-w-0 truncate text-sm font-semibold">
-              {`Como ficou: ${viewing.output?.name ?? viewing.name}`}
+              {`Resultado: ${viewing.output?.name ?? viewing.name}`}
             </h3>
             <IconButton icon={X} label="Fechar a comparação" onClick={closeViewing} />
           </div>

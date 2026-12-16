@@ -17,7 +17,7 @@ export function SourcePlayer({ src, name }: { src: string; name: string }) {
         onError={() => setUnplayable(true)}
         className="max-h-[50dvh] w-full rounded-lg border border-border bg-bg"
       />
-      {unplayable && <p className="text-sm text-fg-muted">Este navegador não consegue mostrar este vídeo.</p>}
+      {unplayable && <p className="text-sm text-fg-muted">Este navegador não consegue exibir este vídeo.</p>}
     </div>
   )
 }

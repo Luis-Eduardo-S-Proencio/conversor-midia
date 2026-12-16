@@ -614,7 +614,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               {/* O som novo: tocado junto, no lugar e no volume certos. */}
               <audio ref={attachMusic} preload="auto" className="hidden" />
             </div>
-            {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue mostrar ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
+            {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue exibir ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
             {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}
             {reverseStatus && !original && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{reverseStatus}</p>}
             <p role="status" className="sr-only">

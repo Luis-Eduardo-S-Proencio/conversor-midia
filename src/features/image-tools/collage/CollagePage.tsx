@@ -190,7 +190,7 @@ export function CollagePage() {
         ) : (
           <>
             <section
-              aria-label={phase === 'done' ? 'Como ficou' : 'Colagem'}
+              aria-label={phase === 'done' ? 'Resultado' : 'Colagem'}
               className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
             >
               {phase === 'done' && result ? (
@@ -229,7 +229,7 @@ export function CollagePage() {
                       { label: 'Tamanho', value: formatBytes(result.size) },
                     ]}
                   />
-                  <p className="text-secondary text-fg-muted">Confira como ficou. Para mudar algo, toque em Editar colagem.</p>
+                  <p className="text-secondary text-fg-muted">Confira o resultado. Para fazer alterações, toque em Editar colagem.</p>
                 </div>
               ) : (
                 <>

@@ -88,7 +88,7 @@ export function TrimPreview({ src, name, duration, kept, target, onMark, timelin
         aria-label={`Vídeo ${name}`}
         onTimeUpdate={(event) => setTime(event.currentTarget.currentTime)}
         onPause={() => {
-          playback.current = null // pausado pela pessoa: "Ver como fica" deixa de pular as partes
+          playback.current = null // pausado pela pessoa: "Reproduzir o trecho" deixa de pular as partes
         }}
         onError={() => setUnplayable(true)}
         className="max-h-[50dvh] w-full rounded-lg border border-border bg-bg"
@@ -96,7 +96,7 @@ export function TrimPreview({ src, name, duration, kept, target, onMark, timelin
       <TrimTimeline duration={duration} kept={kept} time={time} legend={timelineLegend} />
       {unplayable ? (
         <p className="text-sm text-fg-muted">
-          Este navegador não consegue mostrar este vídeo, mas você ainda pode cortá-lo digitando os tempos.
+          Este navegador não consegue exibir este vídeo, mas você ainda pode cortá-lo digitando os tempos.
         </p>
       ) : (
         <div className="grid gap-2">
@@ -108,7 +108,7 @@ export function TrimPreview({ src, name, duration, kept, target, onMark, timelin
               Marcar fim aqui
             </Button>
             <Button variant="ghost" icon={Play} onClick={preview} disabled={disabled || kept.length === 0} className="col-span-2 sm:col-auto">
-              Ver como fica
+              Reproduzir o trecho
             </Button>
           </div>
           <p className="text-xs text-fg-muted">

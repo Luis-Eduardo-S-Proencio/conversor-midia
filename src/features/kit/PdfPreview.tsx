@@ -5,7 +5,7 @@ import { usePdfPages } from './usePdfPages'
 /** No lugar do desenho de uma página que não pôde ser mostrada. */
 export function BrokenPage() {
   return (
-    <span className="absolute inset-0 grid place-items-center p-3 text-center text-sm text-bg">Não deu para mostrar esta página.</span>
+    <span className="absolute inset-0 grid place-items-center p-3 text-center text-sm text-bg">Não foi possível exibir esta página.</span>
   )
 }
 
@@ -58,7 +58,7 @@ export function PdfPreview({ file, name, short = false }: { file: Blob; name: st
   if (failed) {
     return (
       <div className="grid min-h-48 place-items-center rounded-lg border border-border bg-bg p-6 text-center text-sm text-fg-muted">
-        <p>Não dá para mostrar este PDF aqui. Baixe para ver como ficou.</p>
+        <p>Não é possível exibir este PDF aqui. Baixe o arquivo para ver o resultado.</p>
       </div>
     )
   }

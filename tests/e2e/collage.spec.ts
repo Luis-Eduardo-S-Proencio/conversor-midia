@@ -95,7 +95,7 @@ test.describe('Criar colagem', () => {
       expectColor(await pixelAt(page, result.bytes, Math.round(piece.box.cx), Math.round(piece.box.cy)), RGB[color])
     }
     expectColor(await pixelAt(page, result.bytes, 3, 3), [0, 0, 0]) // a borda, na cor escolhida
-    await expect(page.getByRole('img', { name: 'Como ficou: colagem.jpg' })).toBeVisible()
+    await expect(page.getByRole('img', { name: 'Resultado: colagem.jpg' })).toBeVisible()
     await expectNoAxeViolations(page)
     expect(outgoing).toEqual([])
   })

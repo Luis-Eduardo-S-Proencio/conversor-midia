@@ -21,7 +21,7 @@ async function convert(page: Page) {
   await action(page, 'Criar PDF').click()
 }
 
-const failure = (page: Page) => page.getByRole('alert').filter({ hasText: 'Não deu certo' })
+const failure = (page: Page) => page.getByRole('alert').filter({ hasText: 'Não foi possível concluir' })
 
 test('o site mudou de versão: pede para recarregar a página', async ({ page, context }) => {
   await workerGone(context)
@@ -40,11 +40,11 @@ test('sem internet: a ferramenta não abre, e a mensagem diz isso', async ({ pag
     (route) => (route.request().resourceType() === 'fetch' ? route.abort('internetdisconnected') : route.fallback()),
   )
   await convert(page)
-  await expect(failure(page)).toContainText('Não foi possível abrir esta ferramenta. Confira a internet e tente de novo.')
+  await expect(failure(page)).toContainText('Não foi possível abrir esta ferramenta. Verifique a conexão com a internet e tente novamente.')
 })
 
 test('mesma versão: o Worker que cai continua com a mensagem de memória', async ({ page, context }) => {
   await workerGone(context)
   await convert(page)
-  await expect(failure(page)).toContainText('Pode ter faltado memória')
+  await expect(failure(page)).toContainText('possivelmente por falta de memória')
 })

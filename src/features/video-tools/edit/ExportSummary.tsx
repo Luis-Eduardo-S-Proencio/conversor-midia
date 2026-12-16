@@ -66,7 +66,7 @@ function howSaved(plans: readonly RenderPlan[], changes: readonly ProjectChange[
 /** "Girado 90° para a direita, recortado, 9:16 com fundo borrado". */
 function frameText(project: VideoProject): string | null {
   const { orientation, crop, ratio, fill } = project.frame
-  const parts = [isUpright(orientation) ? '' : describeOrientation(orientation, 'masculine'), crop ? 'recortado' : '', ratio === 'original' ? '' : `${ratio} ${{ blur: 'com fundo borrado', color: 'com cor de fundo', cover: 'com as bordas cortadas' }[fill]}`].filter(Boolean)
+  const parts = [isUpright(orientation) ? '' : describeOrientation(orientation, 'masculine'), crop ? 'recortado' : '', ratio === 'original' ? '' : `${ratio} ${{ blur: 'com fundo desfocado', color: 'com cor de fundo', cover: 'com as bordas cortadas' }[fill]}`].filter(Boolean)
   const text = parts.join(', ')
   return text ? text.charAt(0).toUpperCase() + text.slice(1) : null
 }
@@ -116,7 +116,7 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
         <Row term="Vídeo final">{formatTime(total)}</Row>
         {videos > 1 && <Row term="Vídeos">{`${videos} vídeos, unidos`}</Row>}
         <Row term="Segmentos">{String(pieces.length)}</Row>
-        {plans.length > 1 && <Row term="Partes">{`${plans.length} partes, num ZIP`}</Row>}
+        {plans.length > 1 && <Row term="Partes">{`${plans.length} partes, em um ZIP`}</Row>}
         <Row term="Medidas">{formatDimensions(output.width, output.height)}</Row>
         {framing && <Row term="Enquadramento">{framing}</Row>}
         {pieces.some((piece) => piece.reverse) && <Row term="Ao contrário">{pieces.every((piece) => piece.reverse || isFreeze(piece)) ? 'O vídeo todo' : 'Em parte'}</Row>}

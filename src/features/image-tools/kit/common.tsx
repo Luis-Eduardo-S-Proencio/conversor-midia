@@ -90,7 +90,7 @@ export function EditPreview({ files, edit, note, info }: { files: ReadonlyArray<
             hideLabel
             compact
             options={[
-              { value: 'edited', label: 'Como fica' },
+              { value: 'edited', label: 'Prévia' },
               { value: 'original', label: 'Original' },
             ]}
             value={view}

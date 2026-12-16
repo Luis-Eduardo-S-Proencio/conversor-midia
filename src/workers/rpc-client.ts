@@ -19,9 +19,9 @@ export interface TaskSession<T> {
   dispose: () => void
 }
 
-const INTERRUPTED = 'O processamento foi interrompido. Pode ter faltado memória: tente com um arquivo menor.'
+const INTERRUPTED = 'O processamento foi interrompido, possivelmente por falta de memória. Tente com um arquivo menor.'
 const UPDATED = 'O Media Tools foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.'
-const UNREACHABLE = 'Não foi possível abrir esta ferramenta. Confira a internet e tente de novo.'
+const UNREACHABLE = 'Não foi possível abrir esta ferramenta. Verifique a conexão com a internet e tente novamente.'
 const NO_WORKER = 'Este navegador não consegue processar arquivos em segundo plano. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
 
 interface Pending {

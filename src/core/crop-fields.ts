@@ -105,13 +105,13 @@ export function validateCropFields(fields: CropFields, size: Dimensions, subject
   const of = SUBJECT_OF[subject]
   if (x + width > size.width) {
     return invalid(
-      `A área passa da borda direita ${of}, que tem ${size.width} px de largura. Diminua a margem esquerda ou a largura.`,
+      `A área ultrapassa a borda direita ${of}, que tem ${size.width} px de largura. Diminua a margem esquerda ou a largura.`,
       ['width', 'x'],
     )
   }
   if (y + height > size.height) {
     return invalid(
-      `A área passa da borda de baixo ${of}, que tem ${size.height} px de altura. Diminua a margem superior ou a altura.`,
+      `A área ultrapassa a borda inferior ${of}, que tem ${size.height} px de altura. Diminua a margem superior ou a altura.`,
       ['height', 'y'],
     )
   }

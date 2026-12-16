@@ -96,7 +96,7 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
         <div className="grid gap-5">
           {options}
           {phase === 'failed' && (
-            <Alert variant="error" title="Não deu certo">
+            <Alert variant="error" title="Não foi possível concluir">
               {error}
             </Alert>
           )}

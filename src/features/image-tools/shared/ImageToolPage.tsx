@@ -202,7 +202,7 @@ export function ImageToolPage({
                   <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} />
                   {singleResult && (
                     <Button icon={Eye} onClick={showResult}>
-                      Ver como ficou
+                      Ver resultado
                     </Button>
                   )}
                 </>

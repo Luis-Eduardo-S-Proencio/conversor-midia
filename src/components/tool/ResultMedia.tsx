@@ -27,8 +27,8 @@ interface ResultMediaProps {
  */
 export function ResultImage({ src, name }: ResultMediaProps) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <Unviewable>Este navegador não mostra este formato de arquivo. Baixe para ver como ficou.</Unviewable>
-  return <FilePreview src={src} alt={`Como ficou: ${name}`} onError={() => setFailed(true)} />
+  if (failed) return <Unviewable>Este navegador não exibe este formato de arquivo. Baixe o arquivo para ver o resultado.</Unviewable>
+  return <FilePreview src={src} alt={`Resultado: ${name}`} onError={() => setFailed(true)} />
 }
 
 /**
@@ -37,7 +37,7 @@ export function ResultImage({ src, name }: ResultMediaProps) {
  */
 export function ResultAudio({ src, name }: ResultMediaProps) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <Unviewable>Este navegador não consegue tocar este áudio. Baixe para ouvir como ficou.</Unviewable>
+  if (failed) return <Unviewable>Este navegador não consegue reproduzir este áudio. Baixe o arquivo para ouvir o resultado.</Unviewable>
   return (
     <div className="grid min-h-48 content-center gap-4 rounded-lg border border-border bg-bg p-4 md:p-6">
       <div className="flex min-w-0 items-center gap-3">
@@ -49,7 +49,7 @@ export function ResultAudio({ src, name }: ResultMediaProps) {
           {name}
         </p>
       </div>
-      <audio src={src} controls preload="metadata" aria-label={`Como ficou: ${name}`} onError={() => setFailed(true)} className="w-full" />
+      <audio src={src} controls preload="metadata" aria-label={`Resultado: ${name}`} onError={() => setFailed(true)} className="w-full" />
     </div>
   )
 }
@@ -76,7 +76,7 @@ export function ResultGif({ src, name }: ResultMediaProps) {
     canvas.getContext('2d')?.drawImage(source, 0, 0)
   }, [playing, size])
 
-  if (failed) return <Unviewable>Este navegador não consegue mostrar este GIF. Baixe para ver como ficou.</Unviewable>
+  if (failed) return <Unviewable>Este navegador não consegue exibir este GIF. Baixe o arquivo para ver o resultado.</Unviewable>
   const fitted = 'max-h-[50dvh] w-auto max-w-full object-contain'
   return (
     <div className="grid gap-3">
@@ -84,13 +84,13 @@ export function ResultGif({ src, name }: ResultMediaProps) {
         <img
           ref={image}
           src={src}
-          alt={`Como ficou: ${name}`}
+          alt={`Resultado: ${name}`}
           onLoad={(event) => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
           onError={() => setFailed(true)}
           className={cx(fitted, !playing && 'hidden')}
         />
         {!playing && size && (
-          <canvas ref={still} width={size.width} height={size.height} role="img" aria-label={`Como ficou (parado): ${name}`} className={fitted} />
+          <canvas ref={still} width={size.width} height={size.height} role="img" aria-label={`Resultado (pausado): ${name}`} className={fitted} />
         )}
       </div>
       <Button variant="ghost" icon={playing ? Pause : Play} onClick={() => setChoice(!playing)} className="justify-self-start">
@@ -103,14 +103,14 @@ export function ResultGif({ src, name }: ResultMediaProps) {
 /** O vídeo gerado, com os controles do navegador. Use com `key={src}` para recomeçar a cada resultado. */
 export function ResultVideo({ src, name }: ResultMediaProps) {
   const [failed, setFailed] = useState(false)
-  if (failed) return <Unviewable>Este navegador não consegue mostrar este vídeo. Baixe para ver como ficou.</Unviewable>
+  if (failed) return <Unviewable>Este navegador não consegue exibir este vídeo. Baixe o arquivo para ver o resultado.</Unviewable>
   return (
     <video
       src={src}
       controls
       playsInline
       preload="metadata"
-      aria-label={`Como ficou: ${name}`}
+      aria-label={`Resultado: ${name}`}
       onError={() => setFailed(true)}
       className="max-h-[50dvh] w-full rounded-lg border border-border bg-bg"
     />

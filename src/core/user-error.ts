@@ -10,8 +10,8 @@ export const isAbort = (error: unknown): boolean => error instanceof DOMExceptio
 
 export const abortError = () => new DOMException('Tarefa cancelada.', 'AbortError')
 
-const MEMORY = 'Este aparelho não tem memória suficiente para este arquivo. Tente em um computador ou com um arquivo menor.'
-const UNEXPECTED = 'Algo deu errado ao processar. O arquivo pode estar corrompido ou usar um recurso que ainda não é suportado.'
+const MEMORY = 'Este aparelho não tem memória suficiente para este arquivo. Use um computador ou um arquivo menor.'
+const UNEXPECTED = 'Ocorreu um erro durante o processamento. O arquivo pode estar corrompido ou usar um recurso ainda não suportado.'
 
 /** Mensagem para a pessoa a partir de qualquer erro; o detalhe técnico fica fora da tela. */
 export function userMessage(error: unknown): string {

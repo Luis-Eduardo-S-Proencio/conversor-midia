@@ -123,7 +123,7 @@ describe('giro, recorte e tamanho', () => {
 
   it('área de recorte fora da foto é recusada', async () => {
     const file = await makeImage(40, 40, quadrants)
-    await expect(save(file, { crop: { x: 30, y: 0, width: 20, height: 10 } })).rejects.toThrow('passa da borda')
+    await expect(save(file, { crop: { x: 30, y: 0, width: 20, height: 10 } })).rejects.toThrow('ultrapassa a borda')
   })
 })
 

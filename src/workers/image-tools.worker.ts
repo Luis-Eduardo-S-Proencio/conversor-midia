@@ -190,7 +190,7 @@ async function exportPhoto({ file, edit, format, quality }: PhotoInput): Promise
   try {
     const size = { width: bitmap.width, height: bitmap.height }
     const plan = framePlan(size, edit)
-    if (!isCropWithin(plan.crop, plan.oriented)) throw new UserError('A área de recorte passa da borda da foto. Ajuste o recorte e exporte de novo.')
+    if (!isCropWithin(plan.crop, plan.oriented)) throw new UserError('A área de recorte ultrapassa a borda da foto. Ajuste o recorte e exporte novamente.')
     if (plan.output.width * plan.output.height > MAX_PIXELS) throw new UserError('A imagem ficaria maior do que um navegador consegue desenhar. Escolha um tamanho menor.')
     const surface = await renderPhoto({ image: bitmap, size }, edit, plan, () => bitmap.close())
     try {

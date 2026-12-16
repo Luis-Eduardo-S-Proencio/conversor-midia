@@ -34,7 +34,7 @@ export function AdjustPanel({ edit: { look }, changeShared }: PanelContext) {
           Redefinir ajustes
         </Button>
       )}
-      <p className="text-caption font-normal text-fg-subtle">Toque duas vezes num controle para voltar ao zero.</p>
+      <p className="text-caption font-normal text-fg-subtle">Toque duas vezes em um controle para redefini-lo.</p>
     </div>
   )
 }

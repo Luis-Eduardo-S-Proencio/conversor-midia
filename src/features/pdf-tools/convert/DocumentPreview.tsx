@@ -213,7 +213,7 @@ export function DocumentPreview({ preview, imageUrls, name }: DocumentPreviewPro
   return (
     <div className="grid gap-2">
       <section
-        aria-label={`Como ficou: ${name}`}
+        aria-label={`Resultado: ${name}`}
         // Região que rola precisa receber o foco para quem usa só o teclado.
         tabIndex={0}
         className="max-h-[60dvh] overflow-y-auto rounded-lg border border-border bg-paper p-[6%]"

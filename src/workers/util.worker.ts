@@ -1,22 +1,9 @@
 /** Worker de utilidades: montar e abrir ZIP e calcular o resumo (hash) de um arquivo. */
 import { Unzip, UnzipInflate } from 'fflate'
 import { UserError } from '../core/user-error'
-import { safeZipPath } from '../core/zip-path'
+import { ZIP_MAX_ENTRIES, maxExtractedBytes, safeZipPath } from '../core/zip-path'
 import { serveTasks, type TaskContext } from './rpc-host'
 import { zipParts, type ZipPart } from './zip-pack'
-
-/**
- * Contra ZIP armado para estourar o aparelho ao abrir (a "bomba de ZIP": poucos KB que viram GB). Não é um limite de
- * tamanho (decisão do usuário em 11/12/2026): um ZIP de verdade, de qualquer tamanho, abre. Só para quando o conteúdo
- * passa de 1 GB e de 200 vezes o tamanho do próprio ZIP (arquivos comuns comprimem de 1 a 20 vezes), ou quando tem
- * mais itens do que qualquer pasta real.
- */
-const MAX_ENTRIES = 100_000
-const BOMB_FLOOR_BYTES = 1024 * 1024 * 1024
-const BOMB_RATIO = 200
-
-/** Até onde o conteúdo pode crescer: 1 GB, ou 200 vezes o ZIP, o que for maior. */
-const maxExtractedBytes = (zipBytes: number): number => Math.max(BOMB_FLOOR_BYTES, zipBytes * BOMB_RATIO)
 
 export interface ExtractedFile {
   path: string
@@ -35,7 +22,7 @@ async function unzip({ file }: { file: Blob }, context: TaskContext): Promise<{ 
   let failure: unknown
   const reader = new Unzip((entry) => {
     entries += 1
-    if (entries > MAX_ENTRIES) throw new UserError(BOMB)
+    if (entries > ZIP_MAX_ENTRIES) throw new UserError(BOMB)
     if (entry.name.endsWith('/')) return
     const path = safeZipPath(entry.name)
     if (path === null || (entry.compression !== 0 && entry.compression !== 8)) {

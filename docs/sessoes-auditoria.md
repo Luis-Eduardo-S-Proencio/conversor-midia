@@ -28,7 +28,7 @@ Pedido do usuário (14/12/2026): gastar o mínimo de tokens. Cada fase roda numa
 |---|---|
 | 1. Editores (seta presa e fluidez) | Publicada na `main` em 15/12/2026 (commit "Auditoria, editores") |
 | 2. PDF (limites e documentos grandes) | Publicada na `main` em 15/12/2026 (commit "Auditoria, PDF") |
-| 3. Desempenho e medição da IA | Publicada na `main` em 15/12/2026 (commit "Auditoria, desempenho"); a medição da IA (WebGPU, várias linhas) não foi feita |
+| 3. Desempenho e medição da IA | Publicada na `main` em 15/12/2026 (commit "Auditoria, desempenho"); a medição da IA (WebGPU, várias linhas) foi feita na fase C, em 17/12/2026 (`docs/medicao-ia.md`), e aguarda a decisão do usuário |
 | 4. Fechamento da auditoria | Feito em 15/12/2026, sem subagentes: as áreas foram aplicadas sobre a `main` (branch `feat/auditoria-final`), um commit por área; typecheck, lint, Vitest e o E2E inteiro; CLAUDE.md e roteiro (itens 169 a 173) atualizados |
 | R1. Redesenho: fundação (Fase 6) | Direção escolhida pelo usuário nas rodadas de protótipos (2 a 7): "Camadas" |
 | R2a. Início novo (filtro, prateleira, painéis por categoria, ícones como aplicativos) | Publicado na `main` pelos PRs #10 e #11 (15/12/2026, `57b71bb`), a pedido: formato de aplicativo só no celular (tela de toque com o lado menor abaixo de 768 px, em pé ou deitado); no computador, em qualquer largura de janela, e no tablet, de volta o Início de 10/12/2026. Validado na branch do PR: typecheck, lint, testes unitários, E2E de Início, navegação, acessibilidade, layout e tema em 360, 768 e 1280 px, capturas nos dois temas. Nesta cópia, os mesmos arquivos, sem commit e iguais aos da `main` (`HomePage.tsx`, `pages/home/` com a regra em `home-layout.ts`, `ToolApps.tsx`, `tokens.css` e o teste, os utilitários do Início em `base.css`, os testes E2E do Início e o título do Início em `routes.ts`) |
@@ -42,8 +42,7 @@ Ordem sugerida: 1, 2, 3, 4 e depois R1 a R6 (R4 mexe nas telas das áreas 1 a 3,
 
 ## Pendências
 
-- `src/workers/util.worker.ts` ainda tem a própria cópia da regra da bomba de ZIP (mesmos valores de `core/zip-path.ts`): juntar numa só.
-- A medição da IA (WebGPU ou várias linhas de execução no Ampliar com IA e no Remover fundo) não foi feita.
+- A medição da IA está em `docs/medicao-ia.md` (17/12/2026): adotar várias linhas de execução ou WebGPU depende da decisão do usuário. A regra da bomba de ZIP do `util.worker.ts` foi juntada à de `core/zip-path.ts` no mesmo dia.
 - As cores sóbrias dos ícones (`tone-*-fill`) valem só no Início do celular.
 - Levar o estilo do Início do celular às outras telas (categorias, cabeçalho, editores) depende de decisão do usuário.
 

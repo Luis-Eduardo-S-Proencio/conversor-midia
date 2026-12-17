@@ -46,7 +46,7 @@ function encodeReason({ look, frame, pieces }: Pick<RenderPlan, 'look' | 'frame'
 function soundProblem(reason: string, also: boolean, plan: RenderPlan, encodes: boolean, hasAudio: boolean): string {
   const what = encodes ? 'ler o áudio deste vídeo' : 'gerar o áudio deste vídeo'
   // Tirar o som do vídeo resolve quando é só ele que atrapalha.
-  const way = !plan.sound.music && hearsOriginal(plan.sound, hasAudio) ? 'Remova o áudio do vídeo no grupo Áudio ou use o Chrome, o Edge ou o Safari.' : TRY
+  const way = plan.sound.music.length === 0 && hearsOriginal(plan.sound, hasAudio, plan.duration) ? 'Remova o áudio do vídeo no grupo Áudio ou use o Chrome, o Edge ou o Safari.' : TRY
   return `${reason}, o áudio ${also ? 'também precisa' : 'precisa'} ser recodificado, e este navegador não consegue ${what}. ${way}`
 }
 
@@ -58,7 +58,7 @@ function planProblem(project: VideoProject, plan: RenderPlan, capsOf: (clip: Vid
   const hasAudio = used.some((clip) => clip.hasAudio)
   const mode = saveMode(plan, hasAudio)
   const codec = codecLabel(caps.codec)
-  const hears = hearsOriginal(plan.sound, hasAudio)
+  const hears = hearsOriginal(plan.sound, hasAudio, plan.duration)
   const readsSound = used.every((clip) => !clip.hasAudio || capsOf(clip).canDecodeAudio)
   const soundReady = !hasSoundTrack(plan.sound, hasAudio) || (caps.canEncodeSound && (!hears || readsSound))
 
@@ -82,18 +82,19 @@ function planProblem(project: VideoProject, plan: RenderPlan, capsOf: (clip: Vid
       ? `Para dividir em partes, o início de cada uma pode precisar ser recodificado, e este navegador não processa vídeos ${codec}. ${TRY}`
       : `Começar depois do início exige recodificar o vídeo, e este navegador não processa vídeos ${codec}. Neste navegador, é possível remover apenas o final do vídeo.`
   }
-  if (mode === 'copy-video' && !soundReady) return soundProblem(plan.sound.music ? 'Para adicionar um novo áudio' : 'Para silenciar trechos', false, plan, caps.canEncodeSound, hasAudio)
+  if (mode === 'copy-video' && !soundReady) return soundProblem(plan.sound.music.length > 0 ? 'Para adicionar um novo áudio' : 'Para silenciar trechos', false, plan, caps.canEncodeSound, hasAudio)
   return null
 }
 
 /** O que impede exportar agora; `null` quando dá. `plans` são os de `renderPlans` para o mesmo projeto. */
 export function saveBlocker(project: VideoProject, plans: readonly RenderPlan[], capsOf: (clip: VideoClip) => SaveCapabilities): string | null {
-  if (isUntouched(project)) return 'Faça alguma alteração no vídeo antes de exportar.'
   const total = editedDuration(tidyPieces(project.cut.pieces, projectEdges(project)))
+  // Os áudios ficam no lugar quando o vídeo é cortado: um deles pode ter ficado depois do fim (e não tocaria).
+  const late = project.sound.music.find((music) => music.start >= total - TIME_TOLERANCE)
+  if (late) return `O áudio ${late.name} começa depois do fim do vídeo. Mova ou remova esse áudio no grupo Áudio.`
+  if (isUntouched(project)) return 'Faça alguma alteração no vídeo antes de exportar.'
   const split = videoSplitProblem(project.split, total)
   if (split) return split
-  const { music } = project.sound
-  if (music && music.start >= total - TIME_TOLERANCE) return 'O novo áudio começaria depois do fim do vídeo. Reduza o valor de "Começar em" no grupo Áudio.'
   for (const plan of plans) {
     const problem = planProblem(project, plan, capsOf, plans.length)
     if (problem) return problem

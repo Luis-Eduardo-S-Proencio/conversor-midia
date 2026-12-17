@@ -3,8 +3,8 @@ import type { VideoClip } from './clips'
 import { NO_COLOR } from './effects'
 import { PLAIN_FRAME, turnFrame } from './frame'
 import { MARK_DEFAULTS, SUBTITLE_DEFAULTS } from './overlays'
+import { MUSIC_DEFAULTS, type RenderMusic, type VideoMusic } from './music'
 import {
-  MUSIC_DEFAULTS,
   addClips,
   addSilence,
   hearsOriginal,
@@ -24,7 +24,6 @@ import {
   videoSplitProblem,
   type RenderPlan,
   type RenderSound,
-  type VideoMusic,
   type VideoProject,
 } from './project'
 import { newText } from './text'
@@ -37,7 +36,10 @@ const drawn = (texts: ReturnType<typeof newText>[], color = NO_COLOR) => ({ text
 
 const piece = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 
-const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, ...extra })
+/** Um áudio de 30 s no vídeo de 10 s inteiro. */
+const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, start: 0, end: 10, ...extra })
+
+const rendered = (extra: Partial<RenderMusic> = {}): RenderMusic => ({ file: new Blob(['x']), start: 0, end: 10, skip: 0, loop: true, volume: 1, replace: true, originalVolume: 0.6, fadeIn: false, fadeOut: true, ...extra })
 
 /** Vídeo de 10 s com o pedaço único mudado. */
 const changed = (change: (piece: Piece) => Piece): VideoProject => {
@@ -67,7 +69,7 @@ describe('o que mudou e o nome do arquivo', () => {
     expect(outputSuffix(projectChanges({ ...frozen, cut: freezeAt(frozen.cut, 4)?.edit as Edit }))).toBe('-congelado')
     const sound = startProject([clip()]).sound
     expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: { ...sound, keep: false } }))).toBe('-sem-audio')
-    expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: { ...sound, music: music() } }))).toBe('-com-audio')
+    expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: { ...sound, music: [music()] } }))).toBe('-com-audio')
     expect(outputSuffix(projectChanges({ ...startProject([clip()]), sound: addSilence(sound, { start: 1, end: 2 }, 10) }))).toBe('-silenciado')
   })
 
@@ -87,13 +89,22 @@ describe('o que mudou e o nome do arquivo', () => {
     expect(projectChanges({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) })).toEqual([])
   })
 
-  it('o som novo que substitui deixa de fora os trechos mudos', () => {
+  it('o áudio que substitui o do vídeo inteiro deixa de fora os trechos mudos', () => {
     const project = startProject([clip()])
-    const sound = { ...addSilence(project.sound, { start: 1, end: 2 }, 10), music: music() }
+    const sound = { ...addSilence(project.sound, { start: 1, end: 2 }, 10), music: [music()] }
     expect(projectChanges({ ...project, sound })).toEqual(['music'])
-    expect(projectChanges({ ...project, sound: { ...sound, music: music({ replace: false }) } })).toEqual(['music', 'silence'])
-    expect(hearsOriginal(sound, true)).toBe(false)
-    expect(hearsOriginal({ ...sound, music: music({ replace: false }) }, true)).toBe(true)
+    expect(projectChanges({ ...project, sound: { ...sound, music: [music({ replace: false })] } })).toEqual(['music', 'silence'])
+    // Substituindo só uma parte, o áudio do vídeo ainda toca no resto.
+    expect(projectChanges({ ...project, sound: { ...sound, music: [music({ end: 5 })] } })).toEqual(['music', 'silence'])
+    expect(hearsOriginal({ keep: true, music: [rendered()] }, true, 10)).toBe(false)
+    expect(hearsOriginal({ keep: true, music: [rendered({ replace: false })] }, true, 10)).toBe(true)
+    expect(hearsOriginal({ keep: true, music: [rendered({ end: 4 }), rendered({ start: 4 })] }, true, 10)).toBe(false)
+    expect(hearsOriginal({ keep: true, music: [rendered({ end: 4 }), rendered({ start: 5 })] }, true, 10)).toBe(true)
+  })
+
+  it('um áudio que ficou depois do fim do vídeo não conta', () => {
+    const project = startProject([clip()])
+    expect(projectChanges({ ...project, sound: { ...project.sound, music: [music({ start: 12, end: 20 })] } })).toEqual([])
   })
 })
 
@@ -133,23 +144,24 @@ describe('partes do vídeo editado', () => {
     expect(plans[0]?.look).toBeUndefined()
   })
 
-  it('dividir a cada 4 s: três arquivos, cada um com a sua parte e o som novo no lugar certo', () => {
+  it('dividir a cada 4 s: três arquivos, cada um com a sua parte e os áudios no lugar certo', () => {
     const project = startProject([clip()])
-    const plans = renderPlans({ ...project, split: { mode: 'every', every: 4, points: '' }, sound: { ...project.sound, music: music({ start: 1 }) } })
+    const added = [music({ start: 1 }), music({ id: 2, start: 5, end: 7, replace: false, volume: 50 })]
+    const plans = renderPlans({ ...project, split: { mode: 'every', every: 4, points: '' }, sound: { ...project.sound, music: added } })
     expect(plans.map((plan) => [plan.duration, span(plan.pieces)])).toEqual([
       [4, [[0, 4, 'normal']]],
       [4, [[4, 8, 'normal']]],
       [2, [[8, 10, 'normal']]],
     ])
-    expect(plans.map((plan) => plan.sound.music?.start)).toEqual([1, -3, -7])
-    expect(plans.map((plan) => plan.sound.music?.fadeOutAt)).toEqual([10, 6, 2])
-    expect(plans[0]?.sound.music).toMatchObject({ volume: 1, originalVolume: 0.6, replace: true, loop: true })
+    expect(plans.map((plan) => plan.sound.music.map(({ start, end }) => [start, end]))).toEqual([[[1, 10]], [[-3, 6], [1, 3]], [[-7, 2]]])
+    expect(plans[0]?.sound.music[0]).toMatchObject({ volume: 1, originalVolume: 0.6, replace: true, loop: true, fadeOut: true })
+    expect(plans[1]?.sound.music[1]).toMatchObject({ volume: 0.5, replace: false })
   })
 
-  it('sem terminar baixando o volume, nenhuma parte baixa', () => {
+  it('sem repetir, o trecho termina com o arquivo; e não passa do fim do vídeo', () => {
     const project = startProject([clip()])
-    const [plan] = renderPlans({ ...project, sound: { ...project.sound, music: music({ fadeOut: false }) } })
-    expect(plan?.sound.music?.fadeOutAt).toBeNull()
+    const [plan] = renderPlans({ ...project, sound: { ...project.sound, music: [music({ duration: 4, skip: 1, loop: false }), music({ id: 2, start: 2, end: 30 })] } })
+    expect(plan?.sound.music.map(({ start, end }) => [start, end])).toEqual([[0, 3], [2, 10]])
   })
 
   it('o limite de partes e o aviso do vídeo curto', () => {
@@ -174,7 +186,7 @@ describe('textos e cor', () => {
 })
 
 describe('como gravar', () => {
-  const sound: RenderSound = { keep: true, silences: [], beep: false }
+  const sound: RenderSound = { keep: true, silences: [], beep: false, music: [] }
   const plan = (pieces: Piece[], extra: Partial<RenderPlan> = {}): RenderPlan => ({ pieces, frame: PLAIN_FRAME, sound, duration: 10, ...extra })
 
   it('um trecho na velocidade normal, sem nada desenhado: copia', () => {
@@ -184,7 +196,7 @@ describe('como gravar', () => {
 
   it('só o som refeito: a imagem ainda é copiada', () => {
     expect(saveMode(plan([piece(0, 10)], { sound: { ...sound, silences: [{ start: 1, end: 2 }] } }), true)).toBe('copy-video')
-    expect(saveMode(plan([piece(0, 10)], { sound: { ...sound, music: { ...music(), volume: 1, originalVolume: 0.6, fadeOutAt: null } } }), true)).toBe('copy-video')
+    expect(saveMode(plan([piece(0, 10)], { sound: { ...sound, music: [rendered()] } }), true)).toBe('copy-video')
     // Sem som no vídeo, trechos mudos não mudam nada.
     expect(saveMode(plan([piece(0, 10)], { sound: { ...sound, silences: [{ start: 1, end: 2 }] } }), false)).toBe('copy')
   })
@@ -223,16 +235,18 @@ describe('validação no Worker', () => {
     expect(sanitizePieces([], 10)).toBeNull()
   })
 
-  it('arruma os trechos mudos e confere o som novo', () => {
-    const sound = { keep: true, silences: [{ start: 3, end: 4 }, { start: 1, end: 3 }, { start: 9, end: 20 }], beep: false }
+  it('arruma os trechos mudos e confere os áudios', () => {
+    const sound = { keep: true, silences: [{ start: 3, end: 4 }, { start: 1, end: 3 }, { start: 9, end: 20 }], beep: false, music: [] }
     expect(sanitizeSound(sound, 10)?.silences).toEqual([
       { start: 1, end: 4 },
       { start: 9, end: 10 },
     ])
-    const good = { file: new Blob(['x']), replace: true, volume: 1, originalVolume: 0.6, start: -3, loop: true, fadeOutAt: 10 }
-    expect(sanitizeSound({ ...sound, music: good }, 10)?.music).toBe(good)
-    expect(sanitizeSound({ ...sound, music: { ...good, volume: Number.NaN } }, 10)).toBeNull()
-    expect(sanitizeSound({ ...sound, music: { ...good, file: 'x' as never } }, 10)).toBeNull()
+    const good = rendered({ start: -3 })
+    expect(sanitizeSound({ ...sound, music: [good] }, 10)?.music).toEqual([good])
+    expect(sanitizeSound({ ...sound, music: [good, { ...good, volume: Number.NaN }] }, 10)).toBeNull()
+    expect(sanitizeSound({ ...sound, music: [{ ...good, file: 'x' as never }] }, 10)).toBeNull()
+    expect(sanitizeSound({ ...sound, music: [{ ...good, end: -4 }] }, 10)).toBeNull()
+    expect(sanitizeSound({ ...sound, music: Array.from({ length: 51 }, () => good) }, 10)).toBeNull()
   })
 })
 
@@ -274,7 +288,7 @@ describe('vários vídeos (Unir)', () => {
   })
 
   it('o Worker recusa pedaço que passa da emenda entre dois vídeos', () => {
-    const plan = { pieces: [piece(8, 12)], sound: { keep: true, silences: [], beep: false } }
+    const plan = { pieces: [piece(8, 12)], sound: { keep: true, silences: [], beep: false, music: [] } }
     expect(sanitizePlan(plan, [0, 10, 16])).toBeNull()
     expect(sanitizePlan({ ...plan, pieces: [piece(10, 16), piece(0, 10)] }, [0, 10, 16])?.pieces).toHaveLength(2)
   })
@@ -305,7 +319,7 @@ describe('enquadramento, imagens, legendas e marca d’água', () => {
   })
 
   it('enquadrar um trecho só refaz a imagem e copia o som', () => {
-    const sound: RenderSound = { keep: true, silences: [], beep: false }
+    const sound: RenderSound = { keep: true, silences: [], beep: false, music: [] }
     const frame = turnFrame(PLAIN_FRAME, 'flip-horizontal')
     expect(saveMode({ pieces: [piece(0, 10)], frame, sound }, true)).toBe('draw')
     expect(saveMode({ pieces: [piece(0, 10)], frame: { ...PLAIN_FRAME, fill: 'color' }, sound }, true)).toBe('copy')

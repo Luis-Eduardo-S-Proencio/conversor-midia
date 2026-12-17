@@ -1,6 +1,5 @@
-import { ArrowLeft, ArrowRight, Film, LoaderCircle, Music, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
-import { useEffect, useRef, useState, type ReactNode } from 'react'
-import { FilePickerButton } from '../../../components/tool/FilePickerButton'
+import { ArrowLeft, ArrowRight, Film, LoaderCircle, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
@@ -13,18 +12,14 @@ import { Slider } from '../../../components/ui/Slider'
 import { Toggle } from '../../../components/ui/Toggle'
 import type { SplitEdit } from '../../../core/audio/edit'
 import type { TimeRange } from '../../../core/audio/ranges'
-import { AUDIO_KINDS, acceptOf, detectFileKind, kindList } from '../../../core/file-kind'
-import { isAbort, UserError } from '../../../core/user-error'
 import { SPEEDS, speedLabel } from '../../../core/video/effects'
 import { codecLabel } from '../../../core/video/formats'
-import { videoErrorMessage } from '../../../core/video/messages'
 import { parseTimeRanges } from '../../../core/video/parse-points'
-import { MUSIC_DEFAULTS, MUSIC_LIMITS, addSilence, removeSilence, slicePieces, type VideoMusic, type VideoSound } from '../../../core/video/project'
+import { addSilence, removeSilence, slicePieces, type VideoSound } from '../../../core/video/project'
 import { formatTime } from '../../../core/video/time'
 import { HOLD_LIMITS, clampHold, editedDuration, isFreeze, setAllSpeeds, sharedSpeed, type Edit, type Piece } from '../../../core/video/timeline'
 import type { VideoText } from '../../../core/video/text'
 import { NumberInput } from '../../kit/OptionFields'
-import { inspectAudio } from '../../media-tools/common'
 import type { ClipFile } from './clip-files'
 import { TextPanel } from './TextPanel'
 
@@ -256,6 +251,8 @@ interface SoundPanelProps {
   duration: number
   total: number
   onSound: (change: (sound: VideoSound) => VideoSound, group?: string) => void
+  /** Os áudios adicionados (MusicPanel). */
+  added: ReactNode
   disabled: boolean
 }
 
@@ -264,17 +261,11 @@ const BEEP_CHOICES = [
   { value: 'beep', label: 'Bip' },
 ] as const
 
-/** Misturar só existe com o som do vídeo (ele tem som e não foi tirado). */
-const MIX_CHOICES = (mixable: boolean) => [
-  { value: 'replace', label: 'Substituir' },
-  { value: 'mix', label: 'Misturar', disabled: !mixable },
-]
-
-export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, onSound, disabled }: SoundPanelProps) {
+export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, onSound, added, disabled }: SoundPanelProps) {
   const [ranges, setRanges] = useState('')
   const [rangesError, setRangesError] = useState('')
-  const canSilence = hasAudio && sound.keep && !sound.music?.replace
-  const silenceBlocked = !hasAudio ? 'Este vídeo não tem áudio.' : !sound.keep ? 'O áudio do vídeo foi removido.' : sound.music?.replace ? 'O novo áudio substitui o do vídeo.' : null
+  const canSilence = hasAudio && sound.keep
+  const silenceBlocked = !hasAudio ? 'Este vídeo não tem áudio.' : !sound.keep ? 'O áudio do vídeo foi removido.' : null
 
   /** Os trechos escritos contam no vídeo editado; os guardados são do original (vão junto com a imagem). */
   function silenceTyped() {
@@ -335,116 +326,7 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
         {canSilence && <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação.</Caption>}
       </Section>
 
-      <Section title="Adicionar áudio">
-        <MusicField music={sound.music} hasAudio={hasAudio} keep={sound.keep} total={total} onSound={onSound} disabled={disabled} />
-      </Section>
-    </div>
-  )
-}
-
-interface MusicFieldProps {
-  music: VideoMusic | null
-  hasAudio: boolean
-  /** O som do vídeo continua (dá para misturar). */
-  keep: boolean
-  total: number
-  onSound: SoundPanelProps['onSound']
-  disabled: boolean
-}
-
-/** Adicionar ou trocar áudio: o arquivo de som e como ele entra no vídeo. */
-function MusicField({ music, hasAudio, keep, total, onSound, disabled }: MusicFieldProps) {
-  const mixable = hasAudio && keep
-  const [opening, setOpening] = useState(false)
-  const [error, setError] = useState('')
-  const reading = useRef<AbortController | null>(null)
-  useEffect(() => () => reading.current?.abort(), [])
-
-  const setMusic = (patch: Partial<VideoMusic>, group?: string) => onSound((current) => (current.music ? { ...current, music: { ...current.music, ...patch } } : current), group)
-
-  async function choose([file]: File[]) {
-    if (!file) return
-    reading.current?.abort()
-    const controller = new AbortController()
-    reading.current = controller
-    setError('')
-    setOpening(true)
-    try {
-      const kind = await detectFileKind(file)
-      if (!AUDIO_KINDS.includes(kind)) throw new UserError(`Escolha um arquivo ${kindList(AUDIO_KINDS)}.`)
-      const { info } = await inspectAudio(file, kind, controller.signal)
-      if (controller.signal.aborted) return
-      onSound((current) => ({
-        ...current,
-        // Trocando o som, as escolhas de antes continuam.
-        music: { ...MUSIC_DEFAULTS, ...current.music, file, name: file.name, duration: info.duration },
-      }))
-    } catch (failure) {
-      if (isAbort(failure) || controller.signal.aborted) return
-      setError(failure instanceof UserError ? failure.message : videoErrorMessage('music-unreadable'))
-      if (import.meta.env.DEV && !(failure instanceof UserError)) console.error(failure)
-    } finally {
-      if (reading.current === controller) {
-        reading.current = null
-        setOpening(false)
-      }
-    }
-  }
-
-  const picker = (label: string) => (
-    <FilePickerButton accept={acceptOf(AUDIO_KINDS)} multiple={false} icon={Music} loading={opening} disabled={disabled} onFiles={(files) => void choose(files)}>
-      {label}
-    </FilePickerButton>
-  )
-
-  return (
-    <div className="grid gap-4">
-      {music ? (
-        <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
-          <Icon icon={Music} size="sm" className="text-fg-subtle" />
-          <span className="min-w-0 flex-1 truncate text-sm text-fg">{music.name}</span>
-          <span className="text-caption font-normal text-fg-subtle tabular-nums">{formatTime(music.duration)}</span>
-          <IconButton icon={X} size="sm" label={`Remover ${music.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onSound((current) => ({ ...current, music: null }))} />
-        </div>
-      ) : (
-        <Caption>Adicione música ou narração ao vídeo, substituindo o áudio original ou junto com ele.</Caption>
-      )}
-      <div className="justify-self-start">{picker(music ? 'Trocar o áudio' : 'Escolher áudio')}</div>
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {music && (
-        <>
-          <SegmentedControl
-            label="Áudio original"
-            options={MIX_CHOICES(mixable)}
-            value={music.replace || !mixable ? 'replace' : 'mix'}
-            disabled={disabled}
-            onChange={(value) => setMusic({ replace: value === 'replace' })}
-          />
-          <Slider label="Volume do novo áudio" min={MUSIC_LIMITS.volume.min} max={MUSIC_LIMITS.volume.max} step={5} value={music.volume} resetTo={100} formatValue={(value) => `${value}%`} disabled={disabled} onChange={(volume) => setMusic({ volume }, 'volume-musica')} />
-          {!music.replace && mixable && (
-            <Slider
-              label="Volume do áudio original"
-              min={MUSIC_LIMITS.originalVolume.min}
-              max={MUSIC_LIMITS.originalVolume.max}
-              step={5}
-              value={music.originalVolume}
-              resetTo={MUSIC_DEFAULTS.originalVolume}
-              formatValue={(value) => `${value}%`}
-              disabled={disabled}
-              onChange={(originalVolume) => setMusic({ originalVolume }, 'volume-video')}
-            />
-          )}
-          <NumberInput label="Começar em" value={music.start} min={0} max={MUSIC_LIMITS.maxStart} step={0.1} unit="s" hint="Momento do vídeo editado em que o novo áudio começa." disabled={disabled} onChange={(start) => setMusic({ start }, 'inicio-musica')} />
-          {music.start >= total && <p className="text-sm text-danger">O novo áudio começaria depois do fim do vídeo.</p>}
-          <Toggle label="Repetir até o fim" checked={music.loop} disabled={disabled} onChange={(loop) => setMusic({ loop })} />
-          <Toggle label="Reduzir o volume no final" hint="Nos últimos 2 segundos do vídeo." checked={music.fadeOut} disabled={disabled} onChange={(fadeOut) => setMusic({ fadeOut })} />
-          <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação. Na prévia, volumes acima de 100% são reproduzidos a 100%; no arquivo, o valor escolhido é mantido.</Caption>
-        </>
-      )}
+      <Section title="Adicionar áudio">{added}</Section>
     </div>
   )
 }

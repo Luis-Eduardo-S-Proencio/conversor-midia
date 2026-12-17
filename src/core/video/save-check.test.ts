@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import type { VideoClip } from './clips'
-import { MUSIC_DEFAULTS, addClips, addSilence, renderPlans, startProject, type VideoMusic, type VideoProject } from './project'
+import { MUSIC_DEFAULTS, type VideoMusic } from './music'
+import { addClips, addSilence, renderPlans, startProject, type VideoProject } from './project'
 import { saveBlocker, type SaveCapabilities } from './save-check'
 import { newText } from './text'
 import { freezeAt, removeSelection, updatePiece, type Piece } from './timeline'
@@ -14,7 +15,7 @@ const NO_VIDEO: SaveCapabilities = { ...CHROME, codec: 'hevc', canDecodeVideo: f
 
 const clip = (duration = 10, extra: Partial<VideoClip> = {}): VideoClip => ({ id: 'a', name: 'a.mp4', duration, width: 320, height: 240, hasAudio: true, ...extra })
 
-const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, ...extra })
+const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, start: 0, end: 10, ...extra })
 
 const blocker = (project: VideoProject, caps: SaveCapabilities = CHROME) => saveBlocker(project, renderPlans(project), () => caps)
 
@@ -37,7 +38,7 @@ describe('o que impede exportar', () => {
   it('no Chrome, tudo dá', () => {
     const project = withPiece((piece) => ({ ...piece, speed: 2, reverse: true }))
     expect(blocker(project)).toBeNull()
-    expect(blocker({ ...cutOut(2, 4), sound: { ...startProject([clip()]).sound, music: music() } })).toBeNull()
+    expect(blocker({ ...cutOut(2, 4), sound: { ...startProject([clip()]).sound, music: [music()] } })).toBeNull()
   })
 
   it('divisão que não fecha', () => {
@@ -47,7 +48,7 @@ describe('o que impede exportar', () => {
 
   it('som novo depois do fim', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, sound: { ...project.sound, music: music({ start: 10 }) } })).toBe('O novo áudio começaria depois do fim do vídeo. Reduza o valor de "Começar em" no grupo Áudio.')
+    expect(blocker({ ...project, sound: { ...project.sound, music: [music({ start: 10, end: 12 })] } })).toBe('O áudio musica.mp3 começa depois do fim do vídeo. Mova ou remova esse áudio no grupo Áudio.')
   })
 
   it('sem refazer a imagem: o motivo de cada mudança', () => {
@@ -64,7 +65,7 @@ describe('o que impede exportar', () => {
     expect(blocker(cutOut(0, 4), NO_VIDEO)).toBe('Começar depois do início exige recodificar o vídeo, e este navegador não processa vídeos HEVC. Neste navegador, é possível remover apenas o final do vídeo.')
     const project = startProject([clip()])
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_VIDEO)).toBeNull()
-    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_VIDEO)).toBeNull()
+    expect(blocker({ ...project, sound: { ...project.sound, music: [music()] } }, NO_VIDEO)).toBeNull()
   })
 
   it('dividido sem refazer a imagem: as partes depois da primeira podem precisar', () => {
@@ -90,7 +91,7 @@ describe('o que impede exportar', () => {
 
   it('sem gerar AAC: som novo e trechos mudos não dão; tirar o som continua copiando', () => {
     const project = startProject([clip()])
-    expect(blocker({ ...project, sound: { ...project.sound, music: music() } }, NO_AAC)).toBe('Para adicionar um novo áudio, o áudio precisa ser recodificado, e este navegador não consegue gerar o áudio deste vídeo. Use o Chrome, o Edge ou o Safari.')
+    expect(blocker({ ...project, sound: { ...project.sound, music: [music()] } }, NO_AAC)).toBe('Para adicionar um novo áudio, o áudio precisa ser recodificado, e este navegador não consegue gerar o áudio deste vídeo. Use o Chrome, o Edge ou o Safari.')
     expect(blocker({ ...project, sound: addSilence(project.sound, { start: 1, end: 2 }, 10) }, NO_AAC)).toMatch(/^Para silenciar trechos, o áudio precisa ser recodificado/)
     expect(blocker({ ...project, sound: { ...project.sound, keep: false } }, NO_AAC)).toBeNull()
   })

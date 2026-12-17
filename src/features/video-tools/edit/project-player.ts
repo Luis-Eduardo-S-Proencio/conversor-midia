@@ -4,10 +4,12 @@
  * mantém o tom do som); um segundo player
  * toca os pedaços ao contrário, a partir de uma cópia leve já invertida (feita no Worker; enquanto ela não fica
  * pronta, o principal mostra os quadros de trás para a frente, sem som); o quadro parado fica na tela pelo tempo
- * dele. O som segue o projeto: mudo sem o som do vídeo e nos trechos silenciados (ou com o bip), e o som novo
- * toca junto, no lugar certo, com o volume e o fim baixando.
+ * dele. O som segue o projeto: mudo sem o som do vídeo e nos trechos silenciados (ou com o bip), e os áudios
+ * adicionados tocam junto, cada um no trecho dele, com o volume, a subida e a descida. Cada áudio tem o seu player,
+ * criado pouco antes do trecho e desfeito depois dele (assim, muitos áudios não pesam na prévia).
  */
 import { clipEdges, clipPieces, pieceClip, type VideoClip } from '../../../core/video/clips'
+import { musicGain, musicPosition, musicTiming, originalGain, type VideoMusic } from '../../../core/video/music'
 import type { VideoSound } from '../../../core/video/project'
 import { editedDuration, editedTimeAt, isFreeze, pieceLength, pieceOffsets, sourceAt, sourceTimeAt, type Piece } from '../../../core/video/timeline'
 
@@ -55,12 +57,14 @@ interface Segment {
 
 /** A emenda é tratada um pouco antes do fim do pedaço: o player avança aos saltos de um quadro. */
 const SEAM_MARGIN = 0.02
-/** Som novo mais longe que isso do ponto certo volta para o lugar. */
+/** Áudio adicionado mais longe que isso do ponto certo volta para o lugar. */
 const RESYNC = 0.3
+/** O player de um áudio adicionado é criado este tempo antes do trecho (para já estar carregado)... */
+const MUSIC_AHEAD = 1.5
+/** ...e desfeito quando o ponto fica longe do trecho. */
+const MUSIC_KEEP = 4
 /** O bip dos trechos silenciados, como no arquivo. */
 const BEEP = { frequency: 1000, level: 0.25 }
-/** Quanto antes do fim o som novo baixa até o silêncio. */
-const FADE_SECONDS = 2
 
 /** A cópia invertida que cobre o pedaço, se pronta. */
 export const proxyFor = (proxies: readonly ReverseProxy[], piece: Pick<Piece, 'start' | 'end'>) =>
@@ -80,7 +84,8 @@ export class ProjectPlayer {
   /** O player de cada vídeo aberto, pelo identificador dele. */
   private readonly mains = new Map<string, HTMLVideoElement>()
   private reversed: HTMLVideoElement | null = null
-  private music: HTMLAudioElement | null = null
+  /** O player de cada áudio adicionado em uso, pelo identificador dele. */
+  private readonly tracks = new Map<number, { element: HTMLAudioElement; file: Blob; url: string }>()
   private input: PlaybackInput
   private edges: number[]
   /** O original: um pedaço inteiro por vídeo. */
@@ -107,10 +112,6 @@ export class ProjectPlayer {
 
   readonly attachReversed = (element: HTMLVideoElement | null) => {
     this.reversed = element
-  }
-
-  readonly attachMusic = (element: HTMLAudioElement | null) => {
-    this.music = element
   }
 
   /** Os pedaços que tocam: os do vídeo editado (ou o original inteiro, comparando). */
@@ -143,6 +144,7 @@ export class ProjectPlayer {
       this.edges = clipEdges(input.clips)
       this.whole = clipPieces(this.edges, 0, 1)
     }
+    if (input.sound.music !== previous.sound.music) this.releaseTracks((id, file) => !input.sound.music.some((music) => music.id === id && music.file === file))
     const changed = input.pieces !== previous.pieces || input.original !== previous.original || input.proxies !== previous.proxies || input.clips !== previous.clips
     if (!changed) return
     if (this.playing) this.pause()
@@ -193,6 +195,8 @@ export class ProjectPlayer {
     this.time = from
     this.listener.time(from)
     this.enter(from)
+    // Os áudios do ponto começam ainda no toque da pessoa (alguns navegadores só deixam tocar assim).
+    this.syncSound(from)
     this.frame = requestAnimationFrame(this.tick)
   }
 
@@ -203,13 +207,14 @@ export class ProjectPlayer {
     this.segment = null
     this.pauseOthers(undefined)
     this.reversed?.pause()
-    this.music?.pause()
+    for (const { element } of this.tracks.values()) element.pause()
     this.setBeep(false)
     if (wasPlaying) this.listener.playing(false)
   }
 
   dispose() {
     this.pause()
+    this.releaseTracks(() => true)
     void this.beep?.context.close()
     this.beep = null
   }
@@ -293,9 +298,9 @@ export class ProjectPlayer {
     this.frame = requestAnimationFrame(this.tick)
   }
 
-  /** O som do ponto: mudo ou não, o bip e o som novo no lugar e no volume certos. */
+  /** O som do ponto: mudo ou não, o bip e os áudios adicionados no lugar e no volume certos. */
   private syncSound(time: number) {
-    const { reversed, music, segment } = this
+    const { reversed, segment } = this
     const { sound, clips, original } = this.input
     const pieces = this.played()
     const { index, time: source } = sourceTimeAt(pieces, time)
@@ -307,13 +312,15 @@ export class ProjectPlayer {
         main.muted = false
         main.volume = 1
       }
-      music?.pause()
+      for (const { element } of this.tracks.values()) element.pause()
       this.setBeep(false)
       return
     }
+    const total = this.total()
+    const added = sound.music.map((music) => ({ music, timing: musicTiming(music, total) }))
+    const mix = Math.min(1, originalGain(added.map(({ timing }) => timing), time))
     const silenced = sound.silences.some((range) => source >= range.start && source < range.end)
-    const ownSound = (clips[clip]?.hasAudio ?? false) && sound.keep && !sound.music?.replace && piece !== undefined && !isFreeze(piece)
-    const mix = sound.music && !sound.music.replace ? Math.min(1, sound.music.originalVolume / 100) : 1
+    const ownSound = (clips[clip]?.hasAudio ?? false) && sound.keep && mix > 0 && piece !== undefined && !isFreeze(piece)
     if (main) {
       main.muted = !(ownSound && !silenced && segment?.driver === 'main')
       main.volume = mix
@@ -324,20 +331,53 @@ export class ProjectPlayer {
     }
     this.setBeep(ownSound && silenced && sound.beep)
 
-    const added = sound.music
-    if (!music || !added) return
-    const local = time - added.start
-    const target = local < 0 ? null : added.loop && added.duration > 0.05 ? local % added.duration : local < added.duration ? local : null
-    if (target === null) {
-      music.pause()
-      return
+    for (const { music, timing } of added) {
+      const near = time >= timing.start - MUSIC_AHEAD && time < timing.end
+      const track = near ? this.trackFor(music) : this.tracks.get(music.id)
+      if (!track) continue
+      const target = musicPosition(timing, music.duration, time)
+      const { element } = track
+      if (target === null) {
+        element.pause()
+        continue
+      }
+      element.volume = Math.min(1, musicGain(timing, time))
+      if (element.paused) {
+        element.currentTime = target
+        element.play().catch(() => element.pause())
+      } else if (Math.abs(element.currentTime - target) > RESYNC) element.currentTime = target
     }
-    const left = this.total() - time
-    music.volume = Math.min(1, added.volume / 100) * (added.fadeOut && left < FADE_SECONDS ? Math.max(0, left / FADE_SECONDS) : 1)
-    if (music.paused) {
-      music.currentTime = target
-      music.play().catch(() => music.pause())
-    } else if (Math.abs(music.currentTime - target) > RESYNC) music.currentTime = target
+    // Os players dos trechos longe do ponto são desfeitos.
+    this.releaseTracks((id) => {
+      const timing = added.find(({ music }) => music.id === id)?.timing
+      return !timing || time < timing.start - MUSIC_KEEP || time > timing.end + MUSIC_KEEP
+    })
+  }
+
+  /** O player de um áudio adicionado, criado na primeira vez. */
+  private trackFor(music: VideoMusic) {
+    const known = this.tracks.get(music.id)
+    if (known && known.file === music.file) return known
+    if (known) this.releaseTracks((id) => id === music.id)
+    const element = new Audio()
+    element.preload = 'auto'
+    const url = URL.createObjectURL(music.file)
+    element.src = url
+    const track = { element, file: music.file, url }
+    this.tracks.set(music.id, track)
+    return track
+  }
+
+  /** Desfaz os players dos áudios escolhidos. */
+  private releaseTracks(which: (id: number, file: Blob) => boolean) {
+    for (const [id, { element, file, url }] of this.tracks) {
+      if (!which(id, file)) continue
+      element.pause()
+      element.removeAttribute('src')
+      element.load()
+      URL.revokeObjectURL(url)
+      this.tracks.delete(id)
+    }
   }
 
   /** O bip precisa de um gesto da pessoa para tocar: é preparado ao apertar o play. */

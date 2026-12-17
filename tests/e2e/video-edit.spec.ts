@@ -589,17 +589,21 @@ test.describe('Editar vídeo: som', () => {
     expect(probe.duration).toBeCloseTo(4, 1)
   })
 
-  test('som novo no lugar do som do vídeo: repete até o fim, e a imagem é copiada', async ({ page }) => {
+  test('áudio no lugar do som do vídeo: repete até o fim, e a imagem é copiada', async ({ page }) => {
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    await expect(sound.getByRole('button', { name: 'Remover musica.wav' })).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await expect(sound.getByRole('radio', { name: 'Substituir' })).toHaveAttribute('aria-checked', 'true')
-    await expect(sound.getByRole('switch', { name: 'Repetir até o fim' })).toBeChecked()
-    // Com o som novo no lugar, não há o que silenciar no som do vídeo.
-    await expect(sound.getByText('O novo áudio substitui o do vídeo.')).toBeVisible()
+    // O áudio novo abre logo: entra na posição da linha (o começo) e vai até o fim do vídeo.
+    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
+    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(opened.getByRole('radio', { name: 'Substituir' })).toHaveAttribute('aria-checked', 'true')
+    await expect(opened.getByRole('switch', { name: 'Repetir até preencher o trecho' })).toBeChecked()
+    await expect(opened.getByRole('textbox', { name: 'Começar em' })).toHaveValue('0')
+    await expect(opened.getByRole('textbox', { name: 'Terminar em' })).toHaveValue('4')
+    await opened.getByRole('button', { name: 'Concluir o áudio' }).click()
+    await expect(sound.getByRole('list', { name: 'Áudios adicionados' }).getByRole('button', { name: /musica\.wav/ })).toBeVisible()
 
     const result = await exportUnlessBlocked(page, /^Para adicionar um novo áudio, o áudio precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Áudio')).toHaveText('musica.wav (substituindo o áudio original)')
@@ -617,6 +621,30 @@ test.describe('Editar vídeo: som', () => {
     ])
     expectTone(first?.frequency ?? 0, 880)
     expectTone(repeated?.frequency ?? 0, 880)
+  })
+
+  test('áudio só em um trecho: fora dele, o som do vídeo continua', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Áudio')
+    const sound = panel(page, 'Áudio')
+    await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
+    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
+    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await opened.getByRole('textbox', { name: 'Terminar em' }).fill('2')
+    await expect(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado')).toBeVisible()
+
+    const result = await exportUnlessBlocked(page, /^Para adicionar um novo áudio, o áudio precisa ser recodificado/, async (sheet) => {
+      await expect(summary(sheet, 'Áudio')).toHaveText('musica.wav (substituindo o áudio original)')
+    })
+    if (!result) return
+    // 880 Hz no trecho do áudio adicionado; depois, os 440 Hz do vídeo.
+    const [inside, after] = await soundAt(page, result.bytes, [
+      [0.2, 0.8],
+      [2.6, 3.4],
+    ])
+    expectTone(inside?.frequency ?? 0, 880)
+    expectTone(after?.frequency ?? 0, 440)
   })
 
   test('silenciar os trechos escritos, com bip: o resto do som continua; Devolver tira o trecho', async ({ page }) => {

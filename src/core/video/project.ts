@@ -12,30 +12,11 @@ import { appendClipPieces, clipEdges, clipsEdit, clipsInUse, pieceClip, piecesWi
 import { NO_COLOR, SPEEDS, colorMatrix, type ColorEffect } from './effects'
 import { PLAIN_FRAME, changesFrame, frameChanges, sanitizeFrame, type VideoFrame } from './frame'
 import { sanitizeLook, type VideoLook } from './look'
+import { musicForPart, replacesAll, sanitizeMusic, type RenderMusic, type VideoMusic } from './music'
 import { imagesInRanges, subtitlesInRanges, type VideoImage, type VideoMark, type VideoSubtitles } from './overlays'
 import { textsInRanges, type VideoText } from './text'
 import { HOLD_LIMITS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
 import { TIME_TOLERANCE } from './trim'
-
-/** O som escolhido para pôr no vídeo (Adicionar ou trocar áudio). Fica só na memória da aba, como o vídeo. */
-export interface VideoMusic {
-  file: Blob
-  name: string
-  /** Em segundos. */
-  duration: number
-  /** Substitui o som do vídeo; falso: mistura com ele. */
-  replace: boolean
-  /** Volume do som novo, em %, de 5 a 200. */
-  volume: number
-  /** Volume do som do vídeo ao misturar, em %, de 0 a 200. */
-  originalVolume: number
-  /** Segundo do vídeo editado em que o som novo começa. */
-  start: number
-  /** Repete o som novo até o fim do vídeo. */
-  loop: boolean
-  /** Os últimos 2 s do vídeo baixam o som novo até o silêncio. */
-  fadeOut: boolean
-}
 
 export interface VideoSound {
   /** Falso: o som do próprio vídeo sai (Remover áudio). */
@@ -44,7 +25,9 @@ export interface VideoSound {
   silences: TimeRange[]
   /** Um bip no lugar do som dos trechos mudos. */
   beep: boolean
-  music: VideoMusic | null
+  /** Os áudios adicionados, cada um em um trecho do vídeo editado (core/video/music). */
+  music: VideoMusic[]
+  nextMusicId: number
 }
 
 export interface VideoProject {
@@ -66,21 +49,13 @@ export interface VideoProject {
   split: SplitEdit
 }
 
-export const ORIGINAL_SOUND: VideoSound = { keep: true, silences: [], beep: false, music: null }
-
-/** Como o Adicionar ou trocar áudio começava. */
-export const MUSIC_DEFAULTS = { replace: true, volume: 100, originalVolume: 60, start: 0, loop: true, fadeOut: true } as const
-
-export const MUSIC_LIMITS = { volume: { min: 5, max: 200 }, originalVolume: { min: 0, max: 200 }, maxStart: 36_000 } as const
+export const ORIGINAL_SOUND: VideoSound = { keep: true, silences: [], beep: false, music: [], nextMusicId: 1 }
 
 /** Dividir: como o Dividir vídeo começava (a cada 30 s), sem dividir até a pessoa escolher. */
 export const NO_SPLIT: SplitEdit = { mode: 'none', every: 30, points: '' }
 
 /** Partes de no máximo, como no Dividir vídeo. */
 export const MAX_VIDEO_PARTS = 60
-
-/** Quanto antes do fim o som novo começa a baixar (Terminar baixando o volume). */
-export const MUSIC_FADE_SECONDS = 2
 
 export const startProject = (clips: readonly VideoClip[]): VideoProject => ({
   clips: [...clips],
@@ -133,8 +108,11 @@ export const addSilence = (sound: VideoSound, range: TimeRange, duration: number
 /** Devolve o som de um trecho. */
 export const removeSilence = (sound: VideoSound, range: TimeRange, duration: number): VideoSound => ({ ...sound, silences: takeRange(sound.silences, range, duration) })
 
-/** O som do vídeo toca no resultado (há som, ele não foi tirado nem substituído). */
-export const hearsOriginal = (sound: { keep: boolean; music?: { replace: boolean } | null }, hasAudio: boolean) => hasAudio && sound.keep && !(sound.music?.replace ?? false)
+/** O som do vídeo toca em alguma parte do resultado, de `total` segundos (há som, ele não foi tirado nem substituído do começo ao fim). */
+export const hearsOriginal = (sound: Pick<RenderSound, 'keep' | 'music'>, hasAudio: boolean, total: number) => hasAudio && sound.keep && !replacesAll(sound.music, total)
+
+/** Os áudios adicionados que tocam no vídeo editado inteiro, de `total` segundos, como o Worker os recebe. */
+export const musicOf = (sound: Pick<VideoSound, 'music'>, total: number) => musicForPart(sound.music, 0, total, total)
 
 /* Plano */
 
@@ -170,24 +148,12 @@ export function lookOf(project: Pick<VideoProject, 'texts' | 'color' | 'images' 
   return { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }) }
 }
 
-/** O som novo como o Worker o recebe: volumes em frações e tempos contados no arquivo que sai. */
-export interface RenderMusic {
-  file: Blob
-  replace: boolean
-  volume: number
-  originalVolume: number
-  /** Segundo do arquivo em que o som novo começa (negativo: ele já vinha tocando, na parte anterior). */
-  start: number
-  loop: boolean
-  /** Segundo do arquivo em que o som novo chega ao silêncio, depois de baixar por 2 s; `null` sem isso nesta parte. */
-  fadeOutAt: number | null
-}
-
 export interface RenderSound {
   keep: boolean
   silences: TimeRange[]
   beep: boolean
-  music?: RenderMusic
+  /** Os áudios adicionados que tocam neste arquivo, com os tempos dele. */
+  music: RenderMusic[]
 }
 
 /** Um arquivo que sai: os pedaços, na ordem em que tocam, o que se desenha nos quadros, o enquadramento e o som. */
@@ -200,23 +166,12 @@ export interface RenderPlan {
   duration: number
 }
 
-function soundFor(sound: VideoSound, from: number, total: number): RenderSound {
-  const { music } = sound
-  const base = { keep: sound.keep, silences: sound.silences, beep: sound.beep }
-  if (!music) return base
-  return {
-    ...base,
-    music: {
-      file: music.file,
-      replace: music.replace,
-      volume: music.volume / 100,
-      originalVolume: music.originalVolume / 100,
-      start: music.start - from,
-      loop: music.loop,
-      fadeOutAt: music.fadeOut ? total - from : null,
-    },
-  }
-}
+const soundFor = (sound: VideoSound, from: number, to: number, total: number): RenderSound => ({
+  keep: sound.keep,
+  silences: sound.silences,
+  beep: sound.beep,
+  music: musicForPart(sound.music, from, to, total),
+})
 
 /**
  * Os arquivos que saem: um só, ou uma parte do vídeo editado para cada arquivo (Dividir em partes). Os pedaços já
@@ -231,15 +186,15 @@ export function renderPlans(project: VideoProject): RenderPlan[] {
     const from = edges[index] ?? 0
     const part = points.length === 0 ? pieces : slicePieces(pieces, from, end)
     const look = lookOf(project, part)
-    return { pieces: part, ...(look && { look }), frame: project.frame, sound: soundFor(project.sound, from, total), duration: end - from }
+    return { pieces: part, ...(look && { look }), frame: project.frame, sound: soundFor(project.sound, from, end, total), duration: end - from }
   })
 }
 
 /** O som é refeito (trechos mudos ou som novo): a imagem ainda pode ser copiada. */
-export const soundIsRedone = (sound: RenderSound, hasAudio: boolean) => Boolean(sound.music) || (hasAudio && sound.keep && sound.silences.length > 0)
+export const soundIsRedone = (sound: RenderSound, hasAudio: boolean) => sound.music.length > 0 || (hasAudio && sound.keep && sound.silences.length > 0)
 
 /** O arquivo terá som. */
-export const hasSoundTrack = (sound: RenderSound, hasAudio: boolean) => Boolean(sound.music) || (hasAudio && sound.keep)
+export const hasSoundTrack = (sound: RenderSound, hasAudio: boolean) => sound.music.length > 0 || (hasAudio && sound.keep)
 
 /**
  * Como o arquivo é gravado. `copy`: um trecho só, na velocidade normal, sem nada desenhado nem enquadramento: a
@@ -305,9 +260,11 @@ export function projectChanges(project: VideoProject): ProjectChange[] {
   if (look?.mark) changes.push('mark')
   const hasAudio = piecesHaveAudio(project, pieces)
   const { sound } = project
-  if (sound.music) changes.push('music')
+  const total = editedDuration(pieces)
+  const music = musicOf(sound, total)
+  if (music.length > 0) changes.push('music')
   else if (hasAudio && !sound.keep) changes.push('mute')
-  if (hasAudio && sound.keep && !sound.music?.replace && sound.silences.length > 0) changes.push('silence')
+  if (hearsOriginal({ keep: sound.keep, music }, hasAudio, total) && sound.silences.length > 0) changes.push('silence')
   return changes
 }
 
@@ -369,20 +326,8 @@ export function sanitizeSound(sound: RenderSound, duration: number): RenderSound
   if (typeof sound !== 'object' || sound === null || typeof sound.keep !== 'boolean' || typeof sound.beep !== 'boolean') return null
   if (!Array.isArray(sound.silences) || sound.silences.length > MAX_SILENCES || !sound.silences.every((range) => finite(range.start, range.end))) return null
   const silences = tidyRanges(sound.silences, duration)
-  const { music } = sound
-  if (!music) return { keep: sound.keep, silences, beep: sound.beep }
-  const valid =
-    music.file instanceof Blob &&
-    finite(music.volume, music.originalVolume, music.start) &&
-    music.volume >= 0 &&
-    music.volume <= 2 &&
-    music.originalVolume >= 0 &&
-    music.originalVolume <= 2 &&
-    Math.abs(music.start) <= MUSIC_LIMITS.maxStart &&
-    typeof music.replace === 'boolean' &&
-    typeof music.loop === 'boolean' &&
-    (music.fadeOutAt === null || finite(music.fadeOutAt))
-  return valid ? { keep: sound.keep, silences, beep: sound.beep, music } : null
+  const music = sanitizeMusic(sound.music)
+  return music && { keep: sound.keep, silences, beep: sound.beep, music }
 }
 
 export type PlanRequest = Pick<RenderPlan, 'pieces' | 'look' | 'sound'> & { frame?: VideoFrame }

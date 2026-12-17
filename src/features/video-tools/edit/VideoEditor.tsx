@@ -60,6 +60,7 @@ import type { KitFile } from '../../kit/types'
 import type { RunTask } from '../../kit/useRun'
 import { clipOf, type ClipFile } from './clip-files'
 import { EditTimeline } from './EditTimeline'
+import { MusicSection } from './MusicPanel'
 import { Caption, EditPanel, Section, SoundPanel, SpeedPanel, TextsPanel, type SpeedScope } from './EditPanels'
 import { EffectsPanel } from './EffectsPanel'
 import { ExportOptions } from './ExportSummary'
@@ -149,6 +150,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const known = useRef(new Set(project.clips.map((clip) => clip.id)))
   const [marked, setMarked] = useState<Selection>()
   const [textId, setTextId] = useState<number>()
+  const [musicId, setMusicId] = useState<number>()
   const [original, setOriginal] = useState(false)
   const [zoom, setZoom] = useState<number>(ZOOM_LEVELS[0])
   const [speedScope, setSpeedScope] = useState<SpeedScope>('all')
@@ -203,6 +205,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const selectedIndex = selection ? pieces.findIndex((piece) => piece.id === selection.id) : -1
   const selectedPiece = pieces[selectedIndex]
   const selectedText = texts.find((text) => text.id === textId)
+  const selectedMusic = sound.music.find((music) => music.id === musicId)
   const preview = useVideoPreview(queue, edges, pieces)
 
   /* Prévia */
@@ -213,28 +216,6 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const total = original ? duration : editedDuration(pieces)
   const shown = Math.min(time, total)
   const sourceNow = original ? shown : sourceTimeAt(pieces, shown).time
-
-  const musicElement = useRef<HTMLAudioElement>(null)
-  const attachMusic = useCallback(
-    (element: HTMLAudioElement | null) => {
-      musicElement.current = element
-      player.attachMusic(element)
-    },
-    [player],
-  )
-  const musicFile = sound.music?.file
-  useEffect(() => {
-    const element = musicElement.current
-    if (!element || !musicFile) return
-    const url = URL.createObjectURL(musicFile)
-    element.src = url
-    return () => {
-      element.pause()
-      element.removeAttribute('src')
-      element.load()
-      URL.revokeObjectURL(url)
-    }
-  }, [musicFile])
 
   useLayoutEffect(() => {
     if (footer.current) setZoom(initialZoom(duration, footer.current.clientWidth))
@@ -411,6 +392,14 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
 
   const changeColor = (update: (current: ColorEffect) => ColorEffect, key?: string) => change((present) => ({ ...present, color: update(present.color) }), key === undefined ? undefined : `cor-${key}`)
   const changeSound = (update: (current: VideoSound) => VideoSound, group?: string) => change((present) => ({ ...present, sound: update(present.sound) }), group)
+
+  /** Abrir um áudio que não toca no ponto da linha leva a linha até onde ele começa. */
+  function selectMusic(id: number | undefined) {
+    const music = sound.music.find((item) => item.id === id)
+    if (music && !original && !(shown >= music.start && shown < music.end)) scrub(Math.min(editedDuration(pieces), music.start))
+    endGroup()
+    setMusicId(id)
+  }
   const changeSplit = (changes: Partial<VideoProject['split']>) => change((present) => ({ ...present, split: { ...present.split, ...changes } }), 'divisao')
 
   /* Exportação */
@@ -506,7 +495,31 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     velocidade: (
       <SpeedPanel cut={cut} selected={selectedPiece} scope={speedScope} onScope={setSpeedScope} onSpeed={(speed) => change((present) => ({ ...present, cut: withSpeed(present.cut, speedScope, selectedPiece, speed) }))} />
     ),
-    audio: <SoundPanel sound={sound} hasAudio={hasAudio} pieces={pieces} marked={markedRange} duration={duration} total={editedTotal} onSound={changeSound} disabled={busy} />,
+    audio: (
+      <SoundPanel
+        sound={sound}
+        hasAudio={hasAudio}
+        pieces={pieces}
+        marked={markedRange}
+        duration={duration}
+        total={editedTotal}
+        onSound={changeSound}
+        added={
+          <MusicSection
+            sound={sound}
+            hasAudio={hasAudio}
+            total={editedTotal}
+            now={original ? editedTimeAt(pieces, shown) : shown}
+            selected={selectedMusic}
+            onSelect={selectMusic}
+            onSound={changeSound}
+            onSay={say}
+            disabled={busy}
+          />
+        }
+        disabled={busy}
+      />
+    ),
     texto: selectedText ? (
       textList
     ) : (
@@ -611,8 +624,6 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                   )
                 }
               </FrameStage>
-              {/* O som novo: tocado junto, no lugar e no volume certos. */}
-              <audio ref={attachMusic} preload="auto" className="hidden" />
             </div>
             {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue exibir ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
             {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}

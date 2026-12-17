@@ -101,8 +101,13 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
   const subtitles = looks.find((look) => look.subtitles)?.subtitles
   const mark = looks.find((look) => look.mark)?.mark
   const framing = frameText(project)
-  const soundText = sound.music
-    ? `${sound.music.name} (${sound.music.replace || !hasAudio || !sound.keep ? 'substituindo o áudio original' : 'misturado ao áudio original'})`
+  // Só os áudios que tocam em alguma parte do vídeo.
+  const music = sound.music.filter((item) => item.start < total)
+  const [onlyMusic] = music
+  const soundText = onlyMusic
+    ? music.length === 1
+      ? `${onlyMusic.name} (${onlyMusic.replace || !hasAudio || !sound.keep ? 'substituindo o áudio original' : 'misturado ao áudio original'})`
+      : `${music.length} áudios adicionados`
     : !hasAudio
       ? 'Sem áudio'
       : !sound.keep

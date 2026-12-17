@@ -47,7 +47,8 @@ import { VIDEO_FORMATS } from '../core/video/formats'
 import { PLAIN_FRAME, contentBox, frameMatrix, framedSize, leavesRoom, outputSize, type VideoFrame } from '../core/video/frame'
 import { lookFonts, type VideoLook } from '../core/video/look'
 import { cuesAt, drawImage, drawMark, drawSubtitles, imageShownAt, markLayout, type OverlayCanvas } from '../core/video/overlays'
-import { MUSIC_FADE_SECONDS, hasSoundTrack, hearsOriginal, sanitizePlan, saveMode, type PlanRequest, type RenderMusic, type RenderPlan, type RenderSound } from '../core/video/project'
+import { musicGain, musicPosition, originalGain, type RenderMusic } from '../core/video/music'
+import { hasSoundTrack, hearsOriginal, sanitizePlan, saveMode, type PlanRequest, type RenderPlan, type RenderSound } from '../core/video/project'
 import { MAX_STILLS } from '../core/video/stills'
 import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas } from '../core/video/text'
 import { createTimeStretcher } from '../core/video/time-stretch'
@@ -407,9 +408,12 @@ async function* exactly(blocks: AsyncIterable<Planes> | null, total: number): As
   let written = 0
   for await (const planes of blocks ?? []) {
     const length = Math.min(planes[0]?.length ?? 0, total - written)
+    if (written >= total) break
     if (length <= 0) continue
     yield length === planes[0]?.length ? planes : planes.map((plane) => plane.subarray(0, length).slice())
     written += length
+    // Completo, para de ler (um áudio que se repete não acaba sozinho).
+    if (written >= total) break
   }
   for (; written < total; written += Math.min(RATE, total - written)) yield silence(Math.min(RATE, total - written))
 }
@@ -442,69 +446,137 @@ async function* pieceSound(track: InputAudioTrack, piece: Piece, offset: number,
 /** O som do vídeo editado (sem o som novo): pedaço por pedaço, cada um com a duração exata dele na imagem. */
 async function* originalSound(sources: Sources, pieces: readonly Piece[], sound: RenderSound): AsyncGenerator<Planes> {
   const offsets = pieceOffsets(pieces)
+  const total = editedDuration(pieces)
   for (const [index, piece] of pieces.entries()) {
     const offset = offsets[index] ?? 0
     const length = Math.round((offset + pieceLength(piece)) * RATE) - Math.round(offset * RATE)
     const source = sourceOf(sources, piece)
-    const track = !isFreeze(piece) && hearsOriginal(sound, source.opened.audio !== null) ? source.opened.audio : null
+    const track = !isFreeze(piece) && hearsOriginal(sound, source.opened.audio !== null, total) ? source.opened.audio : null
     yield* exactly(track ? pieceSound(track, piece, source.start, sound) : null, length)
   }
 }
 
-/** O som novo, do segundo `start` do arquivo em diante (negativo: já vinha tocando), repetido se pedido. */
-async function* musicSound(music: OpenedAudio, { start, loop }: Pick<RenderMusic, 'start' | 'loop'>): AsyncGenerator<Planes> {
-  const length = music.duration
-  if (start > 0) yield silence(Math.round(start * RATE))
-  let from = Math.max(0, -start)
-  if (loop && length > 0.05) from %= length
-  if (from >= length) return
-  yield* readPcm(music.track, { start: from, rate: RATE, channels: CHANNELS })
-  // Som vazio não pode se repetir para sempre.
-  while (loop && length > 0.05) yield* readPcm(music.track, { rate: RATE, channels: CHANNELS })
-}
-
-/** Grava o som do arquivo: o dos vídeos (como ficou) e, por cima, o som novo, com o volume e o fim baixando. */
-async function writeSound(writer: PcmWriter, sources: Sources, plan: Pick<RenderPlan, 'pieces' | 'sound'>, music: OpenedAudio | null) {
-  const total = Math.round(editedDuration(plan.pieces) * RATE)
-  const { sound } = plan
-  const base = exactly(originalSound(sources, plan.pieces, sound), total)
-  const added = sound.music
-  if (!music || !added) {
-    for await (const planes of base) await writer.write(planes)
-    return
-  }
-  const original = rechunk(base, BLOCK)
-  const extra = rechunk(musicSound(music, added), BLOCK)
-  const fadeEnd = added.fadeOutAt === null ? null : Math.round(added.fadeOutAt * RATE)
-  const fadeLength = MUSIC_FADE_SECONDS * RATE
-  const originalGain = added.replace ? 0 : added.originalVolume
-  for (let done = 0; done < total; ) {
-    const [fromVideo, fromMusic] = await Promise.all([original.next(), extra.next()])
-    const size = Math.min(BLOCK, total - done)
-    const out = silence(size)
-    for (const [channel, plane] of out.entries()) {
-      const a = fromVideo.done ? undefined : fromVideo.value[channel]
-      const b = fromMusic.done ? undefined : fromMusic.value[channel]
-      for (let index = 0; index < size; index += 1) {
-        let gain = added.volume
-        if (fadeEnd !== null && done + index > fadeEnd - fadeLength) gain *= Math.max(0, (fadeEnd - done - index) / fadeLength)
-        plane[index] = softLimit((a?.[index] ?? 0) * originalGain + (b?.[index] ?? 0) * gain)
-      }
-    }
-    await writer.write(out)
-    done += size
-  }
-}
-
-/** O som novo, aberto para ler; arquivo que não abre vira um erro próprio (a pessoa troca o som). */
-async function openMusic(sound: RenderSound): Promise<OpenedAudio | null> {
-  if (!sound.music) return null
+/** Um áudio adicionado, aberto; arquivo que não abre vira um erro próprio (a pessoa troca o áudio). */
+async function openMusic(file: Blob): Promise<OpenedAudio> {
   try {
-    return await openAudio(sound.music.file)
+    return await openAudio(file)
   } catch (error) {
     if (import.meta.env.DEV) console.error(error)
     throw new JobError('music-unreadable')
   }
+}
+
+/** Antes de gravar, confere se cada áudio adicionado abre (depois, cada um só é aberto quando o trecho dele chega). */
+async function checkMusic(sound: RenderSound) {
+  for (const file of new Set(sound.music.map((music) => music.file))) (await openMusic(file)).input.dispose()
+}
+
+/** Um áudio adicionado do segundo `from` (dentro do trecho) em diante, repetido se pedido. */
+async function* musicSamples(opened: OpenedAudio, music: RenderMusic, from: number): AsyncGenerator<Planes> {
+  const position = musicPosition(music, opened.duration, from)
+  if (position === null) return
+  yield* readPcm(opened.track, { start: position, rate: RATE, channels: CHANNELS })
+  while (music.loop && opened.duration - music.skip > 0.05) {
+    let read = 0
+    for await (const planes of readPcm(opened.track, { start: music.skip, rate: RATE, channels: CHANNELS })) {
+      read += planes[0]?.length ?? 0
+      yield planes
+    }
+    // Um arquivo que não entrega som não pode se repetir para sempre.
+    if (read === 0) return
+  }
+}
+
+/** Um áudio adicionado durante a gravação: aberto quando o trecho dele chega e fechado quando acaba. */
+interface MusicReader {
+  music: RenderMusic
+  /** Onde o trecho começa e termina, em amostras do arquivo que sai. */
+  first: number
+  last: number
+  opened: OpenedAudio | null
+  blocks: AsyncGenerator<Planes> | null
+}
+
+function closeReader(reader: MusicReader) {
+  void reader.blocks?.return(undefined)
+  reader.opened?.input.dispose()
+  reader.blocks = null
+  reader.opened = null
+}
+
+/**
+ * Grava o som do arquivo: o dos vídeos (como ficou) e, por cima, os áudios adicionados, cada um no trecho dele, com
+ * o volume, a subida e a descida. No trecho de um áudio, o som do vídeo fica no volume escolhido nele (ou some).
+ */
+async function writeSound(writer: PcmWriter, sources: Sources, plan: Pick<RenderPlan, 'pieces' | 'sound'>) {
+  const total = Math.round(editedDuration(plan.pieces) * RATE)
+  const { sound } = plan
+  const base = exactly(originalSound(sources, plan.pieces, sound), total)
+  if (sound.music.length === 0) {
+    for await (const planes of base) await writer.write(planes)
+    return
+  }
+  const original = rechunk(base, BLOCK)
+  const readers: MusicReader[] = sound.music.map((music) => ({
+    music,
+    first: Math.max(0, Math.round(music.start * RATE)),
+    last: Math.min(total, Math.round(music.end * RATE)),
+    opened: null,
+    blocks: null,
+  }))
+  try {
+    for (let done = 0; done < total; ) {
+      const size = Math.min(BLOCK, total - done)
+      const fromVideo = await original.next()
+      const active = readers.filter((reader) => reader.first < done + size && reader.last > done)
+      for (const reader of active) {
+        if (reader.blocks) continue
+        // Aberto no começo de um bloco: o silêncio até o trecho mantém o áudio alinhado com os blocos seguintes.
+        const opened = await openMusic(reader.music.file)
+        reader.opened = opened
+        const lead = silence(Math.max(0, reader.first - done))
+        reader.blocks = rechunk(exactly(prefixed(lead, musicSamples(opened, reader.music, reader.first / RATE)), reader.last - done), BLOCK)
+      }
+      const added = await Promise.all(
+        active.map(async (reader) => {
+          const next = await reader.blocks?.next()
+          return next && !next.done ? next.value : undefined
+        }),
+      )
+      const music = active.map((reader) => reader.music)
+      const video = fromVideo.done ? undefined : fromVideo.value
+      const out = silence(size)
+      const gains = active.map(() => new Float32Array(size))
+      const videoGains = new Float32Array(size)
+      for (let index = 0; index < size; index += 1) {
+        const time = (done + index) / RATE
+        videoGains[index] = originalGain(music, time)
+        for (const [which, item] of music.entries()) {
+          const row = gains[which]
+          if (row) row[index] = musicGain(item, time)
+        }
+      }
+      for (const [channel, plane] of out.entries()) {
+        const a = video?.[channel]
+        for (let index = 0; index < size; index += 1) {
+          let sum = (a?.[index] ?? 0) * (videoGains[index] ?? 1)
+          for (const [which, planes] of added.entries()) sum += (planes?.[channel]?.[index] ?? 0) * (gains[which]?.[index] ?? 0)
+          plane[index] = softLimit(sum)
+        }
+      }
+      await writer.write(out)
+      done += size
+      for (const reader of active) if (reader.last <= done) closeReader(reader)
+    }
+  } finally {
+    for (const reader of readers) closeReader(reader)
+  }
+}
+
+/** Um bloco antes dos outros. */
+async function* prefixed(first: Planes, rest: AsyncIterable<Planes>): AsyncGenerator<Planes> {
+  if ((first[0]?.length ?? 0) > 0) yield first
+  yield* rest
 }
 
 /** O codec do som do arquivo (AAC no MP4, no MOV e no MKV; Opus no WEBM). */
@@ -515,9 +587,9 @@ async function soundCodec(opened: OpenedVideo): Promise<AudioCodec> {
 }
 
 /** O som dos vídeos precisa ser lido (ele toca no resultado e é refeito). */
-async function checkSoundDecode(sources: readonly Source[], sound: RenderSound) {
+async function checkSoundDecode(sources: readonly Source[], sound: RenderSound, total: number) {
   for (const { opened } of sources) {
-    if (opened.audio && hearsOriginal(sound, true) && !(await opened.audio.canDecode())) throw new JobError('decode-unsupported')
+    if (opened.audio && hearsOriginal(sound, true, total) && !(await opened.audio.canDecode())) throw new JobError('decode-unsupported')
   }
 }
 
@@ -579,10 +651,10 @@ async function copyVideoWithSound(sources: Sources, plan: Pick<RenderPlan, 'piec
   const piece = localPiece(only, source)
   const keyStart = await reading(copyableStart(opened.video, piece.start))
   if (keyStart === null) return null
-  await checkSoundDecode([source], plan.sound)
+  await checkSoundDecode([source], plan.sound, editedDuration(plan.pieces))
   const codec = await soundCodec(opened)
   const quality = await soundQuality(opened)
-  const music = await openMusic(plan.sound)
+  await checkMusic(plan.sound)
   const report = throttled(onProgress)
   const whole = piece.start <= TIME_TOLERANCE && piece.end >= source.duration - TIME_TOLERANCE
   let trimmed: OpenedVideo | null = null
@@ -592,12 +664,11 @@ async function copyVideoWithSound(sources: Sources, plan: Pick<RenderPlan, 'piec
       const blob = await convert(opened, { trim: { start: keyStart, end: piece.end }, video: {}, audio: { discard: true } }, (value) => report(value / 2))
       trimmed = await openVideo(blob)
     }
-    const writeAudio = (writer: PcmWriter) => writeSound(writer, sources, plan, music)
+    const writeAudio = (writer: PcmWriter) => writeSound(writer, sources, plan)
     const blob = await muxWithSound(trimmed ?? opened, writeAudio, codec, quality, (value) => report(whole ? value : 0.5 + value / 2))
     return { kind: 'render', blob, copied: true }
   } finally {
     trimmed?.input.dispose()
-    music?.input.dispose()
   }
 }
 
@@ -622,7 +693,7 @@ async function encode(sources: Sources, plan: EncodePlan, settings: EncodeSettin
   if (!context) throw new JobError('memory')
   context.imageSmoothingQuality = 'high'
   const overlays = await prepareOverlays(plan.look)
-  const music = await openMusic(plan.sound).catch((error: unknown) => {
+  await checkMusic(plan.sound).catch((error: unknown) => {
     overlays.dispose()
     throw error
   })
@@ -675,7 +746,7 @@ async function encode(sources: Sources, plan: EncodePlan, settings: EncodeSettin
     const sound = async () => {
       if (copied) await copied.copy()
       if (!audioSource) return
-      await writeSound(new PcmWriter(audioSource, RATE), sources, plan, music)
+      await writeSound(new PcmWriter(audioSource, RATE), sources, plan)
       audioSource.close()
     }
     await Promise.all([frames(), sound()])
@@ -684,7 +755,6 @@ async function encode(sources: Sources, plan: EncodePlan, settings: EncodeSettin
     if (!buffer) throw new JobError('unexpected')
     return new Blob([buffer], { type: settings.container.mimeType })
   } finally {
-    music?.input.dispose()
     overlays.dispose()
   }
 }
@@ -735,7 +805,7 @@ async function encodeSettings(used: readonly Source[], plan: EncodePlan, copySou
   let audio: EncodeSettings['audio'] = null
   if (copySound) audio = lead.opened.audio && sound.keep ? 'copy' : null
   else if (hasSoundTrack(sound, used.some((source) => source.opened.audio !== null))) {
-    await checkSoundDecode(used, sound)
+    await checkSoundDecode(used, sound, editedDuration(plan.pieces))
     audio = { codec: await soundCodec(lead.opened), quality: await soundQuality(lead.opened) }
   }
   const container = { format: outputFormatFor(format), mimeType: VIDEO_FORMATS[format].mimeType }
@@ -788,7 +858,7 @@ export async function frames(job: FramesJob, onProgress: ProgressReporter): Prom
   if (!valid) throw new JobError('unexpected')
   const sources = await openSources(job.files)
   try {
-    const request: PlanRequest = { pieces: job.pieces, sound: { keep: false, silences: [], beep: false }, ...(job.look && { look: job.look }), ...(job.frame && { frame: job.frame }) }
+    const request: PlanRequest = { pieces: job.pieces, sound: { keep: false, silences: [], beep: false, music: [] }, ...(job.look && { look: job.look }), ...(job.frame && { frame: job.frame }) }
     const plan = sanitizePlan(request, sources.edges)
     if (!plan) throw new JobError('unexpected')
     const total = editedDuration(plan.pieces)
@@ -877,7 +947,7 @@ export async function reversePreview(job: ReversePreviewJob, onProgress: Progres
     const scale = Math.min(1, PREVIEW_LONG_SIDE / Math.max(source.size.width, source.size.height))
     const size = encodableSize({ width: Math.max(2, Math.round(source.size.width * scale)), height: Math.max(2, Math.round(source.size.height * scale)) })
     const withSound = opened.audio !== null && (await reading(opened.audio.canDecode()))
-    const sound: RenderSound = { keep: withSound, silences: [], beep: false }
+    const sound: RenderSound = { keep: withSound, silences: [], beep: false, music: [] }
     const pieces: Piece[] = [{ id: 1, start: job.start, end, speed: 1, reverse: true }]
     const blob = await encode(sources, { pieces, sound, frame: PLAIN_FRAME }, await previewSettings(size, withSound), onProgress)
     return { kind: 'reverse-preview', blob }

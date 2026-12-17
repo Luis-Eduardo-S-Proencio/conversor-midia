@@ -16,6 +16,7 @@ import somPcmUrl from '../../tests/fixtures/videos/som-pcm.mov?url'
 import textoUrl from '../../tests/fixtures/videos/texto.mp4?url'
 import { PLAIN_FRAME, turnFrame, type VideoFrame } from '../core/video/frame'
 import { MARK_DEFAULTS, SUBTITLE_DEFAULTS } from '../core/video/overlays'
+import type { RenderMusic } from '../core/video/music'
 import type { RenderSound } from '../core/video/project'
 import type { VideoText } from '../core/video/text'
 import type { Piece } from '../core/video/timeline'
@@ -90,7 +91,9 @@ describe('Worker de vídeo: abrir', () => {
 /** Um trecho do original, para a frente e na velocidade normal (mude com `extra`). */
 const clip = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 /** O som do vídeo como está. */
-const SOUND: RenderSound = { keep: true, silences: [], beep: false }
+const SOUND: RenderSound = { keep: true, silences: [], beep: false, music: [] }
+/** Um áudio adicionado (mude com `extra`): substitui o do vídeo nos 4 s, repetindo, sem subir nem baixar. */
+const added = (file: Blob, extra: Partial<RenderMusic> = {}): RenderMusic => ({ file, start: 0, end: 4, skip: 0, loop: true, volume: 1, replace: true, originalVolume: 0, fadeIn: false, fadeOut: false, ...extra })
 /** O pedido de gravar: um vídeo ou vários (a fila do original). */
 const renderJob = (file: Blob | Blob[], pieces: Piece[], extra: Partial<RenderJob> = {}): RenderJob => ({ kind: 'render', files: Array.isArray(file) ? file : [file], pieces, sound: SOUND, ...extra })
 
@@ -360,32 +363,60 @@ describe('Worker de vídeo: som (Editar vídeo)', () => {
     expect((await measureTone(result.blob, 1.2, 1.8)).rms).toBeGreaterThan(0.1)
   })
 
-  it('som novo no lugar do som do vídeo: a imagem é copiada, e o som escolhido se repete até o fim', SLOW, async (context) => {
+  it('áudio no lugar do som do vídeo: a imagem é copiada, e o áudio escolhido se repete até o fim', SLOW, async (context) => {
     if (!(await canEncodeAac())) context.skip()
     // "so-audio.mp4": 1 s de tom de 440 Hz; o vídeo tem 4 s.
-    const music = { file: await fixtureBlob(soAudioUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: null }
+    const music = added(await fixtureBlob(soAudioUrl))
     const file = await fixtureBlob(segundosMp4Url)
-    const looped = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music } }))
+    const looped = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music: [music] } }))
     expect(looped.copied).toBe(true)
     expect(await videoPackets(looped.blob)).toEqual(await videoPackets(file))
     expect((await measureTone(looped.blob, 2.2, 2.8)).rms).toBeGreaterThan(0.1)
-    const once = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music: { ...music, loop: false, start: 1 } } }))
-    expect((await measureTone(once.blob, 0.2, 0.8)).rms).toBeLessThan(0.01) // começa em 1 s, sem o som do vídeo
+    const once = await client.run(renderJob(file, [clip(0, 4)], { sound: { ...SOUND, music: [{ ...music, loop: false, start: 1 }] } }))
+    expect((await measureTone(once.blob, 0.2, 0.8)).rms).toBeGreaterThan(0.1) // antes do trecho (de 1 s ao fim), o som do vídeo
     expect((await measureTone(once.blob, 1.2, 1.8)).rms).toBeGreaterThan(0.1)
-    expect((await measureTone(once.blob, 2.5, 3.5)).rms).toBeLessThan(0.01) // tocou uma vez só
+    expect((await measureTone(once.blob, 2.5, 3.5)).rms).toBeLessThan(0.01) // tocou uma vez só, e o trecho continua substituindo o som do vídeo
   })
 
-  it('som novo terminando baixo: os últimos 2 s descem até o silêncio', SLOW, async () => {
-    const music = { file: await fixtureBlob(soAudioUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: 4 }
-    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music } }))
+  it('áudio terminando baixo: os últimos 2 s do trecho descem até o silêncio', SLOW, async () => {
+    const music = added(await fixtureBlob(soAudioUrl), { fadeOut: true })
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music: [music] } }))
     const middle = await measureTone(result.blob, 0.5, 1.5)
     const end = await measureTone(result.blob, 3.6, 3.95)
     expect(end.rms).toBeLessThan(middle.rms * 0.4)
   })
 
-  it('som que não abre: erro próprio, para a pessoa escolher outro', SLOW, async () => {
-    const music = { file: await fixtureBlob(textoUrl), replace: true, volume: 1, originalVolume: 0, start: 0, loop: true, fadeOutAt: null }
-    await expect(client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music } }))).rejects.toEqual(new VideoJobError('music-unreadable'))
+  it('áudio subindo no começo: o primeiro instante do trecho sai baixo', SLOW, async () => {
+    const music = added(await fixtureBlob(soAudioUrl), { fadeIn: true })
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, keep: false, music: [music] } }))
+    const first = await measureTone(result.blob, 0.05, 0.3)
+    const later = await measureTone(result.blob, 2.2, 2.8)
+    expect(first.rms).toBeLessThan(later.rms * 0.4)
+  })
+
+  it('dois áudios em trechos diferentes: cada um toca no seu, e há silêncio entre eles', SLOW, async () => {
+    const tone = await fixtureBlob(soAudioUrl)
+    const music = [added(tone, { start: 0.5, end: 1.5 }), added(tone, { start: 2.5, end: 3.5 })]
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, keep: false, music } }))
+    expect((await measureTone(result.blob, 0.05, 0.4)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 0.7, 1.3)).rms).toBeGreaterThan(0.1)
+    expect((await measureTone(result.blob, 1.8, 2.3)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 2.7, 3.3)).rms).toBeGreaterThan(0.1)
+    expect((await measureTone(result.blob, 3.7, 3.95)).rms).toBeLessThan(0.01)
+  })
+
+  it('substituir vale só no trecho: fora dele, o som do vídeo continua', SLOW, async () => {
+    // Volume 0: no trecho, nem o áudio adicionado nem o do vídeo.
+    const music = added(await fixtureBlob(soAudioUrl), { start: 1, end: 2.5, volume: 0 })
+    const result = await client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music: [music] } }))
+    expect((await measureTone(result.blob, 0.2, 0.8)).rms).toBeGreaterThan(0.1)
+    expect((await measureTone(result.blob, 1.2, 2.2)).rms).toBeLessThan(0.01)
+    expect((await measureTone(result.blob, 3, 3.8)).rms).toBeGreaterThan(0.1)
+  })
+
+  it('áudio que não abre: erro próprio, para a pessoa escolher outro', SLOW, async () => {
+    const music = added(await fixtureBlob(textoUrl), { start: 3 })
+    await expect(client.run(renderJob(await fixtureBlob(segundosWebmUrl), [clip(0, 4)], { sound: { ...SOUND, music: [music] } }))).rejects.toEqual(new VideoJobError('music-unreadable'))
   })
 })
 

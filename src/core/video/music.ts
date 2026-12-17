@@ -4,7 +4,7 @@
  * sem React nem DOM. O Worker usa `musicGain` e `originalGain` para misturar amostra por amostra, e a prévia, para
  * acertar o volume dos players.
  */
-import { tidyRanges, type TimeRange } from '../audio/ranges'
+import { outside, tidyRanges, within, type TimeRange } from '../audio/ranges'
 import { laneRows } from './text'
 
 /** Um áudio adicionado ao vídeo. Fica só na memória da aba, como o vídeo. */
@@ -196,6 +196,35 @@ export function replacesAll(list: readonly Pick<RenderMusic, 'start' | 'end' | '
   const ranges = replacedRanges(list, total)
   const [only] = ranges
   return ranges.length === 1 && only !== undefined && only.start <= 1e-3 && only.end >= total - 1e-3
+}
+
+/* A faixa "Áudio do vídeo" na linha do tempo */
+
+/** O que acontece com o áudio do vídeo em um trecho: removido, silenciado, substituído ou misturado com outro áudio. */
+export type OriginalSoundState = 'removed' | 'silenced' | 'replaced' | 'mixed'
+
+export interface OriginalSoundSpan extends TimeRange {
+  state: OriginalSoundState
+}
+
+/** A parte de `ranges` fora de `taken`. */
+const without = (ranges: readonly TimeRange[], taken: readonly TimeRange[], total: number) => outside(taken, total).flatMap((free) => within(ranges, free))
+
+/**
+ * Os trechos em que o áudio do vídeo não toca como está, no vídeo editado (de `total` segundos), em ordem. Cada
+ * ponto fica com o estado mais forte: silenciado (`silenced`, já em tempo do vídeo editado) vale mais que
+ * substituído, que vale mais que misturado. Sem o áudio do vídeo (`keep` falso), ele todo é removido.
+ */
+export function originalSoundSpans(keep: boolean, silenced: readonly TimeRange[], list: readonly VideoMusic[], total: number): OriginalSoundSpan[] {
+  if (total <= 0) return []
+  if (!keep) return [{ start: 0, end: total, state: 'removed' }]
+  const timings = list.map((music) => musicTiming(music, total))
+  const quiet = tidyRanges(silenced, total)
+  const replaced = without(replacedRanges(timings, total), quiet, total)
+  const mixedAll = tidyRanges(timings.filter((music) => !music.replace).map(({ start, end }) => ({ start, end })), total)
+  const mixed = without(mixedAll, [...quiet, ...replaced], total)
+  const tagged = (ranges: readonly TimeRange[], state: OriginalSoundState) => ranges.map(({ start, end }) => ({ start, end, state }))
+  return [...tagged(quiet, 'silenced'), ...tagged(replaced, 'replaced'), ...tagged(mixed, 'mixed')].toSorted((a, b) => a.start - b.start)
 }
 
 /* Validação no Worker: o pedido vem de outra thread */

@@ -21,6 +21,7 @@ import { MIN_VIDEO_CROP_SIDE } from '../../../core/video/crop'
 import { colorMatrix, type ColorEffect } from '../../../core/video/effects'
 import { PLAIN_FRAME, cropFraction, cropPixels, framedSize, outputSize, turnFrame, type VideoFrame } from '../../../core/video/frame'
 import type { VideoImage, VideoMark, VideoSubtitles } from '../../../core/video/overlays'
+import { setMusicEdge } from '../../../core/video/music'
 import { addClips, clipsOf, leadClip, piecesHaveAudio, projectChanges, projectEdges, removeClip, renderPlans, startProject, videoSplitProblem, type VideoProject, type VideoSound } from '../../../core/video/project'
 import { saveBlocker } from '../../../core/video/save-check'
 import { FRAMES_DEFAULTS, coverTime, frameTimes, type CoverChoice, type FramesChoice } from '../../../core/video/stills'
@@ -400,6 +401,17 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     endGroup()
     setMusicId(id)
   }
+
+  /** Tocar em um bloco da faixa de áudios abre o painel Áudio com ele. */
+  function openMusic(id: number) {
+    selectMusic(id)
+    setMarked(undefined)
+    setPanelRequest({ panel: 'audio' })
+  }
+
+  /** As alças de um bloco da faixa: cada arraste é um passo de desfazer. */
+  const changeMusicEdge = (id: number, edge: 'start' | 'end', value: number) =>
+    changeSound((current) => ({ ...current, music: current.music.map((item) => (item.id === id ? setMusicEdge(item, edge, value, editedDuration(pieces)) : item)) }), `musica-${id}-${edge}`)
   const changeSplit = (changes: Partial<VideoProject['split']>) => change((present) => ({ ...present, split: { ...present.split, ...changes } }), 'divisao')
 
   /* Exportação */
@@ -673,6 +685,11 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               selectedTextId={selectedText?.id}
               onSelectText={openText}
               onTextEdge={(id, edge, at) => changeText(id, (text) => setTextEdge(text, edge, at, duration))}
+              keepSound={original || sound.keep}
+              music={original ? [] : sound.music}
+              selectedMusicId={selectedMusic?.id}
+              onSelectMusic={openMusic}
+              onMusicEdge={changeMusicEdge}
             />
             <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
               <span className="text-fg">{formatTime(shown)}</span>

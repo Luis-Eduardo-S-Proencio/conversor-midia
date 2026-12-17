@@ -5,6 +5,7 @@ import { cx } from '../../../components/ui/cx'
 import type { TimeRange } from '../../../core/audio/ranges'
 import { speedLabel } from '../../../core/video/effects'
 import { formatDuration, formatTime } from '../../../core/video/time'
+import type { VideoMusic } from '../../../core/video/music'
 import { laneRows, textEdgeLimits, type VideoText } from '../../../core/video/text'
 import {
   editedDuration,
@@ -23,10 +24,10 @@ import {
   type Piece,
   type Selection,
 } from '../../../core/video/timeline'
+import { EdgeHandle, HANDLE_WIDTH } from './EdgeHandle'
+import { SoundTrack } from './SoundTrack'
+import { soundTrackLayout } from './sound-track'
 import { STRIP_HEIGHT, firstSheet, keyStep, rulerStep, thumbnailAt, type ThumbnailSet } from './settings'
-
-/** Largura visível das alças das pontas (o mínimo da WCAG 2.2); a área de toque se estende além dela. */
-const HANDLE_WIDTH = 24
 
 /** Altura de cada linha da faixa de textos (o bloco tem 44 px, o alvo de toque do projeto). */
 const LANE_ROW = 48
@@ -85,6 +86,13 @@ interface EditTimelineProps {
   selectedTextId?: number
   onSelectText: (id: number) => void
   onTextEdge: (id: number, edge: Edge, sourceTime: number) => void
+  /** Falso: o áudio do vídeo foi removido. */
+  keepSound?: boolean
+  /** Os áudios adicionados, como blocos em uma faixa embaixo da dos textos (tempos do vídeo editado). */
+  music?: readonly VideoMusic[]
+  selectedMusicId?: number
+  onSelectMusic: (id: number) => void
+  onMusicEdge: (id: number, edge: Edge, editedTime: number) => void
 }
 
 /**
@@ -112,6 +120,11 @@ export function EditTimeline({
   selectedTextId,
   onSelectText,
   onTextEdge,
+  keepSound = true,
+  music = [],
+  selectedMusicId,
+  onSelectMusic,
+  onMusicEdge,
 }: EditTimelineProps) {
   const scroller = useRef<HTMLDivElement>(null)
   const [width, setWidth] = useState(0)
@@ -181,6 +194,13 @@ export function EditTimeline({
     onScrub(Math.min(total, element.scrollLeft / pixelsPerSecond))
   }
 
+  /** O clique que fecha um arraste da barra com o mouse não é um toque no que está embaixo. */
+  function takeDragClick(): boolean {
+    if (!swallowClick.current) return false
+    swallowClick.current = false
+    return true
+  }
+
   function handleKeyDown(event: KeyboardEvent<HTMLDivElement>) {
     if (event.target !== event.currentTarget) return // setas nas alças e nos pedaços são deles
     const step = keyStep(event.shiftKey)
@@ -232,6 +252,7 @@ export function EditTimeline({
   const muted = silences.flatMap((range) => editedSpans(pieces, range))
   const rows = laneRows(spans)
   const laneHeight = spans.length > 0 ? (Math.max(...rows) + 1) * LANE_ROW + 4 : 0
+  const sound = soundTrackLayout(keepSound, muted, music, total)
 
   return (
     // A largura vem do espaço disponível, nunca do conteúdo (que é a barra inteira): sem isso, medir a barra
@@ -256,7 +277,7 @@ export function EditTimeline({
         onPointerMove={handlePointerMove}
         className="overflow-x-auto overflow-y-hidden rounded-md bg-bg [scrollbar-width:none] [&::-webkit-scrollbar]:hidden"
       >
-        <div className="relative" style={{ width: total * pixelsPerSecond + width, height: LANE_TOP + laneHeight }}>
+        <div className="relative" style={{ width: total * pixelsPerSecond + width, height: LANE_TOP + laneHeight + sound.height }}>
           {pieces.map((piece, index) => {
             const left = pad + (offsets[index] ?? 0) * pixelsPerSecond
             const pieceWidth = pieceLength(piece) * pixelsPerSecond
@@ -270,12 +291,7 @@ export function EditTimeline({
                 aria-label={pieceLabel(piece, index, pieces.length, videoOf?.(piece))}
                 disabled={disabled}
                 onClick={() => {
-                  // Fim de um arraste com o mouse: não é um toque no pedaço.
-                  if (swallowClick.current) {
-                    swallowClick.current = false
-                    return
-                  }
-                  onSelect(piece.id)
+                  if (!takeDragClick()) onSelect(piece.id)
                 }}
                 className={cx('absolute top-0 overflow-hidden border-x border-bg bg-surface-2 outline-offset-[-2px]', isSelected && 'z-10')}
                 style={{ left, width: Math.max(2, pieceWidth), height: STRIP_HEIGHT }}
@@ -381,11 +397,7 @@ export function EditTimeline({
                   aria-label={`${written}, texto de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original`}
                   disabled={disabled}
                   onClick={() => {
-                    if (swallowClick.current) {
-                      swallowClick.current = false
-                      return
-                    }
-                    onSelectText(text.id)
+                    if (!takeDragClick()) onSelectText(text.id)
                   }}
                   className={cx(
                     'absolute flex items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-left text-xs font-medium whitespace-nowrap outline-offset-[-2px] transition-colors duration-(--dur-2)',
@@ -416,6 +428,19 @@ export function EditTimeline({
               </div>
             )
           })}
+
+          <SoundTrack
+            layout={sound}
+            top={LANE_TOP + laneHeight}
+            pad={pad}
+            pixelsPerSecond={pixelsPerSecond}
+            total={total}
+            selectedId={selectedMusicId}
+            onSelect={onSelectMusic}
+            onEdge={onMusicEdge}
+            dragClick={takeDragClick}
+            disabled={disabled}
+          />
 
           <div aria-hidden="true" className="absolute inset-x-0" style={{ top: STRIP_HEIGHT + 6 }}>
             {ticks.map((tick) => (
@@ -525,75 +550,6 @@ function TextEdgeHandle({ edge, text, editedValue, left, top, pieces, total, dur
       style={{ left, top: top + (LANE_BLOCK - 32) / 2, width: HANDLE_WIDTH, height: 32 }}
     >
       <Icon icon={edge === 'start' ? ChevronLeft : ChevronRight} size="sm" />
-    </span>
-  )
-}
-
-interface EdgeHandleProps {
-  side: 'left' | 'right'
-  label: string
-  /** Onde a ponta está no vídeo editado. */
-  value: number
-  /** O tempo do original, que é o que o leitor de tela fala. */
-  valueText: string
-  limits: { min: number; max: number }
-  left: number
-  pixelsPerSecond: number
-  onChange: (value: number) => void
-  disabled: boolean
-}
-
-/**
- * Alça de uma ponta da parte marcada: arrastar ou usar as setas (0,1 s do vídeo editado; com Shift, 1 s). Um
- * controle deslizante para o leitor de tela, que fala o tempo do original.
- */
-function EdgeHandle({ side, label, value, valueText, limits, left, pixelsPerSecond, onChange, disabled }: EdgeHandleProps) {
-  const start = useRef<{ x: number; value: number } | null>(null)
-  const clamp = (next: number) => Math.min(limits.max, Math.max(limits.min, next))
-
-  function handleKeyDown(event: KeyboardEvent<HTMLSpanElement>) {
-    const step = keyStep(event.shiftKey)
-    const next = event.key === 'ArrowLeft' ? value - step : event.key === 'ArrowRight' ? value + step : null
-    if (next === null || disabled) return
-    event.preventDefault()
-    onChange(clamp(next))
-  }
-
-  return (
-    <span
-      role="slider"
-      tabIndex={disabled ? -1 : 0}
-      aria-label={label}
-      aria-valuemin={limits.min}
-      aria-valuemax={limits.max}
-      aria-valuenow={value}
-      aria-valuetext={valueText}
-      aria-disabled={disabled || undefined}
-      onKeyDown={handleKeyDown}
-      onPointerDown={(event) => {
-        if (disabled) return
-        event.stopPropagation() // não arrasta a barra
-        event.currentTarget.setPointerCapture(event.pointerId)
-        start.current = { x: event.clientX, value }
-      }}
-      onPointerMove={(event) => {
-        if (!start.current) return
-        onChange(clamp(start.current.value + (event.clientX - start.current.x) / pixelsPerSecond))
-      }}
-      onPointerUp={(event) => {
-        if (!start.current) return
-        onChange(clamp(start.current.value + (event.clientX - start.current.x) / pixelsPerSecond))
-        start.current = null
-      }}
-      className={cx(
-        // A faixa invisível (before) aumenta a área de toque para os lados, sem aumentar a alça na tela.
-        "absolute top-0 z-20 grid cursor-ew-resize touch-none place-items-center bg-accent text-on-accent before:absolute before:inset-y-0 before:-inset-x-2.5 before:content-['']",
-        side === 'left' ? 'rounded-l-md' : 'rounded-r-md',
-        disabled && 'opacity-50',
-      )}
-      style={{ left, width: HANDLE_WIDTH, height: STRIP_HEIGHT }}
-    >
-      <Icon icon={side === 'left' ? ChevronLeft : ChevronRight} size="sm" />
     </span>
   )
 }

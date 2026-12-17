@@ -647,6 +647,60 @@ test.describe('Editar vídeo: som', () => {
     expectTone(after?.frequency ?? 0, 440)
   })
 
+  test('o áudio aparece como bloco na linha do tempo: tocar nele abre o painel, e as alças mudam o trecho', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Áudio')
+    const sound = panel(page, 'Áudio')
+    await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
+    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
+    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await opened.getByRole('textbox', { name: 'Terminar em' }).fill('2')
+    await expect(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado')).toBeVisible()
+    await opened.getByRole('button', { name: 'Concluir o áudio' }).click()
+    await closePanel(page)
+
+    // A faixa "Áudio do vídeo" mostra o trecho substituído; o áudio é um bloco embaixo.
+    await expect(timeline(page).getByRole('img', { name: 'Áudio do vídeo: substituído em 1 trecho' })).toBeAttached()
+    const block = timeline(page).getByRole('button', { name: 'musica.wav, áudio de 0:00,00 a 0:02,00 do vídeo editado' })
+    await expect(block).toHaveAttribute('aria-pressed', 'false')
+    await expect(timeline(page).getByRole('slider', { name: 'Fim do áudio' })).toHaveCount(0)
+    await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
+    await block.click()
+    await expect(block).toHaveAttribute('aria-pressed', 'true')
+    // No computador, o painel Áudio abre nele; no celular, a folha não tapa a barra, e o grupo abre já com ele.
+    if (!isWide(page)) await openPanel(page, 'Áudio')
+    await expect(panel(page, 'Áudio').getByRole('region', { name: 'Áudio aberto' })).toBeVisible()
+    await closePanel(page)
+    await expectNoAxeViolations(page) // a faixa, o bloco selecionado e as alças
+
+    // Arrastar a alça do fim 1 s para a esquerda (a distância entre as alças, centradas nas pontas, dá os pixels por segundo).
+    const start = timeline(page).getByRole('slider', { name: 'Início do áudio' })
+    const end = timeline(page).getByRole('slider', { name: 'Fim do áudio' })
+    const [from, to] = [await start.boundingBox(), await end.boundingBox()]
+    if (!from || !to) throw new Error('Alças do áudio sem caixa')
+    const perSecond = (to.x - from.x) / 2
+    const [x, y] = [to.x + to.width / 2, to.y + to.height / 2]
+    await page.mouse.move(x, y)
+    await page.mouse.down()
+    await page.mouse.move(x - perSecond / 2, y, { steps: 4 })
+    await page.mouse.move(x - perSecond, y, { steps: 4 })
+    await page.mouse.up()
+    await expect.poll(async () => Number(await end.getAttribute('aria-valuenow'))).toBeCloseTo(1, 1)
+
+    // Pelo teclado: a seta leva o início 0,1 s para a frente.
+    await start.focus()
+    await page.keyboard.press('ArrowRight')
+    await expect(start).toHaveAttribute('aria-valuetext', '0:00,10 do vídeo editado')
+    await expect(timeline(page).getByRole('button', { name: /^musica\.wav, áudio de 0:00,10 a 0:0(0,9|1,0)/ })).toBeVisible()
+
+    // Cada alça é um passo de desfazer.
+    await button(page, 'Desfazer').click()
+    await expect(start).toHaveAttribute('aria-valuetext', '0:00,00 do vídeo editado')
+    await button(page, 'Desfazer').click()
+    await expect(end).toHaveAttribute('aria-valuetext', '0:02,00 do vídeo editado')
+  })
+
   test('silenciar os trechos escritos, com bip: o resto do som continua; Devolver tira o trecho', async ({ page }) => {
     await openWithDecoding(page)
     await load(page)

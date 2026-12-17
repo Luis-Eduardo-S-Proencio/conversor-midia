@@ -12,6 +12,7 @@ import {
   musicRows,
   newMusic,
   originalGain,
+  originalSoundSpans,
   replacesAll,
   sanitizeMusic,
   setMusicEdge,
@@ -119,6 +120,29 @@ describe('mistura', () => {
     expect(replacesAll([rendered({ end: 5 }), rendered({ start: 6 })], 10)).toBe(false)
     expect(replacesAll([rendered({ replace: false })], 10)).toBe(false)
     expect(replacesAll([], 10)).toBe(false)
+  })
+})
+
+describe('a faixa "Áudio do vídeo"', () => {
+  it('sem o áudio do vídeo, ele todo aparece removido', () => {
+    expect(originalSoundSpans(false, [{ start: 1, end: 2 }], [music()], 10)).toEqual([{ start: 0, end: 10, state: 'removed' }])
+  })
+
+  it('cada trecho fica com o estado mais forte: silenciado, depois substituído, depois misturado', () => {
+    const list = [music({ start: 2, end: 6 }), music({ id: 2, start: 4, end: 9, replace: false })]
+    expect(originalSoundSpans(true, [{ start: 3, end: 5 }], list, 10)).toEqual([
+      { start: 2, end: 3, state: 'replaced' },
+      { start: 3, end: 5, state: 'silenced' },
+      { start: 5, end: 6, state: 'replaced' },
+      { start: 6, end: 9, state: 'mixed' },
+    ])
+  })
+
+  it('o trecho é o que realmente toca: sem repetir, acaba com o arquivo; nada passa do fim do vídeo', () => {
+    expect(originalSoundSpans(true, [], [music({ duration: 3, loop: false, start: 1, end: 10 })], 10)).toEqual([{ start: 1, end: 4, state: 'replaced' }])
+    expect(originalSoundSpans(true, [], [music({ start: 8, end: 20 })], 10)).toEqual([{ start: 8, end: 10, state: 'replaced' }])
+    expect(originalSoundSpans(true, [], [], 10)).toEqual([])
+    expect(originalSoundSpans(true, [], [music()], 0)).toEqual([])
   })
 })
 

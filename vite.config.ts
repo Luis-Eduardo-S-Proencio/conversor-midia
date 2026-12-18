@@ -12,13 +12,36 @@ interface VercelHeaderRule {
 
 /**
  * Os mesmos cabeçalhos de segurança da Vercel (vercel.json) na prévia local, que é onde os
- * testes E2E rodam: assim a CSP de produção é testada antes do deploy. O servidor de
- * desenvolvimento fica sem eles, porque o recarregamento automático usa scripts embutidos.
+ * testes E2E rodam: assim a CSP e o isolamento entre origens (COOP e COEP) de produção são
+ * testados antes do deploy. O servidor de desenvolvimento (e o Vitest, que herda esta
+ * configuração) fica sem eles, porque o recarregamento automático usa scripts embutidos; sem
+ * o isolamento, a IA apenas roda com uma linha de execução (`workers/models/engine-threads.ts`).
  */
 function productionHeaders(): Record<string, string> {
   const config = JSON.parse(readFileSync(new URL('./vercel.json', import.meta.url), 'utf8')) as { headers?: VercelHeaderRule[] }
   const rule = config.headers?.find((entry) => entry.source === '/(.*)')
   return Object.fromEntries((rule?.headers ?? []).map(({ key, value }) => [key, value]))
+}
+
+/**
+ * Na Vercel, `/assets/` vai como imutável: o navegador usa o que guardou, sem perguntar ao servidor. A prévia marca
+ * tudo como `no-cache`, e o navegador pergunta se mudou; a resposta "não mudou" (304) vem sem os cabeçalhos de
+ * segurança (na Vercel também), e o WebKit recusa abrir um Worker assim em uma página isolada (COEP; visto no E2E em
+ * 17/12/2026). Na prévia, `/assets/` sempre vem inteiro, com os cabeçalhos, como chega ao navegador na Vercel.
+ */
+function previewFullAssets(): Plugin {
+  return {
+    name: 'media-tools:preview-full-assets',
+    configurePreviewServer(server) {
+      server.middlewares.use((request, _response, next) => {
+        if (request.url?.startsWith('/assets/')) {
+          delete request.headers['if-none-match']
+          delete request.headers['if-modified-since']
+        }
+        next()
+      })
+    },
+  }
 }
 
 /** Arquivo da fonte usada logo na primeira tela, só o subconjunto latino. */
@@ -48,7 +71,7 @@ const APP_VERSION = (JSON.parse(readFileSync(new URL('./package.json', import.me
 
 // https://vite.dev/config/
 export default defineConfig({
-  plugins: [react(), tailwindcss(), preloadFonts(), siteModels(new URL('./public/', import.meta.url)), serviceWorker(new URL('./src/service-worker/sw.ts', import.meta.url))],
+  plugins: [react(), tailwindcss(), preloadFonts(), previewFullAssets(), siteModels(new URL('./public/', import.meta.url)), serviceWorker(new URL('./src/service-worker/sw.ts', import.meta.url))],
   resolve: {
     // O Transformers.js importa o ONNX Runtime com placa de vídeo (WebGPU), cujo motor tem 27 MB; o Transcrever áudio
     // usa só o processador (WebAssembly), com o motor de 14 MB, que roda em todo navegador suportado.
@@ -56,7 +79,13 @@ export default defineConfig({
   },
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // Workers como módulos ES: permitem carregar bibliotecas sob demanda dentro deles (ex.: fflate).
-  worker: { format: 'es' },
+  worker: {
+    format: 'es',
+    // Código de 10 caracteres no nome (o padrão é 8) desde 17/12/2026, quando o site passou a ser isolado entre origens
+    // (COOP e COEP): todos os Workers ganharam nome novo. Um nome antigo pode estar no cache do navegador (guardado por
+    // um ano) sem o COEP, e o Chrome e o Firefox não abrem esse Worker em uma página isolada. Não voltar para 8.
+    rolldownOptions: { output: { entryFileNames: 'assets/[name]-[hash:10].js', chunkFileNames: 'assets/[name]-[hash:10].js' } },
+  },
   build: {
     // Fontes sempre como arquivos: embutidas em base64 (data:) seriam bloqueadas pela CSP (font-src 'self').
     assetsInlineLimit: (filePath) => (filePath.endsWith('.woff2') ? false : undefined),

@@ -23,6 +23,11 @@ test.describe('cabeçalhos de segurança', () => {
     expect(headers['x-content-type-options']).toBe('nosniff')
     expect(headers['referrer-policy']).toBe('strict-origin-when-cross-origin')
     expect(headers['permissions-policy']).toContain('camera=()')
+    // Isolamento entre origens: libera as várias linhas de execução da IA (workers/models/engine-threads.ts).
+    // `require-corp`, não `credentialless`, que o Safari não tem.
+    expect(headers['cross-origin-opener-policy']).toBe('same-origin')
+    expect(headers['cross-origin-embedder-policy']).toBe('require-corp')
+    expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true)
 
     const html = await (await request.get('/imagens/converter')).text()
     expect(html).toContain('<div id="root">') // rota profunda servida pelo fallback de SPA
@@ -33,6 +38,8 @@ test.describe('cabeçalhos de segurança', () => {
     const asset = await request.get(script ?? '')
     expect(asset.headers()['content-security-policy']).toContain("default-src 'self'")
     expect(asset.headers()['x-content-type-options']).toBe('nosniff')
+    // Sem o COEP no script, a página isolada não abre o Worker (Chrome e Firefox).
+    expect(asset.headers()['cross-origin-embedder-policy']).toBe('require-corp')
   })
 
   test('o fluxo completo roda sem nenhuma violação de CSP', async ({ page }) => {

@@ -9,6 +9,7 @@ import type { SubjectMask } from '../../core/image/cutout'
 import { modelFileUrl } from '../../core/models'
 import { createCanvas, decodeImage } from '../decode-image'
 import { drawScaled } from '../draw-scaled'
+import { workerEngineThreads } from '../models/engine-threads'
 import { downloadModels, readEngine, readModelFile } from '../models/model-store'
 import type { TaskContext } from '../rpc-host'
 
@@ -23,10 +24,10 @@ function loadModel(): Promise<{ ort: Ort; session: Session }> {
     const [file] = BACKGROUND_MODEL.files
     if (!file) throw new Error('Modelo sem arquivo.')
     const [ort, engine, model] = await Promise.all([import('onnxruntime-web/wasm'), readEngine(), readModelFile({ url: modelFileUrl(BACKGROUND_MODEL, file.path), bytes: file.bytes })])
-    // Como no Transcrever (`workers/transcribe/engine.ts`): o motor já lido, sem buscá-lo em outro endereço, e uma
-    // linha de execução só (várias exigiriam isolamento entre origens, COOP/COEP, que o site não usa).
+    // Como no Transcrever (`workers/transcribe/engine.ts`): o motor já lido, sem buscá-lo em outro endereço, e as
+    // linhas de execução da regra única (`engine-threads.ts`).
     ort.env.wasm.wasmBinary = engine
-    ort.env.wasm.numThreads = 1
+    ort.env.wasm.numThreads = workerEngineThreads()
     ort.env.wasm.proxy = false
     // Sem os avisos de otimização do motor no console (ex.: partes do modelo que ele não usa); erros continuam.
     ort.env.logLevel = 'error'

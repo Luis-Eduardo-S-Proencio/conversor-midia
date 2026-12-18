@@ -26,7 +26,9 @@ export async function loadEngine(): Promise<Transformers> {
   // e o binário, já lido, daqui.
   wasm.wasmPaths = undefined
   wasm.wasmBinary = engine
-  // Várias linhas de execução exigem isolamento entre origens (COOP/COEP), que o site não usa.
+  // Uma linha de execução só, mesmo com a página isolada (o Ampliar com IA e o Remover fundo usam a regra de
+  // `engine-threads.ts`): com várias, no Firefox, as linhas do motor fecham logo depois de criadas e a transcrição
+  // não termina (visto em 17/12/2026; no Chromium funciona). Causa não encontrada: ver `docs/medicao-ia.md`.
   wasm.numThreads = 1
   wasm.proxy = false
   return transformers

@@ -33,7 +33,7 @@ const AI_NOTE = `Na primeira vez, o modelo de inteligência artificial (${format
 
 /**
  * A partir daqui, o modelo leva vários minutos por foto no computador (medido: cerca de 1 minuto e 40 segundos por megapixel numa
- * linha de execução só; no celular, mais). Fotos assim costumam já ter detalhe, e o cálculo resolve em segundos.
+ * linha de execução só, e 40 s com 4 linhas, desde 17/12/2026; no celular, mais). Fotos assim costumam já ter detalhe, e o cálculo resolve em segundos.
  */
 const SLOW_PIXELS = 2_000_000
 

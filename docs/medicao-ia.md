@@ -2,6 +2,25 @@
 
 Fase C, 17/12/2026. Só medição: nada mudou no site. A decisão de adotar algo é do usuário.
 
+## Adotado (fase D, 17/12/2026)
+
+O usuário decidiu adotar as várias linhas de execução, até 4, e deixar o WebGPU para depois.
+
+- **Cabeçalhos**: `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-Policy: require-corp` na regra `/(.*)` do `vercel.json`. O `vite preview` (e, com ele, o E2E) usa os mesmos; o `npm run dev` e o Vitest ficam sem eles, e a IA apenas usa 1 linha ali.
+- **Regra única** (`src/workers/models/engine-threads.ts`): metade dos núcleos, arredondada para cima, até 4; 1 linha quando a página não está isolada (por exemplo, uma página guardada antes da mudança) ou quando o navegador não informa os núcleos. Usada pelo Ampliar com IA e pelo Remover fundo.
+- **Transcrever áudio continua com 1 linha.** Com várias, no Firefox, as linhas do motor fecham meio segundo depois de criadas e a transcrição não termina (as 3 transcrições do E2E no Firefox pararam em "Transcrevendo"). No Chromium funcionou (7,4 s e 3,5 s na fala curta). Descartado como causa: o número de linhas (o Chromium também cria só 3) e o pedaço do motor importar o Worker da ferramenta (sem essa importação, o Firefox travou igual). Causa não encontrada; pendência para quando o usuário pedir.
+- **Nomes novos dos Workers**: uma página isolada não abre um Worker cujo script veio sem o COEP. Conferido em 17/12/2026: no Chromium e no Firefox, um Worker guardado no cache do navegador antes da mudança (`/assets/` fica guardado por um ano) não abre depois; no WebKit abre. Por isso os Workers passaram a ter 10 caracteres de código no nome, em vez de 8 (`worker.rolldownOptions` no `vite.config.ts`): todos os nomes mudaram uma vez, e o navegador baixa de novo, já com o cabeçalho. O service worker procura os arquivos pelo nome, então também não reaproveita os antigos.
+- **Resposta "não mudou" (304) sem os cabeçalhos**: a Vercel e o `vite preview` respondem 304 sem nenhum cabeçalho de segurança (conferido no site em 17/12/2026, já com a CSP). No E2E, o WebKit recusou abrir o Worker de documentos depois de um 304 (COEP), porque a prévia marca `/assets/` como `no-cache`. Na Vercel, `/assets/` é imutável (o navegador não pergunta de novo) e, para quem tem o service worker, os arquivos vêm da cópia guardada, inteira: risco baixo. A prévia agora entrega `/assets/` sempre inteiro (`previewFullAssets` no `vite.config.ts`). Se o Safari receber 304 na página em si, o pior caso é a página ficar sem isolamento (1 linha). Não conferido no Safari de verdade.
+- **Conferido**: o motor cria as linhas a partir do pedaço montado pelo Vite (3 Workers a mais por ferramenta, com 4 linhas); o teste de segurança confere os dois cabeçalhos, o COEP nos scripts e `crossOriginIsolated`; nenhum pedido sai da origem; o uso sem internet (`offline.spec.ts`) e os resultados do Ampliar e do Remover fundo continuam passando.
+- **Medido de novo no site montado** (Chromium 156, mesmo computador, foto JPEG de 1000 × 1000, mesmo build com e sem o isolamento, duas rodadas):
+
+| Ferramenta | Com o isolamento (4 linhas) | Sem o isolamento (1 linha) | Ganho |
+|---|---|---|---|
+| Ampliar com IA, 1 megapixel (do clique ao resultado) | 40,3 s e 40,7 s | 111,7 s e 107,9 s | ~2,7 vezes |
+| Remover fundo (abrir a página, ler o modelo guardado, montar o motor e recortar) | 4,5 s e 4,5 s | 8,1 s e 8,1 s | ~1,8 vez |
+
+No Firefox, o Ampliar com IA levou ~36 s por megapixel com 4 linhas. Uma foto de celular de 12 MP passa de ~20 minutos para ~8 minutos no computador. O aviso de "vários minutos" do Ampliar com IA (fotos acima de 2 megapixels) não mudou: com 4 linhas, 2 MP levam ~1 min 20 s no computador e mais no celular; mudar o limite ou o texto fica para o usuário decidir.
+
 ## Resumo e recomendação
 
 - **Várias linhas de execução (COOP e COEP)**: o Ampliar com IA fica cerca de 2,5 a 3 vezes mais rápido com 4 linhas (de ~1 min 38 s para ~38 s por megapixel), e o Remover fundo, cerca de 2,3 vezes (de ~6,4 s para ~2,8 s por foto). O resultado é **idêntico pixel a pixel** ao de hoje, nos três motores testados (Chromium, Firefox e WebKit). Não há nada a mais para baixar, e a memória sobe pouco (~50 MB com 4 linhas). Funciona em todos os navegadores que o site atende (Safari/iOS 16.4+, Chrome/Edge 111+, Firefox 128+).
@@ -85,5 +104,5 @@ Cabeçalhos: `Cross-Origin-Opener-Policy: same-origin` e `Cross-Origin-Embedder-
 ## O que ficaria para conferir ao adotar
 
 - Em aparelho real (celular e iPhone): o ganho e a memória com 2 e 4 linhas.
-- O Transcrever áudio usa o mesmo motor e também ganharia com as linhas de execução (não medido aqui).
+- O Transcrever áudio usa o mesmo motor e também ganharia com as linhas de execução (não medido aqui). Na fase D, ficou com 1 linha: ver "Adotado".
 - No WebGPU, o desempenho e a precisão mudam com a placa de vídeo; só uma placa (AMD integrada) foi medida.

@@ -12,6 +12,7 @@ import { modelFileUrl } from '../../core/models'
 import { UserError } from '../../core/user-error'
 import { createCanvas, decodeImage, hasTransparency } from '../decode-image'
 import { drawScaled } from '../draw-scaled'
+import { workerEngineThreads } from '../models/engine-threads'
 import { downloadModels, readEngine, readModelFile } from '../models/model-store'
 import type { TaskContext } from '../rpc-host'
 
@@ -34,9 +35,9 @@ function loadModel(): Promise<Model> {
     if (!file) throw new Error('Modelo sem arquivo.')
     const [ort, engine, model] = await Promise.all([import('onnxruntime-web/wasm'), readEngine(), readModelFile({ url: modelFileUrl(UPSCALE_MODEL, file.path), bytes: file.bytes })])
     // Como no Remover fundo (`workers/background/find-subject.ts`): o motor já lido, sem buscá-lo em outro endereço,
-    // e uma linha de execução só (várias exigiriam isolamento entre origens, COOP/COEP, que o site não usa).
+    // e as linhas de execução da regra única (`engine-threads.ts`).
     ort.env.wasm.wasmBinary = engine
-    ort.env.wasm.numThreads = 1
+    ort.env.wasm.numThreads = workerEngineThreads()
     ort.env.wasm.proxy = false
     ort.env.logLevel = 'error'
     const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'], logSeverityLevel: 3 })

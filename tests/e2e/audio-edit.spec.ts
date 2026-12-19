@@ -373,6 +373,21 @@ test.describe('o editor', () => {
     await expect(page.getByRole('alert')).toHaveCount(0)
   })
 
+  test('celular deitado: os botões do trecho não cobrem a onda, e o ícone do alto é o cheio', async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'tela baixa de toque: conferido no celular')
+    await page.setViewportSize({ width: 780, height: 360 })
+    await openEditor(page, [makeWav([[440, 6]], 'a.wav')])
+    await expect(page.locator('header span[data-tone]').first()).toHaveClass(/(^| )app-icon( |$)/)
+    const wave = await page.getByRole('group', { name: 'Edição: a.wav' }).boundingBox()
+    for (const name of ['Ouvir o trecho', 'Remover o trecho', 'Manter apenas o trecho']) {
+      const box = await page.getByRole('button', { name }).boundingBox()
+      expect(box?.x ?? 0, name).toBeGreaterThanOrEqual((wave?.x ?? 0) + (wave?.width ?? 0))
+      expect((box?.y ?? 0) + (box?.height ?? 0), name).toBeLessThanOrEqual(360)
+    }
+    expect(await horizontalOverflow(page)).toBe(0)
+    await expectNoAxeViolations(page)
+  })
+
   test('cada grupo: sem violações de acessibilidade, sem rolagem lateral e com alvos de toque de 44 px', async ({ page }, testInfo) => {
     test.skip(!['desktop', 'tablet', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium, nas três larguras')
     await openEditor(page, [makeWav([[440, 1], [0, 2], [440, 3]], 'a.wav'), makeWav([[300, 2]], 'b.wav')])

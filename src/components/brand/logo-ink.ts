@@ -28,15 +28,24 @@ function blot(radius: number, phase: number): string {
   return `polygon(${points.join(', ')})`
 }
 
-/** Um lado do nome, cortado em `x` (em porcentagem) por uma borda ondulada: o já pintado ou o que falta pintar. */
-function brushed(x: number, phase: number, side: 'painted' | 'left' = 'painted'): string {
+/** A parte do nome já pintada, da esquerda até `x` (em porcentagem), com a borda ondulada. */
+function brushed(x: number, phase: number): string {
   const edge = Array.from({ length: 13 }, (_, i) => `${(x + 6 * Math.sin(i * 1.1 + phase)).toFixed(1)}% ${-10 + i * 10}%`)
-  const far = side === 'painted' ? -15 : 115
-  return `polygon(${far}% -10%, ${edge.join(', ')}, ${far}% 110%)`
+  return `polygon(-5% -10%, ${edge.join(', ')}, -5% 110%)`
 }
 
-/** Os quadros da borda andando da esquerda para a direita do nome. */
-const brushFrames = (side?: 'painted' | 'left'): Keyframe[] => [0, 0.33, 0.66, 1].map((t) => ({ clipPath: brushed(-8 + 120 * t, t * 7, side) }))
+/**
+ * Os quadros do nome enchendo de tinta de baixo para cima, com a superfície balançando: a parte cheia ou a que ainda
+ * está vazia, cortadas pela mesma linha.
+ */
+function fillFrames(side: 'full' | 'empty'): Keyframe[] {
+  const far = side === 'full' ? 115 : -15
+  return Array.from({ length: 9 }, (_, step) => {
+    const t = step / 8
+    const surface = Array.from({ length: 25 }, (_, i) => `${(-5 + (i * 110) / 24).toFixed(1)}% ${(112 - 124 * t + 9 * Math.sin(i * 0.55 + t * 8)).toFixed(1)}%`)
+    return { clipPath: `polygon(-5% ${far}%, ${surface.join(', ')}, 105% ${far}%)` }
+  })
+}
 
 export interface LogoParts {
   /** O ladrilho do símbolo, com as lâminas dentro. */
@@ -82,20 +91,27 @@ export function paintLogo({ mark, drops, name, paint }: LogoParts): Animation[] 
     }),
     animate(name, [{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1 }], PAINT_MS, 0, 'linear'),
     animate(paint, [{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }], PAINT_MS, 0, 'linear'),
-    animate(paint, brushFrames(), 800, 300, 'ease-in-out'),
+    animate(
+      paint,
+      [0, 0.33, 0.66, 1].map((t) => ({ clipPath: brushed(-8 + 120 * t, t * 7) })),
+      800,
+      300,
+      'ease-in-out',
+    ),
   ]
 }
 
 /**
- * Só o nome, com o mouse em cima: as cores da marca entram da esquerda para a direita e ficam, com o símbolo parado. O
- * nome de sempre sai pela mesma borda, para não aparecer em volta das letras pintadas. `reverse()` desfaz.
+ * Só o nome, com o mouse em cima: ele enche com as cores da marca, como um líquido subindo, e fica assim, com o símbolo
+ * parado (escolhido entre oito). O nome de sempre sai pela mesma linha, para não aparecer em volta das letras pintadas.
+ * `reverse()` esvazia.
  */
 export function tintName({ name, paint }: Pick<LogoParts, 'name' | 'paint'>): Animation[] {
-  const options: KeyframeAnimationOptions = { duration: 480, easing: 'ease-in-out', fill: 'both' }
+  const options: KeyframeAnimationOptions = { duration: 720, easing: 'ease-out', fill: 'both' }
   return [
-    name.animate(brushFrames('left'), options),
+    name.animate(fillFrames('empty'), options),
     paint.animate(
-      brushFrames().map((frame) => ({ ...frame, opacity: 1 })),
+      fillFrames('full').map((frame) => ({ ...frame, opacity: 1 })),
       options,
     ),
   ]

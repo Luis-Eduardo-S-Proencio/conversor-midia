@@ -52,11 +52,44 @@ test('no menu, Escuro e Claro', async ({ page, isMobile }) => {
   expect(await page.evaluate(() => localStorage.getItem('media-tools:tema'))).toBe('dark')
 })
 
+test('o tema novo se espalha como tinta a partir do botão', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/')
+  const toggle = page.getByRole('button', { name: /Mudar para o tema/ })
+  // Para a animação no meio, para conferir sem depender do relógio.
+  const layers = await toggle.evaluate(async (button: HTMLElement) => {
+    button.click()
+    const ink = () => document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).pseudoElement?.endsWith('(tema)'))
+    while (ink().length === 0) await new Promise(requestAnimationFrame)
+    for (const animation of ink()) {
+      animation.pause()
+      animation.currentTime = 400
+    }
+    return ink().map((animation) => (animation.effect as KeyframeEffect).pseudoElement)
+  })
+  // Cor, tom do meio e tema novo; o cabeçalho entra na mesma imagem, sem animação própria.
+  expect(layers.sort()).toEqual(['::view-transition-group(tema)', '::view-transition-image-pair(tema)', '::view-transition-new(tema)'])
+  await expect(html(page)).toHaveClass(/theme-ink/)
+  await expect(html(page)).toHaveAttribute('data-theme', 'light')
+
+  // Outro toque no meio termina a tinta e vale para o botão embaixo dele, e nada fica para trás. Pelo mouse, no lugar do
+  // botão: durante a tinta, o Chrome entrega o toque ao html, e o `click` do Playwright esperaria o botão recebê-lo.
+  const box = await toggle.boundingBox()
+  if (!box) throw new Error('Botão do tema fora da tela')
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2)
+  await expect(html(page)).not.toHaveAttribute('data-theme')
+  await expect(html(page)).not.toHaveClass(/theme-ink/)
+  expect((await html(page).getAttribute('style')) ?? '').not.toContain('view-transition-name')
+  expect(await pageBackground(page)).toBe('rgb(11, 11, 13)')
+  expect(errors).toEqual([])
+})
+
 test('com "reduzir movimento", troca sem transição', async ({ page }) => {
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/')
   await page.getByRole('button', { name: 'Mudar para o tema claro' }).click()
-  await expect(html(page)).not.toHaveClass(/theme-switching/)
+  await expect(html(page)).not.toHaveClass(/theme-switching|theme-ink/)
   expect(await pageBackground(page)).toBe('rgb(245, 245, 247)')
 })
 

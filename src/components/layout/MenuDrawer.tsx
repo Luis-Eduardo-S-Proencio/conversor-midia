@@ -67,6 +67,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const switched = useRef(false)
   const [updating, setUpdating] = useState(false)
   const stillOpen = useRef(open)
+  const themeRow = useRef<HTMLDivElement>(null)
 
   // Cada abertura começa pelo menu.
   if (open !== wasOpen) {
@@ -184,7 +185,15 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                   </button>
                 </li>
               </ul>
-              <SegmentedControl label="Tema" options={THEMES} value={theme} onChange={setTheme} className="mt-5 px-1" />
+              <div ref={themeRow} className="mt-5 px-1">
+                <SegmentedControl
+                  label="Tema"
+                  options={THEMES}
+                  value={theme}
+                  // A opção ainda não marcada é a que a pessoa acabou de escolher: a tinta sai dela.
+                  onChange={(next) => setTheme(next, themeRow.current?.querySelector('[role="radio"][aria-checked="false"]') ?? themeRow.current)}
+                />
+              </div>
             </div>
             <nav aria-label="Sobre e documentos" className="mt-auto px-5 pt-6 pb-5">
               <ul className="grid justify-items-start gap-0.5">

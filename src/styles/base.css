@@ -53,7 +53,7 @@
   }
 
   /*
-   * Troca de tema (src/app/theme.ts): durante 320 ms, as cores de tudo passam de um tema ao outro juntas, em vez
+   * Troca de tema sem a tinta (src/app/theme.ts; a tinta fica em `.theme-ink`): durante 320 ms, as cores de tudo passam de um tema ao outro juntas, em vez
    * de piscar. Só cores e sombras; a classe sai sozinha no fim. Com "reduzir movimento", a classe nem entra.
    */
   .theme-switching,
@@ -817,6 +817,39 @@
     animation-duration: var(--dur-3);
     animation-timing-function: var(--ease-emph);
   }
+}
+
+/*
+ * Tinta da troca de tema (src/app/theme.ts; as formas, em theme-ink.ts). A página antiga fica parada embaixo (root), e
+ * a nova (tema) vem por cima em três camadas, uma dentro da outra, cada uma recortada pela própria mancha: o grupo, com
+ * o degradê da marca; o par de imagens, com o tom do meio; e a página nova. A tela inteira é uma imagem só (o cabeçalho
+ * e a barra de baixo perdem o nome próprio enquanto dura), as transições de cor dos componentes não correm por dentro
+ * dela, e um toque no meio termina a tinta e vale para o que está embaixo (theme.ts).
+ */
+html.theme-ink *,
+html.theme-ink ::before,
+html.theme-ink ::after {
+  view-transition-name: none !important;
+  transition: none !important;
+}
+
+html.theme-ink::view-transition {
+  pointer-events: none;
+}
+
+html.theme-ink::view-transition-old(root),
+html.theme-ink::view-transition-new(tema) {
+  animation: none;
+  mix-blend-mode: normal;
+}
+
+html.theme-ink::view-transition-group(tema) {
+  animation: none;
+  background-image: linear-gradient(135deg, var(--color-brand-start), var(--color-brand-end));
+}
+
+html.theme-ink::view-transition-image-pair(tema) {
+  background-color: var(--ink-inner);
 }
 
 @media (prefers-reduced-motion: reduce) {

@@ -3,6 +3,8 @@
  * `public/tema.js` aplica a escolha guardada antes da primeira pintura; aqui fica a troca com a página aberta.
  */
 import { useSyncExternalStore } from 'react'
+import { flushSync } from 'react-dom'
+import { INK_MS, inkFrames } from './theme-ink'
 
 export type Theme = 'dark' | 'light'
 
@@ -11,7 +13,7 @@ export const THEME_KEY = 'media-tools:tema'
 /** Cor da barra do navegador (meta theme-color) em cada tema: o fundo da página. */
 const BAR_COLOR: Record<Theme, string> = { dark: '#0b0b0d', light: '#f5f5f7' }
 
-/** Quanto dura a troca das cores; o mesmo valor de `--dur-3`. */
+/** Quanto dura a troca das cores sem a tinta; o mesmo valor de `--dur-3`. */
 const SWITCH_MS = 320
 
 const CHANGE = 'media-tools:tema'
@@ -30,9 +32,82 @@ function apply(theme: Theme): void {
 }
 
 let switching = 0
+/** Conta as trocas com tinta: a de antes, ainda em curso, não mexe no que é da nova. */
+let inkRun = 0
+/** As animações da tinta em curso, uma por camada. */
+let ink: Animation[] = []
 
-/** Troca as cores de uma vez, com uma transição curta (sem ela, com "reduzir movimento"). */
-export function setTheme(theme: Theme): void {
+/**
+ * Terminadas, as animações continuariam valendo (`fill: both`) e cobririam a tela de uma vez no começo da troca
+ * seguinte, que usa as mesmas camadas (visto no Firefox e no WebKit).
+ */
+function clearInk(): void {
+  for (const animation of ink) animation.cancel()
+  ink = []
+}
+
+/** Folga do raio: no celular, a imagem da transição inclui a faixa da barra de endereço, que a janela não conta. */
+const INK_SLACK = 120
+
+/** As camadas, de fora para dentro: as duas primeiras são cor (base.css, `.theme-ink`), e a última, o tema novo. */
+const INK_PARTS = ['group', 'image-pair', 'new'] as const
+
+/**
+ * O tema novo se espalha como tinta a partir do controle tocado, por cima do antigo (View Transitions). A página nova
+ * ganha um nome próprio (`tema`): assim ela fica em um grupo só dela, e a antiga, inteira, embaixo.
+ */
+function spreadInk(theme: Theme, from: Element): void {
+  const root = document.documentElement
+  const run = ++inkRun
+  const box = from.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const { innerWidth: width, innerHeight: height } = window
+  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + INK_SLACK
+  clearInk()
+  root.style.removeProperty('view-transition-name')
+  root.classList.add('theme-ink')
+  const transition = document.startViewTransition(() => {
+    // flushSync: o ícone e o nome do botão já precisam estar trocados na imagem do tema novo.
+    flushSync(() => apply(theme))
+    if (run === inkRun) root.style.setProperty('view-transition-name', 'tema')
+  })
+  // No Chrome e no Safari, a página não recebe toques enquanto a tinta corre: eles caem no `html`. Um toque no meio
+  // termina a tinta na hora e vale para o que está embaixo dele (no Firefox, ele já chega lá sozinho).
+  const passClick = (event: MouseEvent) => {
+    if (event.target !== root) return
+    transition.skipTransition()
+    const target = document.elementFromPoint(event.clientX, event.clientY)
+    if (!target || target === root) return
+    if (target instanceof HTMLInputElement) target.focus()
+    target.dispatchEvent(new MouseEvent('click', event))
+  }
+  root.addEventListener('click', passClick)
+  transition.ready.then(
+    () => {
+      if (run !== inkRun) return
+      ink = inkFrames({ x, y, width, height, radius }).map((frames, layer) =>
+        root.animate(frames, { duration: INK_MS, fill: 'both', pseudoElement: `::view-transition-${INK_PARTS[layer]}(tema)` }),
+      )
+    },
+    () => {
+      // Outro toque no meio pula esta tinta: o tema é trocado do mesmo jeito, e não há erro a mostrar.
+    },
+  )
+  void transition.finished.finally(() => {
+    root.removeEventListener('click', passClick)
+    if (run !== inkRun) return
+    clearInk()
+    root.classList.remove('theme-ink')
+    root.style.removeProperty('view-transition-name')
+  })
+}
+
+/**
+ * Troca o tema. Com `from` (o controle tocado), o novo se espalha como tinta a partir dele; sem ele, ou onde o navegador
+ * não tem View Transitions, as cores passam de um tema ao outro. Com "reduzir movimento", troca direto.
+ */
+export function setTheme(theme: Theme, from?: Element | null): void {
   if (theme === currentTheme()) return
   try {
     localStorage.setItem(THEME_KEY, theme)
@@ -43,6 +118,10 @@ export function setTheme(theme: Theme): void {
   const root = document.documentElement
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     apply(theme)
+    return
+  }
+  if (from && typeof document.startViewTransition === 'function') {
+    spreadInk(theme, from)
     return
   }
   root.classList.add('theme-switching')
@@ -64,7 +143,7 @@ function subscribe(onChange: () => void): () => void {
   }
 }
 
-export function useTheme(): [Theme, (theme: Theme) => void] {
+export function useTheme(): [Theme, typeof setTheme] {
   const theme = useSyncExternalStore(subscribe, currentTheme, () => 'dark' as const)
   return [theme, setTheme]
 }

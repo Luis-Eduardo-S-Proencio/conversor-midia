@@ -306,6 +306,9 @@
   --dur-3: 320ms;
   --dur-4: 480ms;
 
+  /* Tinta da troca de tema: o tom entre o degradê da marca e o tema novo. */
+  --ink-inner: #4c1d95;
+
   --header-h: 56px;
   --bottomnav-h: 64px;
   --panel-w: 340px;
@@ -336,6 +339,7 @@
  * Escolhido pela pessoa (botão do tema); o padrão é o escuro. Contraste verificado em tokens.test.ts.
  */
 :root[data-theme="light"] {
+  --ink-inner: #c4b5fd;
   color-scheme: light;
 
   --color-bg: #f5f5f7;

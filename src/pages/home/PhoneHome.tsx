@@ -15,8 +15,8 @@ import { OPEN_ACCEPT } from '../../features/open/accept'
 const PERSONAL = 8
 
 /**
- * Cada ferramenta fica num painel só, o do tipo de arquivo que ela abre (a cor do ícone): Extrair cores e Reparar
- * PDF, que a página dos Utilitários também mostra, ficam nas Imagens e no PDF. As funções mostradas fora (PDF para
+ * Cada ferramenta fica num painel só, o do tipo de arquivo que ela abre (a cor do ícone): Extrair cores, que a página
+ * dos Utilitários também mostra, fica nas Imagens. As funções mostradas fora (PDF para
  * imagem, nas Imagens) continuam: não estão em nenhum outro painel.
  */
 const panelTools = (category: Category): readonly ToolEntry[] => toolsOnPage(category).filter((tool) => !ALL_TOOLS.includes(tool) || tool.media === category)

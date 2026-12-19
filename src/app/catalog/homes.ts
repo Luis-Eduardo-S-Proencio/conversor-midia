@@ -77,6 +77,7 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'pdf-sign', title: 'Assinar PDF', category: 'document' },
   { id: 'pdf-protect', title: 'Proteger PDF', category: 'document' },
   { id: 'pdf-ocr', title: 'OCR e extrair conteúdo', category: 'document' },
+  { id: 'pdf-repair', title: 'Reparar PDF', category: 'document' },
 
   { id: 'audio-edit', title: 'Editar áudio', category: 'audio', panels: AUDIO_PANELS },
   { id: 'audio-convert', title: 'Converter áudio', category: 'audio' },
@@ -93,5 +94,4 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'image-colors', title: 'Extrair cores', category: 'utility', group: 'Imagens' },
   { id: 'image-favicon', title: 'Criar favicon', category: 'utility', group: 'Imagens' },
   { id: 'image-compare', title: 'Comparar imagens', category: 'utility', group: 'Imagens' },
-  { id: 'pdf-repair', title: 'Reparar PDF', category: 'utility', group: 'Arquivos' },
 ]

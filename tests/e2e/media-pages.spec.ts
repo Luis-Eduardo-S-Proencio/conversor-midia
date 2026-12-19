@@ -16,7 +16,7 @@ const toolLinks = (page: Page) => page.getByRole('main').getByRole('listitem').g
 for (const page_ of [
   { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais', 'Mais ferramentas'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
-  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Converter PDF', 'Mais ferramentas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
+  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Converter PDF'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
   { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos', 'Imagens'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {

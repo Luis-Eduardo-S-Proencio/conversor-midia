@@ -89,6 +89,37 @@ describe('SegmentedControl', () => {
     expect(fifth?.top).toBeGreaterThan(first?.top ?? 0)
   })
 
+  it('nome longo ao lado de um curto: cabe em uma linha; sem espaço, o botão cresce em vez de cortar', async () => {
+    const options = [{ value: 'ai', label: 'Inteligência artificial' }, { value: 'math', label: 'Cálculo' }]
+    const screen = await render(
+      <div data-testid="caixa" style={{ width: '298px' }}>
+        <SegmentedControl label="Como ampliar" options={options} value="ai" onChange={() => {}} columns="auto" />
+      </div>,
+    )
+    const long = screen.getByRole('radio', { name: 'Inteligência artificial' }).element() as HTMLElement
+    const short = screen.getByRole('radio', { name: 'Cálculo' }).element() as HTMLElement
+    const group = screen.getByRole('radiogroup').element()
+    const lines = () => {
+      const range = document.createRange()
+      range.selectNodeContents(long)
+      return new Set([...range.getClientRects()].map((rect) => rect.top)).size
+    }
+    expect(lines()).toBe(1)
+    expect(long.offsetWidth).toBeGreaterThan(short.offsetWidth)
+
+    const oneLine = long.offsetHeight
+    const box = screen.getByTestId('caixa').element() as HTMLElement
+    box.style.width = '190px'
+    await expect.poll(lines).toBe(2)
+    expect(long.offsetHeight).toBeGreaterThan(oneLine)
+    expect(long.scrollHeight).toBeLessThanOrEqual(long.clientHeight)
+    expect(short.offsetHeight).toBe(long.offsetHeight)
+    // O indicador só acompanha no aviso seguinte do observador: antes disso, a largura antiga dele ainda conta na sobra.
+    await expect.poll(() => indicatorOf(group).style.width).toBe(`${long.offsetWidth}px`)
+    expect(indicatorOf(group).style.height).toBe(`${long.offsetHeight}px`)
+    expect(group.scrollWidth).toBeLessThanOrEqual(group.clientWidth)
+  })
+
   it('desliza só quando a escolha muda; quando só a largura muda, vai direto para o lugar', async () => {
     const screen = await render(
       <div data-testid="caixa" style={{ width: '320px' }}>

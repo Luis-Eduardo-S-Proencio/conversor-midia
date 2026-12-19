@@ -27,8 +27,11 @@ interface SegmentedControlProps<T extends string> {
   value: T
   onChange: (value: T) => void
   disabled?: boolean
-  /** Muitas opções ou nomes longos: quebra em linhas de duas, três ou quatro, ocupando a largura toda. Sem isso, uma linha só. */
-  columns?: 2 | 3 | 4
+  /**
+   * Muitas opções ou nomes longos: quebra em linhas de duas, três ou quatro, ocupando a largura toda. Sem isso, uma linha só.
+   * `auto`: uma linha na largura toda, com cada opção do tamanho do nome dela (um nome longo ao lado de um curto).
+   */
+  columns?: 2 | 3 | 4 | 'auto'
   /** Rótulo só para o leitor de tela (quando o título ao lado já diz o que é, como um filtro). */
   hideLabel?: boolean
   /** Opções estreitas (só o texto e pouca margem), para caber ao lado de um título. */
@@ -129,9 +132,11 @@ export function SegmentedControl<T extends string>({
               ? 'w-full grid-cols-3'
               : columns === 2
                 ? 'w-full grid-cols-2'
-                : compact
-                  ? 'w-auto auto-cols-auto grid-flow-col justify-self-start'
-                  : 'w-full auto-cols-fr grid-flow-col sm:w-auto sm:justify-self-start',
+                : columns === 'auto'
+                  ? 'w-full auto-cols-auto grid-flow-col'
+                  : compact
+                    ? 'w-auto auto-cols-auto grid-flow-col justify-self-start'
+                    : 'w-full auto-cols-fr grid-flow-col sm:w-auto sm:justify-self-start',
         )}
       >
         {/* Indicador que desliza até a opção marcada (só visual: o estado está no aria-checked). */}
@@ -160,7 +165,8 @@ export function SegmentedControl<T extends string>({
               onClick={() => select(index)}
               onKeyDown={(event) => handleKeyDown(event, index)}
               className={cx(
-                'relative h-9 rounded-sm text-sm font-semibold tabular-nums transition-colors duration-(--dur-2) pointer-coarse:h-11',
+                // Altura mínima, e não fixa: um nome que quebra em duas linhas aumenta o botão em vez de ficar cortado.
+                'relative min-h-9 rounded-sm py-1 text-sm font-semibold tabular-nums transition-colors duration-(--dur-2) pointer-coarse:min-h-11',
                 // Em colunas, as opções encolhem para caber em telas de 320 px.
                 columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-2 sm:px-3',
                 'disabled:cursor-not-allowed disabled:opacity-40',

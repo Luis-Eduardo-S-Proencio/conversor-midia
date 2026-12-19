@@ -82,7 +82,7 @@ export function ImproveOptions({ values, onChange, images, webpSupported, disabl
       </div>
       {values.factor !== '1' && (
         <div className="grid gap-2">
-          <SegmentedControl label="Como ampliar" options={UPSCALE_METHODS} value={values.method} columns={2} onChange={(method) => onChange({ method })} disabled={disabled} />
+          <SegmentedControl label="Como ampliar" options={UPSCALE_METHODS} value={values.method} columns="auto" onChange={(method) => onChange({ method })} disabled={disabled} />
           {slow && <p className="text-xs text-warning">{slow}</p>}
         </div>
       )}

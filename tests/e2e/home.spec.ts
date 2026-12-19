@@ -260,6 +260,19 @@ test.describe('Início: ferramentas', () => {
     expect(await horizontalOverflow(page)).toBe(0)
   })
 
+  test('ícone cheio nas telas das ferramentas, na pesquisa e no painel do arquivo apenas no celular', async ({ page }) => {
+    await page.goto('/imagens/converter')
+    const app = (await isPhone(page)) ? /(^| )app-icon( |$)/ : /(^| )tone-tile( |$)/
+    await expect(page.locator('header span[data-tone]').first()).toHaveClass(app)
+    await expect(page.locator('.drop-target > span[aria-hidden="true"]')).toHaveClass(app)
+    await page.goto('/')
+    await page.getByRole('combobox', { name: 'Pesquisar ferramentas' }).fill('comprimir')
+    await expect(page.getByRole('option').first().locator('span[data-tone]')).toHaveClass(app)
+    await multipleInput(page).setInputFiles(fixture('foto.jpg'))
+    await expect(sheet(page).getByRole('link').first().locator('span[data-tone]')).toHaveClass(app)
+    await expectNoAxeViolations(page)
+  })
+
   test('o computador com a janela estreita continua com o Início do computador; o celular deitado, com o de aplicativo', async ({ page }) => {
     const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
     // Janela de computador mais estreita que um tablet; ou o celular deitado, mais largo que 768 px.

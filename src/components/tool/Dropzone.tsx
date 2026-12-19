@@ -1,7 +1,9 @@
 import { Upload } from 'lucide-react'
 import { useId, useRef, useState, type DragEvent, type ReactNode, type Ref } from 'react'
+import { PHONE_HOME } from '../../pages/home/home-layout'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
+import { useMediaQuery } from '../ui/useMediaQuery'
 import { FilePickerButton } from './FilePickerButton'
 
 interface DropzoneProps {
@@ -43,6 +45,7 @@ export function Dropzone({
   const dragDepth = useRef(0)
   const [dragging, setDragging] = useState(false)
   const hintId = useId()
+  const phone = useMediaQuery(PHONE_HOME)
 
   function deliver(files: File[]) {
     if (files.length === 0) return
@@ -89,12 +92,17 @@ export function Dropzone({
       )}
     >
       {/* O ladrilho na cor da categoria (a mesma do ícone na barra da ferramenta: identidade); com um arquivo por cima,
-          sólido no roxo da marca (a ação de soltar). */}
+          sólido no roxo da marca (a ação de soltar). No celular, o ícone cheio do Início. */}
       <span
         aria-hidden="true"
-        className="tone-tile grid size-14 place-items-center rounded-2xl transition-[background-color,color,box-shadow,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
+        className={cx(
+          'grid size-14 place-items-center rounded-2xl',
+          phone
+            ? 'app-icon'
+            : 'tone-tile transition-[background-color,color,box-shadow,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent',
+        )}
       >
-        <Icon icon={Upload} size="lg" />
+        {phone ? <Upload size={26} strokeWidth={2} absoluteStrokeWidth aria-hidden="true" focusable="false" /> : <Icon icon={Upload} size="lg" />}
       </span>
       <p className="hidden text-label text-fg pointer-fine:block">{dragging ? 'Solte para abrir' : dragLabel}</p>
       <FilePickerButton

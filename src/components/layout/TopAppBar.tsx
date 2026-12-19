@@ -38,7 +38,7 @@ export function TopAppBar({ title, backTo, actions, className }: TopAppBarProps)
       <div className="mx-auto flex h-(--header-h) w-full max-w-editor items-center gap-1 px-(--gutter)">
         {/* O botão (com fundo) alinha com a margem do conteúdo. */}
         <BackButton onClick={back} className="mr-2" />
-        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" />}
+        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" appOnPhone />}
         <h1 className="min-w-0 flex-1 truncate pl-1 text-label font-semibold text-fg md:pl-2 md:text-lg">{title}</h1>
         {actions && <div className="-mr-3 flex shrink-0 items-center gap-1">{actions}</div>}
       </div>

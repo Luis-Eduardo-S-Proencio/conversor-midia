@@ -59,7 +59,7 @@ export function ToolList({ tools, label, labelledBy, currentPath, onNavigate, re
                 raised ? 'hover:pointer-fine:bg-surface-3 active:bg-surface-hover' : 'hover:pointer-fine:bg-surface-2 active:bg-surface-3',
               )}
             >
-              <ToolIcon icon={tool.icon} tone={toneOf(tool)} />
+              <ToolIcon icon={tool.icon} tone={toneOf(tool)} appOnPhone />
               <span className="grid min-w-0 flex-1 gap-0.5">
                 <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-label text-fg">
                   {tool.title}

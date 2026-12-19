@@ -117,12 +117,9 @@ export function DesktopHome({ personal, alert, onFiles, dragging }: DesktopHomeP
     <Container className="grid gap-10 pt-4 pb-16 md:pt-10 lg:gap-14 lg:pt-14">
       <section aria-labelledby="home-title" className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14">
         <div className="grid content-center gap-6">
-          <div className="rise-in grid gap-2">
-            <h1 id="home-title" className="text-display text-fg">
-              Todas as ferramentas para seus arquivos
-            </h1>
-            <p className="text-body text-fg-muted">Imagens, vídeos, PDF e áudio. Tudo é feito no seu aparelho: nada é enviado.</p>
-          </div>
+          <h1 id="home-title" className="rise-in text-display text-fg">
+            Todas as ferramentas para seus arquivos
+          </h1>
           {alert}
           <div className="rise-in grid gap-4" style={riseIndex(1)}>
             <ToolSearch shortcut />

@@ -163,7 +163,7 @@ export function SoundStage({ label, info, duration, levels, status, cuts, silenc
         <IconButton icon={ZoomOut} label="Afastar" disabled={zoom <= 1} onClick={() => changeZoom(zoom / 2)} />
         <IconButton icon={ZoomIn} label="Aproximar" tooltipAlign="end" disabled={zoom >= maxZoom} onClick={() => changeZoom(zoom * 2)} />
       </div>
-      <div role="group" aria-label={label} className="relative min-h-28 flex-1 rounded-lg border border-border bg-bg">
+      <div role="group" aria-label={label} className="relative min-h-28 flex-1 rounded-lg border border-border bg-bg short:min-h-12">
         <div
           ref={scroller}
           onScroll={(event) => setView({ width: event.currentTarget.clientWidth, left: event.currentTarget.scrollLeft })}

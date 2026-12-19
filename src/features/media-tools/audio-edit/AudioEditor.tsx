@@ -265,60 +265,65 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
               </ul>
             </Alert>
           )}
-          <div className="min-h-0 flex-1">
-            <SoundStage
-              key={current.id}
-              label={`${original ? 'Original' : 'Edição'}: ${current.file.name}`}
-              info={
-                <div className="flex min-w-0 items-center gap-3">
-                  <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" disabled={busy || !shownInput} onClick={togglePlay} />
-                  <div className="grid min-w-0">
-                    <p className="text-sm text-fg tabular-nums">
-                      {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
-                    </p>
-                    <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
-                  </div>
-                </div>
-              }
-              duration={duration}
-              levels={measured.levels(current.id)}
-              status={waveStatus}
-              cuts={original ? [] : cuts}
-              silences={silences}
-              splits={splits}
-              selection={selection}
-              onSelection={(range) => setMarked({ id: current.id, range })}
-              cursor={cursorTime}
-              onSeek={seek}
-              following={playing !== null}
-              disabled={busy}
-            />
-          </div>
-          {workStatus && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{workStatus}</p>}
-          {preview.error && (
-            <p role="alert" className="shrink-0 text-sm text-danger">
-              {preview.error}
-            </p>
-          )}
-          <div className="flex shrink-0 flex-wrap items-center gap-2">
-            <Button icon={Headphones} disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)}>
-              Ouvir o trecho
-            </Button>
-            {!original && (
-              <>
-                <Button icon={Scissors} disabled={busy || !canCut} onClick={cut}>
-                  Remover o trecho
-                </Button>
-                <Button icon={Crop} disabled={busy || !canKeep} onClick={keep}>
-                  Manter apenas o trecho
-                </Button>
-                {canRestore && (
-                  <Button icon={Undo2} disabled={busy} onClick={() => restore(selection)}>
-                    Restaurar o trecho
+          {/* Em tela baixa (celular deitado), os botões passam para o lado da onda: embaixo dela, ficavam por cima. */}
+          <div className="flex min-h-0 flex-1 flex-col gap-3 short:flex-row">
+            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+              <div className="min-h-0 flex-1">
+                <SoundStage
+                  key={current.id}
+                  label={`${original ? 'Original' : 'Edição'}: ${current.file.name}`}
+                  info={
+                    <div className="flex min-w-0 items-center gap-3">
+                      <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" disabled={busy || !shownInput} onClick={togglePlay} />
+                      <div className="grid min-w-0">
+                        <p className="text-sm text-fg tabular-nums">
+                          {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
+                        </p>
+                        <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
+                      </div>
+                    </div>
+                  }
+                  duration={duration}
+                  levels={measured.levels(current.id)}
+                  status={waveStatus}
+                  cuts={original ? [] : cuts}
+                  silences={silences}
+                  splits={splits}
+                  selection={selection}
+                  onSelection={(range) => setMarked({ id: current.id, range })}
+                  cursor={cursorTime}
+                  onSeek={seek}
+                  following={playing !== null}
+                  disabled={busy}
+                />
+              </div>
+              {workStatus && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{workStatus}</p>}
+              {preview.error && (
+                <p role="alert" className="shrink-0 text-sm text-danger">
+                  {preview.error}
+                </p>
+              )}
+            </div>
+            <div className="flex shrink-0 flex-wrap items-center gap-2 short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
+              <Button icon={Headphones} disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)}>
+                Ouvir o trecho
+              </Button>
+              {!original && (
+                <>
+                  <Button icon={Scissors} disabled={busy || !canCut} onClick={cut}>
+                    Remover o trecho
                   </Button>
-                )}
-              </>
-            )}
+                  <Button icon={Crop} disabled={busy || !canKeep} onClick={keep}>
+                    Manter apenas o trecho
+                  </Button>
+                  {canRestore && (
+                    <Button icon={Undo2} disabled={busy} onClick={() => restore(selection)}>
+                      Restaurar o trecho
+                    </Button>
+                  )}
+                </>
+              )}
+            </div>
           </div>
           {wouldEmpty && markedPart && !original && <p className="shrink-0 text-caption font-normal text-fg-subtle">Selecione apenas uma parte: não é possível remover o áudio inteiro.</p>}
           <p role="status" className="sr-only">

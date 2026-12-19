@@ -137,6 +137,9 @@
   }
 }
 
+/* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
+@custom-variant short (@media (height < 30rem) and (width >= 35rem));
+
 /*
  * Ladrilho de ícone no tom (ToolIcon com `tone`): a cor da categoria a 14% sobre a superfície elevada, o
  * ícone na cor dela e um fio interno, também nela, que define o contorno no fundo escuro.

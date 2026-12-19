@@ -129,7 +129,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
       <title>{`${title} · Media Tools`}</title>
       <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
         <BackButton onClick={back} className="mr-2 ml-1" />
-        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" className="mr-1.5 max-sm:hidden" />}
+        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" appOnPhone className="mr-1.5 max-sm:hidden" />}
         <div className="grid min-w-0 flex-1 max-sm:sr-only">
           <h1 className="truncate text-label font-semibold text-fg">{title}</h1>
           <p className="truncate text-caption font-normal text-fg-subtle">{fileName}</p>

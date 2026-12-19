@@ -1,8 +1,10 @@
-import { ChevronLeft, ChevronRight, Download, Moon, Share2, Sun, X, type LucideIcon } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Download, Moon, RefreshCw, Share2, Sun, X, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
+import { prepareUpdate, reloadApp } from '../../app/app-update'
 import { useTheme, type Theme } from '../../app/theme'
 import { Logo } from '../brand/Logo'
 import { Button, IconButton } from '../ui/Button'
+import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { useToast } from '../ui/toast-context'
@@ -15,10 +17,10 @@ import { TransitionLink } from './TransitionLink'
 const ROW =
   'flex min-h-13 w-full items-center gap-3.5 px-4 py-2 text-left text-label text-fg transition-colors duration-(--dur-1) hover:pointer-fine:bg-surface-3 focus-visible:-outline-offset-2 active:bg-surface-hover'
 
-function RowContent({ icon, children }: { icon: LucideIcon; children: ReactNode }) {
+function RowContent({ icon, busy = false, children }: { icon: LucideIcon; busy?: boolean; children: ReactNode }) {
   return (
     <>
-      <Icon icon={icon} className="text-fg-muted" />
+      <Icon icon={icon} className={cx('text-fg-muted', busy && 'animate-spin')} />
       <span className="min-w-0 flex-1">{children}</span>
       <Icon icon={ChevronRight} size="sm" className="text-fg-subtle" />
     </>
@@ -34,7 +36,7 @@ const FOOTER_LINK =
   '-mx-1 flex min-h-11 items-center rounded-sm px-1 text-secondary text-fg-muted underline-offset-4 hover:text-fg hover:underline'
 
 const FOOTER_LINKS = [
-  { to: '/sobre', label: 'Sobre o Media Tools' },
+  { to: '/sobre', label: 'Sobre o Moldaki' },
   { to: '/termos', label: 'Termos de uso' },
   { to: '/privacidade', label: 'Política de privacidade' },
 ] as const
@@ -46,8 +48,8 @@ interface MenuDrawerProps {
 
 /**
  * Menu (☰): gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado),
- * "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
- * Sobre o Media Tools, Termos de uso e Política de privacidade. Sem o pedido de instalação
+ * "Atualizar app" (procura versão nova e recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
+ * Sobre o Moldaki, Termos de uso e Política de privacidade. Sem o pedido de instalação
  * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro da própria gaveta.
  * Os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
  */
@@ -63,12 +65,21 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const installRow = useRef<HTMLButtonElement>(null)
   const installHeading = useRef<HTMLHeadingElement>(null)
   const switched = useRef(false)
+  const [updating, setUpdating] = useState(false)
+  const stillOpen = useRef(open)
 
   // Cada abertura começa pelo menu.
   if (open !== wasOpen) {
     setWasOpen(open)
     if (open) setView('menu')
   }
+
+  useEffect(() => {
+    stillOpen.current = open
+    return () => {
+      stillOpen.current = false
+    }
+  }, [open])
 
   // Ao trocar de vista dentro da gaveta, o foco acompanha (título do passo a passo, ou de volta ao item).
   useEffect(() => {
@@ -91,7 +102,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     // Sem esperar nada antes: o navegador só abre o pedido dentro do toque da pessoa.
     requestInstall().then(
       (outcome) => {
-        if (outcome === 'accepted') toast({ message: 'O Media Tools foi instalado.', tone: 'success' })
+        if (outcome === 'accepted') toast({ message: 'O Moldaki foi instalado.', tone: 'success' })
       },
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error)
@@ -99,6 +110,22 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
       },
     )
     onClose()
+  }
+
+  async function update() {
+    if (updating) return
+    setUpdating(true)
+    const result = await prepareUpdate()
+    setUpdating(false)
+    if (result === 'ready') {
+      // Com o menu já fechado, a pessoa pode estar com arquivos abertos: quem oferece é o aviso (UpdateNotice).
+      if (stillOpen.current) reloadApp()
+      return
+    }
+    // O aviso aparece fora da gaveta.
+    if (stillOpen.current) onClose()
+    if (result === 'current') toast({ message: 'O app já está na versão mais recente.', tone: 'success' })
+    else toast({ message: 'Não foi possível atualizar. Verifique a internet e tente novamente.', tone: 'danger' })
   }
 
   function share() {
@@ -144,6 +171,13 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                     </button>
                   </li>
                 )}
+                <li className="border-b border-border">
+                  <button type="button" onClick={() => void update()} aria-busy={updating || undefined} className={ROW}>
+                    <RowContent icon={RefreshCw} busy={updating}>
+                      {updating ? 'Verificando atualização...' : 'Atualizar app'}
+                    </RowContent>
+                  </button>
+                </li>
                 <li>
                   <button type="button" onClick={share} className={ROW}>
                     <RowContent icon={Share2}>Compartilhar app</RowContent>
@@ -174,7 +208,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
             </div>
             <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-4 pt-2 pb-5">
               <p className="text-secondary text-fg-muted">
-                Instalado, o Media Tools abre pelo ícone na tela inicial, em tela cheia, como os outros apps.
+                Instalado, o Moldaki abre pelo ícone na tela inicial, em tela cheia, como os outros apps.
               </p>
               <InstallSteps platform={installPlatform()} />
               <Button block onClick={onClose}>

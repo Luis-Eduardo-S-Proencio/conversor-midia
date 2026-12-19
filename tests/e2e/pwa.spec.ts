@@ -28,7 +28,7 @@ test.describe('PWA e ícones', () => {
     }
 
     expect(manifest).toMatchObject({
-      name: 'Media Tools',
+      name: 'Moldaki',
       lang: 'pt-BR',
       display: 'standalone',
       theme_color: '#0b0b0d',

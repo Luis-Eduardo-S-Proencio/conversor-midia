@@ -201,6 +201,20 @@ async function publishRelease(dir: string, release: number): Promise<void> {
   await writeFile(htmlPath, html.replace('</head>', `<meta name="release" content="${release}"></head>`))
 }
 
+/**
+ * O código principal muda de nome, como em um deploy de verdade: é por ele que o app percebe que a tela aberta é
+ * antiga. O novo só chama o de antes, para o app não ser montado duas vezes.
+ */
+async function renameEntry(dir: string, release: number): Promise<void> {
+  const htmlPath = join(dir, 'index.html')
+  const html = await readFile(htmlPath, 'utf8')
+  const entry = /<script type="module"[^>]*src="(\/assets\/[^"]+)"/.exec(html)?.[1]
+  if (!entry) throw new Error('index.html sem o código principal')
+  const next = `/assets/entrada-${release}.js`
+  await writeFile(join(dir, next), `import ${JSON.stringify(entry)}\n`)
+  await writeFile(htmlPath, html.replace(entry, next))
+}
+
 const versionCaches = (page: Page) =>
   page.evaluate(async () => (await caches.keys()).filter((name) => name.startsWith('media-tools-')).sort())
 
@@ -262,6 +276,66 @@ test.describe('Versão nova', () => {
         await page.reload()
         await expect(page.locator('meta[name="release"]')).toHaveAttribute('content', String(release))
       }
+    } finally {
+      await site?.stop()
+      await rm(dir, { recursive: true, force: true })
+    }
+  })
+
+  test('avisa com o app aberto, e o menu procura e atualiza', async ({ page }, testInfo) => {
+    test.skip(!['mobile', 'desktop', 'firefox', 'webkit'].includes(testInfo.project.name), 'um celular e os três motores bastam')
+    const dir = await mkdtemp(join(tmpdir(), 'media-tools-sw-'))
+    let site: Site | undefined
+    const release = page.locator('meta[name="release"]')
+    const updateFromMenu = async () => {
+      // O menu da vez anterior precisa ter saído da tela (fechado pelo aviso ou pela recarga).
+      await expect(page.getByRole('dialog', { name: 'Menu' })).toHaveCount(0)
+      await page.getByRole('button', { name: 'Menu', exact: true }).click()
+      await page.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Atualizar app' }).click()
+    }
+    try {
+      await cp(DIST, dir, { recursive: true })
+      site = await startSite({ outDir: dir })
+      const { url } = site
+      const port = Number(new URL(url).port)
+      await page.goto(url)
+      await page.evaluate(async () => {
+        await navigator.serviceWorker.ready
+      })
+      await expect.poll(() => updateSettled(page)).toBe(true)
+      // A primeira instalação não é uma atualização.
+      await expect(page.getByText('Nova versão disponível')).toHaveCount(0)
+
+      // O navegador achou a versão nova sozinho: aviso no Início.
+      await site.stop()
+      await publishRelease(dir, 2)
+      await renameEntry(dir, 2)
+      site = await startSite({ outDir: dir, port })
+      await page.evaluate(async () => {
+        await (await navigator.serviceWorker.ready).update()
+      })
+      await expect(page.getByText('Nova versão disponível')).toBeVisible({ timeout: PROCESS_TIMEOUT })
+      await expect.poll(() => updateSettled(page)).toBe(true)
+      await page.getByRole('button', { name: 'Atualizar', exact: true }).click()
+      await expect(release).toHaveAttribute('content', '2')
+      await expect(page.getByText('Nova versão disponível')).toHaveCount(0)
+
+      // Sem nada novo, o menu diz.
+      await updateFromMenu()
+      await expect(page.getByText('O app já está na versão mais recente.')).toBeVisible()
+
+      // Com outra versão nova, o menu baixa e recarrega.
+      await site.stop()
+      await publishRelease(dir, 3)
+      await renameEntry(dir, 3)
+      site = await startSite({ outDir: dir, port })
+      await updateFromMenu()
+      await expect(release).toHaveAttribute('content', '3', { timeout: PROCESS_TIMEOUT })
+
+      // Sem internet, explica.
+      await goOffline(site, page)
+      await updateFromMenu()
+      await expect(page.getByText('Não foi possível atualizar. Verifique a internet e tente novamente.')).toBeVisible()
     } finally {
       await site?.stop()
       await rm(dir, { recursive: true, force: true })

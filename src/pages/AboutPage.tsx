@@ -65,7 +65,7 @@ const FAQ: readonly AccordionItem[] = [
     title: 'Meus arquivos vão para algum servidor?',
     content: (
       <p>
-        Não. O Media Tools abre e processa fotos, vídeos, áudios e documentos no próprio navegador, no seu aparelho. Nenhum
+        Não. O Moldaki abre e processa fotos, vídeos, áudios e documentos no próprio navegador, no seu aparelho. Nenhum
         arquivo é enviado, e nada fica guardado depois que você fecha a página. Isso vale também para o reconhecimento de
         texto escaneado (OCR) e para as senhas dos PDFs.
       </p>
@@ -172,7 +172,7 @@ function ShareButton() {
 export function AboutPage() {
   return (
     <>
-      <title>Sobre · Media Tools</title>
+      <title>Sobre · Moldaki</title>
       <TopAppBar title="Sobre" backTo="/" />
       <Container className="pt-4 pb-14 md:pt-8">
         <div className="mx-auto grid max-w-3xl gap-10">
@@ -180,7 +180,7 @@ export function AboutPage() {
             <div className="flex items-center gap-4">
               <LogoMark className="size-16" />
               <div className="grid gap-0.5">
-                <p className="text-title text-fg">Media Tools</p>
+                <p className="text-title text-fg">Moldaki</p>
                 <p className="text-secondary text-fg-subtle tabular-nums">{`Versão ${__APP_VERSION__}`}</p>
               </div>
             </div>

@@ -1,6 +1,6 @@
 /**
- * Service worker do Media Tools: guarda no aparelho os arquivos do próprio site (nunca os da pessoa),
- * para o app abrir e funcionar sem internet. Não há aviso na interface: é só infraestrutura.
+ * Service worker do Moldaki: guarda no aparelho os arquivos do próprio site (nunca os da pessoa),
+ * para o app abrir e funcionar sem internet. O aviso de versão nova e o "Atualizar app" ficam em `app/app-update.ts`.
  *
  * Arquivo autossuficiente (sem import): o build (scripts/service-worker-build.ts) só tira os tipos,
  * troca `__SW_MANIFEST__` pela lista de arquivos do build e grava `sw.js` na raiz do site.
@@ -13,7 +13,7 @@
  *   aberta com o código antigo ainda pode pedir pedaços dele (ferramentas carregadas sob demanda), que
  *   já não existem no servidor depois do deploy; os mais antigos são apagados.
  * - fetch: páginas abrem pelo index.html guardado (o app é de página única); arquivos vêm do cache e,
- *   se não estiverem lá, da rede. A versão nova vale a partir da próxima vez que o app abrir.
+ *   se não estiverem lá, da rede. A versão nova vale a partir da próxima vez que o app abrir ou recarregar.
  */
 
 declare const self: ServiceWorkerGlobalScope

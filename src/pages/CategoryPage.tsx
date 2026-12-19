@@ -147,7 +147,7 @@ export function CategoryPage({ category }: { category: Category }) {
 
   return (
     <>
-      <title>{`${info.title} · Media Tools`}</title>
+      <title>{`${info.title} · Moldaki`}</title>
       {phone ? <PhoneCategory category={category} alert={alert} openButton={openButton('w-full')} /> : desktop}
 
       <FileActionSheet opened={media.opened} onClose={media.close} onChooseAnother={media.open} />

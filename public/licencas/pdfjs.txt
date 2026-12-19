@@ -1,4 +1,4 @@
-Licenças do leitor de PDF usado pelo Media Tools.
+Licenças do leitor de PDF usado pelo Moldaki.
 
 ==============================================================================
 PDF.js (https://github.com/mozilla/pdf.js) - Apache License 2.0

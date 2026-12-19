@@ -12,7 +12,7 @@ export async function shareApp(): Promise<ShareAppOutcome> {
   const url = appUrl()
   if (typeof navigator.share === 'function') {
     try {
-      await navigator.share({ title: 'Media Tools', text: 'Converta, comprima e edite fotos e vídeos direto no navegador.', url })
+      await navigator.share({ title: 'Moldaki', text: 'Converta, comprima e edite fotos e vídeos direto no navegador.', url })
       return 'shared'
     } catch (error) {
       if (error instanceof DOMException && error.name === 'AbortError') return 'cancelled' // a pessoa fechou a folha

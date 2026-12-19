@@ -174,7 +174,7 @@ export function LicensesPage() {
       clauses={false}
       summary={
         <p>
-          O Media Tools é feito com bibliotecas, modelos e fontes de código aberto. Aqui estão todas, com o que cada uma faz no app, a licença e
+          O Moldaki é feito com bibliotecas, modelos e fontes de código aberto. Aqui estão todas, com o que cada uma faz no app, a licença e
           onde ficam o texto da licença e o código-fonte.
         </p>
       }

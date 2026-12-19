@@ -107,7 +107,7 @@ Marque ✔ ou ✘ e anote o que estranhar.
 
 **Visual novo** (redesenho de 24/11/2026; itens novos, no fim para não mudar a numeração acima)
 
-48. Abra o site: aparece a logo nova (lâminas de câmera brancas num quadrado violeta e rosa). No celular, as abas Início, Imagens e Vídeos ficam embaixo, e os três pontos no canto do cabeçalho abrem "Instalar o app" e "Sobre o Media Tools"; no computador ou no tablet, as abas ficam numa barra à esquerda, e o Sobre, no rodapé. Se o app já estiver instalado na tela inicial, o ícone novo pode demorar a aparecer: o aparelho guarda o antigo por um tempo (desinstalar e instalar de novo resolve).
+48. Abra o site: aparece a logo nova (lâminas de câmera brancas num quadrado violeta e rosa). No celular, as abas Início, Imagens e Vídeos ficam embaixo, e os três pontos no canto do cabeçalho abrem "Instalar o app" e "Sobre o Moldaki"; no computador ou no tablet, as abas ficam numa barra à esquerda, e o Sobre, no rodapé. Se o app já estiver instalado na tela inicial, o ícone novo pode demorar a aparecer: o aparelho guarda o antigo por um tempo (desinstalar e instalar de novo resolve).
 49. No Início, toque em "Abrir foto, vídeo ou PDF" e escolha uma foto: aparece "O que fazer com [nome da foto]?" com as ferramentas de imagem. Toque em "Comprimir imagem": a ferramenta já abre com a foto, sem escolher de novo.
 50. Volte ao Início e abra um vídeo: aparecem as 4 ferramentas de vídeo (Editar, Comprimir, Converter e Criar GIF). "Editar vídeo" abre com o vídeo.
 51. No Início, escolha 3 fotos de uma vez: aparece "O que fazer com as 3 imagens?". Em "Converter imagem", as 3 estão na lista.
@@ -282,7 +282,7 @@ Na primeira vez, a ferramenta baixa o modelo que acha o objeto principal da foto
 
 ### Início novo e o atalho da pesquisa (11/12/2026)
 
-157. Abra o Início no celular: no alto, só "Media Tools", a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
+157. Abra o Início no celular: no alto, só "Moldaki", a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
 158. No computador, abra o Início: a pesquisa e "Abrir arquivo" ficam na mesma linha. Aperte Ctrl+Espaço (no Mac, Control+Espaço): o cursor vai para a pesquisa. Abra uma categoria e aperte de novo: a pesquisa abre por cima. **Anote no Resultado** se, no Mac, o sistema trocou o idioma do teclado em vez de abrir a pesquisa (acontece com mais de um idioma instalado; lá a tecla "/" faz o mesmo).
 
 ### Sem limite de tamanho, Ampliar com IA, zoom e documentos legais (11/12/2026)

@@ -126,7 +126,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
 
   return (
     <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
-      <title>{`${title} · Media Tools`}</title>
+      <title>{`${title} · Moldaki`}</title>
       <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
         <BackButton onClick={back} className="mr-2 ml-1" />
         {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" appOnPhone className="mr-1.5 max-sm:hidden" />}

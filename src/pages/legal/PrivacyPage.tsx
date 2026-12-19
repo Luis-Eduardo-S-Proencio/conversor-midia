@@ -44,7 +44,7 @@ const SECTIONS: readonly LegalSection[] = [
           A ferramenta Transcrever áudio também trabalha só no seu aparelho: a gravação é ouvida por modelos de
           reconhecimento de fala que rodam no próprio navegador (inclusive os que separam quem fala, quando você pede), e{' '}
           <Strong>nem o áudio nem o texto são enviados</Strong> a nenhum servidor. Na primeira vez, o navegador baixa esses
-          modelos do próprio Media Tools, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
+          modelos do próprio Moldaki, só depois de você confirmar, e os guarda para as próximas vezes (veja Cookies e
           armazenamento). O mesmo vale para o Remover fundo e para o Melhorar imagem, quando amplia com inteligência
           artificial: o modelo roda no navegador, e <Strong>a foto não é enviada</Strong>.
         </p>
@@ -56,7 +56,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'O que não coletamos',
     content: (
       <>
-        <p>O Media Tools não coleta nem guarda:</p>
+        <p>O Moldaki não coleta nem guarda:</p>
         <LegalList>
           <li>o conteúdo, o nome ou as informações dos seus arquivos;</li>
           <li>dados de cadastro, como nome, e-mail, telefone ou documento;</li>
@@ -100,7 +100,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          O Media Tools <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só as informações abaixo,
+          O Moldaki <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só as informações abaixo,
           que não saem do seu aparelho nem dizem nada sobre os seus arquivos:
         </p>
         <LegalList>
@@ -195,7 +195,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Crianças e adolescentes',
     content: (
       <p>
-        O Media Tools não coleta dados de ninguém, inclusive de crianças e adolescentes. Ainda assim, o uso por
+        O Moldaki não coleta dados de ninguém, inclusive de crianças e adolescentes. Ainda assim, o uso por
         menores de idade deve ter o acompanhamento dos pais ou responsáveis.
       </p>
     ),
@@ -205,7 +205,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Mudanças nesta política',
     content: (
       <p>
-        Se o Media Tools passar a tratar dados de outra forma, esta política será atualizada antes, com a nova
+        Se o Moldaki passar a tratar dados de outra forma, esta política será atualizada antes, com a nova
         data no topo da página. Mudanças importantes, como passar a coletar algum dado, serão avisadas no próprio
         site. Veja também os{' '}
         <TransitionLink to="/termos" className={LEGAL_LINK}>
@@ -221,7 +221,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          O responsável pelo Media Tools e controlador dos dados descritos aqui, nos termos da LGPD, é{' '}
+          O responsável pelo Moldaki e controlador dos dados descritos aqui, nos termos da LGPD, é{' '}
           <Strong>Luis Eduardo Silverio Proencio</Strong>, que também atua como encarregado pelo tratamento de
           dados (art. 41).
         </p>
@@ -238,7 +238,7 @@ const SECTIONS: readonly LegalSection[] = [
   },
 ]
 
-/** Política de privacidade do Media Tools (/privacidade), ligada pelo rodapé do menu (☰). */
+/** Política de privacidade do Moldaki (/privacidade), ligada pelo rodapé do menu (☰). */
 export function PrivacyPage() {
   return (
     <LegalDocument
@@ -246,7 +246,7 @@ export function PrivacyPage() {
       updated={PRIVACY_UPDATED}
       summary={
         <p>
-          Como o Media Tools trata as suas informações. Em resumo: seus arquivos nunca saem do seu aparelho, não
+          Como o Moldaki trata as suas informações. Em resumo: seus arquivos nunca saem do seu aparelho, não
           pedimos cadastro e não usamos cookies nem rastreadores.
         </p>
       }

@@ -32,13 +32,13 @@ interface LogoProps {
   className?: string
 }
 
-/** Assinatura completa: símbolo + "Media Tools", com "Tools" em peso e cor secundários. */
+/** Assinatura completa: símbolo + "Moldaki" (molda + aqui), com "ki" em peso e cor secundários. */
 export function Logo({ size = 'md', className }: LogoProps) {
   return (
     <span className={cx('inline-flex items-center gap-2.5 font-bold tracking-tight text-fg', SIZES[size].text, className)}>
       <LogoMark className={SIZES[size].mark} />
       <span>
-        Media <span className="font-medium text-fg-muted">Tools</span>
+        Molda<span className="font-medium text-fg-muted">ki</span>
       </span>
     </span>
   )

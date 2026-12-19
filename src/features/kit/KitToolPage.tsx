@@ -168,7 +168,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
   return (
     <>
-      <title>{`${entry.title} · Media Tools`}</title>
+      <title>{`${entry.title} · Moldaki`}</title>
       <TopAppBar title={entry.title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
       {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">

@@ -35,7 +35,7 @@ export function EditorPage({ editor, title, backTo, media, lead, input, supporte
     <>
       {editor ?? (
         <>
-          <title>{`${title} · Media Tools`}</title>
+          <title>{`${title} · Moldaki`}</title>
           <TopAppBar title={title} backTo={backTo} actions={<ToolMenuButton media={media} />} />
           <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6">
             <p className="max-w-text text-secondary text-fg-muted">{lead}</p>

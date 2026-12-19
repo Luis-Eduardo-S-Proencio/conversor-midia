@@ -12,6 +12,7 @@ import { NavigationProgress } from './NavigationProgress'
 import { layoutOf } from './route-handle'
 import { SearchPalette } from './SearchPalette'
 import { SearchPaletteContext } from './search-palette-context'
+import { UpdateNotice } from './UpdateNotice'
 
 function SkipLink() {
   return (
@@ -109,6 +110,7 @@ export function AppShell() {
             )}
           >
             {root && <AppHeader />}
+            {root && <UpdateNotice />}
             <main id="conteudo" ref={mainRef} tabIndex={-1} className="flex-1 focus:outline-none">
               <Outlet />
             </main>

@@ -1,4 +1,4 @@
-Licenças do leitor de HEIC usado pelo Media Tools: libheif e libde265 (LGPL 3.0),
+Licenças do leitor de HEIC usado pelo Moldaki: libheif e libde265 (LGPL 3.0),
 compilados para WebAssembly pelo libheif-js, sem alterações e num arquivo separado.
 Código-fonte: https://github.com/strukturag/libheif , https://github.com/strukturag/libde265 e
 https://github.com/catdad-experiments/libheif-js

@@ -1,4 +1,4 @@
-Licenças do gerador de AVIF usado pelo Media Tools.
+Licenças do gerador de AVIF usado pelo Moldaki.
 
 ==============================================================================
 jSquash AVIF (https://github.com/jamsinclair/jSquash) - Apache License 2.0

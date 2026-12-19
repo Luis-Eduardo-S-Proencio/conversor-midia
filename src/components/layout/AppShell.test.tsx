@@ -48,7 +48,7 @@ describe('AppShell no celular', () => {
     const nav = screen.getByRole('navigation', { name: 'Principal' })
 
     await expect.element(screen.getByRole('banner').getByRole('button', { name: 'Menu' })).toBeVisible()
-    await expect.element(screen.getByRole('banner').getByRole('link', { name: 'Media Tools' })).toBeVisible()
+    await expect.element(screen.getByRole('banner').getByRole('link', { name: 'Moldaki' })).toBeVisible()
     await expect.element(nav).toBeVisible()
     expect(linkNames(nav)).toEqual(ALL_TABS)
     await expect.element(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
@@ -86,7 +86,7 @@ describe('AppShell no celular', () => {
     await screen.getByRole('button', { name: 'Menu' }).click()
     const menu = screen.getByRole('dialog', { name: 'Menu' })
     await expect.element(menu).toBeVisible()
-    await expect.element(menu.getByRole('link', { name: 'Sobre o Media Tools' })).toHaveAttribute('href', '/sobre')
+    await expect.element(menu.getByRole('link', { name: 'Sobre o Moldaki' })).toHaveAttribute('href', '/sobre')
     await expect.element(menu.getByRole('link', { name: 'Termos de uso' })).toHaveAttribute('href', '/termos')
     await expect.element(menu.getByRole('link', { name: 'Política de privacidade' })).toHaveAttribute('href', '/privacidade')
     expect(menu.getByRole('link', { name: 'Licenças de código aberto' }).elements()).toHaveLength(0)
@@ -111,7 +111,7 @@ describe('AppShell no celular', () => {
       await screen.getByRole('button', { name: 'Menu' }).click()
       await screen.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Compartilhar app' }).click()
 
-      expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Media Tools', url: `${window.location.origin}/` }))
+      expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Moldaki', url: `${window.location.origin}/` }))
       await expect.element(screen.getByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
     })
 

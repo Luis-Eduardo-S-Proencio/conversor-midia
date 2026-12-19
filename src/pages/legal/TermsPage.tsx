@@ -8,8 +8,8 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          Estes Termos de uso regem o acesso e o uso do Media Tools, disponível neste site e na versão instalada
-          como app. Ao usar o Media Tools, você declara que leu, entendeu e concorda com estes termos e com a{' '}
+          Estes Termos de uso regem o acesso e o uso do Moldaki, disponível neste site e na versão instalada
+          como app. Ao usar o Moldaki, você declara que leu, entendeu e concorda com estes termos e com a{' '}
           <TransitionLink to="/privacidade" className={LEGAL_LINK}>
             Política de privacidade
           </TransitionLink>
@@ -21,15 +21,15 @@ const SECTIONS: readonly LegalSection[] = [
   },
   {
     id: 'o-servico',
-    title: 'O que é o Media Tools',
+    title: 'O que é o Moldaki',
     content: (
       <>
         <p>
-          O Media Tools é um conjunto gratuito de ferramentas para converter, comprimir, editar e organizar imagens,
+          O Moldaki é um conjunto gratuito de ferramentas para converter, comprimir, editar e organizar imagens,
           vídeos, PDFs, documentos e áudios, com utilitários para o dia a dia. Não exige cadastro, conta ou pagamento.
         </p>
         <p>
-          Todo o processamento é feito <Strong>no seu próprio aparelho</Strong>, pelo navegador. O Media Tools não
+          Todo o processamento é feito <Strong>no seu próprio aparelho</Strong>, pelo navegador. O Moldaki não
           tem servidores que recebam, guardem ou vejam os seus arquivos.
         </p>
       </>
@@ -57,7 +57,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Uso permitido e proibido',
     content: (
       <>
-        <p>Você pode usar o Media Tools para fins pessoais ou profissionais, desde que de forma lícita. É proibido usá-lo para:</p>
+        <p>Você pode usar o Moldaki para fins pessoais ou profissionais, desde que de forma lícita. É proibido usá-lo para:</p>
         <LegalList>
           <li>processar conteúdo ilegal, como material de abuso sexual infantil, ou que viole direitos de terceiros;</li>
           <li>violar direitos autorais, marcas, imagem ou privacidade de outras pessoas;</li>
@@ -65,7 +65,7 @@ const SECTIONS: readonly LegalSection[] = [
           <li>falsificar documentos ou assinaturas;</li>
           <li>criar conteúdo para fraude, difamação, assédio ou para enganar alguém;</li>
           <li>tentar invadir, sobrecarregar, copiar em massa ou atrapalhar o funcionamento do site;</li>
-          <li>apresentar o Media Tools ou partes dele como se fossem seus, ou revendê-lo.</li>
+          <li>apresentar o Moldaki ou partes dele como se fossem seus, ou revendê-lo.</li>
         </LegalList>
         <p>
           Como o processamento acontece no seu aparelho, nós não vemos nem controlamos o que você faz com a
@@ -81,7 +81,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          Os arquivos e os resultados continuam <Strong>sendo seus</Strong>. O Media Tools não adquire nenhum
+          Os arquivos e os resultados continuam <Strong>sendo seus</Strong>. O Moldaki não adquire nenhum
           direito sobre eles e não coloca marca d'água.
         </p>
         <p>
@@ -98,7 +98,7 @@ const SECTIONS: readonly LegalSection[] = [
       <>
         <p>
           Converter e comprimir pode reduzir a qualidade, e o resultado depende do arquivo, das opções escolhidas e
-          dos recursos do seu navegador e do aparelho. Confira sempre o resultado antes de usá-lo; o Media Tools
+          dos recursos do seu navegador e do aparelho. Confira sempre o resultado antes de usá-lo; o Moldaki
           mostra como ficou antes de você baixar.
         </p>
         <LegalList>
@@ -108,7 +108,7 @@ const SECTIONS: readonly LegalSection[] = [
           </li>
           <li>Alguns formatos e recursos podem não estar disponíveis em todos os navegadores; quando for o caso, a tela avisa.</li>
           <li>
-            O Media Tools não limita o tamanho nem a quantidade dos arquivos: quem decide até onde vai é a memória do
+            O Moldaki não limita o tamanho nem a quantidade dos arquivos: quem decide até onde vai é a memória do
             seu aparelho. Arquivos muito grandes demoram mais e, se a memória acabar, o navegador pode recarregar a
             página e o trabalho em andamento se perde.
           </li>
@@ -122,7 +122,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <>
         <p>
-          O Media Tools é oferecido de graça, <Strong>no estado em que se encontra</Strong>. Fazemos o possível
+          O Moldaki é oferecido de graça, <Strong>no estado em que se encontra</Strong>. Fazemos o possível
           para que funcione bem, mas não garantimos que esteja sempre disponível, sem erros ou que atenda a uma
           necessidade específica.
         </p>
@@ -138,7 +138,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Limitação de responsabilidade',
     content: (
       <>
-        <p>Na máxima extensão permitida pela lei brasileira, o Media Tools e o seu responsável não respondem por:</p>
+        <p>Na máxima extensão permitida pela lei brasileira, o Moldaki e o seu responsável não respondem por:</p>
         <LegalList>
           <li>perda de arquivos, de dados ou de trabalho, inclusive por falta de cópia do original;</li>
           <li>danos causados pelo uso dos resultados, pela perda de qualidade ou por um resultado diferente do esperado;</li>
@@ -158,7 +158,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Software de terceiros',
     content: (
       <p>
-        O Media Tools usa bibliotecas de código aberto, cada uma sob a sua própria licença. Os avisos e os textos
+        O Moldaki usa bibliotecas de código aberto, cada uma sob a sua própria licença. Os avisos e os textos
         dessas licenças estão em{' '}
         <TransitionLink to="/sobre/licencas" className={LEGAL_LINK}>
           Licenças de código aberto
@@ -172,7 +172,7 @@ const SECTIONS: readonly LegalSection[] = [
     title: 'Propriedade intelectual',
     content: (
       <p>
-        O nome Media Tools, o logotipo, o visual e o código do site pertencem ao seu responsável e são protegidos
+        O nome Moldaki, o logotipo, o visual e o código do site pertencem ao seu responsável e são protegidos
         pela lei de direitos autorais e de propriedade industrial, ressalvadas as bibliotecas de terceiros, que
         seguem as próprias licenças. Usar a ferramenta não dá a você nenhum direito sobre essas marcas e
         criações.
@@ -185,7 +185,7 @@ const SECTIONS: readonly LegalSection[] = [
     content: (
       <p>
         Estes termos podem ser atualizados para acompanhar mudanças no serviço ou na lei. A data da última
-        atualização fica no topo desta página. Se você continuar usando o Media Tools depois de uma mudança,
+        atualização fica no topo desta página. Se você continuar usando o Moldaki depois de uma mudança,
         estará de acordo com a nova versão.
       </p>
     ),
@@ -214,7 +214,7 @@ const SECTIONS: readonly LegalSection[] = [
   },
 ]
 
-/** Termos de uso do Media Tools (/termos), ligados pelo rodapé do menu (☰). */
+/** Termos de uso do Moldaki (/termos), ligados pelo rodapé do menu (☰). */
 export function TermsPage() {
   return (
     <LegalDocument
@@ -222,7 +222,7 @@ export function TermsPage() {
       updated={TERMS_UPDATED}
       summary={
         <p>
-          As regras para usar o Media Tools. Em resumo: é gratuito, seus arquivos são processados no seu aparelho
+          As regras para usar o Moldaki. Em resumo: é gratuito, seus arquivos são processados no seu aparelho
           e nunca enviados para nós, e você é responsável pelo que faz com eles.
         </p>
       }

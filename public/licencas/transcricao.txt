@@ -1,4 +1,4 @@
-Licenças do que o Transcrever áudio do Media Tools usa: os modelos que reconhecem a fala, detectam onde há fala e
+Licenças do que o Transcrever áudio do Moldaki usa: os modelos que reconhecem a fala, detectam onde há fala e
 separam quem fala, e as bibliotecas que os executam no próprio aparelho.
 
 ==============================================================================
@@ -106,7 +106,7 @@ Usado só na opção "Separar quem fala". O modelo wespeaker-voxceleb-resnet34-L
 (https://huggingface.co/pyannote/wespeaker-voxceleb-resnet34-LM) sob a licença Creative Commons Atribuição 4.0
 Internacional (CC BY 4.0, https://creativecommons.org/licenses/by/4.0/deed.pt-br). Alteração: convertido para ONNX
 e compactado em 8 bits pelo onnx-community (https://huggingface.co/onnx-community/wespeaker-voxceleb-resnet34-LM);
-o Media Tools usa esse arquivo como está.
+o Moldaki usa esse arquivo como está.
 
 ==============================================================================
 Transformers.js (https://github.com/huggingface/transformers.js), Copyright (c) Hugging Face - Apache License 2.0

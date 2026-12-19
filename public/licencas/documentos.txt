@@ -1,4 +1,4 @@
-Licenças das bibliotecas usadas nas ferramentas de documentos e nos utilitários do Media Tools.
+Licenças das bibliotecas usadas nas ferramentas de documentos e nos utilitários do Moldaki.
 
 ==============================================================================
 pdf-lib (https://github.com/cantoo-scribe/pdf-lib)

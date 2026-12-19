@@ -166,11 +166,11 @@ describe('instalar o app', () => {
     const menu = await openMenu(screen)
     await menu.getByRole('button', { name: 'Instalar app' }).click()
     expect(accepted.prompt).toHaveBeenCalledOnce()
-    await expect.element(screen.getByText('O Media Tools foi instalado.')).toBeVisible()
+    await expect.element(screen.getByText('O Moldaki foi instalado.')).toBeVisible()
 
     window.dispatchEvent(new Event('appinstalled'))
     const again = await openMenu(screen)
-    await expect.element(again.getByRole('link', { name: 'Sobre o Media Tools' })).toBeVisible()
+    await expect.element(again.getByRole('link', { name: 'Sobre o Moldaki' })).toBeVisible()
     expect(again.getByRole('button', { name: 'Instalar app' }).elements()).toHaveLength(0)
   })
 })

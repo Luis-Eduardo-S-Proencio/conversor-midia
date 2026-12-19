@@ -1,3 +1,5 @@
+import { watchForUpdates } from './app-update'
+
 /**
  * Registra o service worker (`src/service-worker/sw.ts`), que guarda os arquivos do site para o app abrir
  * sem internet. Só no build de produção: no servidor de desenvolvimento ele serviria arquivos velhos no
@@ -5,6 +7,7 @@
  */
 export function registerServiceWorker(): void {
   if (!import.meta.env.PROD || !('serviceWorker' in navigator)) return
+  watchForUpdates()
   const register = () => {
     navigator.serviceWorker.register('/sw.js').catch((error: unknown) => {
       // Sem service worker o site continua funcionando; só não abre sem internet.

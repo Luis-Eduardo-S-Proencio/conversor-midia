@@ -81,7 +81,7 @@ export function PhoneHome({ personal, alert, onFiles }: PhoneHomeProps) {
   return (
     <Container className="grid gap-8 pt-4 pb-16">
       <div className="rise-in grid gap-5">
-        <h1 className="text-title text-fg">Media Tools</h1>
+        <h1 className="text-title text-fg">Moldaki</h1>
         {alert}
         <div className="grid gap-3">
           <ToolSearch shortcut />

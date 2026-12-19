@@ -1,6 +1,6 @@
 import { History, Plus, Star, type LucideIcon } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
-import { ALL_TOOLS, CATEGORIES, FEATURED_TOOLS, type Category, type CategoryInfo, type ToolEntry } from '../../app/tool-catalog'
+import { CATEGORIES, FEATURED_TOOLS, type CategoryInfo, type ToolEntry } from '../../app/tool-catalog'
 import { toolsOnPage } from '../../app/tool-sections'
 import { Container } from '../../components/layout/Container'
 import { CategoryEmblem } from '../../components/tool/CategoryEmblem'
@@ -13,13 +13,6 @@ import { OPEN_ACCEPT } from '../../features/open/accept'
 
 /** Quantas entram em "Suas ferramentas": duas linhas de quatro. */
 const PERSONAL = 8
-
-/**
- * Cada ferramenta fica num painel só, o do tipo de arquivo que ela abre (a cor do ícone): Extrair cores, que a página
- * dos Utilitários também mostra, fica nas Imagens. As funções mostradas fora (PDF para
- * imagem, nas Imagens) continuam: não estão em nenhum outro painel.
- */
-const panelTools = (category: Category): readonly ToolEntry[] => toolsOnPage(category).filter((tool) => !ALL_TOOLS.includes(tool) || tool.media === category)
 
 /** Título de um grupo: o emblema, o nome e, nas categorias, quantas ferramentas há. */
 function GroupHeading({ id, emblem, title, note }: { id: string; emblem: ReactNode; title: string; note?: string }) {
@@ -56,7 +49,7 @@ function Shelf({ title, icon, tools }: { title: string; icon: LucideIcon; tools:
 /** Uma categoria num painel, com um toque da cor dela no canto e as ferramentas dela. */
 function CategoryPanel({ category, index }: { category: CategoryInfo; index: number }) {
   const id = useId()
-  const tools = panelTools(category.id)
+  const tools = toolsOnPage(category.id)
   return (
     <section aria-labelledby={id} data-tone={category.id} className="tone-panel rise-in grid content-start gap-1 rounded-xl px-2.5 pt-2 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5" style={riseIndex(index)}>
       <GroupHeading

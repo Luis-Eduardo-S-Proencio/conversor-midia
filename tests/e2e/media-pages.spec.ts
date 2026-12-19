@@ -4,7 +4,7 @@ import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { horizontalOverflow, videoFixture } from './video-tool.ts'
 
 // Páginas das categorias: o botão de abrir leva a "O que fazer com este arquivo?", as ferramentas principais vêm
-// primeiro (em Utilitários, em três grupos) e as que ainda são separadas, compactas, pelo editor em que vão entrar.
+// primeiro (em Utilitários, em dois grupos) e as que ainda são separadas, compactas, pelo editor em que vão entrar.
 
 const document = (name: string) => `tests/fixtures/documents/${name}`
 
@@ -14,11 +14,11 @@ const isPhone = (page: Page) => page.evaluate((query) => matchMedia(query).match
 const toolLinks = (page: Page) => page.getByRole('main').getByRole('listitem').getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
 
 for (const page_ of [
-  { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais', 'Mais ferramentas'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
+  { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
   { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Converter PDF'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
-  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos', 'Imagens'], file: undefined, tool: 'Gerador de senhas' },
+  { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {
   test.describe(page_.heading, () => {
     const { file, open } = page_
@@ -44,7 +44,7 @@ for (const page_ of [
 
       const heightsIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))
       for (const name of page_.groups) {
-        // As principais em cartões com a descrição (em Utilitários, os três grupos); as outras, compactas.
+        // As principais em cartões com a descrição (em Utilitários, os dois grupos); as outras, compactas.
         const least = name === 'Principais' || page_.path === '/utilitarios' ? 72 : 52
         expect((await heightsIn(name)).every((height) => height >= least), name).toBe(true)
       }

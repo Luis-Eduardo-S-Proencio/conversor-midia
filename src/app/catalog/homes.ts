@@ -64,6 +64,9 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'image-improve', title: 'Melhorar imagem', category: 'image' },
   { id: 'image-background', title: 'Remover fundo', category: 'image' },
   { id: 'image-collage', title: 'Criar colagem', category: 'image' },
+  { id: 'image-colors', title: 'Extrair cores', category: 'image' },
+  { id: 'image-favicon', title: 'Criar favicon', category: 'image' },
+  { id: 'image-compare', title: 'Comparar imagens', category: 'image' },
 
   { id: 'video-edit', title: 'Editar vídeo', category: 'video', panels: VIDEO_PANELS },
   { id: 'video-convert', title: 'Converter vídeo', category: 'video' },
@@ -91,7 +94,4 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'util-units', title: 'Unidades', category: 'utility', group: 'Gerar e calcular' },
   { id: 'util-file-info', title: 'Informações do arquivo', category: 'utility', group: 'Arquivos' },
   { id: 'util-zip', title: 'ZIP', category: 'utility', group: 'Arquivos' },
-  { id: 'image-colors', title: 'Extrair cores', category: 'utility', group: 'Imagens' },
-  { id: 'image-favicon', title: 'Criar favicon', category: 'utility', group: 'Imagens' },
-  { id: 'image-compare', title: 'Comparar imagens', category: 'utility', group: 'Imagens' },
 ]

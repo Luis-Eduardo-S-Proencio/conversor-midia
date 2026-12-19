@@ -28,8 +28,8 @@ describe('seções das páginas de categoria', () => {
   })
 
   it('as principais na ordem do plano; as outras, pelo editor em que vão entrar', () => {
-    expect(titles(pageSections('image'))).toEqual(['Principais', 'Mais ferramentas'])
-    expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage'])
+    expect(titles(pageSections('image'))).toEqual(['Principais'])
+    expect(inSection('image', 'Principais')).toEqual(['image-edit', 'image-convert', 'image-compress', 'image-improve', 'image-background', 'image-collage', 'image-colors', 'image-favicon', 'image-compare'])
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     // Todas as outras de vídeo já entraram no Editar vídeo, no Comprimir e no Converter: não há mais outros grupos.
     expect(titles(pageSections('video'))).toEqual(['Principais'])
@@ -49,19 +49,20 @@ describe('seções das páginas de categoria', () => {
 
   it('as que aparecem em mais de uma página ficam no pé da outra', () => {
     expect(inSection('audio', 'Mais ferramentas')).toEqual(['video-audio'])
-    expect(inSection('image', 'Mais ferramentas')).toEqual(expect.arrayContaining(['image-colors', 'image-favicon', 'image-compare']))
     // PDF para imagem e Imagens para PDF ficam só no PDF e documentos (pedido do usuário, 15/12/2026).
-    expect(inSection('image', 'Mais ferramentas')).not.toContain('pdf-to-image')
-    expect(inSection('image', 'Mais ferramentas')).not.toContain('images-to-pdf')
+    expect(toolsOnPage('image').map((tool) => tool.id)).not.toContain('pdf-to-image')
+    expect(toolsOnPage('image').map((tool) => tool.id)).not.toContain('images-to-pdf')
     expect(inSection('document', 'Converter PDF').toSorted()).toEqual(['images-to-pdf', 'pdf-to-image'])
-    // Reparar PDF fica só no PDF e documentos (pedido do usuário, 19/12/2026).
-    expect(toolsOnPage('utility').map((tool) => tool.id)).not.toContain('pdf-repair')
-    // Os utilitários não levam funções de outras páginas. Em três grupos, para não ficarem todos em um "Principais" só.
-    expect(titles(pageSections('utility'))).toEqual(['Gerar e calcular', 'Arquivos', 'Imagens'])
+    // Os utilitários não levam ferramentas de outras páginas. Em dois grupos, para não ficarem todos em um "Principais" só.
+    expect(titles(pageSections('utility'))).toEqual(['Gerar e calcular', 'Arquivos'])
     expect(pageSections('utility').every((section) => section.main)).toBe(true)
     expect(inSection('utility', 'Gerar e calcular')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units'])
     expect(inSection('utility', 'Arquivos')).toEqual(['util-file-info', 'util-zip'])
-    expect(inSection('utility', 'Imagens')).toEqual(['image-colors', 'image-favicon', 'image-compare'])
+  })
+
+  it('cada ferramenta aparece em uma categoria só (pedido do usuário, 19/12/2026)', () => {
+    const shown = CATEGORIES.flatMap((category) => toolsOnPage(category.id).map((tool) => tool.id))
+    expect(shown.filter((id, index) => shown.indexOf(id) !== index)).toEqual([])
   })
 
   it('quando as funções entram nos editores, a página fica só com as principais', () => {

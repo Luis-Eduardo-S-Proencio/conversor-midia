@@ -1,6 +1,6 @@
 import { Menu, Search } from 'lucide-react'
 import { useState } from 'react'
-import { Logo } from '../brand/Logo'
+import { PaintedLogo } from '../brand/PaintedLogo'
 import { controlLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
 import { Icon } from '../ui/Icon'
@@ -32,7 +32,7 @@ export function AppHeader() {
       <div className="mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
         <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-3" />
         <TransitionLink to="/" direction="tab" className="pressable flex h-11 shrink-0 items-center rounded-md px-1">
-          <Logo />
+          <PaintedLogo />
         </TransitionLink>
         <nav aria-label="Principal" className="mx-auto hidden min-w-0 md:block">
           <ul className="flex items-center gap-0.5 rounded-full border border-border bg-bg-subtle/80 p-1">

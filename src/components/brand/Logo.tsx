@@ -15,10 +15,19 @@ export function LogoMark({ className }: LogoMarkProps) {
     <span aria-hidden="true" className={cx('inline-block shrink-0 rounded-[26%] bg-brand', className)}>
       <svg viewBox={LOGO_VIEWBOX} focusable="false" className="block size-full">
         {LOGO_BLADE_PATHS.map((path) => (
-          <path key={path} d={path} className="fill-fg forced-colors:fill-[CanvasText]" />
+          <path key={path} d={path} className="origin-[24px_24px] fill-fg forced-colors:fill-[CanvasText]" />
         ))}
       </svg>
     </span>
+  )
+}
+
+/** O nome: "Moldaki" (molda + aqui), com "ki" em peso e cor secundários. */
+export function LogoName() {
+  return (
+    <>
+      Molda<span className="font-medium text-fg-muted">ki</span>
+    </>
   )
 }
 
@@ -32,13 +41,13 @@ interface LogoProps {
   className?: string
 }
 
-/** Assinatura completa: símbolo + "Moldaki" (molda + aqui), com "ki" em peso e cor secundários. */
+/** Assinatura completa, parada: símbolo + nome. A do cabeçalho é a `PaintedLogo`. */
 export function Logo({ size = 'md', className }: LogoProps) {
   return (
     <span className={cx('inline-flex items-center gap-2.5 font-bold tracking-tight text-fg', SIZES[size].text, className)}>
       <LogoMark className={SIZES[size].mark} />
       <span>
-        Molda<span className="font-medium text-fg-muted">ki</span>
+        <LogoName />
       </span>
     </span>
   )

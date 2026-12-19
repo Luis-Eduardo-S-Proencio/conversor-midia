@@ -4,6 +4,7 @@ import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { AppShell } from './AppShell'
 import type { RouteHandle } from './route-handle'
+import { PHONE_HOME } from '../../pages/home/home-layout'
 
 function renderShell(initialPath = '/') {
   const router = createMemoryRouter(
@@ -54,6 +55,27 @@ describe('AppShell no celular', () => {
     await expect.element(nav.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
     // As abas ficam embaixo, coladas ao fim da tela.
     expect(Math.round(nav.element().getBoundingClientRect().bottom)).toBe(844)
+  })
+
+  it('no aparelho celular: uma barra com "Todas" e as categorias, e a da tela aberta marcada', async () => {
+    const matchMedia = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
+      const list = matchMedia(query)
+      return query === PHONE_HOME ? ({ matches: true, media: query, addEventListener: () => {}, removeEventListener: () => {} } as unknown as MediaQueryList) : list
+    })
+    await page.viewport(390, 844)
+    const screen = await renderShell('/imagens').screenPromise
+    const nav = screen.getByRole('navigation', { name: 'Principal' })
+
+    await expect.element(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
+    expect(linkNames(nav)).toEqual(['Todas as ferramentas', ...ALL_TABS.slice(1)])
+    expect(nav.getByRole('link').elements().map((link) => link.textContent)).toEqual(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
+    expect(Math.round(nav.element().getBoundingClientRect().height)).toBe(65)
+
+    await nav.getByRole('link', { name: 'Todas as ferramentas' }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Página inicial' })).toBeVisible()
+    await expect.element(nav.getByRole('link', { name: 'Todas as ferramentas' })).toHaveAttribute('aria-current', 'page')
+    vi.restoreAllMocks()
   })
 
   it('o menu abre pela esquerda, com Sobre, Termos e Privacidade no rodapé', async () => {

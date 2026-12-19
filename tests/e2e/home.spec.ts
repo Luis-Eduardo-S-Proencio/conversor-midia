@@ -6,8 +6,8 @@ import { HOME_HEADING } from './routes.ts'
 import { OPEN_TIMEOUT, canDecodeVideo, horizontalOverflow, trackOutgoingRequests, videoFixture } from './video-tool.ts'
 
 // O Início: pesquisa e "Abrir arquivo" (soltar e colar em qualquer ponto), o painel "O que fazer com este
-// arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias (no celular, o filtro e um painel
-// para cada uma), os destaques e as ferramentas da própria pessoa neste aparelho.
+// arquivo?", a ferramenta escolhida já aberta com o arquivo, as categorias (no celular, um painel
+// para cada uma e a barra de baixo), os destaques e as ferramentas da própria pessoa neste aparelho.
 
 const ONE_FILE = 'O que fazer com este arquivo?'
 const MANY_FILES = 'O que fazer com estas imagens?'
@@ -188,33 +188,60 @@ test.describe('Início: ferramentas', () => {
     expect(await horizontalOverflow(page)).toBe(0)
   })
 
-  test('celular: o filtro mostra só a categoria escolhida e volta a mostrar todas', async ({ page }) => {
+  test('celular: sem filtro no alto; a barra de baixo leva a cada categoria, marca a tela aberta e o voltar funciona', async ({ page }) => {
     await page.goto('/')
     test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
-    const filter = page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })
-    await expect(filter.getByRole('radio')).toHaveText(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
-    await expect(filter.getByRole('radio', { name: 'Todas' })).toBeChecked()
-    const headings = page.getByRole('main').getByRole('heading', { level: 2 })
+    await expect(page.getByRole('radiogroup')).toHaveCount(0)
+    const bar = page.getByRole('navigation', { name: 'Principal' })
+    await expect(bar).toHaveCount(1)
+    await expect(bar.getByRole('link')).toHaveText(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
+    const all = bar.getByRole('link', { name: 'Todas as ferramentas' })
+    await expect(all).toHaveAttribute('aria-current', 'page')
 
-    await filter.getByRole('radio', { name: 'Vídeos' }).click()
-    await expect(filter.getByRole('radio', { name: 'Vídeos' })).toBeChecked()
-    await expect(headings).toHaveText(['Vídeos'])
-    await expect(page.getByRole('region', { name: 'Vídeos', exact: true }).getByRole('link').first()).toHaveText('Editar vídeo')
-    expect(await horizontalOverflow(page)).toBe(0)
+    await bar.getByRole('link', { name: 'Vídeos' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Vídeos' })).toBeVisible()
+    await expect(bar.getByRole('link', { name: 'Vídeos' })).toHaveAttribute('aria-current', 'page')
+    await expect(all).not.toHaveAttribute('aria-current')
 
-    // Pelo teclado, como um grupo de rádio: as setas trocam a escolha.
-    await page.keyboard.press('ArrowRight')
-    await expect(filter.getByRole('radio', { name: 'PDF' })).toBeFocused()
-    await expect(headings).toHaveText(['PDF e documentos'])
-    await page.keyboard.press('Home')
-    await expect(headings).toHaveText(['Em destaque', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários'])
+    await page.goBack()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+    await expect(all).toHaveAttribute('aria-current', 'page')
+    await bar.getByRole('link', { name: 'Áudio' }).click()
+    await all.click()
+    await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
+  })
+
+  test('celular: a barra tem o tamanho de antes e os seis nomes cabem de 320 a 393 px', async ({ page }) => {
+    await page.goto('/')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
+    const bar = page.getByRole('navigation', { name: 'Principal' })
+    for (const width of [320, 360, 393]) {
+      await page.setViewportSize({ width, height: 780 })
+      expect(Math.round((await bar.boundingBox())?.height ?? 0), `${width} px`).toBe(65)
+      const links = await bar.getByRole('link').evaluateAll((elements) =>
+        elements.map((link) => {
+          const box = link.getBoundingClientRect()
+          const text = document.createRange()
+          text.selectNodeContents(link)
+          const inside = text.getBoundingClientRect()
+          return { left: box.left, right: box.right, height: box.height, fits: inside.left >= box.left && inside.right <= box.right, font: getComputedStyle(link).fontSize }
+        }),
+      )
+      for (const [index, link] of links.entries()) {
+        expect(link.fits, `${width} px, item ${index}`).toBe(true)
+        expect(link.font).toBe('12px')
+        expect(link.height).toBeGreaterThanOrEqual(44)
+        expect(link.right).toBeLessThanOrEqual(width)
+        expect(link.left).toBeGreaterThanOrEqual(index === 0 ? 0 : (links[index - 1]?.right ?? 0) - 0.5)
+      }
+      expect(await horizontalOverflow(page)).toBe(0)
+    }
   })
 
   test('computador: as cinco categorias, com quantas ferramentas cada página mostra, e os destaques, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
     test.skip(await isPhone(page), 'no celular, o Início de aplicativo')
     await expect(page.getByRole('heading', { level: 1, name: 'Todas as ferramentas para seus arquivos' })).toBeVisible()
-    await expect(page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })).toHaveCount(0)
     const categories = page.getByRole('region', { name: 'Categorias', exact: true }).getByRole('link')
     await expect(categories).toHaveText([/^Imagens/, /^Vídeos/, /^PDF e documentos/, /^Áudio/, /^Utilitários/])
     // O número do cartão é o de cartões na página da categoria.
@@ -239,7 +266,9 @@ test.describe('Início: ferramentas', () => {
     await page.setViewportSize(touch ? { width: 800, height: 360 } : { width: 520, height: 800 })
     await page.goto('/')
     await expect(page.getByRole('heading', { level: 1, name: touch ? 'Media Tools' : 'Todas as ferramentas para seus arquivos' })).toBeVisible()
-    await expect(page.getByRole('radiogroup', { name: 'Mostrar ferramentas de' })).toHaveCount(touch ? 1 : 0)
+    // Sempre uma navegação à vista: as abas na janela estreita; o cabeçalho com o celular deitado.
+    await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1)
+    await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Início' })).toBeVisible()
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
   })

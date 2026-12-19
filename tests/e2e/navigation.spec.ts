@@ -7,6 +7,8 @@ const IPHONE_UA =
   'Mozilla/5.0 (iPhone; CPU iPhone OS 18_0 like Mac OS X) AppleWebKit/605.1.15 (KHTML, like Gecko) Version/18.0 Mobile/15E148 Safari/604.1'
 
 const HOME_TITLE = HOME_HEADING
+/** A ida ao Início: "Início" no cabeçalho e nas abas da janela estreita; "Todas" na barra do celular. */
+const HOME_LINK = /^(Início|Todas as ferramentas)$/
 
 const principal = (page: Page) => page.getByRole('navigation', { name: 'Principal' })
 const scrollY = (page: Page) => page.evaluate(() => Math.round(window.scrollY))
@@ -30,7 +32,7 @@ test.describe('navegação', () => {
     await expect(page).toHaveTitle('Imagens · Media Tools')
     await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
-    await expect(nav.getByRole('link', { name: 'Início' })).not.toHaveAttribute('aria-current')
+    await expect(nav.getByRole('link', { name: HOME_LINK })).not.toHaveAttribute('aria-current')
   })
 
   test('seis abas embaixo no celular; no cabeçalho a partir de 768 px', async ({ page }, testInfo) => {
@@ -39,7 +41,7 @@ test.describe('navegação', () => {
     const viewport = page.viewportSize()
     if (!box || !viewport) throw new Error('menu ou viewport ausente')
     const mobile = testInfo.project.name === 'mobile'
-    const names = ['Início', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários']
+    const names = [mobile ? 'Todas as ferramentas' : 'Início', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários']
     await expect(principal(page).getByRole('link')).toHaveCount(names.length)
     for (const [index, name] of names.entries()) await expect(principal(page).getByRole('link').nth(index)).toHaveAccessibleName(name)
 

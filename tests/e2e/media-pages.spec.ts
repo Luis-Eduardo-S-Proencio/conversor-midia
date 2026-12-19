@@ -1,11 +1,17 @@
-import { expect, test } from '@playwright/test'
+import { expect, test, type Page } from '@playwright/test'
 import { expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
+import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { horizontalOverflow, videoFixture } from './video-tool.ts'
 
 // Páginas das categorias: o botão de abrir leva a "O que fazer com este arquivo?", as ferramentas principais vêm
 // primeiro (em Utilitários, em três grupos) e as que ainda são separadas, compactas, pelo editor em que vão entrar.
 
 const document = (name: string) => `tests/fixtures/documents/${name}`
+
+/** A página em formato de aplicativo, só no celular; a mesma regra do site. */
+const isPhone = (page: Page) => page.evaluate((query) => matchMedia(query).matches, PHONE_HOME)
+
+const toolLinks = (page: Page) => page.getByRole('main').getByRole('listitem').getByRole('link').evaluateAll((links) => links.map((link) => link.getAttribute('href') ?? ''))
 
 for (const page_ of [
   { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais', 'Mais ferramentas'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
@@ -31,6 +37,7 @@ for (const page_ of [
 
     test('principais primeiro, as outras pelo editor em que vão entrar, sem rolagem lateral', async ({ page }) => {
       await page.goto(page_.path)
+      test.skip(await isPhone(page), 'no celular, as ferramentas como aplicativos')
       await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([...page_.groups])
       await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${page_.tool}`) })).toBeVisible()
       expect(await horizontalOverflow(page)).toBe(0)
@@ -41,6 +48,32 @@ for (const page_ of [
         const least = name === 'Principais' || page_.path === '/utilitarios' ? 72 : 52
         expect((await heightsIn(name)).every((height) => height >= least), name).toBe(true)
       }
+    })
+
+    test('celular: emblema, botão de abrir na largura toda e, como aplicativos, as mesmas ferramentas do computador', async ({ page, browser }) => {
+      await page.goto(page_.path)
+      test.skip(!(await isPhone(page)), 'no computador e no tablet, os cartões')
+      await expect(page.getByRole('heading', { level: 1, name: page_.heading })).toBeVisible()
+      // Só nos Utilitários os grupos têm título; nas outras, um painel só.
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(page_.path === '/utilitarios' ? [...page_.groups] : [])
+      if (open) {
+        const button = await page.getByRole('button', { name: open }).boundingBox()
+        expect(button?.width).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) - 34)
+        // Os formatos aceitos vêm depois das ferramentas.
+        const formats = await page.getByText(/^Formatos aceitos: .+\.$/).boundingBox()
+        const last = await page.getByRole('main').getByRole('listitem').last().boundingBox()
+        expect(formats?.y).toBeGreaterThan((last?.y ?? 0) + (last?.height ?? 0))
+      }
+      expect(await horizontalOverflow(page)).toBe(0)
+      await expectNoAxeViolations(page)
+
+      const computer = await browser.newPage({ viewport: { width: 1280, height: 800 }, isMobile: false, hasTouch: false, deviceScaleFactor: 1 })
+      await computer.goto(new URL(page_.path, page.url()).href)
+      await expect(computer.getByRole('heading', { level: 1, name: page_.heading })).toBeVisible()
+      const expected = await toolLinks(computer)
+      await computer.close()
+      expect(expected.length).toBeGreaterThan(3)
+      expect(await toolLinks(page)).toEqual(expected)
     })
 
     test('a página é curta: até três telas no celular', async ({ page }, testInfo) => {

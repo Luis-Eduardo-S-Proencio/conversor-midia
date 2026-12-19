@@ -54,12 +54,25 @@ describe('ImproveOptions', () => {
     expect(onChange).toHaveBeenLastCalledWith({ method: 'math' })
   })
 
-  it('foto grande: avisa que o modelo leva minutos, só com a inteligência artificial', async () => {
+  it('foto grande: avisa quanto tempo o modelo leva, só com a inteligência artificial', async () => {
     const large = [{ width: 4000, height: 3000 }]
     const screen = await render(options(improveDefaults('upscale'), { images: large }))
-    await expect.element(screen.getByText(/Foto grande: com a inteligência artificial, cada uma leva vários minutos/)).toBeVisible()
+    await expect.element(screen.getByText(/Foto grande: com a inteligência artificial, o processamento leva cerca de 8 minutos em um computador/)).toBeVisible()
     await screen.rerender(options({ ...improveDefaults('upscale'), method: 'math' }, { images: large }))
     expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
+  })
+
+  it('foto grande: só acima de 4 megapixels, com o tempo da maior foto que será processada', async () => {
+    const [limit, medium, large] = [{ width: 2000, height: 2000 }, { width: 3000, height: 2000 }, { width: 6000, height: 4000 }]
+    const values = { ...improveDefaults('upscale'), factor: '4' as const }
+    const screen = await render(options(values, { images: [limit] }))
+    await expect.element(screen.getByRole('radio', { name: 'Inteligência artificial' })).toBeVisible()
+    expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
+    // Em 4×, a de 24 megapixels passaria do máximo e não é processada: vale o tempo da de 6.
+    await screen.rerender(options(values, { images: [limit, medium, large] }))
+    await expect.element(screen.getByText(/o processamento da maior foto leva cerca de 4 minutos/)).toBeVisible()
+    await screen.rerender(options({ ...values, factor: '2' }, { images: [limit, medium, large] }))
+    await expect.element(screen.getByText(/o processamento da maior foto leva cerca de 16 minutos/)).toBeVisible()
   })
 
   it('avisa quando só algumas passam do limite', async () => {

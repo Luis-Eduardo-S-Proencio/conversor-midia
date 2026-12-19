@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MODEL_SCALE, UPSCALE_MODEL, placeInResult, upscaleTiles } from './upscale-model'
+import { MODEL_SCALE, UPSCALE_MODEL, placeInResult, upscaleMinutes, upscaleTiles } from './upscale-model'
 
 describe('Ampliar com IA: o modelo', () => {
   it('revisão fixa, um arquivo com tamanho e impressão digital, pasta com o começo da revisão', () => {
@@ -44,5 +44,11 @@ describe('Ampliar com IA: pedaços da foto', () => {
       for (const width of rows.values()) expect(width).toBe(total)
     }
     expect(placeInResult({ x: 100, y: 0, width: 100, height: 57 }, 1.5)).toEqual({ x: 150, y: 0, width: 150, height: 86 })
+  })
+
+  it('tempo estimado: 40 s por megapixel, em minutos inteiros e nunca zero', () => {
+    expect(upscaleMinutes({ width: 4000, height: 3000 })).toBe(8)
+    expect(upscaleMinutes({ width: 3000, height: 2000 })).toBe(4)
+    expect(upscaleMinutes({ width: 100, height: 100 })).toBe(1)
   })
 })

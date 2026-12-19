@@ -32,6 +32,14 @@ export const TILE_SIDE = 192
  */
 export const TILE_MARGIN = 16
 
+/** Medido no computador, com 4 linhas de execução (`docs/medicao-ia.md`). Com menos linhas, ou no celular, é mais. */
+const SECONDS_PER_MEGAPIXEL = 40
+
+/** Minutos que o modelo leva numa foto, em um computador: depende só das medidas dela, e não do aumento escolhido. */
+export function upscaleMinutes({ width, height }: { width: number; height: number }): number {
+  return Math.max(1, Math.round(((width * height) / 1_000_000) * (SECONDS_PER_MEGAPIXEL / 60)))
+}
+
 export interface PixelRect {
   x: number
   y: number

@@ -23,7 +23,7 @@ O usuário decidiu adotar as várias linhas de execução, até 4, e deixar o We
 | Ampliar com IA, 1 megapixel (do clique ao resultado) | 40,3 s e 40,7 s | 111,7 s e 107,9 s | ~2,7 vezes |
 | Remover fundo (abrir a página, ler o modelo guardado, montar o motor e recortar) | 4,5 s e 4,5 s | 8,1 s e 8,1 s | ~1,8 vez |
 
-No Firefox, o Ampliar com IA levou ~36 s por megapixel com 4 linhas. Uma foto de celular de 12 MP passa de ~20 minutos para ~8 minutos no computador. O aviso de "vários minutos" do Ampliar com IA (fotos acima de 2 megapixels) não mudou: com 4 linhas, 2 MP levam ~1 min 20 s no computador e mais no celular; mudar o limite ou o texto fica para o usuário decidir.
+No Firefox, o Ampliar com IA levou ~36 s por megapixel com 4 linhas. Uma foto de celular de 12 MP passa de ~20 minutos para ~8 minutos no computador. Desde 19/12/2026, por decisão do usuário, o aviso do Ampliar com IA aparece acima de 4 megapixels (antes, 2) e diz o tempo estimado em um computador, a 40 s por megapixel (`upscaleMinutes`, em `core/image/upscale-model.ts`). Se o motor ficar mais rápido, essa conta precisa mudar junto.
 
 ## Resumo e recomendação
 

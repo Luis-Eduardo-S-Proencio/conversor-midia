@@ -1,28 +1,77 @@
 import { useLayoutEffect, useRef } from 'react'
 import { LogoMark, LogoName } from './Logo'
-import { LOGO_DROPS, paintLogo } from './logo-ink'
+import { LOGO_DROPS, paintLogo, tintName } from './logo-ink'
 
 /** Se o logo já foi pintado desde que o site abriu: ir de uma tela a outra não o pinta de novo. */
 let painted = false
 
 /**
- * A assinatura do cabeçalho, pintada com tinta uma vez, ao abrir o site, e de novo ao passar o mouse ou tocar nela.
- * Com "reduzir movimento", fica parada.
+ * A assinatura do cabeçalho, pintada com tinta uma vez, ao abrir o site, e de novo ao clicar ou tocar nela. Com o mouse
+ * em cima, só o nome ganha as cores da marca, até ele sair. Com "reduzir movimento", fica parada.
  */
 export function PaintedLogo() {
   const root = useRef<HTMLSpanElement>(null)
-  const running = useRef<Animation[]>([])
+  const painting = useRef<Animation[]>([])
+  const tint = useRef<Animation[]>([])
+  const hovered = useRef(false)
 
-  const paint = () => {
-    // Passar o mouse de novo no meio não recomeça a pintura.
-    if (running.current.some((animation) => animation.playState === 'running')) return
-    if (matchMedia('(prefers-reduced-motion: reduce)').matches) return
+  const parts = () => {
     const part = (name: string) => root.current?.querySelector(`[data-logo="${name}"]`)
     const mark = part('mark')?.firstElementChild
     const name = part('name')
     const brush = part('paint')
-    if (!mark || !name || !brush) return
-    running.current = paintLogo({ mark, drops: [...(part('drops')?.children ?? [])], name, paint: brush })
+    if (!mark || !name || !brush || matchMedia('(prefers-reduced-motion: reduce)').matches) return null
+    return { mark, drops: [...(part('drops')?.children ?? [])], name, paint: brush }
+  }
+
+  const clearTint = () => {
+    for (const animation of tint.current) animation.cancel()
+    tint.current = []
+  }
+
+  const isPainting = () => painting.current.some((animation) => animation.playState === 'running')
+
+  const enter = () => {
+    hovered.current = true
+    if (isPainting()) return
+    if (tint.current.length > 0) {
+      // Voltou antes de a cor sair de todo: ela entra de novo de onde estava.
+      for (const animation of tint.current) if (animation.playbackRate < 0) animation.reverse()
+      return
+    }
+    const found = parts()
+    if (found) tint.current = tintName(found)
+  }
+
+  const leave = () => {
+    hovered.current = false
+    const leaving = tint.current
+    for (const animation of leaving) if (animation.playbackRate > 0) animation.reverse()
+    Promise.all(leaving.map((animation) => animation.finished)).then(
+      () => {
+        if (!hovered.current && leaving === tint.current) clearTint()
+      },
+      () => {
+        // Um clique desfez a cor para pintar o logo inteiro: nada a limpar.
+      },
+    )
+  }
+
+  const paint = () => {
+    // Outro clique no meio não recomeça a pintura.
+    if (isPainting()) return
+    const found = parts()
+    if (!found) return
+    clearTint()
+    painting.current = paintLogo(found)
+    Promise.all(painting.current.map((animation) => animation.finished)).then(
+      () => {
+        if (hovered.current) enter()
+      },
+      () => {
+        // O logo saiu da tela no meio da pintura.
+      },
+    )
   }
 
   // Antes da primeira pintura da tela: o logo pronto não pisca antes da tinta.
@@ -35,8 +84,9 @@ export function PaintedLogo() {
   return (
     <span
       ref={root}
-      onPointerEnter={(event) => event.pointerType === 'mouse' && paint()}
-      onPointerDown={(event) => event.pointerType !== 'mouse' && paint()}
+      onPointerEnter={(event) => event.pointerType === 'mouse' && enter()}
+      onPointerLeave={(event) => event.pointerType === 'mouse' && leave()}
+      onClick={paint}
       className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-fg"
     >
       <span className="relative inline-flex">

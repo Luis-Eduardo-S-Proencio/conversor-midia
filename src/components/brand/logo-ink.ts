@@ -28,11 +28,15 @@ function blot(radius: number, phase: number): string {
   return `polygon(${points.join(', ')})`
 }
 
-/** A parte do nome já pintada, da esquerda até `x` (em porcentagem), com a borda ondulada. */
-function brushed(x: number, phase: number): string {
+/** Um lado do nome, cortado em `x` (em porcentagem) por uma borda ondulada: o já pintado ou o que falta pintar. */
+function brushed(x: number, phase: number, side: 'painted' | 'left' = 'painted'): string {
   const edge = Array.from({ length: 13 }, (_, i) => `${(x + 6 * Math.sin(i * 1.1 + phase)).toFixed(1)}% ${-10 + i * 10}%`)
-  return `polygon(-5% -10%, ${edge.join(', ')}, -5% 110%)`
+  const far = side === 'painted' ? -15 : 115
+  return `polygon(${far}% -10%, ${edge.join(', ')}, ${far}% 110%)`
 }
+
+/** Os quadros da borda andando da esquerda para a direita do nome. */
+const brushFrames = (side?: 'painted' | 'left'): Keyframe[] => [0, 0.33, 0.66, 1].map((t) => ({ clipPath: brushed(-8 + 120 * t, t * 7, side) }))
 
 export interface LogoParts {
   /** O ladrilho do símbolo, com as lâminas dentro. */
@@ -78,12 +82,21 @@ export function paintLogo({ mark, drops, name, paint }: LogoParts): Animation[] 
     }),
     animate(name, [{ opacity: 0 }, { opacity: 0, offset: 0.62 }, { opacity: 1 }], PAINT_MS, 0, 'linear'),
     animate(paint, [{ opacity: 1 }, { opacity: 1, offset: 0.62 }, { opacity: 0 }], PAINT_MS, 0, 'linear'),
-    animate(
-      paint,
-      [0, 0.33, 0.66, 1].map((t) => ({ clipPath: brushed(-8 + 120 * t, t * 7) })),
-      800,
-      300,
-      'ease-in-out',
+    animate(paint, brushFrames(), 800, 300, 'ease-in-out'),
+  ]
+}
+
+/**
+ * Só o nome, com o mouse em cima: as cores da marca entram da esquerda para a direita e ficam, com o símbolo parado. O
+ * nome de sempre sai pela mesma borda, para não aparecer em volta das letras pintadas. `reverse()` desfaz.
+ */
+export function tintName({ name, paint }: Pick<LogoParts, 'name' | 'paint'>): Animation[] {
+  const options: KeyframeAnimationOptions = { duration: 480, easing: 'ease-in-out', fill: 'both' }
+  return [
+    name.animate(brushFrames('left'), options),
+    paint.animate(
+      brushFrames().map((frame) => ({ ...frame, opacity: 1 })),
+      options,
     ),
   ]
 }

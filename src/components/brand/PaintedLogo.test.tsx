@@ -18,7 +18,7 @@ describe('PaintedLogo', () => {
   afterEach(() => vi.restoreAllMocks())
 
   // Um teste só: "uma vez desde que o site abriu" vale para o arquivo inteiro.
-  it('é pintado ao abrir, não a cada tela, e de novo ao passar o mouse; no fim, é o logo de sempre', async () => {
+  it('é pintado ao abrir, não a cada tela, e de novo ao clicar; no fim, é o logo de sempre', async () => {
     await page.viewport(800, 600)
     const first = await render(link)
     const logo = first.getByRole('link', { name: 'Moldaki', exact: true })
@@ -36,16 +36,33 @@ describe('PaintedLogo', () => {
     const again = second.getByRole('link', { name: 'Moldaki', exact: true })
     expect(running(again.element())).toHaveLength(0)
 
-    // Os dois seguidos, sem esperar o mouse de verdade: no meio da pintura, passar de novo não a recomeça.
-    const enter = () => again.element().firstElementChild?.dispatchEvent(new PointerEvent('pointerover', { bubbles: true, pointerType: 'mouse' }))
-    enter()
+    // Dois cliques seguidos: no meio da pintura, o segundo não a recomeça.
+    const click = () => again.element().firstElementChild?.dispatchEvent(new MouseEvent('click', { bubbles: true, cancelable: true }))
+    click()
     const painting = running(again.element())
     expect(painting).not.toHaveLength(0)
-    enter()
+    click()
     expect(running(again.element())).toEqual(painting)
     finish(again.element())
-    enter()
+    click()
     expect(running(again.element())).toHaveLength(painting.length)
+  })
+
+  it('com o mouse em cima, só o nome ganha as cores da marca; o símbolo não se mexe, e a cor sai com o mouse', async () => {
+    const screen = await render(link)
+    const logo = screen.getByRole('link', { name: 'Moldaki', exact: true })
+    const part = (name: string) => logo.element().querySelector(`[data-logo="${name}"]`) as Element
+    await userEvent.hover(logo)
+    await vi.waitFor(() => expect(getComputedStyle(part('paint')).opacity).toBe('1'))
+    expect(part('mark').getAnimations({ subtree: true })).toHaveLength(0)
+    expect(part('drops').getAnimations({ subtree: true })).toHaveLength(0)
+    finish(logo.element())
+    expect(getComputedStyle(part('paint')).opacity).toBe('1')
+
+    await userEvent.unhover(logo)
+    await vi.waitFor(() => expect(logo.element().getAnimations({ subtree: true })).toHaveLength(0))
+    expect(getComputedStyle(part('paint')).opacity).toBe('0')
+    expect(getComputedStyle(part('name')).clipPath).toBe('none')
   })
 
   it('com "reduzir movimento", fica parado', async () => {
@@ -53,6 +70,7 @@ describe('PaintedLogo', () => {
     const screen = await render(link)
     const logo = screen.getByRole('link', { name: 'Moldaki', exact: true })
     await userEvent.hover(logo)
+    await userEvent.click(logo)
     expect(running(logo.element())).toHaveLength(0)
   })
 })

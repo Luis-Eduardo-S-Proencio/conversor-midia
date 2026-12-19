@@ -124,7 +124,11 @@ const SECTIONS: readonly LegalSection[] = [
           </li>
           <li>Remover fundo com inteligência artificial: cerca de 44 MB;</li>
           <li>Melhorar imagem, para ampliar com inteligência artificial: cerca de 5 MB;</li>
-          <li>o motor que executa os modelos, cerca de 14 MB, baixado uma vez só para todos eles.</li>
+          <li>o motor que executa os modelos, cerca de 14 MB, baixado uma vez só para todos eles;</li>
+          <li>
+            em computadores com placa de vídeo compatível, o Melhorar imagem usa outro motor, mais rápido, de cerca de
+            26 MB.
+          </li>
         </LegalList>
         <p>Os nomes e palavras que você escrever para ajudar a transcrição não são guardados.</p>
         <p>

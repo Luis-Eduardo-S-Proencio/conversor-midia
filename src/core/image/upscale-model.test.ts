@@ -46,9 +46,11 @@ describe('Ampliar com IA: pedaços da foto', () => {
     expect(placeInResult({ x: 100, y: 0, width: 100, height: 57 }, 1.5)).toEqual({ x: 150, y: 0, width: 150, height: 86 })
   })
 
-  it('tempo estimado: 40 s por megapixel, em minutos inteiros e nunca zero', () => {
-    expect(upscaleMinutes({ width: 4000, height: 3000 })).toBe(8)
-    expect(upscaleMinutes({ width: 3000, height: 2000 })).toBe(4)
-    expect(upscaleMinutes({ width: 100, height: 100 })).toBe(1)
+  it('tempo estimado: 40 s por megapixel no processador e 15 s na placa de vídeo, em minutos inteiros e nunca zero', () => {
+    expect(upscaleMinutes({ width: 4000, height: 3000 }, 'cpu')).toBe(8)
+    expect(upscaleMinutes({ width: 3000, height: 2000 }, 'cpu')).toBe(4)
+    expect(upscaleMinutes({ width: 4000, height: 3000 }, 'gpu')).toBe(3)
+    expect(upscaleMinutes({ width: 100, height: 100 }, 'cpu')).toBe(1)
+    expect(upscaleMinutes({ width: 100, height: 100 }, 'gpu')).toBe(1)
   })
 })

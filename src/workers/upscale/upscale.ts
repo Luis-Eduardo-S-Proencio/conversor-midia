@@ -1,13 +1,15 @@
 /**
- * O Ampliar com inteligência artificial, no Worker: o Real-ESRGAN (`UPSCALE_MODEL`) no ONNX Runtime em WebAssembly, o
- * mesmo motor do Transcrever áudio e do Remover fundo, guardado no mesmo cache. A foto é ampliada em pedaços
+ * O Ampliar com inteligência artificial, no Worker: o Real-ESRGAN (`UPSCALE_MODEL`) no ONNX Runtime. Em
+ * WebAssembly, é o mesmo motor do Transcrever áudio e do Remover fundo, guardado no mesmo cache; no computador com placa
+ * de vídeo (`workers/models/gpu.ts`), a versão dele com WebGPU, mais de 2 vezes mais rápida. Se a placa falhar, ao abrir ou
+ * no meio de uma foto, o mesmo motor continua no processador, de onde parou. A foto é ampliada em pedaços
  * (`upscaleTiles`), cada um com uma borda que o modelo lê e que depois é jogada fora, e cada pedaço vai direto para o
  * lugar dele no resultado, já no aumento pedido: na memória ficam só a foto, o resultado e um pedaço por vez. O
  * resultado volta como imagem pronta, e o Worker de imagens grava no formato escolhido. Nada sai do aparelho: o modelo
  * e o motor vêm do próprio site.
  */
 import { IMAGE_LIMITS } from '../../core/image/inspect'
-import { MODEL_SCALE, UPSCALE_MODEL, placeInResult, upscaleTiles, type UpscaleTile } from '../../core/image/upscale-model'
+import { MODEL_SCALE, UPSCALE_MODEL, placeInResult, upscaleTiles, type UpscaleDevice, type UpscaleTile } from '../../core/image/upscale-model'
 import { modelFileUrl } from '../../core/models'
 import { UserError } from '../../core/user-error'
 import { createCanvas, decodeImage, hasTransparency } from '../decode-image'
@@ -24,27 +26,58 @@ interface Model {
   session: Session
   input: string
   output: string
+  /** Onde está rodando (pode não ser onde foi pedido: ver `openModel`). */
+  device: UpscaleDevice
+}
+
+async function openSession(ort: Ort, device: UpscaleDevice): Promise<Model> {
+  const [file] = UPSCALE_MODEL.files
+  if (!file) throw new Error('Modelo sem arquivo.')
+  const bytes = await readModelFile({ url: modelFileUrl(UPSCALE_MODEL, file.path), bytes: file.bytes })
+  const session = await ort.InferenceSession.create(new Uint8Array(bytes), { executionProviders: [device === 'gpu' ? 'webgpu' : 'wasm'], logSeverityLevel: 3 })
+  const [input] = session.inputNames
+  const [output] = session.outputNames
+  if (!input || !output) throw new Error('Modelo sem entrada ou saída.')
+  return { ort, session, input, output, device }
+}
+
+const PROBE_SIDE = 32
+
+/** Um quadrado cinza tem de continuar cinza: pega a placa (ou o programa dela) que abre o modelo, mas erra a conta. */
+async function checkGpu({ ort, session, input, output }: Model): Promise<void> {
+  const gray = new Float32Array(3 * PROBE_SIDE * PROBE_SIDE).fill(0.5)
+  const results = await session.run({ [input]: new ort.Tensor('float32', gray, [1, 3, PROBE_SIDE, PROBE_SIDE]) })
+  const values = results[output]?.data
+  if (!(values instanceof Float32Array) || !values.every((value) => Math.abs(value - 0.5) < 0.15)) throw new Error('A placa de vídeo não fez a conta certa.')
+}
+
+/** O modelo na placa de vídeo, conferido; se ela não servir, no processador, com o mesmo motor. */
+async function openModel(ort: Ort, device: UpscaleDevice): Promise<Model> {
+  if (device === 'gpu') {
+    try {
+      const model = await openSession(ort, 'gpu')
+      await checkGpu(model)
+      return model
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn('Placa de vídeo recusada, seguindo no processador:', error)
+    }
+  }
+  return openSession(ort, 'cpu')
 }
 
 let loading: Promise<Model> | undefined
 
 /** O motor e o modelo, carregados uma vez por Worker: as fotos de um lote usam o mesmo. */
-function loadModel(): Promise<Model> {
+function loadModel(device: UpscaleDevice): Promise<Model> {
   loading ??= (async () => {
-    const [file] = UPSCALE_MODEL.files
-    if (!file) throw new Error('Modelo sem arquivo.')
-    const [ort, engine, model] = await Promise.all([import('onnxruntime-web/wasm'), readEngine(), readModelFile({ url: modelFileUrl(UPSCALE_MODEL, file.path), bytes: file.bytes })])
+    const [ort, engine] = await Promise.all([device === 'gpu' ? import('onnxruntime-web-gpu') : import('onnxruntime-web/wasm'), readEngine(device)])
     // Como no Remover fundo (`workers/background/find-subject.ts`): o motor já lido, sem buscá-lo em outro endereço,
     // e as linhas de execução da regra única (`engine-threads.ts`).
     ort.env.wasm.wasmBinary = engine
     ort.env.wasm.numThreads = workerEngineThreads()
     ort.env.wasm.proxy = false
     ort.env.logLevel = 'error'
-    const session = await ort.InferenceSession.create(new Uint8Array(model), { executionProviders: ['wasm'], logSeverityLevel: 3 })
-    const [input] = session.inputNames
-    const [output] = session.outputNames
-    if (!input || !output) throw new Error('Modelo sem entrada ou saída.')
-    return { ort, session, input, output }
+    return openModel(ort, device)
   })().catch((error: unknown) => {
     loading = undefined
     throw error
@@ -53,8 +86,8 @@ function loadModel(): Promise<Model> {
 }
 
 /** Baixa e guarda o modelo e o motor (a pessoa já confirmou o tamanho). */
-export async function prepareModel(_input: Record<string, never>, { progress }: TaskContext): Promise<void> {
-  await downloadModels([UPSCALE_MODEL], progress)
+export async function prepareModel({ device }: { device: UpscaleDevice }, { progress }: TaskContext): Promise<void> {
+  await downloadModels([UPSCALE_MODEL], progress, device)
 }
 
 /** Os aumentos que a tela oferece (o Worker não confia no que recebe). */
@@ -63,6 +96,8 @@ const FACTORS: readonly number[] = [1.5, 2, 3, 4]
 export interface UpscaleInput {
   file: Blob
   factor: number
+  /** Onde rodar. O mesmo do `prepareModel`: cada um tem o motor dele. */
+  device: UpscaleDevice
 }
 
 export interface UpscaleOutput {
@@ -103,10 +138,22 @@ async function upscaleTile({ ort, session, input, output }: Model, source: Offsc
   return tile.canvas
 }
 
+/** O mesmo pedaço, no processador se a placa de vídeo parar no meio (o computador dormiu, o driver reiniciou). */
+async function upscaleTileSafely(model: Model, source: OffscreenCanvasRenderingContext2D, tile: UpscaleTile): Promise<OffscreenCanvas> {
+  try {
+    return await upscaleTile(model, source, tile)
+  } catch (error) {
+    if (model.device === 'cpu') throw error
+    if (import.meta.env.DEV) console.warn('A placa de vídeo parou, seguindo no processador:', error)
+    loading = openSession(model.ort, 'cpu')
+    return upscaleTile(await loading, source, tile)
+  }
+}
+
 /** A foto ampliada `factor` vezes pelo modelo (que amplia 4 vezes; os outros aumentos saem do resultado reduzido). */
-export async function upscale({ file, factor }: UpscaleInput, { progress }: TaskContext): Promise<UpscaleOutput> {
+export async function upscale({ file, factor, device }: UpscaleInput, { progress }: TaskContext): Promise<UpscaleOutput> {
   if (!FACTORS.includes(factor)) throw new Error('Aumento inválido.')
-  const [model, bitmap] = await Promise.all([loadModel(), decodeImage(file)])
+  const [, bitmap] = await Promise.all([loadModel(device), decodeImage(file)])
   const { width, height } = bitmap
   const [outWidth, outHeight] = [Math.round(width * factor), Math.round(height * factor)]
   if (outWidth * outHeight > IMAGE_LIMITS.maxPixels) {
@@ -130,7 +177,7 @@ export async function upscale({ file, factor }: UpscaleInput, { progress }: Task
   try {
     const tiles = upscaleTiles(width, height)
     for (const [index, tile] of tiles.entries()) {
-      const piece = await upscaleTile(model, source.context, tile)
+      const piece = await upscaleTileSafely(await loadModel(device), source.context, tile)
       const place = placeInResult(tile.core, factor)
       if (factor === MODEL_SCALE) result.context.drawImage(piece, place.x, place.y)
       else drawScaled(piece, result.context, place, createCanvas)

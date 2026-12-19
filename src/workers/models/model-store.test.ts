@@ -3,8 +3,9 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { packsFor, SPEECH_DETECTOR, WHISPER_BASE } from '../../core/audio/speech-models'
 import { BACKGROUND_MODEL } from '../../core/image/background-model'
+import { UPSCALE_MODEL } from '../../core/image/upscale-model'
 import { ALL_MODEL_PACKS } from '../../core/models'
-import { ALL_DOWNLOADS, downloadsFor, ORT_WASM_BYTES, ORT_WASM_URL } from './model-store'
+import { ALL_DOWNLOADS, downloadsFor, ENGINES, ORT_WASM_BYTES, ORT_WASM_URL } from './model-store'
 
 const require = createRequire(import.meta.url)
 const mib = (packs: Parameters<typeof downloadsFor>[0]) => downloadsFor(packs).reduce((sum, item) => sum + item.bytes, 0) / 1024 / 1024
@@ -13,6 +14,7 @@ describe('o que o Transcrever áudio baixa', () => {
   it('o tamanho do motor é o do pacote instalado (a tela promete o tamanho antes de baixar)', () => {
     const wasm = require.resolve('onnxruntime-web/ort-wasm-simd-threaded.wasm')
     expect(statSync(wasm).size).toBe(ORT_WASM_BYTES)
+    expect(statSync(require.resolve('onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm')).size).toBe(ENGINES.gpu.bytes)
   })
 
   it('o modelo, o detector de fala e o motor, todos do próprio site', () => {
@@ -23,7 +25,7 @@ describe('o que o Transcrever áudio baixa', () => {
       ORT_WASM_URL,
     ])
     expect(ALL_DOWNLOADS.every((item) => item.url.startsWith('/'))).toBe(true)
-    expect(ALL_DOWNLOADS).toHaveLength(ALL_MODEL_PACKS.reduce((sum, pack) => sum + pack.files.length, 0) + 1)
+    expect(ALL_DOWNLOADS).toHaveLength(ALL_MODEL_PACKS.reduce((sum, pack) => sum + pack.files.length, 0) + 2)
   })
 
   it('os tamanhos que a tela e a política de privacidade prometem', () => {
@@ -39,5 +41,13 @@ describe('o que o Transcrever áudio baixa', () => {
     // Os dois guardados juntos: baixar um não apaga o outro do cache como se fosse de uma versão anterior.
     for (const item of [...downloads, ...downloadsFor(packsFor({ precision: 'high', speakers: true }))]) expect(ALL_DOWNLOADS).toContainEqual(item)
     expect(mib([BACKGROUND_MODEL])).toBeCloseTo(57.4, 1)
+  })
+
+  it('o Ampliar com IA na placa de vídeo baixa o motor dela no lugar do comum, e os dois ficam guardados', () => {
+    const downloads = downloadsFor([UPSCALE_MODEL], 'gpu')
+    expect(downloads.map((item) => item.url)).toEqual([`/modelos/${UPSCALE_MODEL.id}/realesr-general-x4v3.onnx`, ENGINES.gpu.url])
+    for (const item of downloads) expect(ALL_DOWNLOADS).toContainEqual(item)
+    expect(ENGINES.gpu.url).not.toBe(ORT_WASM_URL)
+    expect(downloads.reduce((sum, item) => sum + item.bytes, 0) / 1024 / 1024).toBeCloseTo(30.3, 1)
   })
 })

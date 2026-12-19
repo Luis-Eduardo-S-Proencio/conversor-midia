@@ -25,6 +25,25 @@ O usuário decidiu adotar as várias linhas de execução, até 4, e deixar o We
 
 No Firefox, o Ampliar com IA levou ~36 s por megapixel com 4 linhas. Uma foto de celular de 12 MP passa de ~20 minutos para ~8 minutos no computador. Desde 19/12/2026, por decisão do usuário, o aviso do Ampliar com IA aparece acima de 4 megapixels (antes, 2) e diz o tempo estimado em um computador, a 40 s por megapixel (`upscaleMinutes`, em `core/image/upscale-model.ts`). Se o motor ficar mais rápido, essa conta precisa mudar junto.
 
+## WebGPU no Ampliar com IA, só no computador (19/12/2026)
+
+O usuário decidiu usar a placa de vídeo no Ampliar com IA, só no computador, e tirar a inteligência artificial dessa ferramenta no celular, por ser pesada demais para ele (lá, "Como ampliar" não aparece e a ampliação é por cálculo). O tablet continua com a IA no processador.
+
+- **Quando** (`workers/models/gpu.ts`): ponteiro principal fino (mouse ou touchpad) e uma placa de verdade (não a "de reserva", que é o processador). Senão, tudo continua como antes, com o motor comum.
+- **Motor**: `ort-wasm-simd-threaded.asyncify.wasm` (26,9 MB), no lugar do comum, e não além dele: ele também roda no processador. No primeiro uso, 30,3 MB com o modelo (18,2 MB sem a placa); quem já tinha o motor comum guardado baixa 25,6 MB a mais.
+- **Se a placa falhar**: ao abrir, um quadrado cinza tem de continuar cinza (pega a placa que abre o modelo, mas erra a conta); no meio de uma foto, o pedaço que falhou e os seguintes são feitos no processador, com o mesmo motor. Conferido derrubando a placa (`GPUDevice.destroy`) no meio de uma foto: ela terminou, com as cores certas.
+- **Medido no site montado** (Chromium 156, AMD integrada, do clique ao resultado, com abrir o motor e gravar o arquivo):
+
+| Foto | Placa de vídeo | Processador, 4 linhas |
+|---|---|---|
+| 1 megapixel, 2× com o download | 18,0 s | 41,8 s |
+| 1 megapixel, 4× com tudo guardado | 19,3 s | 44,1 s |
+| 4 megapixels (2400 × 1680), 2× com o download | 60,4 s (15 s por megapixel) | não medido |
+
+- **Ganho**: 2,3 vezes em 1 megapixel, menos que na bancada, porque abrir o motor e gravar o arquivo não aceleram. Resultado: no máximo 1 nível de cor (em 255) de diferença, em 0,004% dos valores.
+- **Aviso "Foto grande"**: com a placa, acima de 12 megapixels, a 15 s por megapixel; no processador, continua acima de 4, a 40 s.
+- **Não conferido**: outras placas (as antigas podem ganhar menos), Safari e Firefox com a placa de vídeo, e a memória no site montado.
+
 ## Resumo e recomendação
 
 - **Várias linhas de execução (COOP e COEP)**: o Ampliar com IA fica cerca de 2,5 a 3 vezes mais rápido com 4 linhas (de ~1 min 38 s para ~38 s por megapixel), e o Remover fundo, cerca de 2,3 vezes (de ~6,4 s para ~2,8 s por foto). O resultado é **idêntico pixel a pixel** ao de hoje, nos três motores testados (Chromium, Firefox e WebKit). Não há nada a mais para baixar, e a memória sobe pouco (~50 MB com 4 linhas). Funciona em todos os navegadores que o site atende (Safari/iOS 16.4+, Chrome/Edge 111+, Firefox 128+).

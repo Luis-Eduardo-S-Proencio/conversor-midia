@@ -75,7 +75,7 @@ export function ImprovePage() {
         hideSizes
         shortcuts={<ToolShortcuts label="Começar por" options={IMPROVE_MODES} value={tool.mode} onChange={tool.startWith} />}
         renderPreview={(item) => <ImprovePreview item={item} file={batch.getFile(item.id)} values={values} />}
-        options={<ImproveOptions values={values} onChange={tool.updateValues} images={tool.images} webpSupported={webpSupported} disabled={summary.isProcessing} />}
+        options={<ImproveOptions values={values} onChange={tool.updateValues} images={tool.images} aiAvailable={tool.aiAvailable} device={tool.device} webpSupported={webpSupported} disabled={summary.isProcessing} />}
       />
       <ConfirmDialog
         open={download !== undefined}

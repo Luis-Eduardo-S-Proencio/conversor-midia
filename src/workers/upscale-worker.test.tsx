@@ -56,12 +56,12 @@ describe('Ampliar com IA', () => {
   it('baixa o modelo uma vez e amplia 4 vezes com as cores, contornos firmes e sem emenda à vista', SLOW, async () => {
     const session = upscaleSession()
     try {
-      await session.call('prepareModel', {})
+      await session.call('prepareModel', { device: 'cpu' })
       expect((await bytesToDownload([UPSCALE_MODEL])).bytes).toBe(0)
 
       const shares: number[] = []
       const started = performance.now()
-      const { image } = await session.call('upscale', { file: await scene(), factor: 4 }, { onProgress: (share) => shares.push(share) })
+      const { image } = await session.call('upscale', { file: await scene(), factor: 4, device: 'cpu' }, { onProgress: (share) => shares.push(share) })
       const seconds = (performance.now() - started) / 1000
       console.info(`Ampliar com IA: ${(WIDTH * HEIGHT) / 1e6} megapixel em ${seconds.toFixed(1)} s`)
       expect([image.width, image.height]).toEqual([WIDTH * 4, HEIGHT * 4])
@@ -106,7 +106,7 @@ describe('Ampliar com IA', () => {
   it('outros aumentos saem do resultado reduzido; a transparência continua onde estava', SLOW, async () => {
     const session = upscaleSession()
     try {
-      const { image } = await session.call('upscale', { file: await scene(true), factor: 1.5 })
+      const { image } = await session.call('upscale', { file: await scene(true), factor: 1.5, device: 'cpu' })
       expect([image.width, image.height]).toEqual([WIDTH * 1.5, HEIGHT * 1.5])
       const pixels = pixelsOf(image)
       image.close()
@@ -118,10 +118,25 @@ describe('Ampliar com IA', () => {
     }
   })
 
+  it('pedida a placa de vídeo onde não há uma, o motor dela continua no processador', SLOW, async () => {
+    // O Chromium dos testes não oferece placa de vídeo: é o caminho de quando ela falha.
+    const session = upscaleSession()
+    try {
+      const { image } = await session.call('upscale', { file: await scene(), factor: 3, device: 'gpu' })
+      expect([image.width, image.height]).toEqual([WIDTH * 3, HEIGHT * 3])
+      const pixels = pixelsOf(image)
+      image.close()
+      expect(near(pixel(pixels, 600, 384), [...RED, 255], 12)).toBe(true)
+      expect(near(pixel(pixels, 45, 45), [...BLUE, 255], 12)).toBe(true)
+    } finally {
+      session.dispose()
+    }
+  })
+
   it('aumento fora da lista é recusado pelo Worker', SLOW, async () => {
     const session = upscaleSession()
     try {
-      await expect(session.call('upscale', { file: await scene(), factor: 8 })).rejects.toThrow()
+      await expect(session.call('upscale', { file: await scene(), factor: 8, device: 'cpu' })).rejects.toThrow()
     } finally {
       session.dispose()
     }
@@ -132,7 +147,7 @@ describe('Ampliar com IA', () => {
     const client = createImageWorkerClient()
     try {
       const file = await scene()
-      const { image } = await session.call('upscale', { file, factor: 2 })
+      const { image } = await session.call('upscale', { file, factor: 2, device: 'cpu' })
       const output = await client.run({ kind: 'convert', file, source: image, target: 'png', quality: 0.92, background: '#ffffff', improve: { sharpen: 1, radius: 2, denoise: 0, factor: 1, crisp: 0 } })
       expect([output.width, output.height]).toEqual([WIDTH * 2, HEIGHT * 2])
       const pixels = pixelsOf(await createImageBitmap(output.blob))

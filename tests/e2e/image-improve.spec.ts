@@ -18,6 +18,13 @@ const openTool = (page: Page, address = '/imagens/melhorar') => openImageTool(pa
 const compare = (page: Page) => page.getByRole('group', { name: 'Antes e depois em tamanho real' })
 const ready = (page: Page) => expect(compare(page)).toHaveAttribute('aria-busy', 'false')
 
+/** Ampliar por cálculo. No celular, é o único jeito: a escolha não aparece. */
+async function chooseMath(page: Page) {
+  const ai = page.getByRole('radio', { name: 'Inteligência artificial' })
+  if (test.info().project.name === 'mobile') await expect(ai).toHaveCount(0)
+  else await page.getByRole('radio', { name: 'Cálculo' }).click()
+}
+
 interface Drawing {
   name?: string
   type?: 'image/png' | 'image/jpeg'
@@ -142,7 +149,7 @@ test('ampliar 3× (endereço antigo) com nitidez e ruído juntos: uma gravação
   await fileInput(page).setInputFiles(fixture('quadrantes.png'))
   await expect(page.getByRole('radio', { name: '2×' })).toBeChecked()
   await page.getByRole('radio', { name: '3×' }).click()
-  await page.getByRole('radio', { name: 'Cálculo' }).click()
+  await chooseMath(page)
   await page.getByRole('slider', { name: 'Nitidez' }).fill('60')
   await page.getByRole('slider', { name: 'Reduzir ruído' }).fill('20')
   await expect(page.getByText('De 64 × 64 para 192 × 192')).toBeVisible()
@@ -219,7 +226,7 @@ test('lote: estragada recusada, as outras num ZIP; mudar as opções refaz; nada
 
   await button(page, 'Alterar opções').click()
   await page.getByRole('radio', { name: '2×' }).click()
-  await page.getByRole('radio', { name: 'Cálculo' }).click()
+  await chooseMath(page)
   await button(page, 'Melhorar 2 imagens').click()
   const larger = unzipSync((await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))).bytes)
   expectImage(larger['a-melhorada.jpg']!, 'jpeg', 800, 600)
@@ -298,6 +305,22 @@ test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, nã
   expect(requests.filter((url) => !url.startsWith(baseURL ?? '') && !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([])
 })
 
+test('no celular, a ampliação é por cálculo: sem a escolha da inteligência artificial e sem baixar modelo', async ({ page }, testInfo) => {
+  test.skip(testInfo.project.name !== 'mobile', 'só o celular fica sem a inteligência artificial')
+  const requests: string[] = []
+  page.on('request', (request) => requests.push(request.url()))
+  await openTool(page, '/imagens/melhorar?modo=ampliar')
+  await fileInput(page).setInputFiles(await photo(page))
+  await ready(page)
+  await expect(page.getByRole('slider', { name: 'Realce da ampliação' })).toBeVisible()
+  await expect(page.getByText('Como ampliar')).toHaveCount(0)
+  await expect(page.getByText('Inteligência artificial', { exact: true })).toHaveCount(0)
+  await button(page, 'Melhorar').click()
+  await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 30_000 })
+  expectImage((await download(page, button(page, 'Baixar imagem'))).bytes, 'png', 800, 600)
+  expect(requests.filter((url) => url.includes('/modelos/') || url.includes('ort-wasm'))).toEqual([])
+})
+
 test('acessibilidade, rolagem lateral e alvos de toque', async ({ page }, testInfo) => {
   test.skip(!['desktop', 'tablet', 'mobile'].includes(testInfo.project.name), 'o axe independe do motor: conferido no Chromium nas três larguras')
   await openTool(page)
@@ -305,11 +328,13 @@ test('acessibilidade, rolagem lateral e alvos de toque', async ({ page }, testIn
   await fileInput(page).setInputFiles([await photo(page, { name: 'a.png', width: 1600, height: 1200 }), await photo(page, { name: 'b.png' })])
   await ready(page)
   await page.getByRole('radio', { name: '2×' }).click()
-  // Com a inteligência artificial (o padrão ao ampliar), sem o antes e depois; com o cálculo, ele volta.
-  await expect(page.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
-  await expectNoAxeViolations(page)
-  expect(await horizontalOverflow(page)).toBe(0)
-  await page.getByRole('radio', { name: 'Cálculo' }).click()
+  // Com a inteligência artificial (o padrão ao ampliar, menos no celular), sem o antes e depois; com o cálculo, ele volta.
+  if (testInfo.project.name !== 'mobile') {
+    await expect(page.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
+    await expectNoAxeViolations(page)
+    expect(await horizontalOverflow(page)).toBe(0)
+    await page.getByRole('radio', { name: 'Cálculo' }).click()
+  }
   await ready(page)
   await expectNoAxeViolations(page)
   expect(await horizontalOverflow(page)).toBe(0)

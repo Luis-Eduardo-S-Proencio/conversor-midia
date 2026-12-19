@@ -1,4 +1,5 @@
 import { readFileSync } from 'node:fs'
+import { fileURLToPath } from 'node:url'
 import tailwindcss from '@tailwindcss/vite'
 import react from '@vitejs/plugin-react'
 import { defineConfig, type Plugin } from 'vite'
@@ -75,7 +76,11 @@ export default defineConfig({
   resolve: {
     // O Transformers.js importa o ONNX Runtime com placa de vídeo (WebGPU), cujo motor tem 27 MB; o Transcrever áudio
     // usa só o processador (WebAssembly), com o motor de 14 MB, que roda em todo navegador suportado.
-    alias: [{ find: /^onnxruntime-web\/webgpu$/, replacement: 'onnxruntime-web/wasm' }],
+    // Só o Ampliar com IA usa a placa de vídeo, no computador: pede o motor dela por outro nome, para não cair nesta troca.
+    alias: [
+      { find: /^onnxruntime-web\/webgpu$/, replacement: 'onnxruntime-web/wasm' },
+      { find: /^onnxruntime-web-gpu$/, replacement: fileURLToPath(new URL('./node_modules/onnxruntime-web/dist/ort.webgpu.bundle.min.mjs', import.meta.url)) },
+    ],
   },
   define: { __APP_VERSION__: JSON.stringify(APP_VERSION) },
   // Workers como módulos ES: permitem carregar bibliotecas sob demanda dentro deles (ex.: fflate).

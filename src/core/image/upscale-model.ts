@@ -32,12 +32,21 @@ export const TILE_SIDE = 192
  */
 export const TILE_MARGIN = 16
 
-/** Medido no computador, com 4 linhas de execução (`docs/medicao-ia.md`). Com menos linhas, ou no celular, é mais. */
-const SECONDS_PER_MEGAPIXEL = 40
+/** Onde o modelo roda: no processador ou na placa de vídeo do computador (`workers/models/gpu.ts`). */
+export type UpscaleDevice = 'cpu' | 'gpu'
+
+/**
+ * Medido no computador (`docs/medicao-ia.md`): o processador, com 4 linhas de execução (com menos, ou no tablet, é
+ * mais); a placa de vídeo, numa AMD integrada.
+ */
+const SECONDS_PER_MEGAPIXEL: Record<UpscaleDevice, number> = { cpu: 40, gpu: 15 }
+
+/** Acima disto, a tela avisa quanto tempo o modelo leva: perto de 3 minutos nos dois. Decidido em 19/12/2026. */
+export const SLOW_PIXELS: Record<UpscaleDevice, number> = { cpu: 4_000_000, gpu: 12_000_000 }
 
 /** Minutos que o modelo leva numa foto, em um computador: depende só das medidas dela, e não do aumento escolhido. */
-export function upscaleMinutes({ width, height }: { width: number; height: number }): number {
-  return Math.max(1, Math.round(((width * height) / 1_000_000) * (SECONDS_PER_MEGAPIXEL / 60)))
+export function upscaleMinutes({ width, height }: { width: number; height: number }, device: UpscaleDevice): number {
+  return Math.max(1, Math.round(((width * height) / 1_000_000) * (SECONDS_PER_MEGAPIXEL[device] / 60)))
 }
 
 export interface PixelRect {

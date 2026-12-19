@@ -100,7 +100,8 @@ const FAQ: readonly AccordionItem[] = [
       <p>
         Remover fundo, sim, no modo padrão: um modelo de inteligência artificial identifica o objeto principal da foto, com qualquer fundo,
         e é executado no seu aparelho (ele é baixado uma vez, após a sua confirmação, e a foto não é enviada). A outra opção, Fundo liso, remove
-        uma cor, sem baixar nada. Melhorar imagem usa inteligência artificial apenas para ampliar, na opção padrão: o modelo amplia a foto, remove o
+        uma cor, sem baixar nada. Melhorar imagem usa inteligência artificial apenas para ampliar, na opção padrão em computadores e tablets (em celulares, a
+        ampliação é por cálculo, porque o modelo é pesado demais para eles): o modelo amplia a foto, remove o
         ruído e recria os detalhes finos, que podem não corresponder exatamente aos originais. A nitidez, a redução de ruído e a ampliação por cálculo
         não usam inteligência artificial: apenas realçam e limpam o que já existe na foto.
       </p>

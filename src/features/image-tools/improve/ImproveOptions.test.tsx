@@ -75,6 +75,21 @@ describe('ImproveOptions', () => {
     await expect.element(screen.getByText(/o processamento da maior foto leva cerca de 16 minutos/)).toBeVisible()
   })
 
+  it('com a placa de vídeo: o download dela, e o aviso só acima de 12 megapixels, com o tempo dela', async () => {
+    const screen = await render(options(improveDefaults('upscale'), { device: 'gpu', images: [{ width: 4000, height: 3000 }] }))
+    await expect.element(screen.getByText(/modelo de inteligência artificial \(30,3 MB\) é baixado/)).toBeVisible()
+    expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
+    await screen.rerender(options(improveDefaults('upscale'), { device: 'gpu', images: [{ width: 6000, height: 4000 }] }))
+    await expect.element(screen.getByText(/leva cerca de 6 minutos com a placa de vídeo deste computador/)).toBeVisible()
+  })
+
+  it('no celular, sem a inteligência artificial: a escolha não aparece', async () => {
+    const screen = await render(options({ ...improveDefaults('upscale'), method: 'math' }, { aiAvailable: false }))
+    await expect.element(screen.getByRole('slider', { name: 'Realce da ampliação' })).toBeVisible()
+    expect(screen.getByRole('radio', { name: 'Inteligência artificial' }).elements()).toHaveLength(0)
+    expect(screen.getByRole('radio', { name: 'Cálculo' }).elements()).toHaveLength(0)
+  })
+
   it('avisa quando só algumas passam do limite', async () => {
     const values = { ...improveDefaults('upscale'), factor: '4' as const }
     const [small, large] = [{ width: 800, height: 600 }, { width: 5000, height: 4000 }]

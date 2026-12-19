@@ -5,6 +5,7 @@
  * pessoa não baixa tudo de novo. Usado pela página (falta baixar algo?) e pelos Workers (baixar e ler). Nada da pessoa
  * entra aqui: só arquivos do próprio site.
  */
+import ortGpuWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.asyncify.wasm?url'
 import ortWasmUrl from 'onnxruntime-web/ort-wasm-simd-threaded.wasm?url'
 import { ALL_MODEL_PACKS, modelFileUrl, type ModelPack } from '../../core/models'
 import { UserError } from '../../core/user-error'
@@ -21,15 +22,24 @@ export interface Download {
   bytes: number
 }
 
-const ENGINE: Download = { url: ORT_WASM_URL, bytes: ORT_WASM_BYTES }
+/**
+ * O motor comum (`cpu`) e o do Ampliar com IA na placa de vídeo (`gpu`), que também roda no processador: quem usa o
+ * segundo não precisa do primeiro, nem se a placa falhar no meio.
+ */
+export type EngineKind = 'cpu' | 'gpu'
+
+export const ENGINES: Record<EngineKind, Download> = {
+  cpu: { url: ORT_WASM_URL, bytes: ORT_WASM_BYTES },
+  gpu: { url: ortGpuWasmUrl, bytes: 26_861_777 },
+}
 
 /** O que estes modelos precisam, com o motor. */
-export function downloadsFor(packs: readonly ModelPack[]): Download[] {
-  return [...packs.flatMap((pack) => pack.files.map((file) => ({ url: modelFileUrl(pack, file.path), bytes: file.bytes }))), ENGINE]
+export function downloadsFor(packs: readonly ModelPack[], engine: EngineKind = 'cpu'): Download[] {
+  return [...packs.flatMap((pack) => pack.files.map((file) => ({ url: modelFileUrl(pack, file.path), bytes: file.bytes }))), ENGINES[engine]]
 }
 
 /** Tudo o que pode ficar guardado: o que não estiver aqui é de uma versão anterior e sai do cache. */
-export const ALL_DOWNLOADS: readonly Download[] = downloadsFor(ALL_MODEL_PACKS)
+export const ALL_DOWNLOADS: readonly Download[] = [...downloadsFor(ALL_MODEL_PACKS), ENGINES.gpu]
 
 const NO_SPACE = 'Não há espaço suficiente no aparelho para guardar o modelo. Libere espaço e tente novamente.'
 const BROKEN = 'O download do modelo não foi concluído. Verifique a conexão com a internet e tente novamente.'
@@ -54,9 +64,9 @@ export async function missingDownloads(cache: Cache | null, wanted: readonly Dow
 }
 
 /** Quantos bytes faltam baixar antes de transcrever com estes modelos, para a pessoa confirmar. */
-export async function bytesToDownload(packs: readonly ModelPack[]): Promise<{ bytes: number; stored: boolean }> {
+export async function bytesToDownload(packs: readonly ModelPack[], engine?: EngineKind): Promise<{ bytes: number; stored: boolean }> {
   const cache = await openModelCache()
-  const missing = await missingDownloads(cache, downloadsFor(packs))
+  const missing = await missingDownloads(cache, downloadsFor(packs, engine))
   return { bytes: missing.reduce((sum, item) => sum + item.bytes, 0), stored: cache !== null }
 }
 
@@ -91,14 +101,14 @@ async function readAll(response: Response, expected: number, onBytes: (count: nu
  * Baixa e guarda o que falta destes modelos, com o progresso de 0 a 1 pelos bytes. Apaga o que sobrou de versões
  * anteriores (os outros modelos atuais ficam). Sem onde guardar, não baixa nada aqui: o Worker lê direto do site.
  */
-export async function downloadModels(packs: readonly ModelPack[], onProgress: (value: number) => void): Promise<void> {
+export async function downloadModels(packs: readonly ModelPack[], onProgress: (value: number) => void, engine?: EngineKind): Promise<void> {
   const cache = await openModelCache()
   if (!cache) return
   const current = new Set(ALL_DOWNLOADS.map((item) => new URL(item.url, self.location.href).href))
   const stale = (await cache.keys()).filter((request) => !current.has(request.url))
   await Promise.all(stale.map((request) => cache.delete(request)))
 
-  const missing = await missingDownloads(cache, downloadsFor(packs))
+  const missing = await missingDownloads(cache, downloadsFor(packs, engine))
   const total = missing.reduce((sum, item) => sum + item.bytes, 0)
   let finished = 0
   for (const item of missing) {
@@ -133,4 +143,4 @@ export async function readModelFile(item: Download): Promise<ArrayBuffer> {
 }
 
 /** O motor em WebAssembly. */
-export const readEngine = () => readModelFile(ENGINE)
+export const readEngine = (engine: EngineKind = 'cpu') => readModelFile(ENGINES[engine])

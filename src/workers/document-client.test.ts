@@ -41,6 +41,19 @@ describe('runDocumentJob', () => {
     expect(worker.terminated).toBe(true)
   })
 
+  it('repassa a etapa sem terminar a tarefa, e nada depois de cancelar', async () => {
+    const onStep = vi.fn()
+    const onProgress = vi.fn()
+    const controller = new AbortController()
+    const { worker, job } = start({ onStep, onProgress, signal: controller.signal })
+    worker.reply({ type: 'step', text: 'Lendo as páginas' })
+    expect(onStep).toHaveBeenCalledWith('Lendo as páginas')
+    expect(worker.terminated).toBe(false)
+    controller.abort()
+    await expect(job).rejects.toSatisfy(isAbortError)
+    expect(worker.terminated).toBe(true)
+  })
+
   it('mensagem que não é do protocolo (a do leitor de PDF ao carregar) é ignorada', async () => {
     const { worker, job } = start()
     worker.dispatchEvent(new MessageEvent('message', { data: { sourceName: 'worker', targetName: 'main', action: 'ready' } }))

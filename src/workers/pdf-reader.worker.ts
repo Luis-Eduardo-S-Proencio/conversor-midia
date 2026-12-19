@@ -158,6 +158,7 @@ const pad = (number: number, total: number) => String(number).padStart(String(to
 
 async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskContext) {
   const contents: Awaited<ReturnType<typeof readContent>>[] = []
+  context.step('Lendo as páginas')
   for (let number = 1; number <= doc.numPages; number += 1) {
     contents.push(await readContent(doc, number, media))
     context.progress((number / doc.numPages) * 0.9)

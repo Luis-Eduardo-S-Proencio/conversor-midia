@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react'
-import { formatRemaining, remainingSeconds } from '../../core/eta'
+import { MIN_SAMPLES, elapsedText, remainingSeconds, remainingText } from '../../core/eta'
 
 /**
  * Mantém a tela acesa enquanto processa (Wake Lock): com a tela apagada, o celular suspende a aba e o
@@ -36,21 +36,34 @@ export function useWakeLock(active: boolean): void {
   }, [active])
 }
 
+interface OperationTime {
+  /** De 0 a 1; `undefined`, sem número de verdade. */
+  progress: number | undefined
+  active: boolean
+  /** Uma etapa nova, com outro ritmo (baixar e depois processar), recomeça o relógio. */
+  stage?: string
+  /** Quantas mudanças de progresso bastam para confiar no ritmo. Num lote de partes iguais, uma. */
+  samples?: number
+}
+
 /**
- * "cerca de 30 s" que faltam, pelo ritmo do progresso (0 a 1) desde que o processamento começou;
- * `undefined` no começo, quando ainda não dá para estimar. Uma etapa nova (`stage`, com outro ritmo: baixar e depois
- * processar) recomeça o relógio.
+ * O tempo de uma operação, pronto para a tela: quanto falta, pelo ritmo do progresso desde o começo; sem progresso
+ * mensurável, há quanto tempo ela roda; `undefined` enquanto não há o que dizer com honestidade.
  */
-export function useRemainingTime(progress: number | undefined, active: boolean, stage = ''): string | undefined {
+export function useOperationTime({ progress, active, stage = '', samples = MIN_SAMPLES }: OperationTime): string | undefined {
   const [wasActive, setWasActive] = useState(active)
   const [wasStage, setWasStage] = useState(stage)
   const [elapsed, setElapsed] = useState(0)
+  const [pace, setPace] = useState({ last: progress, changes: 0 })
 
   // Começou a processar ou mudou de etapa: o relógio recomeça (ajuste de estado durante a renderização, sem efeito).
   if (active !== wasActive || stage !== wasStage) {
     setWasActive(active)
     setWasStage(stage)
     if (active) setElapsed(0)
+    setPace({ last: progress, changes: 0 })
+  } else if (progress !== pace.last) {
+    setPace({ last: progress, changes: pace.changes + 1 })
   }
 
   useEffect(() => {
@@ -61,7 +74,8 @@ export function useRemainingTime(progress: number | undefined, active: boolean, 
     return () => window.clearInterval(timer)
   }, [active, stage])
 
-  if (!active || progress === undefined) return undefined
-  const seconds = remainingSeconds(progress, elapsed)
-  return seconds === null ? undefined : formatRemaining(seconds)
+  if (!active) return undefined
+  if (progress === undefined) return elapsedText(elapsed)
+  const seconds = pace.changes >= samples ? remainingSeconds(progress, elapsed) : null
+  return seconds === null ? undefined : remainingText(seconds)
 }

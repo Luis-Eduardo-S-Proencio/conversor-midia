@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
 import { DownloadActions } from '../../../components/tool/DownloadActions'
+import { OperationSlot } from '../../../components/tool/OperationPanel'
 import { Button } from '../../../components/ui/Button'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
+import type { Operation } from '../../../core/operation'
 import { ReuseResultButton } from '../../open/ReuseResultButton'
 import { outputTexts, type VideoToolLabels, type VideoToolState } from './useVideoTool'
 
@@ -15,8 +16,8 @@ interface VideoActionsProps {
   onStart: () => void
   onCancel: () => void
   getFile: () => File | null
-  /** Tempo que falta, pelo ritmo do progresso ("cerca de 30 s"). */
-  remaining?: string
+  /** O processamento em andamento; `null`, nenhum. */
+  operation: Operation | null
   /** O resultado foi baixado ou compartilhado (`useUnsavedResult`). */
   onSaved?: () => void
 }
@@ -25,33 +26,21 @@ interface VideoActionsProps {
  * Ação principal de cada fase: começar, acompanhar e cancelar, ou baixar. Usada no painel e na barra do celular (`lg`),
  * onde o resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`VideoFollowUps`).
  */
-export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, getFile, remaining, onSaved }: VideoActionsProps) {
+export function VideoActions({ state, labels, icon, size, canStart, onStart, onCancel, getFile, operation, onSaved }: VideoActionsProps) {
   const texts = outputTexts(labels)
-  if (state.phase === 'processing') {
-    return (
-      <div className="grid gap-3">
-        {/* O leitor de tela recebe só o início e o fim, pela região de status da página. */}
-        <ProgressBar
-          label={`${labels.progress} ${texts.object}`}
-          value={state.progress * 100}
-          hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined}
-        />
-        <Button size={size} block onClick={onCancel}>
-          Cancelar
-        </Button>
-      </div>
-    )
-  }
-
   if (state.phase === 'done') {
     return <DownloadActions getFiles={() => filesOf(getFile)} downloadLabel={texts.download} size={size} stacked={size === 'md'} inline={size === 'lg'} onSaved={onSaved} />
   }
 
   const ready = state.phase === 'ready' || state.phase === 'failed'
   return (
-    <Button variant="primary" size={size} block icon={icon} disabled={!ready || !canStart} onClick={onStart}>
-      {state.phase === 'opening' ? 'Abrindo…' : labels.action}
-    </Button>
+    <OperationSlot operation={operation} onCancel={onCancel} size={size}>
+      {(starting) => (
+        <Button variant="primary" size={size} block icon={icon} loading={starting} disabled={!starting && (!ready || !canStart)} onClick={onStart}>
+          {state.phase === 'opening' ? 'Abrindo…' : labels.action}
+        </Button>
+      )}
+    </OperationSlot>
   )
 }
 

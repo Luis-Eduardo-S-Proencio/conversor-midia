@@ -206,7 +206,7 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
 
   const stamp = useStamp(project, initialForm)
   const run = useCallback((task: RunTask) => exportPdf({ file, project, count, initialForm }, task), [file, project, count, initialForm])
-  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: 'PDF pronto' })
+  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: 'PDF pronto', subject: item.file.name })
   const busy = exporter.phase === 'processing'
   useEffect(() => onBusy(busy), [busy, onBusy])
 

@@ -6,6 +6,8 @@ export interface CallOptions {
   signal?: AbortSignal
   /** De 0 a 1, enquanto a tarefa roda. */
   onProgress?: (value: number) => void
+  /** O que a tarefa começou a fazer ("Gravando o PDF"). */
+  onStep?: (text: string) => void
 }
 
 type InputOf<F> = F extends (input: infer I, ...rest: never[]) => unknown ? I : never
@@ -28,6 +30,7 @@ interface Pending {
   resolve: (output: unknown) => void
   reject: (error: unknown) => void
   onProgress?: (value: number) => void
+  onStep?: (text: string) => void
   cleanup: () => void
 }
 
@@ -71,6 +74,10 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
       item.onProgress?.(data.value)
       return
     }
+    if (data.type === 'step') {
+      item.onStep?.(data.text)
+      return
+    }
     pending.delete(data.rpc)
     item.cleanup()
     if (data.type === 'done') item.resolve(data.output)
@@ -90,7 +97,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
     return created
   }
 
-  const call: Call<T> = (name, input, { signal, onProgress } = {}) =>
+  const call: Call<T> = (name, input, { signal, onProgress, onStep } = {}) =>
     new Promise((resolve, reject) => {
       if (disposed || signal?.aborted) {
         reject(abortError())
@@ -114,6 +121,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
         resolve: resolve as (output: unknown) => void,
         reject,
         onProgress,
+        onStep,
         cleanup: () => signal?.removeEventListener('abort', onAbort),
       })
       const request: RpcRequest = { rpc, name, input }

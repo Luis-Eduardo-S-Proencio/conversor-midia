@@ -96,13 +96,13 @@ function OrganizeWorkspace({ files, options, onChange, busy }: WorkspaceProps<Or
 }
 
 /** Os PDFs que saem, conforme o modo. */
-async function organize({ files, options, signal, onProgress }: Parameters<ToolDefinition<OrganizeOptions, PdfInfo>['run']>[0]): Promise<RunResult> {
+async function organize({ files, options, signal, onProgress, onStep }: Parameters<ToolDefinition<OrganizeOptions, PdfInfo>['run']>[0]): Promise<RunResult> {
   const { items } = boardOf(options, files)
   const ids = files.map((item) => item.id)
   const ref = (item: BoardItem) => toRef(item, ids)
   const base = baseName(firstFile(files).file)
   const nameOf = new Map(files.map((item) => [item.id, baseName(item.file)]))
-  const build = (outputs: BoardItem[][]) => runPdf('assemble', { files: files.map((item) => item.file), outputs: outputs.map((group) => group.map(ref)) }, { signal, onProgress })
+  const build = (outputs: BoardItem[][]) => runPdf('assemble', { files: files.map((item) => item.file), outputs: outputs.map((group) => group.map(ref)) }, { signal, onProgress, onStep })
   const named = (blobs: readonly Blob[], name: (index: number) => string): OutputFile[] => blobs.map((blob, index) => ({ name: name(index), blob }))
   const notes = (flattened: boolean) => (flattened ? [FORM_NOTE] : [])
 

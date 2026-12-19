@@ -33,7 +33,8 @@ function PdfEditScreen({ toolId, lead, startPanel }: PdfEditScreenProps) {
       input={PDF_INPUT}
       supported={SUPPORTED}
       problems={problems}
-      opening={opened.length > 0}
+      opened={opened}
+      readingStep="Lendo as páginas do documento"
       onFiles={add}
       pickerButton={files.pickerButton}
       buttonLabel="Selecionar PDF"

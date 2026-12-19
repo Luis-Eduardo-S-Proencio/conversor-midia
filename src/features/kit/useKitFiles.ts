@@ -124,7 +124,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
       const controller = new AbortController()
       opening.current.set(id, controller)
       const reject = (message: string) => {
-        patch(id, { status: 'rejected', message })
+        patch(id, { status: 'rejected', reading: false, message })
         callbacks.current.announce(`${file.name} recusado. ${message}`)
       }
       try {
@@ -132,6 +132,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
         if (controller.signal.aborted) return
         const reason = rejection(file, kind, input)
         if (reason) return reject(reason)
+        if (inspect) patch(id, { reading: true })
         const inspected = inspect ? await inspect(file, kind, controller.signal) : undefined
         if (controller.signal.aborted) return
         let thumbnailUrl: string | undefined
@@ -143,7 +144,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
         const pagesNotice = kind === 'tiff' && !input.anyFile ? await tiffNotice(file) : ''
         if (controller.signal.aborted) return
         if (pagesNotice) setNotice((current) => [current, pagesNotice].filter(Boolean).join(' '))
-        patch(id, { kind, status: 'ready', meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
+        patch(id, { kind, status: 'ready', reading: false, meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
         callbacks.current.announce(`${file.name} pronto.`)
       } catch (failure) {
         if (isAbort(failure) || controller.signal.aborted) return

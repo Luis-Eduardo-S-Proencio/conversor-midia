@@ -18,7 +18,9 @@ export interface ButtonStyleOptions {
 const BASE =
   'relative inline-flex items-center justify-center gap-2 rounded-md border font-semibold whitespace-nowrap select-none pressable ' +
   'disabled:cursor-not-allowed disabled:opacity-40 disabled:shadow-none ' +
-  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:shadow-none'
+  'aria-disabled:cursor-not-allowed aria-disabled:opacity-40 aria-disabled:shadow-none ' +
+  // Ocupado não é desligado: continua aceso, com o obturador no lugar do ícone (e o que termina num instante não pisca).
+  'aria-busy:cursor-progress! aria-busy:opacity-100!'
 
 const VARIANTS: Record<ButtonVariant, string> = {
   // Acento sólido com texto branco: o degradê fica só no logo.

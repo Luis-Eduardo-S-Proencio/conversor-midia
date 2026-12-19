@@ -21,6 +21,25 @@ const ready = (id: string, image: InspectedImage = png): BatchAction[] => [
 ]
 
 describe('batchReducer', () => {
+  it('a mesma porcentagem não muda o estado; outra, ou outra etapa, muda', () => {
+    const running = apply(added('a'), ...ready('a'), { type: 'queued', ids: ['a'] }, { type: 'processing', id: 'a' }, { type: 'progressed', share: 0.301 })
+    expect(batchReducer(running, { type: 'progressed', share: 0.304 })).toBe(running)
+    expect(batchReducer(running, { type: 'progressed', share: 0.31 }).run?.partial).toBe(0.31)
+    expect(batchReducer(running, { type: 'progressed', share: 0.301, stage: 'Baixando o modelo' }).run?.stage).toBe('Baixando o modelo')
+  })
+
+  it('progresso que chega depois de cancelar é ignorado', () => {
+    const cancelled = apply(added('a'), ...ready('a'), { type: 'queued', ids: ['a'] }, { type: 'processing', id: 'a' }, { type: 'cancelled' })
+    expect(batchReducer(cancelled, { type: 'progressed', share: 0.8 })).toBe(cancelled)
+  })
+
+  it('o que falhou pode ser tentado de novo, sem o aviso da vez passada', () => {
+    const failed = apply(added('a'), ...ready('a'), { type: 'queued', ids: ['a'] }, { type: 'failed', id: 'a', message: 'Não deu.' }, { type: 'finished' })
+    expect(summarizeBatch(failed.items)).toMatchObject({ failed: 1, canStart: true, hasResults: false })
+    const again = batchReducer(failed, { type: 'queued', ids: ['a'] })
+    expect(again.items[0]).toMatchObject({ status: 'queued', message: undefined })
+    expect(again.runs).toBe(failed.runs + 1)
+  })
   it('adiciona arquivos em preparação, sem aviso quando todos entram', () => {
     const state = apply({ type: 'added', files: [{ id: 'a', name: 'a.png', size: 10 }], overflow: 0, limit: Number.POSITIVE_INFINITY })
     expect(state.items).toEqual([{ id: 'a', name: 'a.png', size: 10, status: 'inspecting' }])

@@ -153,11 +153,15 @@ export interface CompressOutput {
 }
 
 export async function compress({ file, level }: { file: Blob; level: CompressLevel }, context: TaskContext): Promise<CompressOutput> {
+  context.step('Abrindo o PDF')
   const doc = await loadPdf(file)
+  context.step('Comprimindo as imagens')
   const images = await compressImages(doc, level, context)
+  context.step('Gravando o PDF')
   dropExtras(doc)
   const saved = await savePdf(doc)
   context.progress(0.9)
+  context.step('Compactando o arquivo')
   const packed = await runQpdf(await readBytes(saved), ['--object-streams=generate', '--compress-streams=y', '--recompress-flate', '--compression-level=9'])
   const candidate = packed.output && packed.output.length < saved.size ? new Blob([packed.output], { type: PDF_TYPE }) : saved
   if (candidate.size >= file.size * 0.99) return { blob: new Blob([file], { type: PDF_TYPE }), images: 0, kept: true }

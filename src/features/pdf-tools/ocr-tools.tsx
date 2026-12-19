@@ -116,10 +116,10 @@ interface Recognized {
   skipped: number
 }
 
-type Context = Pick<RunContext<OcrOptions, Info>, 'files' | 'options' | 'signal' | 'onProgress'>
+type Context = Pick<RunContext<OcrOptions, Info>, 'files' | 'options' | 'signal' | 'onProgress' | 'onStep'>
 
 /** Reconhece página por página, uma de cada vez na memória. `force` refaz também as que já têm texto. */
-async function recognize({ files, signal, onProgress }: Context, force: boolean): Promise<Recognized> {
+async function recognize({ files, signal, onProgress, onStep }: Context, force: boolean): Promise<Recognized> {
   const ocr = openOcr()
   const reader = openPdfSession()
   try {
@@ -136,6 +136,7 @@ async function recognize({ files, signal, onProgress }: Context, force: boolean)
           pages.push({ ocr: null })
           continue
         }
+        if (boxes.length > 1) onStep(`Lendo a página ${index + 1} de ${boxes.length}`)
         const image = await reader.call('render', { page: index + 1, side: Math.min(4200, (Math.max(box.width, box.height) * OCR_DPI) / 72) }, { signal })
         const result = await ocr.call('recognize', { image }, { signal, onProgress: (value) => onProgress((index + value) / boxes.length) })
         pages.push({ ocr: result, width: box.width, height: box.height })
@@ -146,6 +147,7 @@ async function recognize({ files, signal, onProgress }: Context, force: boolean)
     const pages: Recognized['pages'] = []
     for (const [index, item] of files.entries()) {
       signal.throwIfAborted()
+      if (files.length > 1) onStep(`Lendo a imagem ${index + 1} de ${files.length}`)
       pages.push({ ocr: await ocr.call('recognize', { image: item.file }, { signal, onProgress: (value) => onProgress((index + value) / files.length) }) })
     }
     return { pages, skipped: 0 }
@@ -231,9 +233,9 @@ async function extractImages({ files, options, signal, onProgress }: Context): P
   }
 }
 
-async function extractTables({ files, options, signal, onProgress }: Context): Promise<RunResult> {
+async function extractTables({ files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
-  const tables = await runPdfReader('toCsv', { file, name: file.name, separator: options.separator }, { signal, onProgress })
+  const tables = await runPdfReader('toCsv', { file, name: file.name, separator: options.separator }, { signal, onProgress, onStep })
   if (tables.length === 0) throw new UserError('Nenhuma tabela foi encontrada neste PDF. Se ele é escaneado, reconheça o texto antes, em PDF pesquisável.')
   return {
     files: tables,

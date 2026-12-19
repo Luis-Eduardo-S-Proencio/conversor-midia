@@ -3,11 +3,13 @@ import { useCallback, useEffect, useMemo, useState } from 'react'
 import { HOMES } from '../../../app/catalog/homes'
 import { toolById } from '../../../app/tool-catalog'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Select } from '../../../components/ui/Select'
+import { subjectOf } from '../../../core/operation'
 import { NEUTRAL_PROJECT, cutRange, cutsOf, excerpt, inOrder, isUntouched, keepRange, moveSound, planAudio, restoreRange, silentParts, splitPoints, splitProblem, toResult, toSource, type AudioProject, type SoundInput, type SoundTime, type TrackPlan } from '../../../core/audio/edit'
 import { addRange, outside, totalLength, within, type TimeRange } from '../../../core/audio/ranges'
 import { formatTime } from '../../../core/video/time'
@@ -209,7 +211,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
 
   const stamp = useStamp(useMemo(() => JSON.stringify([plan.tracks, project.split]), [plan.tracks, project.split]), options)
   const run = useCallback((task: RunTask) => exportAudio({ sounds: ordered, inputs, sources, project, options }, task), [ordered, inputs, sources, project, options])
-  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: plan.tracks.length > 1 || project.split.mode !== 'none' ? 'Áudios prontos' : 'Áudio pronto' })
+  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: plan.tracks.length > 1 || project.split.mode !== 'none' ? 'Áudios prontos' : 'Áudio pronto', subject: subjectOf(ordered.map((sound) => sound.file.name), { one: 'áudio', many: 'áudios' }) })
   const busy = exporter.phase === 'processing'
   useEffect(() => {
     onBusy(busy)
@@ -297,7 +299,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
                   disabled={busy}
                 />
               </div>
-              {workStatus && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{workStatus}</p>}
+              {workStatus && <BusyNote className="shrink-0 text-caption font-normal tabular-nums">{workStatus}</BusyNote>}
               {preview.error && (
                 <p role="alert" className="shrink-0 text-sm text-danger">
                   {preview.error}

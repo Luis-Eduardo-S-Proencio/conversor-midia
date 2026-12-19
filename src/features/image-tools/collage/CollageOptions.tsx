@@ -1,6 +1,7 @@
-import { CircleAlert, LayoutGrid, LoaderCircle, Pipette, Plus, Shapes, Shuffle, X } from 'lucide-react'
+import { CircleAlert, LayoutGrid, Pipette, Plus, Shapes, Shuffle, X } from 'lucide-react'
 import { useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
+import { Shutter } from '../../../components/ui/Shutter'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
@@ -219,7 +220,7 @@ function PhotosTab({ collage, onRemove }: { collage: Collage; onRemove: (id: str
               ) : item.status === 'rejected' ? (
                 <Icon icon={CircleAlert} className="text-danger" />
               ) : (
-                <Icon icon={LoaderCircle} className="animate-spin text-fg-muted" />
+                <Shutter className="size-5 text-fg-muted" />
               )}
             </div>
             <IconButton

@@ -1,9 +1,9 @@
-import { useEffect, useState } from 'react'
 import { useNavigation } from 'react-router'
 import { cx } from '../ui/cx'
+import { BUSY_DELAY, useDelayedFlag } from '../ui/useDelayedFlag'
 
 /** Espera antes de aparecer: a troca rápida (o código da tela já baixado) não pisca a linha. */
-export const PROGRESS_DELAY = 150
+export const PROGRESS_DELAY = BUSY_DELAY
 
 /**
  * Enquanto a próxima tela carrega (o código de uma ferramenta, baixado na primeira vez que ela abre), uma linha fina no
@@ -11,16 +11,7 @@ export const PROGRESS_DELAY = 150
  * anunciada pelo foco, que vai para o conteúdo novo. Com "reduzir movimento", a linha fica parada.
  */
 export function NavigationProgress() {
-  const loading = useNavigation().state !== 'idle'
-  const [shown, setShown] = useState(false)
-  // Terminou: some na hora (ajuste durante a renderização, sem efeito).
-  if (!loading && shown) setShown(false)
-
-  useEffect(() => {
-    if (!loading) return
-    const timer = window.setTimeout(() => setShown(true), PROGRESS_DELAY)
-    return () => window.clearTimeout(timer)
-  }, [loading])
+  const shown = useDelayedFlag(useNavigation().state !== 'idle', PROGRESS_DELAY)
 
   return (
     <div
@@ -31,7 +22,7 @@ export function NavigationProgress() {
         shown ? 'opacity-100' : 'opacity-0',
       )}
     >
-      {shown && <div className="h-full w-1/3 animate-indeterminate rounded-full bg-accent" />}
+      {shown && <div className="track-search size-full rounded-full bg-accent" />}
     </div>
   )
 }

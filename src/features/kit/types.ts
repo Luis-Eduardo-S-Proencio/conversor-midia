@@ -39,6 +39,8 @@ export interface KitFile<I = unknown> {
   file: File
   kind: FileKind
   status: 'opening' | 'ready' | 'rejected'
+  /** Abrindo: o formato já foi conferido e o conteúdo está sendo lido (`inspect`). */
+  reading?: boolean
   message?: string
   meta?: readonly MetaItem[]
   thumbnailUrl?: string
@@ -83,6 +85,8 @@ export interface RunContext<O, I> {
   signal: AbortSignal
   /** De 0 a 1. Com `stage`, o progresso é o da etapa nomeada ("Baixando o modelo"), e a estimativa de tempo recomeça nela. */
   onProgress: (value: number, stage?: string) => void
+  /** O que começa agora, dentro do mesmo progresso ("Gravando o PDF", "Página 2 de 5"). */
+  onStep: (text: string) => void
 }
 
 /** Pergunta feita antes de processar (ex.: baixar o modelo, com o tamanho). */

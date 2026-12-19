@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import type { PixelArea } from '../../core/image/improve'
 import type { Dimensions } from '../../core/image/resize'
+import { BusyNote } from '../ui/BusyNote'
 import { cx } from '../ui/cx'
 
 /* Antes e depois em tamanho real: a imagem inteira com a marca da parte mostrada e os dois pedaços lado a lado. */
@@ -127,7 +128,7 @@ export function DetailTile({ title, label, bitmap, stale }: { title: string; lab
         {bitmap ? (
           <canvas ref={ref} role="img" aria-label={label} className={cx('block max-w-full bg-checker transition-opacity duration-(--dur-2)', stale && 'opacity-60')} />
         ) : (
-          <span className="text-caption text-fg-subtle">Abrindo…</span>
+          <BusyNote className="text-caption">Abrindo…</BusyNote>
         )}
       </div>
     </figure>

@@ -107,15 +107,18 @@ export async function arrange(doc: PDFDocument, refs: readonly PageRef[]): Promi
 
 export async function assemble({ files, outputs }: AssembleInput, context: TaskContext): Promise<AssembleOutput> {
   const sources: PDFDocument[] = []
+  context.step(files.length > 1 ? 'Abrindo os arquivos' : 'Abrindo o PDF')
   for (const [index, file] of files.entries()) {
     sources.push(await loadPdf(file))
     context.progress(((index + 1) / files.length) * 0.4)
   }
   const [only] = sources
   const [first] = outputs
+  context.step('Montando as páginas')
   if (sources.length === 1 && only && outputs.length === 1 && first) {
     const { doc, flattened } = await arrange(only, first)
     context.progress(0.7)
+    context.step('Gravando o PDF')
     return { blobs: [await savePdf(doc)], flattened }
   }
   const flattened = flattenForms(sources)

@@ -937,3 +937,143 @@ html.theme-ink::view-transition-image-pair(tema) {
     scale: 1 1;
   }
 }
+
+/*
+ * Operação em andamento (Shutter, ProgressTrack, BusyNote). Só `transform` e `opacity`. Com "reduzir movimento", a regra
+ * geral lá em cima encerra tudo na hora: o obturador fica aberto (o símbolo), a trilha sem número vira uma barra inteira
+ * esmaecida, e o texto ao lado continua dizendo o que acontece.
+ */
+
+/*
+ * As três lâminas: `--bx`/`--by`, a direção do centro; `--open`, de 0 (fechado) a 1 (o símbolo). Medido, gira devagar e
+ * sem parar: sinal de vida nos trechos em que a porcentagem demora a mudar. O desenho se repete a cada 120 graus.
+ */
+@utility shutter {
+  /* A borda acompanha as lâminas (raio de 12,4 a 16,6 numa grade de 48): fechadas, as pontas não escapam do círculo. */
+  clip-path: circle(calc(25.8% + 8.8% * var(--open, 1)) at 50% 50%);
+  transition: clip-path var(--dur-2) var(--ease-out);
+
+  & g {
+    transform-origin: 24px 24px;
+    animation: shutter-turn 9s linear infinite;
+  }
+
+  & path {
+    transform: translate(calc(var(--bx) * (1 - var(--open, 1)) * 4.2px), calc(var(--by) * (1 - var(--open, 1)) * 4.2px));
+    transition: transform var(--dur-2) var(--ease-out);
+  }
+
+  &[data-shutter="indeterminate"] {
+    animation: shutter-iris 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  &[data-shutter="indeterminate"] g {
+    animation: shutter-turn 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+
+  &[data-shutter="indeterminate"] path {
+    animation: shutter-blink 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+  }
+}
+
+@keyframes shutter-turn {
+  to {
+    transform: rotate(120deg);
+  }
+}
+
+@keyframes shutter-iris {
+  50% {
+    clip-path: circle(25.8% at 50% 50%);
+  }
+}
+
+@keyframes shutter-blink {
+  50% {
+    transform: translate(calc(var(--bx) * 4.2px), calc(var(--by) * 4.2px));
+  }
+}
+
+/*
+ * O preenchimento e a agulha andam juntos: a mesma transição. Curta, porque recomeça a cada aviso dos Workers (um a
+ * cada 100 ms): com avisos mais frequentes ou uma transição mais longa, a trilha ficaria muito atrás do número.
+ */
+@utility track-fill {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+/* Sem número: o trecho nasce na esquerda, se estica e se recolhe na direita. */
+@utility track-search {
+  transform-origin: left;
+  opacity: 0.4;
+  animation: track-search 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes track-search {
+  0% {
+    opacity: 1;
+    transform: translateX(0) scaleX(0);
+  }
+  50% {
+    opacity: 1;
+    transform: translateX(25%) scaleX(0.5);
+  }
+  100% {
+    opacity: 1;
+    transform: translateX(100%) scaleX(0);
+  }
+}
+
+/* A parte do lote em que se trabalha agora, antes de ela ter número. */
+@utility track-waiting {
+  opacity: 0.3;
+  animation: track-waiting 1.8s ease-in-out infinite;
+}
+
+@keyframes track-waiting {
+  50% {
+    opacity: 0.1;
+  }
+}
+
+/* Espera curta: só aparece se durar. */
+@utility delayed-in {
+  animation: fade-in var(--dur-2) var(--ease-out) 200ms both;
+}
+
+/* Pronto: as lâminas terminam de abrir e saem de cena, e o sinal é traçado no lugar delas. */
+@utility done-mark {
+  & .shutter {
+    opacity: 0;
+    animation: done-open var(--dur-3) var(--ease-out);
+  }
+
+  & .shutter g {
+    animation: none;
+  }
+
+  & [data-check] path {
+    stroke-dasharray: 1;
+    animation: done-check var(--dur-3) var(--ease-out) 160ms both;
+  }
+}
+
+@keyframes done-open {
+  from {
+    opacity: 1;
+    transform: rotate(-60deg) scale(0.85);
+  }
+  to {
+    opacity: 0;
+    transform: rotate(0deg) scale(1.5);
+  }
+}
+
+@keyframes done-check {
+  from {
+    stroke-dashoffset: 1;
+  }
+  to {
+    stroke-dashoffset: 0;
+  }
+}

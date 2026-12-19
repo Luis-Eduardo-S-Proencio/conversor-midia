@@ -1,6 +1,7 @@
 import type { SourceFormat } from '../../../core/image/formats'
 import type { InspectedImage } from '../../../core/image/inspect'
 import { batchLimitMessage } from '../../../core/image/messages'
+import { samePercent } from '../../../core/operation'
 
 /**
  * Estado de uma ferramenta de imagens em lote: só metadados. Os arquivos e os resultados (Blobs)
@@ -40,9 +41,11 @@ export interface BatchState {
    * (a IA leva minutos por foto); `stage`: o nome da etapa, quando não é a de sempre ("Baixando o modelo").
    */
   run?: { total: number; completed: number; partial?: number; stage?: string }
+  /** Quantas execuções já começaram: identifica a de agora. */
+  runs: number
 }
 
-export const INITIAL_BATCH_STATE: BatchState = { items: [] }
+export const INITIAL_BATCH_STATE: BatchState = { items: [], runs: 0 }
 
 export type BatchAction =
   /** `limit`: quantos arquivos a ferramenta usa por vez (a colagem, 9; as outras, sem número máximo). */
@@ -106,12 +109,16 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
         ...state,
         notice: undefined,
         run: { total: action.ids.length, completed: 0 },
-        items: state.items.map((item) => (action.ids.includes(item.id) ? { ...item, status: 'queued' } : item)),
+        runs: state.runs + 1,
+        // Quem falhou antes e volta para a fila começa sem o aviso da vez passada.
+        items: state.items.map((item) => (action.ids.includes(item.id) ? { ...item, status: 'queued', message: undefined } : item)),
       }
     case 'processing':
       return { ...patch(state, action.id, { status: 'processing' }), run: state.run && { total: state.run.total, completed: state.run.completed } }
     case 'progressed':
-      return { ...state, run: state.run && { total: state.run.total, completed: state.run.completed, partial: Math.min(1, Math.max(0, action.share)), ...(action.stage && { stage: action.stage }) } }
+      // A mesma porcentagem da mesma etapa: o mesmo estado, sem nova renderização.
+      if (!state.run || (state.run.partial !== undefined && state.run.stage === action.stage && samePercent(state.run.partial, action.share))) return state
+      return { ...state, run: { total: state.run.total, completed: state.run.completed, partial: Math.min(1, Math.max(0, action.share)), ...(action.stage && { stage: action.stage }) } }
     case 'processed':
       return { ...patch(state, action.id, { status: 'done', output: action.output }), run: advance(state.run) }
     case 'failed':
@@ -132,7 +139,7 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
         items: state.items.map((item) => (item.status === 'done' ? { ...item, status: 'ready', output: undefined } : item)),
       }
     case 'reset':
-      return INITIAL_BATCH_STATE
+      return { ...INITIAL_BATCH_STATE, runs: state.runs }
   }
 }
 
@@ -142,7 +149,7 @@ export interface BatchSummary {
   done: number
   failed: number
   isProcessing: boolean
-  /** Há algo para processar e nada sendo preparado. */
+  /** Há algo para processar (inclusive o que falhou: dá para tentar de novo) e nada sendo preparado. */
   canStart: boolean
   /** O processamento terminou e há resultados para baixar. */
   hasResults: boolean
@@ -163,7 +170,7 @@ export function summarizeBatch(items: readonly BatchItem[]): BatchSummary {
     done,
     failed: count('failed'),
     isProcessing,
-    canStart: ready > 0 && inspecting === 0 && !isProcessing,
+    canStart: ready + count('failed') > 0 && inspecting === 0 && !isProcessing,
     hasResults: done > 0 && ready === 0 && inspecting === 0 && !isProcessing,
     hasTransparency: valid.some((item) => item.image?.hasAlpha),
     formats: valid.flatMap((item) => (item.image ? [item.image.format] : [])),

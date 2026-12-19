@@ -16,11 +16,13 @@ export interface ImagesToPdfInput extends ImagePagesOptions {
 export async function imagesToPdf({ files, ...options }: ImagesToPdfInput, context: TaskContext): Promise<Blob> {
   const doc = await PDFDocument.create({ updateMetadata: false })
   const embedded: PDFImage[] = []
+  context.step(files.length > 1 ? 'Preparando as imagens' : 'Preparando a imagem')
   for (const [index, file] of files.entries()) {
     const { bytes, type } = await toEmbeddable(file)
     embedded.push(type === 'image/jpeg' ? await doc.embedJpg(bytes) : await doc.embedPng(bytes))
     context.progress(((index + 1) / files.length) * 0.9)
   }
+  context.step('Montando as páginas')
   const font = options.numbers ? await doc.embedFont(StandardFonts.Helvetica) : null
   for (const plan of planImagePages(embedded, options)) {
     const page = doc.addPage([plan.width, plan.height])
@@ -39,6 +41,7 @@ export async function imagesToPdf({ files, ...options }: ImagesToPdfInput, conte
       page.drawText(text, { x: (plan.width - font.widthOfTextAtSize(text, NUMBER_SIZE)) / 2, y: plan.height - numberBaseline(plan, options.margin), size: NUMBER_SIZE, font, color: rgb(NUMBER_GRAY, NUMBER_GRAY, NUMBER_GRAY) })
     }
   }
+  context.step('Gravando o PDF')
   context.progress(1)
   return savePdf(doc)
 }

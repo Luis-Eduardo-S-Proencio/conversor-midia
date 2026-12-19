@@ -44,9 +44,9 @@ export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
   doneLabel: 'PDF comprimido',
   downloadLabel: 'Baixar PDF',
   ResultPreview: CompressResult,
-  async run({ files, options, signal, onProgress }): Promise<RunResult> {
+  async run({ files, options, signal, onProgress, onStep }): Promise<RunResult> {
     const { file } = firstFile(files)
-    const { blob, images, kept } = await runPdf('compress', { file, level: options.level }, { signal, onProgress })
+    const { blob, images, kept } = await runPdf('compress', { file, level: options.level }, { signal, onProgress, onStep })
     return {
       files: [{ name: kept ? file.name : `${baseName(file)}-comprimido.pdf`, blob }],
       beforeBytes: file.size,

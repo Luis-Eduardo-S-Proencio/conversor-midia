@@ -1,14 +1,17 @@
 import { Download, SlidersHorizontal } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { DownloadActions } from '../../components/tool/DownloadActions'
-import { useRemainingTime, useWakeLock } from '../../components/tool/processing'
+import { OperationError } from '../../components/tool/OperationError'
+import { OperationSlot } from '../../components/tool/OperationPanel'
+import { useWakeLock } from '../../components/tool/processing'
 import { ResultHeading } from '../../components/tool/ResultHeading'
 import { ResultSummary } from '../../components/tool/ResultSummary'
 import { Alert } from '../../components/ui/Alert'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { Button } from '../../components/ui/Button'
+import { cx } from '../../components/ui/cx'
 import { MetaChips } from '../../components/ui/MetaChips'
-import { ProgressBar } from '../../components/ui/ProgressBar'
+import { PANEL_DELAY, useDelayedFlag } from '../../components/ui/useDelayedFlag'
 import { runUtil } from '../../workers/util-client'
 import { ResultView } from '../kit/ResultView'
 import type { Exporter } from './useExport'
@@ -28,12 +31,13 @@ interface ExportSheetProps {
  * processa, o painel não fecha por engano (só por Cancelar).
  */
 export function ExportSheet({ open, onClose, exporter, options, blocker }: ExportSheetProps) {
-  const { phase, progress, result, error } = exporter
+  const { phase, operation, result, error } = exporter
   const busy = phase === 'processing'
   const heading = useRef<HTMLHeadingElement>(null)
   const [zipping, setZipping] = useState(false)
   useWakeLock(busy)
-  const remaining = useRemainingTime(busy && progress > 0 ? progress : undefined, busy)
+  // As opções só saem de cena quando o painel de progresso entra: uma exportação rápida não troca a tela duas vezes.
+  const expanded = useDelayedFlag(busy, PANEL_DELAY)
 
   // Ao terminar, o foco vai ao resultado, onde estão os botões de baixar.
   useEffect(() => {
@@ -66,14 +70,7 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
         ) : undefined
       }
     >
-      {busy ? (
-        <div className="grid gap-4 pt-1">
-          <ProgressBar label={exporter.busyLabel} value={progress > 0 ? progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
-          <Button size="lg" block onClick={exporter.cancel}>
-            Cancelar
-          </Button>
-        </div>
-      ) : phase === 'done' && result ? (
+      {phase === 'done' && result ? (
         <div className="grid animate-enter gap-4">
           <ResultHeading level={3} headingRef={heading} title={exporter.doneLabel} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
           <ResultView result={result} short />
@@ -94,18 +91,21 @@ export function ExportSheet({ open, onClose, exporter, options, blocker }: Expor
         </div>
       ) : (
         <div className="grid gap-5">
-          {options}
-          {phase === 'failed' && (
-            <Alert variant="error" title="Não foi possível concluir">
-              {error}
-            </Alert>
-          )}
-          <div className="grid gap-2">
-            <Button variant="primary" size="lg" block icon={Download} disabled={blocker !== undefined} onClick={exporter.start}>
-              Exportar
-            </Button>
-            {blocker && <p className="text-caption font-normal text-fg-subtle">{blocker}</p>}
+          {/* Continuam montadas: cancelar volta a elas como estavam. Começou, não mudam mais. */}
+          <div className={cx('grid gap-5', expanded && 'hidden')} inert={busy}>
+            {options}
           </div>
+          {phase === 'failed' && <OperationError onRetry={blocker === undefined ? exporter.start : undefined}>{error}</OperationError>}
+          <OperationSlot operation={operation} onCancel={exporter.cancel} size="lg">
+            {(starting) => (
+              <div className="grid gap-2">
+                <Button variant="primary" size="lg" block icon={Download} loading={starting} disabled={blocker !== undefined} onClick={exporter.start}>
+                  Exportar
+                </Button>
+                {blocker && <p className="text-caption font-normal text-fg-subtle">{blocker}</p>}
+              </div>
+            )}
+          </OperationSlot>
         </div>
       )}
     </BottomSheet>

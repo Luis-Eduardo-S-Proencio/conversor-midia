@@ -13,7 +13,9 @@ import { ResultHeading } from '../../components/tool/ResultHeading'
 import { ResultSummary } from '../../components/tool/ResultSummary'
 import { StickyStage } from '../../components/tool/StickyStage'
 import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
-import { useRemainingTime, useWakeLock } from '../../components/tool/processing'
+import { OperationError } from '../../components/tool/OperationError'
+import { OperationSlot } from '../../components/tool/OperationPanel'
+import { useOperationTime, useWakeLock } from '../../components/tool/processing'
 import { usePageFileDrop } from '../../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../../components/tool/usePasteFiles'
 import { LEAVE_UNSAVED, useUnsavedResult } from '../../components/tool/useUnsavedResult'
@@ -22,15 +24,16 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cx } from '../../components/ui/cx'
 import { MetaChips } from '../../components/ui/MetaChips'
-import { ProgressBar } from '../../components/ui/ProgressBar'
 import { FILE_KINDS } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
+import { subjectOf } from '../../core/operation'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
 import { labelOf, type ConfirmRequest, type KitFile, type Label, type ToolDefinition } from './types'
 import { acceptFor, inputHint, maxFiles } from './useKitFiles'
 import { useKitTool } from './useKitTool'
+import { measuredOf, operationOf } from './useRun'
 
 const ITEM_STATES: Record<KitFile['status'], FileItemState> = { opening: 'pending', ready: 'ready', rejected: 'error' }
 
@@ -75,7 +78,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const dragging = usePageFileDrop(kit.addFiles, supported && input !== undefined && !busy)
   usePasteFiles(kit.addFiles, supported && input !== undefined && !busy)
   useWakeLock(busy)
-  const remaining = useRemainingTime(busy && kit.progress > 0 ? kit.progress : undefined, busy, kit.stage)
+  const hint = useOperationTime({ progress: measuredOf(kit.progress), active: busy, stage: kit.stage })
 
   // Ao terminar, leva o foco ao resultado, onde estão os botões de baixar.
   useEffect(() => {
@@ -112,6 +115,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
   const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
 
+  const operation = operationOf(kit, label(tool.busyLabel), { subject: subjectOf(kit.ready.map((item) => item.file.name), noun), hint })
   const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
   const { unsaved, markSaved } = useUnsavedResult(done && result.files.length > 0 && !tool.disposableResult)
 
@@ -126,16 +130,6 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   }
 
   const actions = (size: 'md' | 'lg') => {
-    if (busy) {
-      return (
-        <div className="grid gap-3">
-          <ProgressBar label={kit.stage || label(tool.busyLabel)} value={kit.progress > 0 ? kit.progress * 100 : undefined} hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined} />
-          <Button size={size} block onClick={kit.cancel}>
-            Cancelar
-          </Button>
-        </div>
-      )
-    }
     if (done) {
       // Só o download: no celular ele fica sozinho na barra fixa (Baixar e o ícone de compartilhar, numa linha);
       // recomeçar fica no cartão do resultado, em toda largura.
@@ -154,12 +148,16 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       )
     }
     return (
-      <div className="grid gap-2">
-        <Button variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!kit.canStart} onClick={() => void requestStart()}>
-          {label(tool.action)}
-        </Button>
-        {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
-      </div>
+      <OperationSlot operation={operation} onCancel={kit.cancel} size={size}>
+        {(starting) => (
+          <div className="grid gap-2">
+            <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
+              {label(tool.action)}
+            </Button>
+            {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
+          </div>
+        )}
+      </OperationSlot>
     )
   }
 
@@ -310,9 +308,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
                   {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
                   {phase === 'failed' && (
-                    <Alert variant="error" title="Não foi possível concluir">
-                      {kit.error}
-                    </Alert>
+                    <OperationError onRetry={kit.canStart ? () => void requestStart() : undefined}>{kit.error}</OperationError>
                   )}
                 </>
               )}

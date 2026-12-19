@@ -81,6 +81,7 @@ const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg
 const count = (value: number, one: string, many: string) => (value === 1 ? `1 ${one}` : `${value} ${many}`)
 
 async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> {
+  context.step('Abrindo o documento')
   const parts = await open(input.file)
   const decoded = new Map<string, string>()
   const read: PartReader = (path) => {
@@ -93,6 +94,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
     return text
   }
   context.progress(0.05)
+  context.step('Preparando as fontes')
 
   const doc = await PDFDocument.create({ updateMetadata: false })
   const fonts = new OfficeFonts(doc)
@@ -103,6 +105,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
   for (const bullet of '•▪○➢✓❖■❑→°›') letters.add(bullet)
   await fonts.prepare(allKeys(familiesIn(parts)), [...letters].join(''))
   context.progress(0.2)
+  context.step('Organizando o conteúdo')
 
   const measure: Measure = fonts.measure
   const notes: string[] = []
@@ -129,6 +132,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
   }
   if (pages.length === 0) throw new UserError('Este documento está vazio: não há conteúdo para gerar o PDF.')
   context.progress(0.4)
+  context.step('Escrevendo as páginas')
 
   const images = new OfficeImages(doc, (path) => {
     const bytes = parts[path]
@@ -138,6 +142,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
   await writePages(doc, pages, fonts, images, (done) => context.progress(0.4 + (done / pages.length) * 0.55))
   if (images.missing > 0) notes.push(`${count(images.missing, 'figura está em um formato que o navegador não lê e não foi incluída', 'figuras estão em formatos que o navegador não lê e não foram incluídas')}.`)
   if (fonts.missing > 0) notes.push('Alguns caracteres não existem nas fontes disponíveis e foram substituídos por "?".')
+  context.step('Gravando o PDF')
   return { blob: await savePdf(doc), pages: pages.length, notes }
 }
 

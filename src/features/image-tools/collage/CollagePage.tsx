@@ -1,4 +1,4 @@
-import { CircleCheck, ImagePlus, LayoutDashboard, LayoutGrid, LoaderCircle, Pencil, Plus, Shapes, type LucideIcon } from 'lucide-react'
+import { CircleCheck, ImagePlus, LayoutDashboard, LayoutGrid, Pencil, Plus, Shapes, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
@@ -12,10 +12,12 @@ import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
 import { Alert } from '../../../components/ui/Alert'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { MetaChips } from '../../../components/ui/MetaChips'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
+import { OperationSlot } from '../../../components/tool/OperationPanel'
+import { useOperationTime } from '../../../components/tool/processing'
 import { COLLAGE_LIMITS } from '../../../core/image/collage'
 import { formatBytes } from '../../../core/format'
 import { supportsImageWorker } from '../../../workers/image-client'
@@ -35,27 +37,24 @@ const MODES: readonly { icon: LucideIcon; title: string; text: string }[] = [
 
 /** Ação principal de cada fase. Na barra do celular (`lg`), o resultado fica só com Baixar e o ícone de compartilhar. */
 function CollageActions({ collage, size }: { collage: Collage; size: 'md' | 'lg' }) {
-  if (collage.phase === 'rendering') {
-    return (
-      <div className="grid gap-3">
-        <ProgressBar label="Montando a colagem" />
-        <Button size={size} block onClick={collage.cancel}>
-          Cancelar
-        </Button>
-      </div>
-    )
-  }
+  // Uma imagem só, gravada de uma vez: não há porcentagem.
+  const hint = useOperationTime({ progress: undefined, active: collage.phase === 'rendering' })
+  const operation = collage.phase === 'rendering' ? { id: collage.runId, title: 'Montando a colagem', subject: `${collage.photos.length} fotos`, hint } : null
   if (collage.phase === 'done') {
     return <DownloadActions getFiles={collage.getResultFiles} downloadLabel="Baixar colagem" size={size} stacked={size === 'md'} inline={size === 'lg'} />
   }
   const missing = collage.photos.length < COLLAGE_LIMITS.minPhotos && !collage.preparing
   return (
-    <div className="grid gap-2">
-      <Button variant="primary" size={size} block icon={LayoutDashboard} disabled={!collage.canCreate} onClick={() => void collage.create()}>
-        {collage.preparing ? 'Preparando…' : TITLE}
-      </Button>
-      {missing && <p className="text-center text-xs text-fg-muted">Abra pelo menos 2 fotos para montar a colagem.</p>}
-    </div>
+    <OperationSlot operation={operation} onCancel={collage.cancel} size={size}>
+      {(starting) => (
+        <div className="grid gap-2">
+          <Button variant="primary" size={size} block icon={LayoutDashboard} loading={starting} disabled={!starting && !collage.canCreate} onClick={() => void collage.create()}>
+            {collage.preparing ? 'Preparando…' : TITLE}
+          </Button>
+          {missing && <p className="text-center text-xs text-fg-muted">Abra pelo menos 2 fotos para montar a colagem.</p>}
+        </div>
+      )}
+    </OperationSlot>
   )
 }
 
@@ -92,10 +91,7 @@ function EmptyStage({ preparing, rejected }: { preparing: boolean; rejected: rea
   }
   return (
     <div className="grid min-h-64 place-items-center rounded-lg text-center">
-      <p className="flex items-center gap-2 text-sm text-fg-muted">
-        <Icon icon={LoaderCircle} className="animate-spin" />
-        Preparando as fotos…
-      </p>
+      <BusyNote>Preparando as fotos…</BusyNote>
     </div>
   )
 }

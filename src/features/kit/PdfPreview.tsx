@@ -1,4 +1,5 @@
 import { useEffect, useRef, type ReactNode } from 'react'
+import { BusyNote } from '../../components/ui/BusyNote'
 import { cx } from '../../components/ui/cx'
 import { usePdfPages } from './usePdfPages'
 
@@ -64,7 +65,7 @@ export function PdfPreview({ file, name, short = false }: { file: Blob; name: st
   }
   return (
     <section aria-label={`Páginas de ${name}`} tabIndex={0} className={cx('flex min-h-48 flex-col items-center gap-4 overflow-y-auto rounded-lg border border-border bg-bg p-3 sm:p-4', short ? 'max-h-[40dvh]' : 'max-h-[70dvh]')}>
-      {pages.length === 0 && <p className="my-auto text-sm text-fg-muted">Abrindo a prévia…</p>}
+      {pages.length === 0 && <BusyNote className="my-auto">Abrindo a prévia…</BusyNote>}
       {pages.map((page, index) => (
         <LazyPage
           key={index}

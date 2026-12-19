@@ -34,9 +34,10 @@ export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
   action: 'Converter',
   busyLabel: 'Convertendo',
   doneLabel: 'Áudio convertido',
-  async run({ files, options, signal, onProgress }): Promise<RunResult> {
+  async run({ files, options, signal, onProgress, onStep }): Promise<RunResult> {
     const outputs: RunResult['files'] = []
     for (const [index, item] of files.entries()) {
+      if (files.length > 1) onStep(`Áudio ${index + 1} de ${files.length}`)
       const { blob } = await runMedia('convertAudio', { file: item.file, output: { ...audioOutput(options), mono: options.channels === 'mono' } }, { signal, onProgress: (value) => onProgress((index + value) / files.length) })
       outputs.push({ name: name(item.file, '', options.target), blob })
     }
@@ -80,10 +81,11 @@ export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
   action: 'Comprimir',
   busyLabel: 'Comprimindo',
   doneLabel: 'Áudio comprimido',
-  async run({ files, options, signal, onProgress }): Promise<RunResult> {
+  async run({ files, options, signal, onProgress, onStep }): Promise<RunResult> {
     const outputs: RunResult['files'] = []
     let larger = 0
     for (const [index, item] of files.entries()) {
+      if (files.length > 1) onStep(`Áudio ${index + 1} de ${files.length}`)
       const { blob } = await runMedia('convertAudio', { file: item.file, output: { ...audioOutput(options), mono: options.mono } }, { signal, onProgress: (value) => onProgress((index + value) / files.length) })
       const keep = blob.size >= item.file.size
       if (keep) larger += 1

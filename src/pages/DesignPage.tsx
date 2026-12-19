@@ -12,6 +12,9 @@ import { DownloadActions } from '../components/tool/DownloadActions'
 import { Dropzone } from '../components/tool/Dropzone'
 import { FileInfo } from '../components/tool/FileInfo'
 import { FilePreview } from '../components/tool/FilePreview'
+import { OpeningStage } from '../components/tool/OpeningStage'
+import { OperationError } from '../components/tool/OperationError'
+import { OperationPanel } from '../components/tool/OperationPanel'
 import { ResultHeading } from '../components/tool/ResultHeading'
 import { ResultSummary } from '../components/tool/ResultSummary'
 import { ToolGrid } from '../components/tool/ToolGrid'
@@ -32,6 +35,7 @@ import { Icon } from '../components/ui/Icon'
 import { Field } from '../components/ui/Field'
 import { Input } from '../components/ui/Input'
 import { MetaChips } from '../components/ui/MetaChips'
+import { BusyNote } from '../components/ui/BusyNote'
 import { ProgressBar } from '../components/ui/ProgressBar'
 import { ProgressRing } from '../components/ui/ProgressRing'
 import { SegmentedControl } from '../components/ui/SegmentedControl'
@@ -40,6 +44,16 @@ import { Skeleton } from '../components/ui/Skeleton'
 import { Slider } from '../components/ui/Slider'
 import { useToast } from '../components/ui/toast-context'
 import { ToolIcon } from '../components/ui/ToolIcon'
+import type { Operation } from '../core/operation'
+
+const OPERATIONS: readonly Operation[] = [
+  { id: 1, title: 'Comprimindo o vídeo', subject: 'video-familia.mp4', value: 0.68, hint: 'Faltam cerca de 30 s' },
+  { id: 2, title: 'Comprimindo 3 de 5', subject: 'praia-ao-entardecer.jpg', value: 0.48, parts: { total: 5, done: 2 }, hint: 'Faltam cerca de 10 s' },
+  { id: 3, title: 'Reparando o PDF', subject: 'contrato-assinado.pdf', hint: 'Tempo decorrido: 12 s' },
+  { id: 4, title: 'Removendo o fundo', subject: 'retrato.png', stage: 'Baixando o modelo', value: 0.12 },
+  { id: 5, title: 'Comprimindo o PDF', subject: 'catalogo-2026.pdf', value: 0.9, step: 'Compactando o arquivo' },
+  { id: 6, title: 'Exportando', subject: '3 vídeos', value: 1 },
+]
 
 interface ColorToken {
   name: string
@@ -575,10 +589,34 @@ export function DesignPage() {
           <DropTargetDemo />
         </Section>
 
+        <Section title="Operação em andamento" description="O painel de progresso, igual em todas as ferramentas: com porcentagem, em lote, sem número de verdade, finalizando, pronto e com erro.">
+          <div className="grid gap-4 sm:grid-cols-2">
+            {OPERATIONS.map((operation) => (
+              <Card key={operation.id}>
+                <OperationPanel operation={operation} onCancel={() => {}} />
+              </Card>
+            ))}
+            <Card className="grid content-start gap-4">
+              <ResultHeading title="Vídeo comprimido" fileName="video-familia-comprimido.mp4" />
+              <ResultSummary beforeBytes={48_200_000} afterBytes={17_900_000} />
+            </Card>
+            <Card>
+              <OperationError onRetry={() => {}}>O processamento foi interrompido, possivelmente por falta de memória. Tente com um arquivo menor.</OperationError>
+            </Card>
+          </div>
+          <OpeningStage title="Abrindo o vídeo" subject="video-familia.mp4" step="Lendo a duração, as medidas e o áudio" className="mt-4" />
+        </Section>
+
         <Section title="Progresso e carregamento">
           <Card className="grid gap-5">
             <ProgressBar label="Codificando vídeo…" value={64} />
             <ProgressBar label="Preparando arquivos" />
+            <div className="flex flex-wrap items-center gap-4">
+              <BusyNote>Abrindo a prévia…</BusyNote>
+              <Button variant="primary" loading>
+                Baixar
+              </Button>
+            </div>
             <div className="flex flex-wrap items-center gap-6">
               <ProgressRing label="Exportando" value={42} />
               <ProgressRing label="Abrindo o vídeo" />

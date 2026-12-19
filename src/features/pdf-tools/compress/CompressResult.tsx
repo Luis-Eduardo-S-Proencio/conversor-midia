@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { CompareView } from '../../../components/tool/CompareView'
 import { DetailMap, DetailTile, type Center } from '../../../components/tool/DetailParts'
 import { useTileSize } from '../../../components/tool/useTileSize'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { IconButton } from '../../../components/ui/Button'
 import { DETAIL_CENTER, clampCenter, type DetailView } from '../../../core/image/detail'
 import { PdfPreview } from '../../kit/PdfPreview'
@@ -57,7 +58,7 @@ export function PdfDetailCompare({ original, compressed, name }: PdfDetailCompar
           onMove={(next) => setCenter(area ? clampCenter(next, size, area) : next)}
         />
       ) : (
-        !error && <div className="grid min-h-40 place-items-center rounded-lg border border-border bg-bg p-3 text-caption text-fg-subtle">Abrindo…</div>
+        !error && <div className="grid min-h-40 place-items-center rounded-lg border border-border bg-bg p-3"><BusyNote>Abrindo…</BusyNote></div>
       )}
       <div ref={ref} role="group" aria-label="Antes e depois na resolução de impressão" aria-busy={busy} className="grid grid-cols-2 gap-2">
         <DetailTile title="Antes" label={`Antes: detalhe da página ${page} de ${name}`} bitmap={detail?.before} stale={false} />

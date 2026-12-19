@@ -7,7 +7,8 @@ import { Dropzone } from '../../../components/tool/Dropzone'
 import { LeaveGuard } from '../../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
-import { useRemainingTime, useWakeLock } from '../../../components/tool/processing'
+import { OperationError } from '../../../components/tool/OperationError'
+import { useOperationTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
 import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
@@ -16,6 +17,7 @@ import { supportsImageWorker } from '../../../workers/image-client'
 import { canReuse } from '../../open/reuse'
 import { useOpenFilesSource } from '../../shared/file-handoff'
 import { BatchActions, BatchFollowUps } from './BatchActions'
+import { batchOperation } from './batch-operation'
 import { BatchFiles } from './BatchFiles'
 import { BatchResult } from './BatchResult'
 import type { BatchItem } from './batch-state'
@@ -78,8 +80,10 @@ export function ImageToolPage({
   // Processando: a tela fica acesa, o tempo que falta aparece e sair pede confirmação.
   const busy = summary.isProcessing
   useWakeLock(busy)
-  const progressShare = batch.progress ? (batch.progress.completed + (batch.progress.partial ?? 0)) / batch.progress.total : undefined
-  const remaining = useRemainingTime(progressShare, busy)
+  const running = batchOperation(batch.progress, items, labels.progress)
+  // As partes de um lote têm o mesmo peso: a primeira que termina já dá o ritmo.
+  const hint = useOperationTime({ progress: running?.value, active: busy, stage: running?.stage, samples: 1 })
+  const operation = running && busy ? { id: batch.runs, ...running, hint } : null
   // Indo para outra ferramenta de imagem ("Outras ferramentas"), as imagens abertas vão junto.
   useOpenFilesSource('image', batch.getOriginalFiles)
   const { unsaved, markSaved } = useUnsavedResult(summary.hasResults)
@@ -129,7 +133,7 @@ export function ImageToolPage({
   const actions = (size: 'md' | 'lg') => (
     <BatchActions
       summary={summary}
-      progress={batch.progress}
+      operation={operation}
       labels={labels}
       icon={actionIcon}
       size={size}
@@ -138,7 +142,6 @@ export function ImageToolPage({
       onCancel={batch.cancel}
       getFiles={batch.getResultFiles}
       bundle={() => batch.createZip(zipName)}
-      remaining={remaining}
       onSaved={markSaved}
     />
   )
@@ -199,7 +202,7 @@ export function ImageToolPage({
             >
               {summary.hasResults ? (
                 <>
-                  <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} />
+                  <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} onRetry={onStart} />
                   {singleResult && (
                     <Button icon={Eye} onClick={showResult}>
                       Ver resultado
@@ -212,6 +215,12 @@ export function ImageToolPage({
                     Opções
                   </h2>
                   {options}
+                  {/* Falhou tudo: o motivo está em cada arquivo. (Com algum pronto, o aviso fica no cartão do resultado.) */}
+                  {summary.failed > 0 && !busy && (
+                    <OperationError onRetry={summary.canStart && problem === undefined ? onStart : undefined}>
+                      {summary.failed === 1 ? 'A imagem não pôde ser processada. O motivo está junto do arquivo.' : `${summary.failed} imagens não puderam ser processadas. O motivo está junto de cada arquivo.`}
+                    </OperationError>
+                  )}
                 </>
               )}
               <div className="hidden gap-2 md:grid">{actions('md')}</div>

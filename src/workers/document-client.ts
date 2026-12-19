@@ -22,6 +22,8 @@ export interface DocumentRunOptions {
   signal?: AbortSignal
   /** De 0 a 1, enquanto a tarefa roda. */
   onProgress?: (value: number) => void
+  /** O que a tarefa começou a fazer. */
+  onStep?: (text: string) => void
 }
 
 export type WorkerFactory = () => Worker
@@ -35,7 +37,7 @@ export function createDocumentWorker(): Worker {
  * Roda uma tarefa num Worker só dela, encerrado no fim (ou ao cancelar): o PDF, as páginas e o leitor de PDF
  * saem da memória de uma vez. Cada ferramenta tem uma tarefa por vez, então não há fila.
  */
-export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgress }: DocumentRunOptions = {}, createWorker: WorkerFactory = createDocumentWorker): Promise<DocumentOutputFor<J>> {
+export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgress, onStep }: DocumentRunOptions = {}, createWorker: WorkerFactory = createDocumentWorker): Promise<DocumentOutputFor<J>> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(abortError())
@@ -64,6 +66,10 @@ export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgre
     worker.addEventListener('message', ({ data }: MessageEvent<DocumentWorkerResponse>) => {
       if (data.type === 'progress') {
         onProgress?.(data.value)
+        return
+      }
+      if (data.type === 'step') {
+        onStep?.(data.text)
         return
       }
       if (data.type === 'error') {

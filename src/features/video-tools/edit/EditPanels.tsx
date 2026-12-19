@@ -1,5 +1,6 @@
-import { ArrowLeft, ArrowRight, Film, LoaderCircle, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Film, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
+import { Shutter } from '../../../components/ui/Shutter'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
@@ -158,7 +159,7 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
           ))}
           {opening.map((name) => (
             <li key={name} className="flex items-center gap-2 rounded-md border border-border py-2 pr-2 pl-3 text-sm text-fg-muted">
-              <Icon icon={LoaderCircle} size="sm" className="animate-spin motion-reduce:animate-none" />
+              <Shutter className="size-4 text-accent" />
               <span className="min-w-0 flex-1 truncate">{`Abrindo ${name}…`}</span>
             </li>
           ))}

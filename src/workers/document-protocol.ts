@@ -62,5 +62,7 @@ export type DocumentOutputFor<J extends DocumentJob> = Extract<DocumentJobOutput
 export type DocumentWorkerResponse =
   /** De 0 a 1, enquanto converte. */
   | { type: 'progress'; value: number }
+  /** O que começou agora, em texto para a pessoa. */
+  | { type: 'step'; text: string }
   | { type: 'done'; output: DocumentJobOutput }
   | { type: 'error'; code: DocumentErrorCode }

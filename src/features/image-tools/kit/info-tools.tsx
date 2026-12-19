@@ -1,6 +1,7 @@
 import { Copy, Pipette } from 'lucide-react'
 import { useEffect, useRef, useState, type MouseEvent } from 'react'
 import { CompareSlider } from '../../../components/tool/CompareSlider'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
@@ -173,7 +174,7 @@ interface FaviconOptions {
 
 function FaviconWorkspace({ files: [item], options }: WorkspaceProps<FaviconOptions, ImageInfo>) {
   const { url } = useImagePreview(item?.file, null, 512)
-  if (!url) return <p className="text-sm text-fg-muted">Abrindo a imagem…</p>
+  if (!url) return <BusyNote>Abrindo a imagem…</BusyNote>
   const frame = (size: number) => ({ width: size, height: size, padding: size * (options.padding / 100), borderRadius: size * (options.radius / 100), ...(!options.transparent && { backgroundColor: options.background }) })
   return (
     <div className="flex flex-wrap items-end gap-8 rounded-lg border border-border bg-surface-2 p-6">
@@ -280,7 +281,7 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
       setResult(null)
     }
   }, [fileA, fileB, options.threshold])
-  if (!a.url || !b.url || !first || !second) return <p className="text-sm text-fg-muted">Abrindo as imagens…</p>
+  if (!a.url || !b.url || !first || !second) return <BusyNote>Abrindo as imagens…</BusyNote>
   const percent = result ? (result.share * 100).toLocaleString('pt-BR', { maximumFractionDigits: result.share < 0.01 ? 3 : 1 }) : null
   return (
     <div className="grid gap-4">

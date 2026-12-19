@@ -47,13 +47,14 @@ export function keepsOriginal(photo: PhotoFile, state: EditorState, { format, qu
 }
 
 /** Todas as fotos, uma de cada vez, com todas as edições juntas. Uma que falha não derruba as outras. */
-export async function exportPhotos(photos: readonly PhotoFile[], state: EditorState, options: ExportOptions, { signal, onProgress }: RunTask): Promise<RunResult> {
+export async function exportPhotos(photos: readonly PhotoFile[], state: EditorState, options: ExportOptions, { signal, onProgress, onStep }: RunTask): Promise<RunResult> {
   const files: RunResult['files'] = []
   const notes: string[] = []
   const say = (photo: PhotoFile, text: string) => notes.push(photos.length > 1 ? `${photo.file.name}: ${text}` : text.charAt(0).toUpperCase() + text.slice(1))
   let failure: unknown
   let size: PhotoInfo | undefined
   for (const [index, photo] of photos.entries()) {
+    if (photos.length > 1) onStep(`Imagem ${index + 1} de ${photos.length}`)
     try {
       if (keepsOriginal(photo, state, options)) {
         files.push({ name: photo.file.name, blob: photo.file })

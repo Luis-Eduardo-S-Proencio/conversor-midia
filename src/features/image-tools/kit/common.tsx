@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { Alert } from '../../../components/ui/Alert'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { IMAGE_KINDS } from '../../../core/file-kind'
@@ -52,10 +53,11 @@ export function formatFields<O extends FormatOptions>(): FieldSpec<O>[] {
 
 /** Aplica a mesma edição em cada imagem, uma de cada vez. */
 async function editAll<O extends FormatOptions>(context: RunContext<O, ImageInfo>, toEdit: (options: O, file: KitFile<ImageInfo>) => ImageEdit, suffix: string): Promise<RunResult> {
-  const { files, options, signal, onProgress } = context
+  const { files, options, signal, onProgress, onStep } = context
   const results: RunResult['files'] = []
   const outputs: Array<{ width: number; height: number }> = []
   for (const [index, item] of files.entries()) {
+    if (files.length > 1) onStep(`Imagem ${index + 1} de ${files.length}`)
     const output = await runImageTool('edit', { file: item.file, edit: toEdit(options, item), format: options.format, quality: options.quality / 100 }, { signal })
     results.push({ name: `${imageBase(item.file)}-${suffix}.${output.extension}`, blob: output.blob })
     outputs.push(output)
@@ -112,7 +114,7 @@ export function EditPreview({ files, edit, note, info }: { files: ReadonlyArray<
       </div>
       {/* Presa no alto do celular (StickyStage), a prévia fica mais baixa: `--preview-max-h` e `--preview-min-h`. */}
       <div className="grid min-h-[var(--preview-min-h,16rem)] place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
-        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={edited ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[var(--preview-max-h,55dvh)] max-w-full bg-checker object-contain" /> : <p className="text-sm text-fg-muted">Abrindo a prévia…</p>}
+        {error ? <p className="text-sm text-danger">{error}</p> : url ? <img src={url} alt={edited ? `Prévia de ${item?.file.name ?? ''}` : `Original: ${item?.file.name ?? ''}`} className="max-h-[var(--preview-max-h,55dvh)] max-w-full bg-checker object-contain" /> : <BusyNote>Abrindo a prévia…</BusyNote>}
       </div>
       {info && <p className="text-caption font-normal text-fg-muted">{info}</p>}
       {message && (

@@ -130,6 +130,7 @@ async function pdfToWord(file: Blob): Promise<PdfToWordOutput> {
     const tags: Array<PageTags | undefined> = []
     let missingImages = 0
     let reported = 0
+    respond({ type: 'step', text: 'Lendo as páginas' })
     for (let number = 1; number <= pdf.numPages; number += 1) {
       const reading = await readContent(pdf, number, media)
       pages.push(reading.content)
@@ -141,6 +142,7 @@ async function pdfToWord(file: Blob): Promise<PdfToWordOutput> {
         respond({ type: 'progress', value: (number / pdf.numPages) * 0.95 })
       }
     }
+    respond({ type: 'step', text: 'Montando o documento do Word' })
     const { doc, scannedPages, drawingPages, letters } = assemble(pages, tags)
     if (letters === 0) throw new JobError('no-text')
     const blob = await packDocx(doc, media, await languageOf(pdf))

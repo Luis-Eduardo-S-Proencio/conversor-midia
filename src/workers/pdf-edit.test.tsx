@@ -11,7 +11,7 @@ const SOURCES = [
   { width: 400, height: 400 },
   { width: 400, height: 400 },
 ]
-const context = { progress: () => {} }
+const context = { progress: () => {}, step: () => {} }
 
 /** Três páginas ("A", "B", "C") e um campo de texto na primeira. */
 async function makeSource(): Promise<Blob> {

@@ -11,6 +11,7 @@ import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Select } from '../../../components/ui/Select'
 import { Slider } from '../../../components/ui/Slider'
+import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
@@ -237,7 +238,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
 
   const stamp = useStamp(state, options, photos.map(({ id }) => id).join())
   const run = useCallback((task: RunTask) => exportPhotos(photos, state, options, task), [photos, state, options])
-  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: many ? 'Imagens prontas' : 'Imagem pronta' })
+  const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: many ? 'Imagens prontas' : 'Imagem pronta', subject: subjectOf(photos.map((photo) => photo.file.name), { one: 'imagem', many: 'imagens' }) })
   const busy = exporter.phase === 'processing'
   useEffect(() => onBusy(busy), [busy, onBusy])
 

@@ -72,7 +72,7 @@ export const imagePlan = (options: ConvertSettings, files: ReadonlyArray<KitFile
     imagePagesOptions(options),
   )
 
-type Context = Pick<RunContext<ConvertSettings, ConvertInfo>, 'files' | 'options' | 'signal' | 'onProgress'>
+type Context = Pick<RunContext<ConvertSettings, ConvertInfo>, 'files' | 'options' | 'signal' | 'onProgress' | 'onStep'>
 
 const pagesOf = (item: KitFile<ConvertInfo> | undefined): number => pdfInfoOf(item?.info)?.pages ?? 0
 
@@ -85,11 +85,11 @@ export interface WordPreview {
 export const isWordPreview = (extra: unknown): extra is WordPreview => typeof extra === 'object' && extra !== null && 'preview' in extra && 'imageUrls' in extra
 
 /** PDF para Word: a leitura de sempre (Worker de documentos), com a prévia do documento gerado. */
-export async function toWord({ files, signal, onProgress }: Context): Promise<RunResult> {
+export async function toWord({ files, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
   let output
   try {
-    output = await runDocumentJob({ kind: 'pdf-to-word', file }, { signal, onProgress })
+    output = await runDocumentJob({ kind: 'pdf-to-word', file }, { signal, onProgress, onStep })
   } catch (error) {
     if (isAbortError(error) || !(error instanceof DocumentJobError)) throw error
     throw new UserError(documentErrorMessage(error.code))
@@ -106,9 +106,9 @@ export async function toWord({ files, signal, onProgress }: Context): Promise<Ru
   }
 }
 
-export async function toExcel({ files, options, signal, onProgress }: Context): Promise<RunResult> {
+export async function toExcel({ files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
-  const { blob, tables, sheets, scanned } = await runPdfReader('toXlsx', { file, mode: options.sheetMode }, { signal, onProgress })
+  const { blob, tables, sheets, scanned } = await runPdfReader('toXlsx', { file, mode: options.sheetMode }, { signal, onProgress, onStep })
   return {
     files: [{ name: `${baseName(file)}.xlsx`, blob }],
     details: [
@@ -122,9 +122,9 @@ export async function toExcel({ files, options, signal, onProgress }: Context): 
   }
 }
 
-export async function toPowerPoint({ files, signal, onProgress }: Context): Promise<RunResult> {
+export async function toPowerPoint({ files, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
-  const { blob, slides, scanned, missing } = await runPdfReader('toPptx', { file }, { signal, onProgress })
+  const { blob, slides, scanned, missing } = await runPdfReader('toPptx', { file }, { signal, onProgress, onStep })
   return {
     files: [{ name: `${baseName(file)}.pptx`, blob }],
     details: [{ label: 'Slides', value: slides === 1 ? '1 slide' : `${slides} slides` }],
@@ -149,10 +149,10 @@ export async function toImages({ files, options, signal, onProgress }: Context):
 }
 
 /** Word, Excel e PowerPoint para PDF: leitores e diagramação próprios (Worker do Office). */
-export async function officeToPdf(kind: 'docx' | 'xlsx' | 'pptx', { files, options, signal, onProgress }: Context): Promise<RunResult> {
+export async function officeToPdf(kind: 'docx' | 'xlsx' | 'pptx', { files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
   const xlsx: XlsxOptions = { orientation: options.sheetOrientation, fitWidth: options.fitWidth, gridLines: options.gridLines, titles: options.titles }
-  const output = await runOffice('toPdf', kind === 'xlsx' ? { kind, file, options: xlsx } : { kind, file }, { signal, onProgress })
+  const output = await runOffice('toPdf', kind === 'xlsx' ? { kind, file, options: xlsx } : { kind, file }, { signal, onProgress, onStep })
   return {
     files: [{ name: `${baseName(file)}.pdf`, blob: output.blob }],
     details: [{ label: 'Páginas', value: pagesLabel(output.pages) }],
@@ -161,14 +161,15 @@ export async function officeToPdf(kind: 'docx' | 'xlsx' | 'pptx', { files, optio
 }
 
 /** Imagens para PDF: na ordem da lista, pelo plano das páginas (o da prévia); o JPG entra como está. */
-export async function imagesToPdf({ files, options, signal, onProgress }: Context): Promise<RunResult> {
+export async function imagesToPdf({ files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const settings = imagePagesOptions(options)
   if (!options.separate) {
-    const blob = await runPdf('imagesToPdf', { files: files.map((item) => item.file), ...settings }, { signal, onProgress })
+    const blob = await runPdf('imagesToPdf', { files: files.map((item) => item.file), ...settings }, { signal, onProgress, onStep })
     return { files: [{ name: `${baseName(firstFile(files).file, 'imagens')}.pdf`, blob }], details: [{ label: 'Páginas', value: pagesLabel(imagePlan(options, files).length) }] }
   }
   const outputs: RunResult['files'] = []
   for (const [index, item] of files.entries()) {
+    if (files.length > 1) onStep(`Imagem ${index + 1} de ${files.length}`)
     outputs.push({ name: `${baseName(item.file, 'imagem')}.pdf`, blob: await runPdf('imagesToPdf', { files: [item.file], ...settings }, { signal }) })
     onProgress((index + 1) / files.length)
   }

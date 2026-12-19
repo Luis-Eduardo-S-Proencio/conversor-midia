@@ -1,10 +1,11 @@
-import { Check, CircleAlert, Image as ImageIcon, ImageOff, Info, LoaderCircle, TriangleAlert, type LucideIcon } from 'lucide-react'
+import { Check, CircleAlert, Image as ImageIcon, ImageOff, Info, TriangleAlert, type LucideIcon } from 'lucide-react'
 import type { ReactNode } from 'react'
 import { Badge } from '../ui/Badge'
 import { MetaChips, type MetaItem } from '../ui/MetaChips'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { ProgressBar } from '../ui/ProgressBar'
+import { Shutter } from '../ui/Shutter'
 
 export type FileItemState = 'pending' | 'ready' | 'queued' | 'processing' | 'done' | 'error'
 
@@ -51,7 +52,7 @@ function StatusBadge({ state, label }: { state: FileItemState; label: string }) 
 
 function Thumbnail({ url, state }: { url?: string; state: FileItemState }) {
   if (url) return <img src={url} alt="" decoding="async" className="size-full object-contain" />
-  if (state === 'pending') return <Icon icon={LoaderCircle} className="animate-spin" />
+  if (state === 'pending') return <Shutter className="delayed-in size-5" />
   return <Icon icon={state === 'error' ? ImageOff : ImageIcon} />
 }
 

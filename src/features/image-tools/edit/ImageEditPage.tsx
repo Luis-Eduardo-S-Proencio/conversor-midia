@@ -39,7 +39,8 @@ export function ImageEditPage() {
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}
-      opening={opened.length > 0}
+      opened={opened}
+      readingStep="Preparando a imagem para edição"
       onFiles={add}
       pickerButton={files.pickerButton}
       buttonLabel="Selecionar imagens"

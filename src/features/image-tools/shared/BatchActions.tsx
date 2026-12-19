@@ -1,14 +1,16 @@
 import type { LucideIcon } from 'lucide-react'
 import { DownloadActions } from '../../../components/tool/DownloadActions'
+import { OperationSlot } from '../../../components/tool/OperationPanel'
 import { Button } from '../../../components/ui/Button'
-import { ProgressBar } from '../../../components/ui/ProgressBar'
+import type { Operation } from '../../../core/operation'
 import { ReuseResultButton } from '../../open/ReuseResultButton'
-import type { BatchState, BatchSummary } from './batch-state'
+import type { BatchSummary } from './batch-state'
 import type { BatchLabels } from './constants'
 
 interface BatchActionsProps {
   summary: BatchSummary
-  progress: BatchState['run']
+  /** O processamento em andamento; `null`, nenhum. */
+  operation: Operation | null
   labels: BatchLabels
   icon: LucideIcon
   size: 'md' | 'lg'
@@ -18,8 +20,6 @@ interface BatchActionsProps {
   onCancel: () => void
   getFiles: () => File[]
   bundle: () => Promise<{ blob: Blob; name: string }>
-  /** Tempo que falta, pelo ritmo do lote ("cerca de 30 s"). */
-  remaining?: string
   /** O resultado foi baixado ou compartilhado (`useUnsavedResult`). */
   onSaved?: () => void
 }
@@ -28,27 +28,7 @@ interface BatchActionsProps {
  * Ação principal de cada fase: começar, cancelar ou baixar. Usada no painel e na barra do celular (`lg`), onde o
  * resultado fica só com Baixar e o ícone de compartilhar, numa linha: o resto vai para o cartão (`BatchFollowUps`).
  */
-export function BatchActions({ summary, progress, labels, icon, size, problem, onStart, onCancel, getFiles, bundle, remaining, onSaved }: BatchActionsProps) {
-  if (summary.isProcessing) {
-    return (
-      <div className="grid gap-2">
-        {progress && (
-          // Progresso do lote; o leitor de tela recebe o início e o fim pela região de status da página. Com uma imagem só
-          // não há número de verdade até ela acabar ("1 de 1, 0%" parecia travado): a barra fica indeterminada, menos
-          // quando a ferramenta diz quanto da imagem já foi feito (a IA leva minutos por foto).
-          <ProgressBar
-            label={progress.stage ?? (progress.total > 1 ? `${labels.progress} ${Math.min(progress.completed + 1, progress.total)} de ${progress.total}` : labels.progress)}
-            value={progress.total > 1 || progress.partial !== undefined ? ((progress.completed + (progress.partial ?? 0)) / progress.total) * 100 : undefined}
-            hint={remaining ? `Faltam ${remaining.replace('quase pronto', 'poucos segundos')}` : undefined}
-          />
-        )}
-        <Button size={size} block onClick={onCancel}>
-          Cancelar
-        </Button>
-      </div>
-    )
-  }
-
+export function BatchActions({ summary, operation, labels, icon, size, problem, onStart, onCancel, getFiles, bundle, onSaved }: BatchActionsProps) {
   if (summary.hasResults) {
     const many = summary.done > 1
     return (
@@ -66,15 +46,20 @@ export function BatchActions({ summary, progress, labels, icon, size, problem, o
     )
   }
 
-  const label =
-    summary.inspecting > 0 ? 'Preparando…' : summary.ready > 1 ? `${labels.action} ${summary.ready} imagens` : labels.action
   return (
-    <>
-      <Button variant="primary" size={size} block icon={icon} disabled={!summary.canStart || problem !== undefined} onClick={onStart}>
-        {label}
-      </Button>
-      {problem && <p className="text-xs text-fg-subtle">{problem}</p>}
-    </>
+    <OperationSlot operation={operation} onCancel={onCancel} size={size}>
+      {(starting) => {
+        const waiting = starting && operation?.parts ? operation.parts.total : summary.ready + summary.failed
+        return (
+          <div className="grid gap-2">
+            <Button variant="primary" size={size} block icon={icon} loading={starting} disabled={!starting && (!summary.canStart || problem !== undefined)} onClick={onStart}>
+              {summary.inspecting > 0 ? 'Preparando…' : waiting > 1 ? `${labels.action} ${waiting} imagens` : labels.action}
+            </Button>
+            {problem && <p className="text-xs text-fg-subtle">{problem}</p>}
+          </div>
+        )
+      }}
+    </OperationSlot>
   )
 }
 

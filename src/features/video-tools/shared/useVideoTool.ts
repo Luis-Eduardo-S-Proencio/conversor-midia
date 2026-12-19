@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COMMON_VIDEO_INPUT, type VideoInput } from '../../../core/video/formats'
+import { samePercent } from '../../../core/operation'
 import { checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
 import { videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
@@ -54,8 +55,10 @@ export interface VideoToolState {
   sourceUrl?: string
   /** Motivo da recusa ou da falha, em linguagem simples. */
   message?: string
-  /** De 0 a 1, enquanto processa. */
+  /** De 0 a 1, enquanto processa. Zero: ainda sem número. */
   progress: number
+  /** Muda a cada processamento. */
+  runId: number
   /** Arquivo pronto; `note` explica algo sobre ele (ex.: o original foi mantido). */
   result?: { name: string; size: number; note?: string; url: string }
   /** Aviso quando chegam vários arquivos: só o primeiro abre. */
@@ -74,7 +77,7 @@ export interface Delivery {
 /** Nome do arquivo de saída, ou a decisão do que entregar a partir do resultado do Worker e do original. */
 export type DeliveryRule = string | ((output: { blob: Blob }, original: File) => Delivery)
 
-const EMPTY: VideoToolState = { phase: 'empty', fileId: 0, progress: 0 }
+const EMPTY: VideoToolState = { phase: 'empty', fileId: 0, progress: 0, runId: 0 }
 
 const ONE_AT_A_TIME = 'Apenas o primeiro arquivo foi aberto: esta ferramenta processa um vídeo por vez.'
 
@@ -191,13 +194,14 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
       file.current = chosen
       lastFileId.current += 1
       const fileId = lastFileId.current
-      setState({
+      setState((current) => ({
         phase: 'opening',
+        runId: current.runId,
         fileId,
         file: { name: chosen.name, size: chosen.size },
         progress: 0,
         ...(incoming.length > 1 && { notice: ONE_AT_A_TIME }),
-      })
+      }))
       setAnnouncement('Abrindo o vídeo…')
       void open(chosen, fileId)
     },
@@ -219,14 +223,18 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
       const controller = new AbortController()
       running.current = controller
       dropResult()
-      setState((current) => ({ ...current, phase: 'processing', progress: 0, message: undefined, result: undefined }))
+      setState((current) => ({ ...current, phase: 'processing', runId: current.runId + 1, progress: 0, message: undefined, result: undefined }))
       const now = currentLabels.current
       const texts = outputTexts(now)
       setAnnouncement(`${now.progress} ${texts.object}…`)
       try {
         const output = await worker.run(makeJob(chosen), {
           signal: controller.signal,
-          onProgress: (progress) => setState((current) => (current.phase === 'processing' ? { ...current, progress } : current)),
+          // Só enquanto esta execução é a da tela, e só quando a porcentagem muda.
+          onProgress: (progress) => {
+            if (running.current !== controller) return
+            setState((current) => (current.phase === 'processing' && !samePercent(current.progress, progress) ? { ...current, progress } : current))
+          },
         })
         const delivery = typeof deliver === 'string' ? { blob: output.blob, name: deliver } : deliver(output, chosen)
         const done = new File([delivery.blob], delivery.name, { type: delivery.blob.type })
@@ -259,7 +267,7 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
 
   const reset = useCallback(() => {
     release()
-    setState((current) => ({ ...EMPTY, fileId: current.fileId }))
+    setState((current) => ({ ...EMPTY, fileId: current.fileId, runId: current.runId }))
     setAnnouncement('')
   }, [release])
 

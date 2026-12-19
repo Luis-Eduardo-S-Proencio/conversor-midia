@@ -1,11 +1,14 @@
-import type { ReactNode, Ref } from 'react'
+import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { Category } from '../../app/tool-catalog'
 import { TopAppBar } from '../../components/layout/TopAppBar'
 import { Dropzone } from '../../components/tool/Dropzone'
+import { OpeningStage } from '../../components/tool/OpeningStage'
 import { PageDropOverlay } from '../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
 import { Alert } from '../../components/ui/Alert'
-import type { InputSpec } from '../kit/types'
+import { PANEL_DELAY, useDelayedFlag } from '../../components/ui/useDelayedFlag'
+import { subjectOf } from '../../core/operation'
+import type { InputSpec, KitFile } from '../kit/types'
 import { acceptFor, inputHint } from '../kit/useKitFiles'
 
 interface EditorPageProps {
@@ -19,10 +22,12 @@ interface EditorPageProps {
   input: InputSpec
   supported: boolean
   problems: readonly string[]
-  /** Algum arquivo ainda está abrindo. */
-  opening: boolean
+  /** Os arquivos escolhidos, sem os recusados: enquanto o editor não aparece, estão abrindo. */
+  opened: ReadonlyArray<KitFile<unknown>>
+  /** O que a leitura faz neste editor, de verdade: "Lendo as páginas". */
+  readingStep: string
   onFiles: (files: File[]) => void
-  pickerButton: Ref<HTMLButtonElement>
+  pickerButton: RefObject<HTMLButtonElement | null>
   buttonLabel: string
   dragLabel: string
   dragging: boolean
@@ -30,7 +35,20 @@ interface EditorPageProps {
 }
 
 /** A página de um editor: escolher os arquivos e, com o primeiro aberto, o editor em tela cheia. */
-export function EditorPage({ editor, title, backTo, media, lead, input, supported, problems, opening, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
+export function EditorPage({ editor, title, backTo, media, lead, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
+  const opening = editor === null && opened.length > 0
+  const expanded = useDelayedFlag(opening, PANEL_DELAY)
+  const wasExpanded = useRef(false)
+  const done = opened.filter((item) => item.status === 'ready').length
+  const reading = opened.some((item) => item.status === 'ready' || item.reading)
+
+  // Recusado depois da espera: a área de abrir volta, e quem usa o teclado continua nela.
+  useEffect(() => {
+    const collapsed = wasExpanded.current && !expanded
+    wasExpanded.current = expanded
+    if (collapsed && editor === null && document.activeElement === document.body) pickerButton.current?.focus()
+  }, [expanded, editor, pickerButton])
+
   return (
     <>
       {editor ?? (
@@ -54,16 +72,27 @@ export function EditorPage({ editor, title, backTo, media, lead, input, supporte
                     </ul>
                   </Alert>
                 )}
-                <Dropzone
-                  buttonRef={pickerButton}
-                  accept={acceptFor(input)}
-                  onFiles={onFiles}
-                  buttonLabel={buttonLabel}
-                  dragLabel={dragLabel}
-                  disabled={opening}
-                  hint={opening ? 'Abrindo…' : inputHint(input)}
-                  className="lg:min-h-80"
-                />
+                {/* Abre num instante: só o botão desligado. Demorou: a espera toma o lugar da área, na mesma altura. */}
+                {expanded ? (
+                  <OpeningStage
+                    title={opened.length > 1 ? `Abrindo ${input.noun.many}` : `Abrindo ${input.noun.female ? 'a' : 'o'} ${input.noun.one}`}
+                    subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
+                    step={reading ? readingStep : 'Verificando o formato do arquivo'}
+                    parts={{ total: opened.length, done }}
+                    className="lg:min-h-80"
+                  />
+                ) : (
+                  <Dropzone
+                    buttonRef={pickerButton}
+                    accept={acceptFor(input)}
+                    onFiles={onFiles}
+                    buttonLabel={buttonLabel}
+                    dragLabel={dragLabel}
+                    disabled={opening}
+                    hint={opening ? 'Abrindo…' : inputHint(input)}
+                    className="lg:min-h-80"
+                  />
+                )}
               </>
             )}
           </div>

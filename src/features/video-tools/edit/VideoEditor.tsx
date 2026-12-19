@@ -8,8 +8,10 @@ import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { filterIdBase } from '../../../components/tool/filter-id'
 import { ColorFilterDefs } from '../../../components/tool/FilterGrid'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import type { TimeRange } from '../../../core/audio/ranges'
 import { splitPoints } from '../../../core/audio/edit'
@@ -445,7 +447,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     [project, sources, target, frames, cover],
   )
   const labels = target === 'frames' ? { busyLabel: 'Lendo os quadros', doneLabel: 'Quadros prontos' } : target === 'cover' ? { busyLabel: 'Criando a capa', doneLabel: 'Capa pronta' } : { busyLabel: 'Exportando', doneLabel: plans.length > 1 ? 'Vídeos prontos' : 'Vídeo pronto' }
-  const exporter = useExport({ stamp, run, ...labels })
+  const exporter = useExport({ stamp, run, ...labels, subject: subjectOf(clips.map((clip) => clip.name), { one: 'vídeo', many: 'vídeos' }) })
   const busy = exporter.phase === 'processing'
   useEffect(() => {
     onBusy(busy)
@@ -639,7 +641,13 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
             </div>
             {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue exibir ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
             {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}
-            {reverseStatus && !original && <p className="shrink-0 text-caption font-normal text-fg-muted tabular-nums">{reverseStatus}</p>}
+            {reverseStatus &&
+              !original &&
+              (preview.reverseProgress !== null ? (
+                <BusyNote className="shrink-0 text-caption font-normal tabular-nums">{reverseStatus}</BusyNote>
+              ) : (
+                <p className="shrink-0 text-caption font-normal text-fg-muted">{reverseStatus}</p>
+              ))}
             <p role="status" className="sr-only">
               {spoken}
             </p>

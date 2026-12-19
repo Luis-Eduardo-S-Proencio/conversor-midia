@@ -23,17 +23,22 @@ export interface EditOutput {
  * fixo já com as respostas, e os itens e as marcas vão para as páginas como aparecem no resultado.
  */
 export async function editPdf(input: EditInput, context: TaskContext): Promise<EditOutput> {
+  context.step('Abrindo o PDF')
   let doc = await loadPdf(input.file)
   context.progress(0.15)
   let replaced = 0
   let failed = 0
+  if (input.form) context.step('Preenchendo o formulário')
   if (input.form) ({ replaced, failed } = fillFields(doc, input.form))
   context.progress(0.25)
   let flattened = false
+  if (input.pages) context.step('Montando as páginas')
   if (input.pages) ({ doc, flattened } = await arrange(doc, input.pages))
   context.progress(0.4)
+  context.step('Aplicando as edições')
   replaced += await drawElements(doc, input.elements, (share) => context.progress(0.4 + share * 0.3))
   replaced += await stampPages(doc, input.stamps, (share) => context.progress(0.7 + share * 0.2))
+  context.step('Gravando o PDF')
   const blob = await savePdf(doc)
   context.progress(1)
   return { blob, replaced, failed, flattened }

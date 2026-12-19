@@ -1,8 +1,10 @@
-import { LoaderCircle, type LucideIcon } from 'lucide-react'
+import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, MouseEvent } from 'react'
 import { buttonClasses, type ButtonStyleOptions } from './button-classes'
 import { cx } from './cx'
 import { Icon } from './Icon'
+import { Shutter } from './Shutter'
+import { BUSY_DELAY, useDelayedFlag } from './useDelayedFlag'
 
 interface ButtonProps extends ComponentProps<'button'>, Omit<ButtonStyleOptions, 'iconOnly'> {
   icon?: LucideIcon
@@ -30,9 +32,11 @@ export function Button({
     onClick?.(event)
   }
 
-  // Carregando: o spinner ocupa o lugar do ícone. Sem ícone, ele fica por cima do texto
-  // (que só fica invisível), para o botão não mudar de largura.
-  const spinnerOverText = loading && !icon
+  // Carregando: o obturador ocupa o lugar do ícone. Sem ícone, ele fica por cima do texto
+  // (que só fica invisível), para o botão não mudar de largura. O que termina num instante não pisca:
+  // o botão já ignora cliques e se anuncia ocupado, mas a aparência só muda se durar.
+  const working = useDelayedFlag(loading, BUSY_DELAY)
+  const spinnerOverText = working && !icon
   return (
     <button
       {...rest}
@@ -42,14 +46,13 @@ export function Button({
       onClick={handleClick}
       className={buttonClasses({ variant, size, block, className })}
     >
-      {loading && icon && <Icon icon={LoaderCircle} className="animate-spin" />}
-      {!loading && icon && <Icon icon={icon} />}
+      {icon && (working ? <Shutter className="size-5" /> : <Icon icon={icon} />)}
       {spinnerOverText ? (
         <>
           {/* opacity (não visibility): o texto continua sendo o nome do botão para o leitor de tela */}
           <span className="opacity-0">{children}</span>
           <span className="absolute inset-0 grid place-items-center">
-            <Icon icon={LoaderCircle} className="animate-spin" />
+            <Shutter className="size-5" />
           </span>
         </>
       ) : (

@@ -1,4 +1,4 @@
-import { CircleCheck, Download, Eye, Headphones, RefreshCw, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { Download, Eye, Headphones, RefreshCw, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
@@ -8,17 +8,20 @@ import { saveBlob } from '../../../components/tool/download'
 import { Dropzone } from '../../../components/tool/Dropzone'
 import { FileListItem, type FileItemState, type MessageTone } from '../../../components/tool/FileListItem'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
+import { ResultHeading } from '../../../components/tool/ResultHeading'
 import { ResultSummary } from '../../../components/tool/ResultSummary'
 import { LeaveGuard } from '../../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
-import { useRemainingTime, useWakeLock } from '../../../components/tool/processing'
+import { OperationError } from '../../../components/tool/OperationError'
+import { useOperationTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
 import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
-import { Icon } from '../../../components/ui/Icon'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { formatBytes } from '../../../core/format'
+import type { Operation } from '../../../core/operation'
 import { supportsVideoWorker } from '../../../workers/video-client'
 import { useOpenFilesSource } from '../../shared/file-handoff'
 import { VideoActions, VideoFollowUps } from './VideoActions'
@@ -38,13 +41,12 @@ function describeItem({ phase, message, result }: VideoToolState): ItemView {
     case 'opening':
       return { state: 'pending', statusLabel: 'Abrindo…' }
     case 'rejected':
-    case 'failed':
       return { state: 'error', message }
     case 'done':
       // Observação sobre o resultado (ex.: original mantido) no tom informativo, sem cor de erro.
       return { state: 'done', statusLabel: result ? formatBytes(result.size) : undefined, message: result?.note, messageTone: 'info' }
     default:
-      // Processando: o progresso aparece junto do botão de cancelar, não aqui.
+      // Processando ou com falha: o progresso e o motivo aparecem junto do botão, não aqui (o arquivo está bom).
       return { state: 'ready' }
   }
 }
@@ -102,7 +104,9 @@ export function VideoToolPage({
   const dragging = usePageFileDrop(tool.selectFiles, supported && !busy)
   // Processando: a tela fica acesa, o tempo que falta aparece e sair pede confirmação.
   useWakeLock(busy)
-  const remaining = useRemainingTime(busy ? state.progress : undefined, busy)
+  const progress = state.progress > 0 ? state.progress : undefined
+  const hint = useOperationTime({ progress, active: busy })
+  const operation: Operation | null = busy ? { id: state.runId, title: `${labels.progress} ${texts.object}`, subject: state.file?.name, value: progress, hint } : null
   // Indo para outra ferramenta de vídeo ("Outras ferramentas"), o vídeo aberto vai junto.
   useOpenFilesSource('video', () => {
     const source = tool.getSourceFile()
@@ -151,12 +155,10 @@ export function VideoToolPage({
       onStart={onStart}
       onCancel={tool.cancel}
       getFile={tool.getResultFile}
-      remaining={remaining}
+      operation={operation}
       onSaved={markSaved}
     />
   )
-
-  const waiting = state.phase === 'opening' ? 'Abrindo o vídeo…' : `Escolha outro vídeo para ${purposeOf(labels)}.`
 
   return (
     <>
@@ -250,13 +252,7 @@ export function VideoToolPage({
             >
               {state.phase === 'done' && state.file && state.result ? (
                 <div className="grid gap-4">
-                  <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight">
-                    <Icon icon={CircleCheck} className="text-success" />
-                    {`${texts.noun} ${labels.done}`}
-                  </h2>
-                  <p className="truncate text-xs text-fg-muted tabular-nums" title={state.result.name}>
-                    {state.result.name}
-                  </p>
+                  <ResultHeading headingRef={resultHeading} title={`${texts.noun} ${labels.done}`} fileName={state.result.name} />
                   {/* Som e GIF não se comparam ao vídeo de onde saíram: a ferramenta mostra o tamanho nos detalhes. */}
                   {(labels.output ?? 'video') === 'video' && <ResultSummary beforeBytes={state.file.size} afterBytes={state.result.size} />}
                   {resultDetails}
@@ -269,7 +265,8 @@ export function VideoToolPage({
                   <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
                     Opções
                   </h2>
-                  {opened ? options : <p className="text-sm text-fg-muted">{waiting}</p>}
+                  {opened ? options : state.phase === 'opening' ? <BusyNote>Abrindo o vídeo…</BusyNote> : <p className="text-sm text-fg-muted">{`Escolha outro vídeo para ${purposeOf(labels)}.`}</p>}
+                  {state.phase === 'failed' && <OperationError onRetry={canStart ? onStart : undefined}>{state.message}</OperationError>}
                 </>
               )}
               <div className="hidden gap-2 md:grid">{actions('md')}</div>

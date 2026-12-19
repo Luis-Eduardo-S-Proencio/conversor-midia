@@ -7,6 +7,8 @@ import { userMessage } from '../core/user-error'
 export interface TaskContext {
   /** De 0 a 1. */
   progress: (value: number) => void
+  /** O que começa agora ("Gravando o PDF"), só quando começa mesmo. Sem intervalo mínimo: são poucas por tarefa. */
+  step: (text: string) => void
 }
 
 // A entrada e a saída de cada tarefa são tipadas por quem a define; aqui só interessa que é uma função.
@@ -20,7 +22,7 @@ export interface RpcRequest {
   input: unknown
 }
 
-export type RpcResponse = { rpc: number; type: 'progress'; value: number } | { rpc: number; type: 'done'; output: unknown } | { rpc: number; type: 'error'; message: string }
+export type RpcResponse = { rpc: number; type: 'progress'; value: number } | { rpc: number; type: 'step'; text: string } | { rpc: number; type: 'done'; output: unknown } | { rpc: number; type: 'error'; message: string }
 
 /** Intervalo entre avisos de progresso: um por passo atropelaria a interface. */
 const PROGRESS_INTERVAL_MS = 100
@@ -41,10 +43,12 @@ export function serveTasks(handlers: TaskHandlers): void {
     const context: TaskContext = {
       progress(value) {
         const now = performance.now()
-        if (now - reported < PROGRESS_INTERVAL_MS) return
+        // O fim sempre passa: é ele que diz "falta só entregar o arquivo".
+        if (value < 1 && now - reported < PROGRESS_INTERVAL_MS) return
         reported = now
         respond({ rpc, type: 'progress', value: Math.min(1, Math.max(0, value)) })
       },
+      step: (text) => respond({ rpc, type: 'step', text }),
     }
     const run = handler ? handler(input, context) : Promise.reject(new Error(`Tarefa desconhecida: ${name}`))
     run.then(

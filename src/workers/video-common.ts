@@ -177,13 +177,19 @@ export function discardError(discarded: readonly DiscardedTrack[]): JobError | n
   }
 }
 
-/** Avisa o progresso só quando muda o ponto percentual, sem inundar a thread principal de mensagens. */
+/** Intervalo entre avisos de progresso, como nos outros Workers: num vídeo curto, seriam cem em um segundo. */
+const PROGRESS_INTERVAL_MS = 100
+
+/** Avisa o progresso só quando muda o ponto percentual, sem inundar a thread principal de mensagens. O fim sempre passa. */
 export function throttled(report: ProgressReporter): ProgressReporter {
   let last = -1
+  let reported = -Infinity
   return (value) => {
     const percent = Math.floor(Math.min(1, Math.max(0, value)) * 100)
-    if (percent === last) return
+    const now = performance.now()
+    if (percent === last || (percent < 100 && now - reported < PROGRESS_INTERVAL_MS)) return
     last = percent
+    reported = now
     report(percent / 100)
   }
 }

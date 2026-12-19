@@ -67,6 +67,7 @@ export function useCollage() {
   const [error, setError] = useState<string>()
   const [announcement, setAnnouncement] = useState('')
   const [completedRuns, setCompletedRuns] = useState(0)
+  const [runId, setRunId] = useState(0)
 
   const client = useRef<ImageWorkerClient | null>(null)
   const resultFile = useRef<File | null>(null)
@@ -136,6 +137,7 @@ export function useCollage() {
     client.current ??= createImageWorkerClient()
     setError(undefined)
     setPhase('rendering')
+    setRunId((id) => id + 1)
     setAnnouncement('Montando a colagem…')
     try {
       const output = await client.current.run(
@@ -210,6 +212,7 @@ export function useCollage() {
     completedRuns,
     preparing,
     canCreate,
+    runId,
     addFiles,
     create,
     cancel,

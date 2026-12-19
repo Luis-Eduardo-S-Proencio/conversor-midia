@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { uniqueFileNames } from '../../core/image/output-name'
+import { samePercent, type Operation } from '../../core/operation'
 import { isAbort, userMessage } from '../../core/user-error'
 import type { OutputFile, RunResult } from './types'
 
@@ -14,6 +15,8 @@ export interface RunTask {
   signal: AbortSignal
   /** De 0 a 1, da etapa `stage` quando houver. */
   onProgress: (value: number, stage?: string) => void
+  /** O que começa agora, dentro do mesmo progresso ("Gravando o PDF"): não muda a porcentagem nem a estimativa. */
+  onStep: (text: string) => void
 }
 
 interface RunLabels {
@@ -22,6 +25,17 @@ interface RunLabels {
   /** Avisos para o leitor de tela. */
   announce: (message: string) => void
 }
+
+/** O que a tela mostra de um processamento em andamento; `null` quando não há nenhum. */
+export function operationOf({ phase, progress, stage, step, runId }: Pick<Run, 'phase' | 'progress' | 'stage' | 'step' | 'runId'>, title: string, extra: Pick<Operation, 'subject' | 'hint'>): Operation | null {
+  if (phase !== 'processing') return null
+  return { id: runId, title, value: measuredOf(progress), ...(stage && stage !== title && { stage }), ...(step && { step }), ...extra }
+}
+
+/** Zero é "ainda não se sabe": o primeiro número de verdade é o que liga a porcentagem. */
+export const measuredOf = (progress: number): number | undefined => (progress > 0 ? progress : undefined)
+
+export type Run = ReturnType<typeof useRun>
 
 /**
  * Um processamento por vez, com progresso, cancelamento e resultado. Comum às ferramentas do kit e à exportação
@@ -32,6 +46,9 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
   const [progress, setProgress] = useState(0)
   /** A etapa em andamento, quando o processamento tem mais de uma ("Baixando o modelo"); vazia, vale o nome do processamento. */
   const [stage, setStage] = useState('')
+  const [step, setStep] = useState('')
+  /** Muda a cada começo: a tela não continua a animação de uma execução em outra. */
+  const [runId, setRunId] = useState(0)
   const [result, setResult] = useState<DoneResult | null>(null)
   const [error, setError] = useState('')
   const [completedRuns, setCompletedRuns] = useState(0)
@@ -76,6 +93,8 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
       setPhase('processing')
       setProgress(0)
       setStage('')
+      setStep('')
+      setRunId((id) => id + 1)
       announce(`${busyLabel}…`)
       let current = ''
       try {
@@ -83,11 +102,17 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
           signal: controller.signal,
           onProgress: (value, next = '') => {
             if (running.current !== controller) return
-            setProgress(value)
+            // A mesma porcentagem não refaz a tela (que pode ter uma prévia pesada).
+            setProgress((shown) => (samePercent(shown, value) ? shown : value))
             if (next === current) return
             current = next
             setStage(next)
+            setStep('')
             if (next) announce(`${next}…`)
+          },
+          // Uma mensagem que chega depois de cancelar, ou de outra execução, não é desta tela.
+          onStep: (text) => {
+            if (running.current === controller) setStep(text)
           },
         })
         if (controller.signal.aborted) {
@@ -131,5 +156,5 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
   /** Lido nos eventos, onde o estado da última renderização pode estar atrasado. */
   const isRunning = useCallback(() => running.current !== null, [])
 
-  return { phase, progress, stage, result, error, completedRuns, start, cancel, stop, drop, isRunning }
+  return { phase, progress, stage, step, runId, result, error, completedRuns, start, cancel, stop, drop, isRunning }
 }

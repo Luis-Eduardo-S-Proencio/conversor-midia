@@ -26,7 +26,8 @@ export function AudioEditPage() {
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}
-      opening={opened.length > 0}
+      opened={opened}
+      readingStep="Lendo a duração e o formato do áudio"
       onFiles={add}
       pickerButton={files.pickerButton}
       buttonLabel="Selecionar áudios"

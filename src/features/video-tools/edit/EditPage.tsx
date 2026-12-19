@@ -59,7 +59,8 @@ export function EditPage() {
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}
-      opening={opened.length > 0}
+      opened={opened}
+      readingStep="Lendo a duração, as medidas e o áudio"
       onFiles={add}
       pickerButton={files.pickerButton}
       buttonLabel="Selecionar vídeos"

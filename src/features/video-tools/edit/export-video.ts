@@ -56,7 +56,7 @@ async function withClient<T>(work: (client: VideoWorkerClient) => Promise<T>): P
  * conta o que mudou ("-invertido", "-unido"; várias coisas, "-editado"), como as ferramentas que o editor reuniu, e
  * vem do primeiro vídeo que toca, como o formato.
  */
-export async function exportVideo(source: VideoExport, { signal, onProgress }: RunTask): Promise<RunResult> {
+export async function exportVideo(source: VideoExport, { signal, onProgress, onStep }: RunTask): Promise<RunResult> {
   const { project } = source
   const plans = renderPlans(project)
   const total = plans.reduce((sum, plan) => sum + plan.duration, 0)
@@ -67,6 +67,7 @@ export async function exportVideo(source: VideoExport, { signal, onProgress }: R
   await withClient(async (client) => {
     let done = 0
     for (const [index, plan] of plans.entries()) {
+      if (plans.length > 1) onStep(`Gravando a parte ${index + 1} de ${plans.length}`)
       const output = await client.run(
         { kind: 'render', files: queue, pieces: plan.pieces, ...(plan.look && { look: plan.look }), frame: plan.frame, sound: plan.sound },
         { signal, onProgress: (value) => onProgress(total > 0 ? (done + value * plan.duration) / total : 0) },

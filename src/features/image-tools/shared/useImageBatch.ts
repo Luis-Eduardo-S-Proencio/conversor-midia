@@ -199,7 +199,8 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
   const run = useCallback(
     async (process: BatchProcess) => {
       const worker = client.current
-      const ready = items.current.filter((item) => item.status === 'ready')
+      // O que falhou entra de novo: com outras opções (ou na segunda vez) pode dar certo.
+      const ready = items.current.filter((item) => item.status === 'ready' || item.status === 'failed')
       if (!worker || ready.length === 0 || activeRun.current) return
 
       const controller = new AbortController()
@@ -303,6 +304,7 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
     items: state.items,
     notice: state.notice,
     progress: state.run,
+    runs: state.runs,
     summary,
     webpSupported,
     announcement,

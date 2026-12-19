@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, 
 import { useEffect, useId, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { PickList } from '../../../components/tool/PickList'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
 import { Field } from '../../../components/ui/Field'
@@ -330,7 +331,7 @@ function FieldControl({ field, value, disabled, onChange }: { field: FormField; 
 
 /** Formulário: os campos do PDF, com as respostas; travar faz deles texto fixo. */
 export function FormPanel({ state, form, onChange, busy }: { state: FormState; form: FormEdit; onChange: (form: FormEdit, group?: string) => void; busy: boolean }) {
-  if (state.status === 'loading') return <p className="text-secondary text-fg-muted">Lendo os campos do formulário…</p>
+  if (state.status === 'loading') return <BusyNote>Lendo os campos do formulário…</BusyNote>
   if (state.status === 'failed') return <p className="text-secondary text-fg-muted">Não foi possível ler os campos deste formulário.</p>
   if (state.status === 'none') return <p className="text-secondary text-fg-muted">Este PDF não tem campos de formulário. Para escrever por cima da página, use Inserir.</p>
   return (

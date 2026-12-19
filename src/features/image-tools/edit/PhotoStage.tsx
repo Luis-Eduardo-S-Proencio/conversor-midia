@@ -1,5 +1,6 @@
 import { ZoomIn, ZoomOut } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { BusyNote } from '../../../components/ui/BusyNote'
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
 import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
@@ -539,7 +540,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     setPanActive(false)
   }
 
-  const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <p className="text-secondary text-fg-muted">Abrindo a prévia…</p>
+  const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <BusyNote>Abrindo a prévia…</BusyNote>
   const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
 
   function pointOf(event: PointerEvent): Point {

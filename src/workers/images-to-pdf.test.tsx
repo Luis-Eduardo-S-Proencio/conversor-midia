@@ -9,7 +9,7 @@ import type { TaskSession } from './rpc-client'
 // Imagens para PDF no Chromium: o PDF gravado, desenhado pelo leitor de PDF, tem cada imagem onde o plano (o da
 // prévia) diz, com as margens e os vãos em branco.
 
-const context = { progress: () => {} }
+const context = { progress: () => {}, step: () => {} }
 const OPTIONS: ImagePagesOptions = { size: 'a4', orientation: 'auto', margin: 36, fit: 'contain', perPage: 1, gap: 0, numbers: false }
 
 async function png(width: number, height: number, paint: (context: OffscreenCanvasRenderingContext2D) => void): Promise<Blob> {

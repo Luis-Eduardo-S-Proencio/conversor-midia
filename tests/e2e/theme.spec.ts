@@ -52,10 +52,39 @@ test('no menu, Escuro e Claro', async ({ page, isMobile }) => {
   expect(await page.evaluate(() => localStorage.getItem('media-tools:tema'))).toBe('dark')
 })
 
+test('no toque, a tinta leve cobre a tela e o tema novo aparece quando ela sai', async ({ page }) => {
+  const errors: string[] = []
+  page.on('pageerror', (error) => errors.push(error.message))
+  await page.goto('/')
+  test.skip(!(await page.evaluate(() => matchMedia('(pointer: coarse)').matches)), 'Com o mouse, a tinta é a do teste seguinte.')
+  const ink = page.locator('.theme-splash')
+  const covered = await page.getByRole('button', { name: /Mudar para o tema/ }).evaluate((button: HTMLElement) => {
+    button.click()
+    const cover = document.querySelector<HTMLElement>('.theme-splash')
+    if (!cover) return null
+    for (const animation of cover.getAnimations({ subtree: true })) {
+      animation.pause()
+      animation.currentTime = 400
+    }
+    // A página continua recebendo os toques por baixo da tinta.
+    const box = button.getBoundingClientRect()
+    const under = document.elementFromPoint(box.left + box.width / 2, box.top + box.height / 2)
+    return { theme: document.documentElement.dataset['theme'] ?? 'dark', touch: button.contains(under) }
+  })
+  expect(covered).toEqual({ theme: 'dark', touch: true })
+  await ink.evaluate((cover) => cover.getAnimations({ subtree: true }).forEach((animation) => animation.play()))
+  await expect(html(page)).toHaveAttribute('data-theme', 'light')
+  await expect(ink).toHaveCount(0)
+  await expect(html(page)).not.toHaveClass(/theme-ink/)
+  expect(await pageBackground(page)).toBe('rgb(245, 245, 247)')
+  expect(errors).toEqual([])
+})
+
 test('o tema novo se espalha como tinta a partir do botão', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
+  test.skip(await page.evaluate(() => matchMedia('(pointer: coarse)').matches), 'No toque, a tinta é a leve, do teste anterior.')
   const toggle = page.getByRole('button', { name: /Mudar para o tema/ })
   // Para a animação no meio, para conferir sem depender do relógio.
   const layers = await toggle.evaluate(async (button: HTMLElement) => {

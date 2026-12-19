@@ -852,6 +852,33 @@ html.theme-ink::view-transition-image-pair(tema) {
   background-color: var(--ink-inner);
 }
 
+/*
+ * Tinta da troca de tema no toque (src/app/theme-splash.ts): as manchas prontas, que só crescem. Na camada superior, por
+ * cima até do menu aberto, e sem receber toques.
+ */
+.theme-splash {
+  position: fixed;
+  inset: 0;
+  width: auto;
+  height: auto;
+  margin: 0;
+  border: 0;
+  padding: 0;
+  overflow: hidden;
+  background: none;
+  pointer-events: none;
+  contain: strict;
+  will-change: opacity;
+}
+
+.theme-splash > canvas {
+  position: absolute;
+  top: 0;
+  left: 0;
+  max-width: none;
+  will-change: transform;
+}
+
 @media (prefers-reduced-motion: reduce) {
   ::view-transition-group(*),
   ::view-transition-old(*),

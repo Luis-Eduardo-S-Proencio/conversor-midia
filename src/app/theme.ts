@@ -5,13 +5,17 @@
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
 import { INK_MS, inkFrames } from './theme-ink'
+import { canSplash, splash, type Splash } from './theme-splash'
 
 export type Theme = 'dark' | 'light'
 
 export const THEME_KEY = 'media-tools:tema'
 
 /** Cor da barra do navegador (meta theme-color) em cada tema: o fundo da página. */
-const BAR_COLOR: Record<Theme, string> = { dark: '#0b0b0d', light: '#f5f5f7' }
+export const BAR_COLOR: Record<Theme, string> = { dark: '#0b0b0d', light: '#f5f5f7' }
+
+/** O tom do meio da tinta em cada tema; o mesmo valor de `--ink-inner` (o do tema novo, antes de ele estar valendo). */
+export const INK_INNER: Record<Theme, string> = { dark: '#4c1d95', light: '#c4b5fd' }
 
 /** Quanto dura a troca das cores sem a tinta; o mesmo valor de `--dur-3`. */
 const SWITCH_MS = 320
@@ -52,6 +56,57 @@ const INK_SLACK = 120
 /** As camadas, de fora para dentro: as duas primeiras são cor (base.css, `.theme-ink`), e a última, o tema novo. */
 const INK_PARTS = ['group', 'image-pair', 'new'] as const
 
+/** De onde a tinta sai (o meio do controle tocado) e até onde precisa ir para cobrir a tela. */
+function inkArea(from: Element) {
+  const box = from.getBoundingClientRect()
+  const x = box.left + box.width / 2
+  const y = box.top + box.height / 2
+  const { innerWidth: width, innerHeight: height } = window
+  return { x, y, width, height, radius: Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) }
+}
+
+/** A tinta em curso no toque e, até a tela ficar coberta, o tema que ela vai pôr no lugar. */
+let current: { ink: Splash; waiting: Theme | null } | null = null
+
+/** O Safari não tem `requestIdleCallback`: lá, um instante depois. */
+const whenIdle = (task: () => void) => {
+  if (typeof requestIdleCallback === 'function') requestIdleCallback(task, { timeout: 1000 })
+  else setTimeout(task, 200)
+}
+
+/** No celular e no tablet: a tinta cobre a tela, o tema troca por baixo dela e aparece quando ela some. */
+function splashTheme(theme: Theme, from: Element): void {
+  const styles = getComputedStyle(document.documentElement)
+  const ink = splash(
+    inkArea(from),
+    {
+      brand: [styles.getPropertyValue('--color-brand-start'), styles.getPropertyValue('--color-brand-end')],
+      inner: INK_INNER[theme],
+      page: BAR_COLOR[theme],
+    },
+    () => {
+      if (current?.ink === ink) current.waiting = null
+      // Sem as transições de cor dos componentes: por baixo da tinta, só atrasariam o tema novo.
+      document.documentElement.classList.add('theme-ink')
+      flushSync(() => apply(theme))
+    },
+    () => {
+      if (current?.ink === ink) current = null
+      // Tirar a classe recalcula a página inteira: fica para quando o aparelho estiver à toa.
+      whenIdle(() => {
+        if (!current) document.documentElement.classList.remove('theme-ink')
+      })
+    },
+  )
+  current = { ink, waiting: theme }
+}
+
+function stopSplash(): void {
+  current?.ink.stop()
+  current = null
+  document.documentElement.classList.remove('theme-ink')
+}
+
 /**
  * O tema novo se espalha como tinta a partir do controle tocado, por cima do antigo (View Transitions). A página nova
  * ganha um nome próprio (`tema`): assim ela fica em um grupo só dela, e a antiga, inteira, embaixo.
@@ -59,11 +114,8 @@ const INK_PARTS = ['group', 'image-pair', 'new'] as const
 function spreadInk(theme: Theme, from: Element): void {
   const root = document.documentElement
   const run = ++inkRun
-  const box = from.getBoundingClientRect()
-  const x = box.left + box.width / 2
-  const y = box.top + box.height / 2
-  const { innerWidth: width, innerHeight: height } = window
-  const radius = Math.hypot(Math.max(x, width - x), Math.max(y, height - y)) + INK_SLACK
+  const area = inkArea(from)
+  area.radius += INK_SLACK
   clearInk()
   root.style.removeProperty('view-transition-name')
   root.classList.add('theme-ink')
@@ -86,7 +138,7 @@ function spreadInk(theme: Theme, from: Element): void {
   transition.ready.then(
     () => {
       if (run !== inkRun) return
-      ink = inkFrames({ x, y, width, height, radius }).map((frames, layer) =>
+      ink = inkFrames(area).map((frames, layer) =>
         root.animate(frames, { duration: INK_MS, fill: 'both', pseudoElement: `::view-transition-${INK_PARTS[layer]}(tema)` }),
       )
     },
@@ -104,20 +156,33 @@ function spreadInk(theme: Theme, from: Element): void {
 }
 
 /**
- * Troca o tema. Com `from` (o controle tocado), o novo se espalha como tinta a partir dele; sem ele, ou onde o navegador
- * não tem View Transitions, as cores passam de um tema ao outro. Com "reduzir movimento", troca direto.
+ * Troca o tema. Com `from` (o controle tocado), o novo se espalha como tinta a partir dele: no toque, uma versão leve;
+ * com o mouse, por View Transitions. Sem `from`, ou sem View Transitions, as cores passam de um tema ao outro. Com
+ * "reduzir movimento", troca direto.
  */
 export function setTheme(theme: Theme, from?: Element | null): void {
-  if (theme === currentTheme()) return
+  // A tinta já está indo para este tema: outro toque no mesmo botão não recomeça.
+  if (current?.waiting === theme) return
+  const undoing = current?.waiting != null
+  if (theme === currentTheme() && !undoing) return
+  if (current) stopSplash()
   try {
     localStorage.setItem(THEME_KEY, theme)
   } catch (error) {
     // Armazenamento bloqueado: o tema vale só até fechar a aba.
     if (import.meta.env.DEV) console.warn('Tema não guardado:', error)
   }
+  // Desistiu antes de a tinta cobrir a tela: o tema ainda é o de antes.
+  if (theme === currentTheme()) return
   const root = document.documentElement
   if (matchMedia('(prefers-reduced-motion: reduce)').matches) {
     apply(theme)
+    return
+  }
+  if (from && matchMedia('(pointer: coarse)').matches) {
+    // Navegador antigo demais para a tinta leve: direto, porque animar as cores de tudo também pesa no celular.
+    if (canSplash()) splashTheme(theme, from)
+    else apply(theme)
     return
   }
   if (from && typeof document.startViewTransition === 'function') {

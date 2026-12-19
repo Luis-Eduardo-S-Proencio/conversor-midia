@@ -1,5 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { THEME_KEY, currentTheme, setTheme } from './theme'
+import { readColorTokens } from '../styles/contrast'
+import tokensCss from '../styles/tokens.css?raw'
+import { BAR_COLOR, INK_INNER, THEME_KEY, currentTheme, setTheme } from './theme'
 
 const root = document.documentElement
 
@@ -89,6 +91,82 @@ describe('setTheme', () => {
     await vi.waitFor(() => expect(root.classList.contains('theme-ink')).toBe(false), { timeout: 500 })
     touch()
     expect(clicked).toHaveBeenCalledOnce()
+  })
+
+  describe('no toque', () => {
+    const cover = () => document.querySelector<HTMLElement>('.theme-splash')
+    const finishInk = () => cover()?.getAnimations({ subtree: true }).forEach((animation) => animation.finish())
+
+    beforeEach(() => {
+      const real = window.matchMedia.bind(window)
+      vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(query)))
+    })
+
+    it('a tinta leve cobre a tela, o tema troca por baixo e ela sai sem deixar nada', async () => {
+      const { start } = fakeTransitions()
+      setTheme('light', button)
+      expect(start).not.toHaveBeenCalled()
+      expect(cover()?.matches(':popover-open')).toBe(true)
+      expect(cover()?.children).toHaveLength(4)
+      // Só o que a placa gráfica anima sozinha.
+      const animated = cover()?.getAnimations({ subtree: true }).flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)) ?? []
+      expect(new Set(animated)).toEqual(new Set(['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity']))
+      expect(currentTheme()).toBe('dark')
+      expect(localStorage.getItem(THEME_KEY)).toBe('light')
+
+      finishInk()
+      await vi.waitFor(() => expect(currentTheme()).toBe('light'))
+      expect(cover()).not.toBeNull()
+      await vi.waitFor(() => expect(cover()).toBeNull(), { timeout: 3000 })
+      await vi.waitFor(() => expect(root.classList.contains('theme-ink')).toBe(false), { timeout: 3000 })
+    })
+
+    it('outro toque para o mesmo tema não recomeça; desistir antes de cobrir deixa tudo como estava', async () => {
+      setTheme('light', button)
+      const first = cover()
+      setTheme('light', button)
+      expect(document.querySelectorAll('.theme-splash')).toHaveLength(1)
+      expect(cover()).toBe(first)
+
+      setTheme('dark', button)
+      expect(cover()).toBeNull()
+      expect(localStorage.getItem(THEME_KEY)).toBe('dark')
+      await new Promise((resolve) => setTimeout(resolve, 50))
+      expect(currentTheme()).toBe('dark')
+    })
+
+    it('trocar de novo enquanto a tinta sai: a nova toma o lugar dela', async () => {
+      setTheme('light', button)
+      finishInk()
+      await vi.waitFor(() => expect(currentTheme()).toBe('light'))
+      setTheme('dark', button)
+      expect(document.querySelectorAll('.theme-splash')).toHaveLength(1)
+      finishInk()
+      await vi.waitFor(() => expect(currentTheme()).toBe('dark'))
+      await vi.waitFor(() => expect(cover()).toBeNull(), { timeout: 3000 })
+      await vi.waitFor(() => expect(root.classList.contains('theme-ink')).toBe(false), { timeout: 3000 })
+    })
+
+    it('sem a camada superior no navegador: troca direto', () => {
+      const original = Object.getOwnPropertyDescriptor(HTMLElement.prototype, 'showPopover') as PropertyDescriptor
+      Object.defineProperty(HTMLElement.prototype, 'showPopover', { value: undefined, configurable: true })
+      try {
+        setTheme('light', button)
+      } finally {
+        Object.defineProperty(HTMLElement.prototype, 'showPopover', original)
+      }
+      expect(currentTheme()).toBe('light')
+      expect(cover()).toBeNull()
+      expect(root.classList.contains('theme-switching')).toBe(false)
+    })
+  })
+
+  it('as cores da tinta leve são as dos tokens', () => {
+    const [dark = '', light = ''] = tokensCss.split(':root[data-theme="light"] {')
+    expect(dark).toContain(`--ink-inner: ${INK_INNER.dark};`)
+    expect(light).toContain(`--ink-inner: ${INK_INNER.light};`)
+    expect(readColorTokens(tokensCss)['bg']).toBe(BAR_COLOR.dark)
+    expect(light).toContain(`--color-bg: ${BAR_COLOR.light};`)
   })
 
   it('sem View Transitions no navegador: só as cores passam de um tema ao outro', () => {

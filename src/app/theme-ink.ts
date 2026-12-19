@@ -1,8 +1,8 @@
 /**
- * A mancha de tinta da troca de tema: só as formas. Três camadas, uma dentro da outra (o degradê da marca, um tom do
- * meio e o tema novo), espalham-se do ponto tocado: borda irregular, escorridos que avançam e respingos que caem na
- * frente dela. Cada camada vira os quadros de um `clip-path: path(...)`; todos têm os mesmos comandos, na mesma ordem,
- * para o navegador passar de um ao outro.
+ * A mancha de tinta da troca de tema no computador (no toque, `theme-splash.ts`): só as formas. Três camadas, uma
+ * dentro da outra (o degradê da marca, um tom do meio e o tema novo), espalham-se do ponto tocado: borda irregular,
+ * escorridos que avançam e respingos que caem na frente dela. Cada camada vira os quadros de um `clip-path: path(...)`;
+ * todos têm os mesmos comandos, na mesma ordem, para o navegador passar de um ao outro.
  */
 
 export const INK_MS = 1150
@@ -42,7 +42,7 @@ const px = (value: number) => value.toFixed(1)
 const spread = (t: number) => 0.18 * t + 0.82 * t * t * (3 - 2 * t)
 
 /** Curva fechada e suave pelos pontos (Catmull-Rom escrita em Béziers). */
-function smoothLoop(points: ReadonlyArray<readonly [number, number]>): string {
+export function smoothLoop(points: ReadonlyArray<readonly [number, number]>): string {
   const at = (index: number) => points[(index + points.length) % points.length] ?? [0, 0]
   const [startX, startY] = at(0)
   let path = `M${px(startX)} ${px(startY)}`
@@ -57,7 +57,7 @@ function smoothLoop(points: ReadonlyArray<readonly [number, number]>): string {
 }
 
 /** Gota: uma elipse esticada na direção em que voou. */
-function drop(x: number, y: number, angle: number, long: number, short: number): string {
+export function drop(x: number, y: number, angle: number, long: number, short: number): string {
   const dx = long * Math.cos(angle)
   const dy = long * Math.sin(angle)
   const arc = `A${px(long)} ${px(short)} ${px((angle * 360) / TURN)} 0 1`

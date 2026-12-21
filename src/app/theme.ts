@@ -74,7 +74,7 @@ const whenIdle = (task: () => void) => {
   else setTimeout(task, 200)
 }
 
-/** No celular e no tablet: a tinta cobre a tela, o tema troca por baixo dela e aparece quando ela some. */
+/** No celular e no tablet: a tinta cobre a tela, o tema troca por baixo dela e se abre a partir do mesmo ponto. */
 function splashTheme(theme: Theme, from: Element): void {
   const styles = getComputedStyle(document.documentElement)
   const ink = splash(
@@ -82,7 +82,6 @@ function splashTheme(theme: Theme, from: Element): void {
     {
       brand: [styles.getPropertyValue('--color-brand-start'), styles.getPropertyValue('--color-brand-end')],
       inner: INK_INNER[theme],
-      page: BAR_COLOR[theme],
     },
     () => {
       if (current?.ink === ink) current.waiting = null

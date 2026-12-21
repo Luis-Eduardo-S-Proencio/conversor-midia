@@ -866,8 +866,8 @@ html.theme-ink::view-transition-image-pair(tema) {
 }
 
 /*
- * Tinta da troca de tema no toque (src/app/theme-splash.ts): as manchas prontas, que só crescem. Na camada superior, por
- * cima até do menu aberto, e sem receber toques.
+ * Tinta da troca de tema no toque (src/app/theme-splash.ts): as manchas prontas e, na saída, o furo e as tampas em volta
+ * dele, que só crescem ou andam. Na camada superior, por cima até do menu aberto, e sem receber toques.
  */
 .theme-splash {
   position: fixed;
@@ -884,7 +884,8 @@ html.theme-ink::view-transition-image-pair(tema) {
   will-change: opacity;
 }
 
-.theme-splash > canvas {
+.theme-splash > canvas,
+.theme-splash > .theme-splash-lid {
   position: absolute;
   top: 0;
   left: 0;

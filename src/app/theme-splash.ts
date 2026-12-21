@@ -1,8 +1,9 @@
 /**
  * A tinta da troca de tema no celular e no tablet. A do computador (`theme-ink.ts`) recorta a página inteira a cada
  * quadro, e num celular isso travava a tela. Aqui, cada mancha é desenhada uma vez, pequena, e só cresce (`transform`),
- * o que a placa gráfica faz sozinha, mesmo com a página ocupada. A última mancha tem a cor de fundo do tema novo: ele é
- * trocado por baixo, com a tela toda coberta, e aparece quando ela some.
+ * o que a placa gráfica faz sozinha, mesmo com a página ocupada. Com a tela toda coberta pelo tom do meio, o tema é
+ * trocado por baixo, e o novo se abre a partir do mesmo ponto, por um furo em forma de mancha que só cresce. Antes, a
+ * última mancha tinha a cor de fundo do tema novo e sumia devagar: indo para o escuro, a tela ficava toda preta.
  */
 import { drop, smoothLoop } from './theme-ink'
 
@@ -12,9 +13,18 @@ const SHEET = 512
 const SHEET_PIXELS = 1024
 
 const GROW_MS = 520
-const FADE_MS = 220
 /** Atraso de cada mancha depois da de fora: a faixa colorida que aparece na borda. */
-const LAGS = [0, 45, 100] as const
+const LAGS = [0, 60] as const
+
+const OPEN_MS = 500
+/** Raio do furo desenhado, em px: ele abre bem menor (`HOLE_FROM`) e cresce até passar do canto mais longe. */
+const HOLE = 40
+const HOLE_FROM = 0.05
+/** A faixa da marca em volta do furo, em parte do raio dele: cresce junto, como uma onda. */
+const RIM = 0.16
+const HOLE_PIXELS = 4
+/** Folga das tampas em volta do furo: elas se encostam por baixo da folha, sem fresta entre elas. */
+const SEAM = 2
 
 export interface SplashArea {
   /** O ponto de onde a tinta sai. */
@@ -26,11 +36,10 @@ export interface SplashArea {
   radius: number
 }
 
-/** As cores das manchas, de fora para dentro: o degradê da marca, o tom do meio e o fundo do tema novo. */
+/** As cores das manchas, de fora para dentro: o degradê da marca e o tom do meio, que cobre a tela na troca. */
 export interface SplashColors {
   brand: readonly [string, string]
   inner: string
-  page: string
 }
 
 export interface Splash {
@@ -83,6 +92,75 @@ function sheet(width: number, height: number, pixels: number): [HTMLCanvasElemen
   return [canvas, context]
 }
 
+function brandGradient(context: CanvasRenderingContext2D, brand: SplashColors['brand'], from: number, to: number): CanvasGradient {
+  const gradient = context.createLinearGradient(from, from, to, to)
+  gradient.addColorStop(0, brand[0])
+  gradient.addColorStop(1, brand[1])
+  return gradient
+}
+
+/**
+ * A saída da tinta: o tom do meio cobrindo a tela, com um furo em forma de mancha (e a faixa da marca na borda dele)
+ * que cresce a partir do ponto e mostra o tema novo. O furo é uma folha pequena que só cresce; em volta dela, quatro
+ * tampas lisas andam junto com a borda da folha (`translate`), e a tela fica coberta até o furo passar por ela. Tudo
+ * só com `transform`, como a entrada.
+ */
+function opening({ x, y, width, height, radius }: SplashArea, colors: SplashColors): { parts: HTMLElement[]; start: () => Animation[] } {
+  const { path, inside, outside } = blob()
+  // Em px da página: o furo cobre `HOLE` em toda direção.
+  const unit = HOLE / inside
+  const rim = 1 + RIM
+  const half = Math.ceil(outside * unit * rim) + SEAM * 2
+  const [hole, context] = sheet(half * 2, half * 2, HOLE_PIXELS)
+  if (context) {
+    context.fillStyle = colors.inner
+    context.fillRect(0, 0, half * 2, half * 2)
+    context.translate(half, half)
+    const shape = new Path2D(path)
+    context.save()
+    context.scale(unit * rim, unit * rim)
+    context.fillStyle = brandGradient(context, colors.brand, -inside, inside)
+    context.fill(shape)
+    context.restore()
+    context.scale(unit, unit)
+    context.globalCompositeOperation = 'destination-out'
+    context.fill(shape)
+  }
+  hole.style.left = `${x - half}px`
+  hole.style.top = `${y - half}px`
+
+  // Bem maiores que a tela: no celular, a barra de endereço pode sumir no meio.
+  const reach = Math.max(width, height) * 2
+  const lid = (left: number, top: number, lidWidth: number, lidHeight: number) => {
+    const part = document.createElement('div')
+    part.className = 'theme-splash-lid'
+    Object.assign(part.style, { left: `${left}px`, top: `${top}px`, width: `${lidWidth}px`, height: `${lidHeight}px`, backgroundColor: colors.inner })
+    return part
+  }
+  // Cada tampa encosta na borda da folha por dentro (`SEAM`): sem fresta mesmo arredondando os px.
+  const lids = [
+    { part: lid(x - reach, y - half - reach, reach * 2, reach + SEAM), axis: 'Y', side: 1 },
+    { part: lid(x - reach, y + half - SEAM, reach * 2, reach + SEAM), axis: 'Y', side: -1 },
+    { part: lid(x - half - reach, y - reach, reach + SEAM, reach * 2), axis: 'X', side: 1 },
+    { part: lid(x + half - SEAM, y - reach, reach + SEAM, reach * 2), axis: 'X', side: -1 },
+  ] as const
+
+  // Termina com o furo passando do canto mais longe, em toda direção.
+  const to = radius / HOLE + 0.02
+  const timing: KeyframeAnimationOptions = { duration: OPEN_MS, easing: 'cubic-bezier(.3, .25, .7, .85)', fill: 'both' }
+  // A borda da folha fica a `half × escala` do ponto: a tampa anda o que a borda andou desde o tamanho desenhado.
+  const shift = (scale: number, side: number) => side * half * (1 - scale)
+  return {
+    parts: [hole, ...lids.map(({ part }) => part)],
+    start: () => [
+      hole.animate([{ transform: `scale(${HOLE_FROM})` }, { transform: `scale(${to})` }], timing),
+      ...lids.map(({ part, axis, side }) =>
+        part.animate([{ transform: `translate${axis}(${shift(HOLE_FROM, side)}px)` }, { transform: `translate${axis}(${shift(to, side)}px)` }], timing),
+      ),
+    ],
+  }
+}
+
 /** Se o navegador tem como pôr a tinta por cima de tudo, até do menu aberto (a camada superior, a mesma do `dialog`). */
 export const canSplash = () => typeof HTMLElement.prototype.showPopover === 'function'
 
@@ -96,17 +174,10 @@ export function splash({ x, y, width, height, radius }: SplashArea, colors: Spla
   cover.popover = 'manual'
   cover.setAttribute('aria-hidden', 'true')
 
-  const brandFill = (context: CanvasRenderingContext2D, left: number, top: number, right: number, bottom: number) => {
-    const gradient = context.createLinearGradient(left, top, right, bottom)
-    gradient.addColorStop(0, colors.brand[0])
-    gradient.addColorStop(1, colors.brand[1])
-    return gradient
-  }
-
   // Os respingos caem na frente da mancha: uma folha só, do tamanho da tela.
   const [drops, dropsContext] = sheet(width, height, 1)
   if (dropsContext) {
-    dropsContext.fillStyle = brandFill(dropsContext, 0, 0, width, height)
+    dropsContext.fillStyle = brandGradient(dropsContext, colors.brand, 0, Math.max(width, height))
     for (let i = 0; i < 26; i++) {
       const atX = Math.random() * width
       const atY = Math.random() * height
@@ -121,18 +192,21 @@ export function splash({ x, y, width, height, radius }: SplashArea, colors: Spla
   // A mancha ocupa a folha toda; crescida, o que ela cobre em toda direção passa do canto mais longe.
   const share = SHEET / 2 / outside
   const full = radius / (inside * share)
-  const blobs = [null, colors.inner, colors.page].map((color) => {
+  const blobs = [null, colors.inner].map((color) => {
     const [canvas, context] = sheet(SHEET, SHEET, SHEET_PIXELS / SHEET)
     if (context) {
       context.translate(SHEET / 2, SHEET / 2)
       context.scale(share, share)
-      context.fillStyle = color ?? brandFill(context, -inside, -inside, inside, inside)
+      context.fillStyle = color ?? brandGradient(context, colors.brand, -inside, inside)
       context.fill(shape)
     }
     canvas.style.left = `${x - SHEET / 2}px`
     canvas.style.top = `${y - SHEET / 2}px`
     return canvas
   })
+
+  // Pronta desde já: depois da troca do tema, a página está ocupada, e a saída só precisa entrar na tela.
+  const exit = opening({ x, y, width, height, radius }, colors)
 
   cover.append(drops, ...blobs)
   document.body.append(cover)
@@ -171,10 +245,13 @@ export function splash({ x, y, width, height, radius }: SplashArea, colors: Spla
     if (stopped) return
     covered = true
     onCovered()
-    // Só clareia depois de o tema novo estar pintado: a parte demorada da troca fica escondida pela tinta.
+    // Só abre depois de o tema novo estar pintado: a parte demorada da troca fica escondida pela tinta.
     await nextFrame()
     await nextFrame()
-    await cover.animate([{ opacity: 1 }, { opacity: 0 }], { duration: FADE_MS, easing: 'ease-out', fill: 'forwards' }).finished
+    if (stopped) return
+    // A saída cobre a tela com a mesma cor no mesmo quadro em que a entrada sai: não há troca à vista.
+    cover.replaceChildren(...exit.parts)
+    await Promise.all(exit.start().map((animation) => animation.finished))
     if (stopped) return
     stop()
     onEnd()

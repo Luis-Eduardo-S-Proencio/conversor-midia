@@ -107,7 +107,8 @@ describe('setTheme', () => {
       setTheme('light', button)
       expect(start).not.toHaveBeenCalled()
       expect(cover()?.matches(':popover-open')).toBe(true)
-      expect(cover()?.children).toHaveLength(4)
+      // Os respingos e as duas manchas.
+      expect(cover()?.children).toHaveLength(3)
       // Só o que a placa gráfica anima sozinha.
       const animated = cover()?.getAnimations({ subtree: true }).flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)) ?? []
       expect(new Set(animated)).toEqual(new Set(['offset', 'computedOffset', 'easing', 'composite', 'transform', 'opacity']))
@@ -116,7 +117,11 @@ describe('setTheme', () => {
 
       finishInk()
       await vi.waitFor(() => expect(currentTheme()).toBe('light'))
-      expect(cover()).not.toBeNull()
+      // A saída: o furo e as quatro tampas em volta, a tela ainda coberta, e de novo só `transform`.
+      await vi.waitFor(() => expect(cover()?.children).toHaveLength(5))
+      const opening = cover()?.getAnimations({ subtree: true }).flatMap((animation) => (animation.effect as KeyframeEffect).getKeyframes().flatMap(Object.keys)) ?? []
+      expect(new Set(opening)).toEqual(new Set(['offset', 'computedOffset', 'easing', 'composite', 'transform']))
+      finishInk()
       await vi.waitFor(() => expect(cover()).toBeNull(), { timeout: 3000 })
       await vi.waitFor(() => expect(root.classList.contains('theme-ink')).toBe(false), { timeout: 3000 })
     })

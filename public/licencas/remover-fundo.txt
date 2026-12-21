@@ -1,4 +1,4 @@
-Licenças do que o Remover fundo do Moldaki usa com inteligência artificial: o modelo que acha o objeto
+Licenças do que o Remover fundo do Moldak usa com inteligência artificial: o modelo que acha o objeto
 principal da foto e a biblioteca que o executa no próprio aparelho.
 
 ==============================================================================

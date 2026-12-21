@@ -10,7 +10,7 @@ import { TopAppBar } from '../components/layout/TopAppBar'
 export function NotFoundPage() {
   return (
     <>
-      <title>Página não encontrada · Moldaki</title>
+      <title>Página não encontrada · Moldak</title>
       <TopAppBar title="Página não encontrada" backTo="/" />
       <Container className="pt-6 pb-16 md:pt-14">
         <div className="mx-auto grid max-w-md gap-4">

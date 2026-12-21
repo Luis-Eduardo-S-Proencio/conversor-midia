@@ -30,7 +30,7 @@ test('o site mudou de versão: pede para recarregar a página', async ({ page, c
     (route) => (route.request().resourceType() === 'fetch' ? route.fulfill({ status: 200, contentType: 'text/html', body: APP_PAGE }) : route.fallback()),
   )
   await convert(page)
-  await expect(failure(page)).toContainText('O Moldaki foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.')
+  await expect(failure(page)).toContainText('O Moldak foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.')
 })
 
 test('sem internet: a ferramenta não abre, e a mensagem diz isso', async ({ page, context }) => {

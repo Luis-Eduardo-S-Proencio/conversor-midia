@@ -29,7 +29,7 @@ test.describe('navegação', () => {
     await nav.getByRole('link', { name: 'Imagens' }).click()
 
     await expect(page).toHaveURL(/\/imagens$/)
-    await expect(page).toHaveTitle('Imagens · Moldaki')
+    await expect(page).toHaveTitle('Imagens · Moldak')
     await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
     await expect(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
     await expect(nav.getByRole('link', { name: HOME_LINK })).not.toHaveAttribute('aria-current')
@@ -64,7 +64,7 @@ test.describe('navegação', () => {
     const menu = await openMenu(page)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
-    await menu.getByRole('link', { name: 'Sobre o Moldaki' }).click()
+    await menu.getByRole('link', { name: 'Sobre o Moldak' }).click()
     await expect(page).toHaveURL(/\/sobre$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Sobre' })).toBeVisible()
 

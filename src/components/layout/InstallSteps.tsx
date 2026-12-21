@@ -24,7 +24,7 @@ const STEPS: Record<InstallPlatform, { ordered: boolean; steps: readonly ReactNo
         Role a lista e toque em <BrowserIcon icon={SquarePlus} /> <Strong>Adicionar à Tela de Início</Strong>.
       </>,
       <>
-        Toque em <Strong>Adicionar</Strong>. O ícone do Moldaki aparece na tela inicial.
+        Toque em <Strong>Adicionar</Strong>. O ícone do Moldak aparece na tela inicial.
       </>,
     ],
   },
@@ -38,7 +38,7 @@ const STEPS: Record<InstallPlatform, { ordered: boolean; steps: readonly ReactNo
         Toque em <Strong>Instalar app</Strong> ou em <Strong>Adicionar à tela inicial</Strong>.
       </>,
       <>
-        Confirme. O ícone do Moldaki aparece na tela inicial.
+        Confirme. O ícone do Moldak aparece na tela inicial.
       </>,
     ],
   },
@@ -51,7 +51,7 @@ const STEPS: Record<InstallPlatform, { ordered: boolean; steps: readonly ReactNo
       <>
         No Safari do Mac: menu <Strong>Arquivo</Strong> e depois <Strong>Adicionar ao Dock</Strong>.
       </>,
-      <>O Firefox não instala sites como app. Para instalar, abra o Moldaki no Chrome ou no Edge.</>,
+      <>O Firefox não instala sites como app. Para instalar, abra o Moldak no Chrome ou no Edge.</>,
     ],
   },
 }

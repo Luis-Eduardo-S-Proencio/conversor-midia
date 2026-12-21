@@ -1,4 +1,4 @@
-Licenças das fontes usadas pelo Moldaki para escrever e mostrar documentos.
+Licenças das fontes usadas pelo Moldak para escrever e mostrar documentos.
 
 ==============================================================================
 Carlito

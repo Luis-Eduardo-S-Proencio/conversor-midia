@@ -148,7 +148,7 @@ export function ImageToolPage({
 
   return (
     <>
-      <title>{`${title} · Moldaki`}</title>
+      <title>{`${title} · Moldak`}</title>
       <TopAppBar title={title} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
       {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">

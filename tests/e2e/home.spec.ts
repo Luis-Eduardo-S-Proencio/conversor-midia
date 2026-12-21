@@ -116,7 +116,7 @@ test.describe('Início: abrir foto ou vídeo', () => {
   test('arquivo que não é imagem nem vídeo: explica e continua no início', async ({ page }) => {
     await page.goto('/')
     await fileInput(page).setInputFiles(fixture('texto.png'))
-    await expect(page.getByRole('alert')).toContainText('"texto.png" não é de um formato que o Moldaki abre')
+    await expect(page.getByRole('alert')).toContainText('"texto.png" não é de um formato que o Moldak abre')
     await expect(page).toHaveURL(/\/$/)
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -278,7 +278,7 @@ test.describe('Início: ferramentas', () => {
     // Janela de computador mais estreita que um tablet; ou o celular deitado, mais largo que 768 px.
     await page.setViewportSize(touch ? { width: 800, height: 360 } : { width: 520, height: 800 })
     await page.goto('/')
-    await expect(page.getByRole('heading', { level: 1, name: touch ? 'Moldaki' : 'Todas as ferramentas para seus arquivos' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: touch ? 'Moldak' : 'Todas as ferramentas para seus arquivos' })).toBeVisible()
     // Sempre uma navegação à vista: as abas na janela estreita; o cabeçalho com o celular deitado.
     await expect(page.getByRole('navigation', { name: 'Principal' })).toHaveCount(1)
     await expect(page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Início' })).toBeVisible()

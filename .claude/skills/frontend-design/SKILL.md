@@ -1,6 +1,6 @@
 ---
 name: frontend-design
-description: "Constrói e revisa a interface do Moldaki seguindo o Design System do projeto: layout responsivo, componentes reutilizáveis, hierarquia visual, tipografia, espaçamento, animações discretas e estados de upload, processamento, sucesso e erro. Use ao criar ou alterar telas, componentes, estilos Tailwind e fluxos de upload e download, ou ao revisar o visual."
+description: "Constrói e revisa a interface do Moldak seguindo o Design System do projeto: layout responsivo, componentes reutilizáveis, hierarquia visual, tipografia, espaçamento, animações discretas e estados de upload, processamento, sucesso e erro. Use ao criar ou alterar telas, componentes, estilos Tailwind e fluxos de upload e download, ou ao revisar o visual."
 ---
 
 # Frontend Design

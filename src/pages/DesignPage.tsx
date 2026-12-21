@@ -139,7 +139,7 @@ const DURATIONS = [
   { name: 'dur-4', value: '480 ms', use: 'máximo' },
 ]
 
-const SAMPLE_FILE = new File(['Arquivo de exemplo da vitrine do Moldaki.'], 'exemplo.txt', { type: 'text/plain' })
+const SAMPLE_FILE = new File(['Arquivo de exemplo da vitrine do Moldak.'], 'exemplo.txt', { type: 'text/plain' })
 
 function Section({ title, description, children }: { title: string; description?: ReactNode; children: ReactNode }) {
   const id = useId()
@@ -321,13 +321,13 @@ export function DesignPage() {
 
   return (
     <>
-      <title>Design System · Moldaki</title>
+      <title>Design System · Moldak</title>
       <meta name="robots" content="noindex" />
       <TopAppBar title="Design System" backTo="/" />
       <Container className="grid grid-cols-1 gap-12 pt-4 pb-10 md:gap-14 md:pb-14">
         <header className="grid gap-2">
           <p className="max-w-text text-body text-fg-muted">
-            Vitrine interna dos tokens e componentes do Moldaki, fora da navegação. Regras de uso em docs/design-system.md.
+            Vitrine interna dos tokens e componentes do Moldak, fora da navegação. Regras de uso em docs/design-system.md.
           </p>
         </header>
 

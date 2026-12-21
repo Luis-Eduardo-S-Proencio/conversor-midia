@@ -1,6 +1,6 @@
 import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, VIDEO_KINDS, type FileKind } from './file-kind'
 
-/** O que o Moldaki sabe abrir: imagem, vídeo, documento (PDF e Office) ou som. */
+/** O que o Moldak sabe abrir: imagem, vídeo, documento (PDF e Office) ou som. */
 export type MediaKind = 'image' | 'video' | 'document' | 'audio'
 
 const DOCUMENT_KINDS: readonly FileKind[] = ['pdf', 'docx', 'xlsx', 'pptx']
@@ -49,7 +49,7 @@ export function planOpening(chosen: readonly ChosenMedia[]): OpeningPlan {
   if (unknown) {
     return {
       ok: false,
-      message: `"${unknown.name}" não é de um formato que o Moldaki abre. Escolha uma imagem, um vídeo, um áudio, um PDF ou um documento do Word, Excel ou PowerPoint (DOCX, XLSX, PPTX).`,
+      message: `"${unknown.name}" não é de um formato que o Moldak abre. Escolha uma imagem, um vídeo, um áudio, um PDF ou um documento do Word, Excel ou PowerPoint (DOCX, XLSX, PPTX).`,
     }
   }
   if (!first.kind || chosen.some((item) => item.kind !== first.kind)) return { ok: false, message: MIXED }

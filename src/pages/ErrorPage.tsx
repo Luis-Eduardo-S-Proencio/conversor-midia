@@ -12,7 +12,7 @@ export function ErrorPage() {
 
   return (
     <main className="mx-auto grid min-h-dvh max-w-xl content-center justify-items-start gap-6 px-4 py-16">
-      <title>Ocorreu um erro · Moldaki</title>
+      <title>Ocorreu um erro · Moldak</title>
       <Logo />
       <PageHeader
         title="Ocorreu um erro"

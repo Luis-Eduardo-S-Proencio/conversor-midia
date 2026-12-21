@@ -70,7 +70,7 @@ export function LegalDocument({ title, updated, summary, sections, clauses = tru
 
   return (
     <>
-      <title>{`${title} · Moldaki`}</title>
+      <title>{`${title} · Moldak`}</title>
       <TopAppBar title={title} backTo="/" />
       <Container className="pt-6 pb-24 md:pt-12">
         <div className="grid gap-y-10 lg:grid-cols-[15rem_minmax(0,1fr)] lg:gap-x-16 lg:[grid-template-areas:'toc_head'_'toc_body'] xl:grid-cols-[16rem_minmax(0,1fr)] xl:gap-x-20">
@@ -117,7 +117,7 @@ export function LegalDocument({ title, updated, summary, sections, clauses = tru
                 <div className="legal-body grid gap-4 text-body leading-7 text-fg-muted">{section.content}</div>
               </section>
             ))}
-            {updated && <p className="border-t border-border pt-6 text-secondary text-fg-subtle">{`${title} do Moldaki, versão de ${updated}.`}</p>}
+            {updated && <p className="border-t border-border pt-6 text-secondary text-fg-subtle">{`${title} do Moldak, versão de ${updated}.`}</p>}
           </article>
         </div>
       </Container>
@@ -141,8 +141,8 @@ export const LEGAL_LINK = 'text-accent underline underline-offset-4 transition-c
 export const LEGAL_CONTACT = 'luis.eduardo.proencio@gmail.com'
 
 /** Data da versão atual de cada documento. */
-export const TERMS_UPDATED = '19 de dezembro de 2026'
-export const PRIVACY_UPDATED = '19 de dezembro de 2026'
+export const TERMS_UPDATED = '21 de dezembro de 2026'
+export const PRIVACY_UPDATED = '21 de dezembro de 2026'
 
 export function ContactLink() {
   return (

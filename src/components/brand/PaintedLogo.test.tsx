@@ -21,7 +21,7 @@ describe('PaintedLogo', () => {
   it('é pintado ao abrir, não a cada tela, e de novo ao clicar; no fim, é o logo de sempre', async () => {
     await page.viewport(800, 600)
     const first = await render(link)
-    const logo = first.getByRole('link', { name: 'Moldaki', exact: true })
+    const logo = first.getByRole('link', { name: 'Moldak', exact: true })
     expect(running(logo.element())).not.toHaveLength(0)
     expect(getComputedStyle(logo.element().querySelector('[data-logo="name"]') as Element).opacity).toBe('0')
 
@@ -33,7 +33,7 @@ describe('PaintedLogo', () => {
     await first.unmount()
 
     const second = await render(link)
-    const again = second.getByRole('link', { name: 'Moldaki', exact: true })
+    const again = second.getByRole('link', { name: 'Moldak', exact: true })
     expect(running(again.element())).toHaveLength(0)
 
     // Dois cliques seguidos: no meio da pintura, o segundo não a recomeça.
@@ -50,7 +50,7 @@ describe('PaintedLogo', () => {
 
   it('com o mouse em cima, só o nome ganha as cores da marca; o símbolo não se mexe, e a cor sai com o mouse', async () => {
     const screen = await render(link)
-    const logo = screen.getByRole('link', { name: 'Moldaki', exact: true })
+    const logo = screen.getByRole('link', { name: 'Moldak', exact: true })
     const part = (name: string) => logo.element().querySelector(`[data-logo="${name}"]`) as Element
     await userEvent.hover(logo)
     await vi.waitFor(() => expect(getComputedStyle(part('paint')).opacity).toBe('1'))
@@ -68,7 +68,7 @@ describe('PaintedLogo', () => {
   it('com "reduzir movimento", fica parado', async () => {
     vi.spyOn(window, 'matchMedia').mockReturnValue({ matches: true } as MediaQueryList)
     const screen = await render(link)
-    const logo = screen.getByRole('link', { name: 'Moldaki', exact: true })
+    const logo = screen.getByRole('link', { name: 'Moldak', exact: true })
     await userEvent.hover(logo)
     await userEvent.click(logo)
     expect(running(logo.element())).toHaveLength(0)

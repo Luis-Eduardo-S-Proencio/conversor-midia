@@ -1,5 +1,5 @@
 /**
- * Service worker do Moldaki: guarda no aparelho os arquivos do próprio site (nunca os da pessoa),
+ * Service worker do Moldak: guarda no aparelho os arquivos do próprio site (nunca os da pessoa),
  * para o app abrir e funcionar sem internet. O aviso de versão nova e o "Atualizar app" ficam em `app/app-update.ts`.
  *
  * Arquivo autossuficiente (sem import): o build (scripts/service-worker-build.ts) só tira os tipos,

@@ -20,7 +20,7 @@ export function UpdateNotice() {
           </Button>
         }
       >
-        Atualize para usar a versão mais recente do Moldaki.
+        Atualize para usar a versão mais recente do Moldak.
       </Alert>
     </Container>
   )

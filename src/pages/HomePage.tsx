@@ -32,7 +32,7 @@ export function HomePage() {
 
   return (
     <>
-      <title>Moldaki · Ferramentas para imagens, vídeos, PDF e áudio</title>
+      <title>Moldak · Ferramentas para imagens, vídeos, PDF e áudio</title>
       <div className="relative isolate">
         <div aria-hidden="true" className="stage-light" />
         {phone ? <PhoneHome personal={personal} alert={alert} onFiles={open} /> : <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />}

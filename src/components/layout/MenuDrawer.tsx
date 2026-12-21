@@ -36,7 +36,7 @@ const FOOTER_LINK =
   '-mx-1 flex min-h-11 items-center rounded-sm px-1 text-secondary text-fg-muted underline-offset-4 hover:text-fg hover:underline'
 
 const FOOTER_LINKS = [
-  { to: '/sobre', label: 'Sobre o Moldaki' },
+  { to: '/sobre', label: 'Sobre o Moldak' },
   { to: '/termos', label: 'Termos de uso' },
   { to: '/privacidade', label: 'Política de privacidade' },
 ] as const
@@ -49,7 +49,7 @@ interface MenuDrawerProps {
 /**
  * Menu (☰): gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado),
  * "Atualizar app" (procura versão nova e recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
- * Sobre o Moldaki, Termos de uso e Política de privacidade. Sem o pedido de instalação
+ * Sobre o Moldak, Termos de uso e Política de privacidade. Sem o pedido de instalação
  * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro da própria gaveta.
  * Os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
  */
@@ -103,7 +103,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     // Sem esperar nada antes: o navegador só abre o pedido dentro do toque da pessoa.
     requestInstall().then(
       (outcome) => {
-        if (outcome === 'accepted') toast({ message: 'O Moldaki foi instalado.', tone: 'success' })
+        if (outcome === 'accepted') toast({ message: 'O Moldak foi instalado.', tone: 'success' })
       },
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error)
@@ -217,7 +217,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
             </div>
             <div className="grid min-h-0 flex-1 content-start gap-4 overflow-y-auto overscroll-contain px-4 pt-2 pb-5">
               <p className="text-secondary text-fg-muted">
-                Instalado, o Moldaki abre pelo ícone na tela inicial, em tela cheia, como os outros apps.
+                Instalado, o Moldak abre pelo ícone na tela inicial, em tela cheia, como os outros apps.
               </p>
               <InstallSteps platform={installPlatform()} />
               <Button block onClick={onClose}>

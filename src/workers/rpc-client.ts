@@ -22,7 +22,7 @@ export interface TaskSession<T> {
 }
 
 const INTERRUPTED = 'O processamento foi interrompido, possivelmente por falta de memória. Tente com um arquivo menor.'
-const UPDATED = 'O Moldaki foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.'
+const UPDATED = 'O Moldak foi atualizado enquanto esta página estava aberta. Recarregue a página para continuar.'
 const UNREACHABLE = 'Não foi possível abrir esta ferramenta. Verifique a conexão com a internet e tente novamente.'
 const NO_WORKER = 'Este navegador não consegue processar arquivos em segundo plano. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
 

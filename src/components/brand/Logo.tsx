@@ -22,13 +22,9 @@ export function LogoMark({ className }: LogoMarkProps) {
   )
 }
 
-/** O nome: "Moldaki" (molda + aqui), com "ki" em peso e cor secundários. */
+/** O nome: "Moldak", inteiro na cor do texto (até 21/12/2026, "Moldaki", com "ki" em cinza). */
 export function LogoName() {
-  return (
-    <>
-      Molda<span className="font-medium text-fg-muted">ki</span>
-    </>
-  )
+  return <>Moldak</>
 }
 
 const SIZES = {

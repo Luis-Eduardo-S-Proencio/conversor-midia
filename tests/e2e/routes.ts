@@ -1,5 +1,5 @@
 /** O título do Início: o nome do site no celular e a frase do Início do computador no computador e no tablet. */
-export const HOME_HEADING = /^(Moldaki|Todas as ferramentas para seus arquivos)$/
+export const HOME_HEADING = /^(Moldak|Todas as ferramentas para seus arquivos)$/
 
 /** Páginas públicas verificadas em todas as larguras. */
 export const PUBLIC_ROUTES = [

@@ -576,7 +576,8 @@
 @layer components {
   .sheet-dialog,
   .modal-dialog,
-  .drawer-dialog {
+  .drawer-dialog,
+  .operation-dialog {
     max-width: 100%;
     max-height: 100%;
     padding: 0;
@@ -588,7 +589,8 @@
 
   .sheet-dialog::backdrop,
   .modal-dialog::backdrop,
-  .drawer-dialog::backdrop {
+  .drawer-dialog::backdrop,
+  .operation-dialog::backdrop {
     background: var(--color-scrim);
     transition: opacity var(--dur-2) var(--ease-out);
   }
@@ -607,9 +609,20 @@
   @starting-style {
     .sheet-dialog[open]::backdrop,
     .modal-dialog[open]::backdrop,
-    .drawer-dialog[open]::backdrop {
+    .drawer-dialog[open]::backdrop,
+    .operation-dialog[open]::backdrop {
       opacity: 0;
     }
+  }
+
+  /* Operação em andamento no celular: o painel no meio da tela, sobre o resto escurecido (OperationSlot). */
+  .operation-dialog {
+    inset: 0;
+    width: min(26rem, 100% - 2 * var(--gutter));
+    height: fit-content;
+    margin: auto;
+    box-shadow: var(--shadow-3);
+    border-radius: var(--radius-lg);
   }
 
   .sheet-dialog {
@@ -1033,6 +1046,71 @@ html.theme-ink::view-transition-image-pair(tema) {
 @keyframes track-waiting {
   50% {
     opacity: 0.1;
+  }
+}
+
+/*
+ * A lente do progresso (ProgressLens): o anel em volta do obturador. Menor na barra de ação do celular, que divide a
+ * tela com a prévia presa no alto.
+ */
+@utility lens {
+  --lens: 7rem;
+  width: var(--lens);
+  height: var(--lens);
+
+  [data-action-bar] & {
+    --lens: 4.75rem;
+  }
+
+  & circle {
+    fill: none;
+    stroke-width: 5;
+  }
+
+  & .shutter {
+    width: 48%;
+    height: 48%;
+  }
+}
+
+/* O trecho preenchido do anel: a mesma transição curta da trilha (um aviso a cada 100 ms). */
+@utility lens-arc {
+  transition: stroke-dasharray var(--dur-2) var(--ease-out);
+}
+
+/* A porcentagem grande do painel; na barra de ação do celular, menor. */
+@utility gauge-number {
+  font-size: clamp(3rem, 2.5vw + 2.25rem, 4rem);
+  line-height: 1;
+  letter-spacing: -0.045em;
+
+  [data-action-bar] & {
+    font-size: 2.75rem;
+  }
+}
+
+/*
+ * O cartão do progresso se enche de roxo: uma camada da largura dele, deslocada até a porcentagem, mais forte na ponta,
+ * com um fio do acento na frente (exceção ao "sem degradê" do progresso, escolhida pelo usuário em 21/12/2026).
+ */
+@utility op-fill {
+  background: linear-gradient(90deg, color-mix(in oklab, var(--color-accent) 4%, transparent), color-mix(in oklab, var(--color-accent) 22%, transparent));
+  box-shadow: inset -2px 0 0 var(--color-accent);
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+/* Sem número: uma faixa suave atravessa o cartão, sem dizer quanto falta. */
+@utility op-fill-search {
+  background: linear-gradient(90deg, transparent, color-mix(in oklab, var(--color-accent) 16%, transparent), transparent);
+  animation: op-fill-search 1.8s cubic-bezier(0.65, 0, 0.35, 1) infinite;
+}
+
+@keyframes op-fill-search {
+  from {
+    transform: translateX(-100%);
+  }
+  to {
+    transform: translateX(200%);
   }
 }
 

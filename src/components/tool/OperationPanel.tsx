@@ -1,9 +1,12 @@
-import { useEffect, useLayoutEffect, useRef, type ReactNode } from 'react'
-import { operationPhase, operationStatus, shownPercent, type Operation } from '../../core/operation'
+import { useEffect, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
+import { createPortal } from 'react-dom'
+import { IN_PROGRESS, operationPhase, operationStatus, shownPercent, type Operation } from '../../core/operation'
+import { PHONE_HOME } from '../../pages/home/home-layout'
 import { Button } from '../ui/Button'
+import { cx } from '../ui/cx'
+import { ProgressLens } from '../ui/ProgressLens'
 import { PANEL_DELAY, useDelayedFlag } from '../ui/useDelayedFlag'
-import { ProgressTrack } from '../ui/ProgressTrack'
-import { Shutter } from '../ui/Shutter'
+import { useMediaQuery } from '../ui/useMediaQuery'
 
 interface OperationPanelProps {
   operation: Operation
@@ -13,15 +16,17 @@ interface OperationPanelProps {
 }
 
 /**
- * Uma operação em andamento: o obturador, o nome, o arquivo, a porcentagem (só quando ela existe), a trilha, o que está
- * acontecendo agora e o tempo que falta. Os números vêm prontos do modelo (`core/operation`). O começo, as etapas com
- * nome e o fim são anunciados pela região de status da página; aqui nada é anunciado a cada mudança.
+ * Uma operação em andamento, no meio de um cartão que se enche de roxo com o progresso: a lente (o anel com o
+ * obturador), a porcentagem grande (só quando ela existe), o nome, o arquivo, o que está acontecendo agora, o tempo que
+ * falta e Cancelar. Os números vêm prontos do modelo (`core/operation`). O começo, as etapas com nome e o fim são
+ * anunciados pela região de status da página; aqui nada é anunciado a cada mudança.
  */
 export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPanelProps) {
   const { title, subject, stage, value, parts, hint } = operation
   const root = useRef<HTMLDivElement>(null)
   const phase = operationPhase(value)
   const percent = shownPercent(value)
+  const status = operationStatus(operation)
 
   // O botão que começou a operação sumiu com o foco nele: quem usa o teclado continua daqui, e não do topo da página.
   useLayoutEffect(() => {
@@ -29,37 +34,55 @@ export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPa
   }, [])
 
   return (
-    <div ref={root} tabIndex={-1} role="group" aria-label={title} data-operation={phase} className="grid animate-enter gap-4 outline-none">
-      <div className="grid gap-3">
-        <div className="flex items-center gap-3">
-          <span className="grid size-11 shrink-0 place-items-center rounded-md bg-accent-soft text-accent">
-            <Shutter value={percent} className="size-9" />
-          </span>
-          <div className="grid min-w-0 flex-1 gap-0.5">
-            <p className="text-label text-balance text-fg">{title}</p>
-            {subject && (
-              <p className="truncate text-caption font-normal text-fg-muted" title={subject}>
-                {subject}
-              </p>
-            )}
-          </div>
-          {percent !== undefined && (
-            <p aria-hidden="true" className="shrink-0 text-2xl font-semibold tracking-tight text-fg tabular-nums">
-              {percent}
-              <span className="ml-0.5 text-sm font-medium text-fg-subtle">%</span>
+    <div
+      ref={root}
+      tabIndex={-1}
+      role="group"
+      aria-label={title}
+      data-operation={phase}
+      className="surface-card relative isolate grid animate-enter gap-4 overflow-hidden rounded-lg p-5 text-center outline-none"
+    >
+      <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
+        {percent === undefined ? (
+          <div className="op-fill-search absolute inset-y-0 w-1/2" />
+        ) : (
+          // O cartão inteiro é a trilha: uma camada da largura dele, deslocada até a porcentagem (só `transform`).
+          <div className="op-fill size-full" style={{ transform: `translateX(${percent - 100}%)` }} />
+        )}
+      </div>
+      <div className="grid justify-items-center gap-3">
+        <ProgressLens label={stage ?? title} value={percent} parts={parts?.total} />
+        {percent !== undefined && (
+          <p aria-hidden="true" className="gauge-number font-bold text-fg tabular-nums">
+            {percent}
+            <span className="ml-0.5 text-xl font-semibold text-fg-subtle">%</span>
+          </p>
+        )}
+        <div className="grid w-full gap-0.5">
+          <p className="text-label text-balance text-fg">{title}</p>
+          {subject && (
+            <p className="truncate text-caption font-normal text-fg-muted" title={subject}>
+              {subject}
             </p>
           )}
         </div>
-        <ProgressTrack label={stage ?? title} value={percent} parts={parts?.total} className="my-1" />
-        <div className="flex flex-wrap items-baseline justify-between gap-x-3 gap-y-0.5 text-caption font-normal tabular-nums">
-          <p className="text-fg-muted">{operationStatus(operation)}</p>
-          {hint && <p className="text-fg-subtle">{hint}</p>}
-        </div>
+        {/* A chave refaz a entrada a cada etapa nova: a frase sobe no lugar da anterior. Com o número à vista, "Em andamento" não diria nada a mais. */}
+        {!(percent !== undefined && status === IN_PROGRESS) && (
+          <p key={status} className="inline-flex max-w-full animate-enter items-center gap-2 rounded-full border border-accent/40 bg-accent-soft px-3 py-1 text-caption text-fg">
+            <span aria-hidden="true" className="size-1.5 shrink-0 rounded-full bg-accent" />
+            <span className="truncate">{status}</span>
+          </p>
+        )}
       </div>
-      {onCancel && (
-        <Button size={size} block onClick={onCancel}>
-          Cancelar
-        </Button>
+      {(hint || onCancel) && (
+        <div className={cx('flex flex-wrap items-center gap-x-3 gap-y-2', onCancel ? 'justify-between' : 'justify-center')}>
+          {hint && <p className="text-left text-caption font-normal text-fg-subtle tabular-nums">{hint}</p>}
+          {onCancel && (
+            <Button size={size} className="ml-auto" onClick={onCancel}>
+              Cancelar
+            </Button>
+          )}
+        </div>
       )}
     </div>
   )
@@ -75,14 +98,55 @@ interface OperationSlotProps {
 }
 
 /**
+ * No celular, a operação fica no meio da tela, sobre o resto escurecido e inerte (`<dialog>` modal), e não embaixo, no
+ * lugar do botão (escolha do usuário em 21/12/2026). Esc não fecha; se o sistema fechar (o voltar do Android), abre de
+ * novo: só Cancelar e o fim da operação a tiram da tela.
+ */
+function OperationDialog({ label, children }: { label: string; children: ReactNode }) {
+  const ref = useRef<HTMLDialogElement>(null)
+
+  useLayoutEffect(() => {
+    const dialog = ref.current
+    if (!dialog) return
+    dialog.showModal()
+    return () => dialog.close()
+  }, [])
+
+  return createPortal(
+    <dialog
+      ref={ref}
+      aria-label={label}
+      className="operation-dialog"
+      onCancel={(event) => event.preventDefault()}
+      onClose={(event) => {
+        const dialog = event.currentTarget
+        if (ref.current === dialog && !dialog.open) dialog.showModal()
+      }}
+    >
+      {children}
+    </dialog>,
+    document.body,
+  )
+}
+
+/**
  * O lugar do botão principal. Ao começar, o próprio botão fica ocupado; só se a operação durar (`PANEL_DELAY`) o painel
- * de progresso toma o lugar dele. O que termina num instante nunca troca a tela. Ao cancelar, o foco volta ao botão.
+ * de progresso toma o lugar dele (no celular, ele abre no meio da tela e o botão ocupado fica atrás). O que termina num
+ * instante nunca troca a tela. Ao cancelar, o foco volta ao botão.
  */
 export function OperationSlot({ operation, onCancel, size, children }: OperationSlotProps) {
   const root = useRef<HTMLDivElement>(null)
   const running = operation !== null
   const expanded = useDelayedFlag(running, PANEL_DELAY)
   const wasExpanded = useRef(false)
+  const phone = useMediaQuery(PHONE_HOME)
+  // As ferramentas desenham o botão duas vezes (coluna do computador e barra do celular), uma delas escondida pelo CSS:
+  // só a que está à vista abre o painel no meio da tela. Medido ao começar, antes de o painel aparecer.
+  const [onScreen, setOnScreen] = useState(false)
+
+  useLayoutEffect(() => {
+    if (running) setOnScreen((root.current?.getClientRects().length ?? 0) > 0)
+  }, [running])
 
   useEffect(() => {
     const collapsed = wasExpanded.current && !expanded
@@ -91,5 +155,12 @@ export function OperationSlot({ operation, onCancel, size, children }: Operation
     root.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
   }, [expanded])
 
-  return <div ref={root}>{operation && expanded ? <OperationPanel key={operation.id} operation={operation} onCancel={onCancel} size={size} /> : children(running)}</div>
+  const panel = operation && expanded ? <OperationPanel key={operation.id} operation={operation} onCancel={onCancel} size={size} /> : null
+  const floating = panel !== null && phone && onScreen
+  return (
+    <div ref={root}>
+      {panel && !floating ? panel : children(running)}
+      {floating && operation && <OperationDialog label={operation.title}>{panel}</OperationDialog>}
+    </div>
+  )
 }

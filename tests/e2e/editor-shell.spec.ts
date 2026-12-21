@@ -113,11 +113,19 @@ test.describe('casco dos editores', () => {
     await page.goto(`${PATH}?painel=exportar&lento`)
     const sheet = page.getByRole('dialog', { name: 'Exportar' })
     await sheet.getByRole('button', { name: 'Exportar' }).click()
-    await expect(sheet.getByRole('progressbar', { name: 'Exportando' })).toBeVisible()
+    // No celular, o progresso abre no meio da tela, num diálogo próprio por cima do painel; no computador, no painel.
+    const phone = await page.evaluate(() => matchMedia('(pointer: coarse)').matches && Math.min(innerWidth, innerHeight) < 768)
+    const progress = phone ? page.getByRole('dialog', { name: 'Exportando' }) : sheet
+    await expect(progress.getByRole('progressbar', { name: 'Exportando' })).toBeVisible()
+    if (phone) {
+      const box = await progress.boundingBox()
+      const viewport = page.viewportSize()
+      expect(box && viewport && Math.abs(box.y + box.height / 2 - viewport.height / 2)).toBeLessThan(4)
+    }
     await expectNoAxeViolations(page)
-    await sheet.getByRole('button', { name: 'Cancelar' }).click()
+    await progress.getByRole('button', { name: 'Cancelar' }).click()
     await expect(sheet.getByRole('button', { name: 'Exportar' })).toBeEnabled()
-    await expect(sheet.getByRole('progressbar')).toHaveCount(0)
+    await expect(page.getByRole('progressbar')).toHaveCount(0)
   })
 
   test('o voltar do navegador fecha o painel de exportar; sair com edição pede confirmação', async ({ page }) => {

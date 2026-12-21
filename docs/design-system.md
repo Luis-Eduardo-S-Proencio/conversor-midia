@@ -118,6 +118,7 @@ Lucide, sempre pelo componente `Icon` ([`src/components/ui/Icon.tsx`](../src/com
 | `SegmentedControl` | `components/ui/SegmentedControl.tsx` | escolha única entre poucas opções; um indicador desliza até a opção marcada; setas, Home e End. Com mais de 5 opções (ex.: os 7 formatos de saída), `columns={4}` quebra em linhas e cabe em 320 px; com nomes longos (ex.: "Proteger" e "Desbloquear", "Uma aba por página"), `columns={2}` ou `{3}`; com um nome longo ao lado de um curto ("Inteligência artificial" e "Cálculo"), `columns="auto"` dá a cada opção a largura do nome dela. Um nome que ainda assim quebra aumenta o botão (altura mínima, não fixa) |
 | `Slider` | `components/ui/Slider.tsx` | valor contínuo: trilha de 4 px preenchida no acento, alça branca de 20 px, balão com o valor enquanto arrasta; `resetTo`: toque duplo volta ao padrão |
 | `Shutter` | `components/ui/Shutter.tsx` | o símbolo da marca trabalhando: as três lâminas abrem com a porcentagem; sem `value`, abre e fecha. Decorativo |
+| `ProgressLens` | `components/ui/ProgressLens.tsx` | o progresso em destaque do `OperationPanel` (`role="progressbar"`): anel que se fecha em volta do obturador; `parts`, uma parte do anel por arquivo (até 12); sem `value`, um trecho gira |
 | `ProgressTrack` | `components/ui/ProgressTrack.tsx` | a trilha (`role="progressbar"`): preenchimento no acento com a agulha das linhas do tempo na ponta; `parts`, uma parte por arquivo (até 12); sem `value`, indeterminada e sem agulha |
 | `ProgressBar` | `components/ui/ProgressBar.tsx` | a trilha com rótulo e porcentagem em cima |
 | `BusyNote` | `components/ui/BusyNote.tsx` | espera curta no lugar do conteúdo: obturador pequeno e uma frase, só depois de 200 ms |
@@ -242,17 +243,17 @@ Pedido do usuário ("Sistema Premium de Progresso, Processamento e Feedback"). U
 |---|---|
 | Termina em menos de 150 ms | nada: nem o botão muda |
 | Até 350 ms | o próprio botão fica ocupado, com o obturador |
-| Mais longa | `OperationPanel` no lugar do botão: nome, arquivo, porcentagem, trilha, o que acontece agora, tempo e Cancelar |
+| Mais longa | `OperationPanel` no lugar do botão (no celular, `PHONE_HOME`, no meio da tela, num `<dialog>` modal sobre o resto escurecido): lente, porcentagem grande, nome, arquivo, o que acontece agora, tempo e Cancelar |
 | Abrir arquivo num editor | `OpeningStage`, depois de 350 ms: sem porcentagem, com a etapa verdadeira |
 | Prévia, miniatura, tela baixando | `BusyNote` ou a linha de carregamento do alto |
 
-- **Identidade:** o símbolo da marca é um obturador. Fechado no começo, abre com a porcentagem até formar o símbolo e, no resultado, vira o ✓ (`done-mark`). Na ponta da trilha, a agulha das linhas do tempo dos editores. Sem brilho, sem degradê e sem cobrir a tela.
+- **Identidade** ("A + D centralizado", escolhida pelo usuário entre propostas em 21/12/2026): no meio do cartão, a lente (`ProgressLens`): um anel que se fecha com a porcentagem em volta do obturador, que abre junto até formar o símbolo e, no resultado, vira o ✓ (`done-mark`). Num lote, o anel se divide em uma parte por arquivo (até 12), sem outra barra. Embaixo, a porcentagem grande (`gauge-number`), o nome, o arquivo e a etapa numa pílula, que sobe a cada troca ("Em andamento" não aparece quando há número). O cartão inteiro se enche de roxo até a porcentagem (`op-fill`, um degradê suave, exceção pedida); sem número, uma faixa o atravessa (`op-fill-search`). No celular, o painel fica no meio da tela, sobre o resto escurecido (escolha do usuário entre cinco posições): Esc não o fecha, e só Cancelar e o fim o tiram. Sem brilho.
 - **Porcentagem só medida.** Arredondada para baixo, e nunca 100 antes de o resultado existir: com tudo processado, 99% e "Finalizando o resultado". Progresso 0 ou desconhecido é indeterminado.
 - **Etapa** (`step`): a frase vem de quem processa, quando a etapa começa mesmo ("Gravando o PDF"). `stage` é diferente: uma etapa com progresso próprio ("Baixando o modelo"), que recomeça a porcentagem.
 - **Tempo:** "Faltam cerca de 25 s" só depois de 1,5 s, 3% e cinco mudanças de progresso (no lote, uma: cada arquivo é uma medida). Sem isso, depois de 5 s, "Tempo decorrido: 12 s".
 - **Nada espera pela animação:** não há tempo mínimo na tela; terminou, some.
 - **Falhou:** `OperationError`, e o arquivo continua aberto com as opções. **Cancelou:** volta ao botão, com o foco nele e o aviso para o leitor de tela.
-- **Acessibilidade:** a trilha é um `progressbar` com nome; sem porcentagem, sem `aria-valuenow`. O começo, as etapas e o fim são anunciados pela região de status da página, nunca cada porcentagem. O foco passa do botão ao painel. Com "reduzir movimento", o obturador e a trilha ficam parados, e o texto diz o mesmo.
+- **Acessibilidade:** a lente é um `progressbar` com nome; sem porcentagem, sem `aria-valuenow`. O começo, as etapas e o fim são anunciados pela região de status da página, nunca cada porcentagem. O foco passa do botão ao painel. Com "reduzir movimento", o obturador e a trilha ficam parados, e o texto diz o mesmo.
 
 ## Regras do acabamento (fase 8, 07/12/2026)
 

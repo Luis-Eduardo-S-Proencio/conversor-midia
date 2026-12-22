@@ -31,7 +31,7 @@ describe('setTheme', () => {
     Reflect.deleteProperty(document, 'startViewTransition')
     vi.restoreAllMocks()
     button.remove()
-    root.classList.remove('theme-ink', 'theme-ink-touch', 'theme-switching')
+    root.classList.remove('theme-ink', 'theme-wave', 'theme-switching')
     root.style.removeProperty('view-transition-name')
     delete root.dataset['theme']
     localStorage.removeItem(THEME_KEY)
@@ -98,15 +98,22 @@ describe('setTheme', () => {
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(query)))
   }
 
-  it('no toque: a tinta que revela, com duas camadas só, e limpa tudo no fim', async () => {
+  it('no toque: a onda, que só move a página antiga, e limpa tudo no fim', async () => {
     touchScreen()
     const animate = vi.spyOn(root, 'animate')
     setTheme('light', button)
-    expect(root.classList.contains('theme-ink-touch')).toBe(true)
+    expect(root.classList.contains('theme-wave')).toBe(true)
     expect(document.querySelector('.theme-splash')).toBeNull()
     await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(2))
     const layers = animate.mock.calls.map(([, options]) => (options as KeyframeAnimationOptions).pseudoElement)
-    expect(layers).toEqual(['::view-transition-group(tema)', '::view-transition-new(tema)'])
+    expect(layers).toEqual(['::view-transition-group(root)', '::view-transition-old(root)'])
+    // Só `transform`: a janela desce e a imagem sobe o mesmo tanto, para ficar parada na tela.
+    const moves = animate.mock.calls.map(([frames]) => (frames as Keyframe[]).map((frame) => Object.keys(frame).join()))
+    expect(moves.flat().every((keys) => keys === 'transform')).toBe(true)
+    const travel = animate.mock.calls.map(([frames]) => parseFloat(String((frames as Keyframe[]).at(-1)?.transform).slice(11)))
+    const [down = 0, up] = travel
+    expect(down).toBeGreaterThan(window.innerHeight)
+    expect(up).toBe(-down)
     expect(currentTheme()).toBe('light')
     await vi.waitFor(() => expect(root.className).not.toMatch(/theme-ink/), { timeout: 5000 })
   })

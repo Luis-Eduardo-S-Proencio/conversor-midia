@@ -92,8 +92,9 @@ export default defineConfig({
     rolldownOptions: { output: { entryFileNames: 'assets/[name]-[hash:10].js', chunkFileNames: 'assets/[name]-[hash:10].js' } },
   },
   build: {
-    // Fontes sempre como arquivos: embutidas em base64 (data:) seriam bloqueadas pela CSP (font-src 'self').
-    assetsInlineLimit: (filePath) => (filePath.endsWith('.woff2') ? false : undefined),
+    // Fontes e imagens (a onda da troca de tema) sempre como arquivos: embutidas (data:) seriam bloqueadas pela CSP
+    // (font-src e img-src 'self').
+    assetsInlineLimit: (filePath) => (/\.(woff2|svg)$/.test(filePath) ? false : undefined),
   },
   preview: { headers: productionHeaders() },
 })

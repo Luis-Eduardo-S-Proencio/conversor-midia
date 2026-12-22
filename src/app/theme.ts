@@ -4,7 +4,8 @@
  */
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { FULL_INK, INK_MS, INK_TOUCH_MS, LIGHT_INK, inkFrames } from './theme-ink'
+import { INK_MS, inkFrames } from './theme-ink'
+import waveUrl from '../assets/onda.svg?url'
 import { canSplash, splash, type Splash } from './theme-splash'
 
 export type Theme = 'dark' | 'light'
@@ -55,8 +56,26 @@ const INK_SLACK = 120
 
 /** As camadas, de fora para dentro: as duas primeiras são cor (base.css, `.theme-ink`), e a última, o tema novo. */
 const INK_PARTS = ['group', 'image-pair', 'new'] as const
-/** No toque, só duas: a faixa da marca e a página nova (o tom do meio fica transparente, `.theme-ink-touch`). */
-const TOUCH_INK_PARTS = ['group', 'new'] as const
+
+/** A onda do celular (22/12/2026, a pedido): quanto dura e a altura da faixa da borda (base.css, `.theme-wave`). */
+const WAVE_MS = 700
+const WAVE_BAND = 60
+
+// A borda da onda é uma imagem: guardada desde já, para a primeira troca não começar sem ela.
+if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) new Image().src = waveUrl
+
+/**
+ * A página antiga desce como uma cortina, com a borda em onda e a faixa da marca, e deixa a nova parada embaixo. Só
+ * `transform`: a janela da antiga (o grupo, que recorta o que sai dele) desce, e a imagem dentro dela sobe o mesmo
+ * tanto, para ficar parada na tela. A tinta que revela, que recortava a tela a cada quadro, travava o celular.
+ */
+function waveFrames(): Array<[Keyframe[], string]> {
+  const travel = window.innerHeight + INK_SLACK + WAVE_BAND
+  return [
+    [[{ transform: 'none' }, { transform: `translateY(${travel}px)` }], '::view-transition-group(root)'],
+    [[{ transform: 'none' }, { transform: `translateY(${-travel}px)` }], '::view-transition-old(root)'],
+  ]
+}
 
 /** De onde a tinta sai (o meio do controle tocado) e até onde precisa ir para cobrir a tela. */
 function inkArea(from: Element) {
@@ -112,7 +131,7 @@ function stopSplash(): void {
  * O tema novo se espalha como tinta a partir do controle tocado, por cima do antigo (View Transitions). A página nova
  * ganha um nome próprio (`tema`): assim ela fica em um grupo só dela, e a antiga, inteira, embaixo.
  */
-function spreadInk(theme: Theme, from: Element, touch = false): void {
+function spreadInk(theme: Theme, from: Element, wave = false): void {
   const root = document.documentElement
   const run = ++inkRun
   const area = inkArea(from)
@@ -120,7 +139,7 @@ function spreadInk(theme: Theme, from: Element, touch = false): void {
   clearInk()
   root.style.removeProperty('view-transition-name')
   root.classList.add('theme-ink')
-  root.classList.toggle('theme-ink-touch', touch)
+  root.classList.toggle('theme-wave', wave)
   const transition = document.startViewTransition(() => {
     // flushSync: o ícone e o nome do botão já precisam estar trocados na imagem do tema novo.
     flushSync(() => apply(theme))
@@ -140,10 +159,13 @@ function spreadInk(theme: Theme, from: Element, touch = false): void {
   transition.ready.then(
     () => {
       if (run !== inkRun) return
-      const parts = touch ? TOUCH_INK_PARTS : INK_PARTS
-      ink = inkFrames(area, Math.random, touch ? LIGHT_INK : FULL_INK).map((frames, layer) =>
-        root.animate(frames, { duration: touch ? INK_TOUCH_MS : INK_MS, fill: 'both', pseudoElement: `::view-transition-${parts[layer]}(tema)` }),
-      )
+      ink = wave
+        ? waveFrames().map(([frames, pseudoElement]) =>
+            root.animate(frames, { duration: WAVE_MS, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'both', pseudoElement }),
+          )
+        : inkFrames(area).map((frames, layer) =>
+            root.animate(frames, { duration: INK_MS, fill: 'both', pseudoElement: `::view-transition-${INK_PARTS[layer]}(tema)` }),
+          )
     },
     () => {
       // Outro toque no meio pula esta tinta: o tema é trocado do mesmo jeito, e não há erro a mostrar.
@@ -153,14 +175,14 @@ function spreadInk(theme: Theme, from: Element, touch = false): void {
     root.removeEventListener('click', passClick)
     if (run !== inkRun) return
     clearInk()
-    root.classList.remove('theme-ink', 'theme-ink-touch')
+    root.classList.remove('theme-ink', 'theme-wave')
     root.style.removeProperty('view-transition-name')
   })
 }
 
 /**
- * Troca o tema. Com `from` (o controle tocado), o novo se espalha como tinta a partir dele: no toque, uma versão leve;
- * com o mouse, por View Transitions. Sem `from`, ou sem View Transitions, as cores passam de um tema ao outro. Com
+ * Troca o tema. Com `from` (o controle tocado), com o mouse, o novo se espalha como tinta a partir dele (View
+ * Transitions); no toque, a página antiga desce como uma onda. Sem `from`, ou sem View Transitions, as cores passam de um tema ao outro. Com
  * "reduzir movimento", troca direto.
  */
 export function setTheme(theme: Theme, from?: Element | null): void {
@@ -183,8 +205,8 @@ export function setTheme(theme: Theme, from?: Element | null): void {
     return
   }
   if (from && matchMedia('(pointer: coarse)').matches) {
-    // A tinta que revela, mais leve (21/12/2026, a pedido). Sem View Transitions (iOS antes do 18), a que cobre a tela
-    // e se abre; sem nenhuma das duas, direto, porque animar as cores de tudo também pesa no celular.
+    // A onda (22/12/2026, a pedido: a tinta que revela travava no celular dele). Sem View Transitions (iOS antes do 18),
+    // a tinta que cobre a tela e se abre; sem nenhuma das duas, direto, porque animar as cores de tudo pesa no celular.
     if (typeof document.startViewTransition === 'function') spreadInk(theme, from, true)
     else if (canSplash()) splashTheme(theme, from)
     else apply(theme)

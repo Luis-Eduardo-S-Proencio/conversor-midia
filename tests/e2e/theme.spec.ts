@@ -81,7 +81,7 @@ test('no toque, sem View Transitions (iOS antes do 18), a tinta leve cobre a tel
   expect(errors).toEqual([])
 })
 
-test('o tema novo se espalha como tinta a partir do botão', async ({ page }) => {
+test('o tema novo se espalha como tinta a partir do botão (no toque, a onda)', async ({ page }) => {
   const errors: string[] = []
   page.on('pageerror', (error) => errors.push(error.message))
   await page.goto('/')
@@ -90,7 +90,7 @@ test('o tema novo se espalha como tinta a partir do botão', async ({ page }) =>
   // Para a animação no meio, para conferir sem depender do relógio.
   const layers = await toggle.evaluate(async (button: HTMLElement) => {
     button.click()
-    const ink = () => document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).pseudoElement?.endsWith('(tema)'))
+    const ink = () => document.getAnimations().filter((animation) => (animation.effect as KeyframeEffect).pseudoElement?.startsWith('::view-transition'))
     while (ink().length === 0) await new Promise(requestAnimationFrame)
     for (const animation of ink()) {
       animation.pause()
@@ -98,10 +98,11 @@ test('o tema novo se espalha como tinta a partir do botão', async ({ page }) =>
     }
     return ink().map((animation) => (animation.effect as KeyframeEffect).pseudoElement)
   })
-  // Cor, tom do meio e tema novo; o cabeçalho entra na mesma imagem, sem animação própria. No toque, sem o tom do meio.
-  const parts = touch ? ['group', 'new'] : ['group', 'image-pair', 'new']
-  expect(layers.sort()).toEqual(parts.map((part) => `::view-transition-${part}(tema)`))
-  await expect(html(page)).toHaveClass(touch ? /theme-ink-touch/ : /theme-ink/)
+  // Cor, tom do meio e tema novo; o cabeçalho entra na mesma imagem, sem animação própria. No toque, a onda: a janela da
+  // página antiga e a imagem dela, por cima do tema novo parado.
+  const parts = touch ? ['group(root)', 'old(root)'] : ['group(tema)', 'image-pair(tema)', 'new(tema)']
+  expect(layers.sort()).toEqual(parts.map((part) => `::view-transition-${part}`))
+  await expect(html(page)).toHaveClass(touch ? /theme-wave/ : /theme-ink/)
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
 
   // Outro toque no meio termina a tinta e vale para o botão embaixo dele, e nada fica para trás. Pelo mouse, no lugar do

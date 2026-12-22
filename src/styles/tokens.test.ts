@@ -76,17 +76,14 @@ describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_
       expect(contrastRatio(color(`tone-${tone}`), color(surface))).toBeGreaterThanOrEqual(TEXT)
     })
 
-    it('ícone no ladrilho do tom (14% dele sobre a surface-2)', () => {
-      const tile = blend(color(`tone-${tone}`), color('surface-2'), 0.14)
-      expect(contrastRatio(color(`tone-${tone}`), tile)).toBeGreaterThanOrEqual(NON_TEXT)
+    it('desenho na cor do tom sobre o ladrilho neutro, também sob o ponteiro', () => {
+      for (const tile of ['surface-3', 'surface-hover']) {
+        expect(contrastRatio(color(`tone-${tone}`), color(tile))).toBeGreaterThanOrEqual(NON_TEXT)
+      }
     })
 
-    // No Início, o ícone é cheio na cor sóbria da categoria, com o desenho branco. O alto do degradê é um pouco
-    // mais claro: onde o desenho começa, o branco entra a cerca de 6%.
-    it('desenho branco sobre o ícone cheio do Início, também no alto do degradê', () => {
-      const fill = color(`tone-${tone}-fill`)
-      expect(contrastRatio(color('on-tone-fill'), fill)).toBeGreaterThanOrEqual(NON_TEXT)
-      expect(contrastRatio(color('on-tone-fill'), blend(color('on-tone-fill'), fill, 0.06))).toBeGreaterThanOrEqual(NON_TEXT)
+    it('ícone da barra de baixo, na cor sóbria, sobre o fundo dela', () => {
+      expect(contrastRatio(color(`tone-${tone}-fill`), color('surface-1'))).toBeGreaterThanOrEqual(NON_TEXT)
     })
   })
 })
@@ -114,7 +111,7 @@ describe('identidade', () => {
     expect(dark['tone-video']).toBe('#38bdf8')
     expect(dark['tone-document']).toBe('#f59e0b')
     expect(dark['tone-audio']).toBe('#34d399')
-    expect(dark['tone-utility']).toBe('#94a3b8')
+    expect(dark['tone-utility']).toBe('#f5f5f7')
     expect(dark['brand-start']).toBe('#8b5cf6')
     expect(dark['brand-end']).toBe('#ec4899')
   })

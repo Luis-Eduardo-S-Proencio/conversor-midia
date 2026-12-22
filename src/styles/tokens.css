@@ -79,19 +79,18 @@
   --color-tone-video: #38bdf8;
   --color-tone-document: #f59e0b;
   --color-tone-audio: #34d399;
-  --color-tone-utility: #94a3b8;
+  --color-tone-utility: #f5f5f7;
 
   /*
-   * Fundo dos ícones das ferramentas no Início, com o desenho branco por cima: a cor de cada categoria mais sóbria
-   * (menos saturada), igual nos dois temas. O branco passa 3:1 sobre todas (tokens.test.ts). `[data-tone]` troca.
+   * A cor de cada categoria mais sóbria (menos saturada), nos ícones da barra de baixo do celular; passa 3:1
+   * sobre o fundo da barra (tokens.test.ts). Utilitários é branco (no claro, quase preto). `[data-tone]` troca.
    */
   --color-tone-fill: #5a6880;
   --color-tone-image-fill: #7262cf;
   --color-tone-video-fill: #1e83a6;
   --color-tone-document-fill: #b67c2c;
   --color-tone-audio-fill: #1e8c68;
-  --color-tone-utility-fill: #5a6880;
-  --color-on-tone-fill: #ffffff;
+  --color-tone-utility-fill: #f5f5f7;
 
   /* Prateleira do Início (destaques ou as ferramentas da pessoa): um andar acima dos painéis das categorias */
   --color-shelf: #202025;
@@ -188,9 +187,9 @@
   --shadow-3: 0 24px 64px -12px rgb(0 0 0 / 0.7), 0 0 0 1px rgb(255 255 255 / 0.06);
   --shadow-lift: 0 12px 28px -12px rgb(0 0 0 / 0.8);
   --shadow-sheet: 0 -12px 40px rgb(0 0 0 / 0.55);
-  /* Ícone das ferramentas no Início: o fio de luz no alto e a borda interna dão o volume, sem brilho em volta */
-  --shadow-icon: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(0 0 0 / 0.12), 0 1px 2px rgb(0 0 0 / 0.3);
-  --shadow-icon-hover: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(0 0 0 / 0.12), 0 10px 18px -10px rgb(0 0 0 / 0.7);
+  /* Ícone das ferramentas: só a borda fina; sob o ponteiro, ela reforça e uma sombra curta levanta o ladrilho */
+  --shadow-icon: inset 0 0 0 1px var(--color-border);
+  --shadow-icon-hover: inset 0 0 0 1px var(--color-border-strong), 0 10px 18px -10px rgb(0 0 0 / 0.7);
   --shadow-shelf: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 36px -22px rgb(0 0 0 / 0.85);
 
   --ease-*: initial;
@@ -384,7 +383,8 @@
   --color-tone-video: #0369a1;
   --color-tone-document: #9a4608;
   --color-tone-audio: #046b4c;
-  --color-tone-utility: #475569;
+  --color-tone-utility: #17171c;
+  --color-tone-utility-fill: #17171c;
 
   --color-shelf: #ffffff;
 
@@ -404,8 +404,7 @@
   --shadow-3: 0 24px 56px -12px rgb(16 16 24 / 0.22), 0 0 0 1px rgb(16 16 24 / 0.06);
   --shadow-lift: 0 12px 28px -14px rgb(16 16 24 / 0.28);
   --shadow-sheet: 0 -10px 32px rgb(16 16 24 / 0.14);
-  --shadow-icon: inset 0 1px 0 rgb(255 255 255 / 0.16), inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 1px 2px rgb(16 16 24 / 0.16);
-  --shadow-icon-hover: inset 0 1px 0 rgb(255 255 255 / 0.2), inset 0 0 0 1px rgb(0 0 0 / 0.06), 0 10px 18px -10px rgb(16 16 24 / 0.45);
+  --shadow-icon-hover: inset 0 0 0 1px var(--color-border-strong), 0 10px 18px -10px rgb(16 16 24 / 0.3);
   --shadow-shelf: 0 1px 2px rgb(16 16 24 / 0.06), 0 14px 30px -18px rgb(16 16 24 / 0.28);
 
   /* Efeitos que, no escuro, são luz branca: no claro, uma sombra de tinta muito leve faz o mesmo papel. */

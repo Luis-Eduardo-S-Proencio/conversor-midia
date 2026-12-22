@@ -47,7 +47,7 @@ test.describe('vitrine de componentes', () => {
     const style = (locator: ReturnType<typeof page.locator>, property: 'backgroundColor' | 'color') => locator.evaluate((element, name) => getComputedStyle(element)[name], property)
     const white = 'rgb(245, 245, 247)' // #F5F5F7
     expect(await style(page.getByRole('button', { name: 'Converter' }).first(), 'backgroundColor')).toBe(white)
-    const tones = { image: 'rgb(167, 139, 250)', video: 'rgb(56, 189, 248)', document: 'rgb(245, 158, 11)', audio: 'rgb(52, 211, 153)', utility: 'rgb(148, 163, 184)' }
+    const tones = { image: 'rgb(167, 139, 250)', video: 'rgb(56, 189, 248)', document: 'rgb(245, 158, 11)', audio: 'rgb(52, 211, 153)', utility: 'rgb(245, 245, 247)' }
     for (const [tone, color] of Object.entries(tones)) {
       const card = page.locator(`li[data-tone="${tone}"]`)
       expect(await style(card.getByRole('button', { name: 'Exportar' }), 'backgroundColor'), tone).toBe(white)

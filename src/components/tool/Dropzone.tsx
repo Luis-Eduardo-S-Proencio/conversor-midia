@@ -91,8 +91,8 @@ export function Dropzone({
         className,
       )}
     >
-      {/* O ladrilho na cor da categoria (a mesma do ícone na barra da ferramenta: identidade); com um arquivo por cima,
-          sólido no roxo da marca (a ação de soltar). No celular, o ícone cheio do Início. */}
+      {/* O desenho na cor da categoria (a mesma do ícone na barra da ferramenta: identidade); com um arquivo por cima,
+          sólido no roxo da marca (a ação de soltar). No celular, o mesmo ícone do Início. */}
       <span
         aria-hidden="true"
         className={cx(

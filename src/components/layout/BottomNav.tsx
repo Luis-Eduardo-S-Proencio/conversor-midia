@@ -8,7 +8,7 @@ import { TransitionNavLink } from './TransitionLink'
 
 /**
  * No celular (a mesma regra do Início): as seis opções dentro de uma moldura, o ícone na cor da categoria em cima do
- * nome, e a da tela aberta marcada no roxo da marca. A primeira, "Todas", leva ao Início. As colunas são iguais e só
+ * nome, e a da tela aberta marcada em grafite, sem o roxo (22/12/2026, a pedido). A primeira, "Todas", leva ao Início. As colunas são iguais e só
  * crescem quando o nome não cabe ("Utilitários" em 320 px).
  */
 function PhoneBar() {
@@ -23,7 +23,7 @@ function PhoneBar() {
               direction="tab"
               aria-label={item.category ? item.label : 'Todas as ferramentas'}
               data-tone={item.category}
-              className="pressable flex h-full flex-col items-center justify-center gap-1 rounded-sm border border-transparent px-0.5 text-nav font-semibold text-fg-muted focus-visible:-outline-offset-2 aria-[current=page]:border-accent/35 aria-[current=page]:bg-accent-soft aria-[current=page]:text-accent aria-[current=page]:shadow-1 forced-colors:aria-[current=page]:underline"
+              className="pressable flex h-full flex-col items-center justify-center gap-1 rounded-sm border border-transparent px-0.5 text-nav font-semibold text-fg-muted focus-visible:-outline-offset-2 aria-[current=page]:border-border-strong aria-[current=page]:bg-surface-3 aria-[current=page]:text-fg aria-[current=page]:shadow-1 forced-colors:aria-[current=page]:underline"
             >
               <Icon icon={item.category ? item.icon : LayoutGrid} className={item.category && 'text-tone-fill'} />
               {item.category ? item.short : 'Todas'}

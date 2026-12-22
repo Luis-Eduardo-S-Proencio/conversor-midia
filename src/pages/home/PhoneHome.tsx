@@ -46,7 +46,7 @@ function Shelf({ title, icon, tools }: { title: string; icon: LucideIcon; tools:
   )
 }
 
-/** Uma categoria num painel, com um toque da cor dela no canto e as ferramentas dela. */
+/** Uma categoria num painel, com as ferramentas dela. */
 function CategoryPanel({ category, index }: { category: CategoryInfo; index: number }) {
   const id = useId()
   const tools = toolsOnPage(category.id)

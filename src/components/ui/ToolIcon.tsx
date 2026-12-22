@@ -15,11 +15,11 @@ const SIZES = {
 interface ToolIconProps {
   icon: LucideIcon
   size?: keyof typeof SIZES
-  /** A categoria: o ladrilho ganha a cor dela (tinta suave e ícone no tom). Sem ela, fica neutro. */
+  /** A categoria: o desenho ganha a cor dela, sobre o ladrilho neutro. Sem ela, fica na cor do texto. */
   tone?: Category
   /** Ladrilho neutro sobre um grupo já elevado (dentro de painel): sobe mais um tom. */
   raised?: boolean
-  /** No celular, o ícone cheio do Início (`app-icon`) no lugar do ladrilho em tinta. Pede `tone`. */
+  /** No celular, o mesmo ícone do Início (`app-icon`). Pede `tone`. */
   appOnPhone?: boolean
   className?: string
 }

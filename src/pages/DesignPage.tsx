@@ -103,7 +103,7 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
       { name: 'tone-video', alias: 'Vídeos', value: '#38BDF8' },
       { name: 'tone-document', alias: 'PDF', value: '#F59E0B' },
       { name: 'tone-audio', alias: 'Áudio', value: '#34D399' },
-      { name: 'tone-utility', alias: 'Utilitários', value: '#94A3B8' },
+      { name: 'tone-utility', alias: 'Utilitários', value: '#F5F5F7' },
     ],
   },
   {

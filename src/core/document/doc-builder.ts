@@ -1,5 +1,5 @@
 /** Dos blocos de uma página aos do documento: parágrafos com recuos e espaços, títulos, listas, tabelas e figuras. */
-import type { Block, ImageBlock, RuleBlock, TableBlock, TableCell } from './blocks'
+import type { Block, ImageBlock, RuleBlock, ShapeBlock, TableBlock, TableCell } from './blocks'
 import { naturalLineHeight } from './fonts'
 import { heaviest, unionOf, weightedMode, type Rect } from './geometry'
 import { collectWords, inlineText, propsOf, writeInlines } from './inlines'
@@ -9,6 +9,7 @@ import { continueSequence, plainBullet } from './markers'
 import type { Cell, DocBlock, Inline, ListDef, Paragraph, Row, Table, TextProps } from './model'
 import { paragraphText, type ParagraphBlock } from './paragraphs'
 import type { PageTags } from './structure'
+import { joinBoxes } from './tables'
 
 const lineBox = (size: number, font: string) => size * naturalLineHeight(font)
 
@@ -32,8 +33,10 @@ export interface FlowState {
 
 export interface BlockContext {
   tags: PageTags | undefined
-  /** Cabeçalho ou rodapé: sem títulos nem listas. */
+  /** Cabeçalho, rodapé ou nota: sem títulos nem listas. */
   furniture: boolean
+  /** Entrelinha dos parágrafos de uma linha só, quando não é a do texto. */
+  singleLine?: number
 }
 
 export class DocBuilder {
@@ -75,7 +78,8 @@ export class DocBuilder {
 
   /* Blocos */
 
-  blocks(blocks: readonly Block[], rect: Rect, state: FlowState, context: BlockContext, inCell: boolean): DocBlock[] {
+  blocks(found: readonly Block[], rect: Rect, state: FlowState, context: BlockContext, inCell: boolean): DocBlock[] {
+    const blocks = joinBoxes(found)
     const result: DocBlock[] = []
     let floating: Inline[] = []
     const attach = (paragraph: Paragraph) => {
@@ -86,10 +90,16 @@ export class DocBuilder {
     for (const [index, block] of blocks.entries()) {
       switch (block.kind) {
         case 'paragraph':
-          result.push(attach(this.paragraph(block, blocks[index + 1], rect, state, context, inCell)))
+          result.push(attach(this.paragraph(block, blocks.find((other, at) => at > index && other.kind !== 'shape'), rect, state, context, inCell)))
           break
         case 'table': {
           const gap = block.y0 - state.bottom
+          // Forma na altura da tabela: presa ao parágrafo de cima, e não ao de baixo, que pode já ser de outra página.
+          if (floating.some((inline) => inline.kind === 'shape')) {
+            const above = result.at(-1)
+            if (above?.kind === 'paragraph') above.children.unshift(...floating.splice(0))
+            else result.push(attach(emptyParagraph('left', 1)))
+          }
           const previous = result.at(-1)
           // O Word cola tabelas vizinhas numa só, e a tabela não tem espaço antes: um parágrafo mínimo separa.
           if (previous?.kind === 'table' || (previous === undefined && gap > 4 && !inCell)) result.push(spacer(Math.max(1, gap)))
@@ -112,6 +122,9 @@ export class DocBuilder {
           state.bottom = block.y1
           break
         }
+        case 'shape':
+          floating.push(shapeInline(block))
+          break
         case 'rule':
           this.rule(block, rect, state, result)
           break
@@ -133,18 +146,20 @@ export class DocBuilder {
   private paragraph(block: ParagraphBlock, next: Block | undefined, rect: Rect, state: FlowState, context: BlockContext, inCell: boolean): Paragraph {
     const props = dominantProps(block.lines, this.base)
     const natural = lineBox(props.size, props.font)
-    const ratio = block.leading === null ? this.commonLine : block.leading / natural
+    const ratio = block.leading === null ? (context.singleLine ?? this.commonLine) : block.leading / natural
     const lineHeight = Math.min(4, Math.max(0.7, roundTo(ratio, 0.01)))
     const first = block.lines[0]
     const last = block.lines.at(-1) ?? first
-    // O Word põe a sobra da entrelinha abaixo do texto: a última linha também a ocupa.
-    const top = (first?.y ?? block.y0) - natural * ASCENT_SHARE
+    // O Word põe a sobra da entrelinha abaixo do texto: a última linha também a ocupa. A que falta, ele corta em cima.
+    const top = (first?.y ?? block.y0) - natural * (ASCENT_SHARE - Math.max(0, 1 - lineHeight))
     const before = Math.max(0, top - state.bottom)
-    state.bottom = (last?.y ?? block.y1) + natural * (lineHeight - ASCENT_SHARE)
+    state.bottom = (last?.y ?? block.y1) + natural * (Math.max(1, lineHeight) - ASCENT_SHARE)
 
     const heading = inCell || context.furniture ? 0 : this.headingLevel(block, next, context)
     const list = heading === 0 && !context.furniture ? this.listFor(block, inCell) : null
     const { children, tabs } = writeInlines(block, rect.x0, rect.x1, { skipMarker: list !== null, words: this.words })
+    const shade = paragraphShade(block, rect)
+    if (shade !== undefined) for (const child of children) if ('props' in child) child.props = { ...child.props, shade: undefined }
     const hanging = list !== null && block.firstLine >= 0
     return {
       kind: 'paragraph',
@@ -159,6 +174,7 @@ export class DocBuilder {
       ...(list && block.marker && { list: { id: list.id, props: list.kind === 'bullet' ? bulletProps(block.marker.span, props) : propsOf(block.marker.span) } }),
       tabs,
       children,
+      ...(shade !== undefined && { shade }),
       ...(block.rtl && { rtl: true }),
     }
   }
@@ -212,7 +228,7 @@ export class DocBuilder {
     const height = block.y1 - block.y0
     const image = this.imageIndex(media)
     if (block.placement !== 'inline' && !inCell) {
-      return { kind: 'image', image, width, height, float: { x: block.x0, y: block.y0, behind: block.placement === 'behind' } }
+      return { kind: 'image', image, width, height, float: { x: block.x0, y: block.y0, behind: block.placement === 'behind', ...(block.placement === 'fixed' && { wraps: false }) } }
     }
     // Maior que a célula ou a coluna: cabe nela sem deformar.
     const room = rect.x1 - rect.x0
@@ -278,6 +294,24 @@ export class DocBuilder {
     return { ...shared, ...(merged && { merge: 'start' as const }), content }
   }
 }
+
+/** Faixa pintada de margem a margem atrás de todas as linhas: o fundo é do parágrafo, e não só das letras. */
+function paragraphShade(block: ParagraphBlock, rect: Rect): string | undefined {
+  const spans = block.lines.flatMap(lineSpans)
+  const shade = spans[0]?.shade
+  const reaches = (span: Span) => span.shade === shade && span.band !== undefined && span.band.x0 <= rect.x0 + 6 && span.band.x1 >= rect.x1 - 6
+  return shade !== undefined && spans.every(reaches) ? shade : undefined
+}
+
+const shapeInline = ({ x0, x1, y0, y1, fill, line, radius }: ShapeBlock): Inline => ({
+  kind: 'shape',
+  width: x1 - x0,
+  height: y1 - y0,
+  float: { x: x0, y: y0, behind: true },
+  radius,
+  ...(fill !== undefined && { fill }),
+  ...(line && { line }),
+})
 
 const isAllBold = (block: ParagraphBlock) => block.lines.flatMap(lineSpans).every((span) => span.style.bold)
 

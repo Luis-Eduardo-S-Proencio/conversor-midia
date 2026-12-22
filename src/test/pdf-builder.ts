@@ -48,6 +48,8 @@ export class PdfPage {
   readonly height: number
   readonly content: string[] = []
   readonly images: ImageData[] = []
+  /** Degradês de cima para baixo: onde ficam e as duas cores. */
+  readonly gradients: Array<{ y0: number; y1: number; from: string; to: string }> = []
   readonly links: Array<{ rect: [number, number, number, number]; url: string }> = []
 
   constructor(width: number, height: number) {
@@ -69,6 +71,13 @@ export class PdfPage {
 
   rect(x0: number, y0: number, x1: number, y1: number, color: string): this {
     this.content.push(`${rgb(color)} rg ${number(x0)} ${number(this.height - y1)} ${number(x1 - x0)} ${number(y1 - y0)} re f`)
+    return this
+  }
+
+  /** Retângulo com degradê, da cor de cima à de baixo. */
+  gradient(x0: number, y0: number, x1: number, y1: number, from: string, to: string): this {
+    this.gradients.push({ y0: this.height - y0, y1: this.height - y1, from, to })
+    this.content.push(`q ${number(x0)} ${number(this.height - y1)} ${number(x1 - x0)} ${number(y1 - y0)} re W n /Sh${this.gradients.length - 1} sh Q`)
     return this
   }
 
@@ -131,9 +140,10 @@ export function buildPdf(pages: readonly PdfPage[], { locked = false, language }
     const stream = page.content.join('\n')
     const content = add(`<< /Length ${stream.length} >>\nstream\n${stream}\nendstream`)
     const annotations = page.links.map(({ rect, url }) => add(`<< /Type /Annot /Subtype /Link /Rect [${rect.map(number).join(' ')}] /Border [0 0 0] /A << /S /URI /URI (${url}) >> >>`))
+    const gradients = page.gradients.map(({ y0, y1, from, to }, index) => `/Sh${index} << /ShadingType 2 /ColorSpace /DeviceRGB /Coords [0 ${number(y0)} 0 ${number(y1)}] /Function << /FunctionType 2 /Domain [0 1] /C0 [${rgb(from)}] /C1 [${rgb(to)}] /N 1 >> /Extend [true true] >>`)
     const imageList = images.map((id, index) => `/Im${index} ${id} 0 R`).join(' ')
     return add(
-      `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${number(page.width)} ${number(page.height)}] /Resources << /Font << ${fontList} >> /XObject << ${imageList} >> >> /Contents ${content} 0 R` +
+      `<< /Type /Page /Parent ${tree} 0 R /MediaBox [0 0 ${number(page.width)} ${number(page.height)}] /Resources << /Font << ${fontList} >> /XObject << ${imageList} >> /Shading << ${gradients.join(' ')} >> >> /Contents ${content} 0 R` +
         `${annotations.length > 0 ? ` /Annots [${annotations.map((id) => `${id} 0 R`).join(' ')}]` : ''} >>`,
     )
   })

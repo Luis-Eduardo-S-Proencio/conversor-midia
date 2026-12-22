@@ -118,8 +118,11 @@ export class MediaStore {
     return key
   }
 
-  addBlob(key: string, blob: Blob): void {
+  /** Guarda um desenho pronto. O mesmo desenho em várias páginas (o fundo dos slides, um logotipo) entra uma vez. */
+  async addDrawing(blob: Blob): Promise<string> {
+    const key = `desenho-${fingerprint(new Uint8Array(await blob.arrayBuffer()))}`
     this.blobs.set(key, blob)
+    return key
   }
 
   /** Medidas da figura em pixels. */

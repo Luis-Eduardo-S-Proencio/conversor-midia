@@ -2,10 +2,10 @@
  * Lê a lista de desenho de uma página do PDF (a que o pdf.js entrega) e devolve o que há nela: pedaços de
  * texto com posição e aparência, linhas retas, fundos, imagens e áreas com desenho. Não desenha nada.
  */
-import { isMathFont, resolveFont, type ResolvedFont } from './fonts'
+import { SYMBOL_FALLBACK, isMathFont, isSymbolFont, resolveFont, symbolKind, type ResolvedFont } from './fonts'
 import { cleanGlyph, composeAccent, inPageOrder, isAccent, isSpace } from './glyphs'
-import { IDENTITY, applyMatrix, multiply, transformRect, type Matrix, type Rect } from './geometry'
-import type { Fill, ImageSource, LinkArea, PageContent, PlacedImage, RotatedText, Rule, TextRun, TextStyle } from './page-content'
+import { IDENTITY, applyMatrix, centerInside, multiply, transformRect, unionOf, type Matrix, type Rect } from './geometry'
+import type { Fill, ImageSource, LinkArea, Outline, PageContent, PlacedImage, RotatedText, Rule, TextRun, TextStyle } from './page-content'
 import { MIN_RULE_LENGTH, isDot, isRule, readRing, readShapes, type Shape } from './shapes'
 
 /** Operadores usados aqui; os números são os do pdf.js, entregues por quem chama. */
@@ -55,6 +55,8 @@ const OPERATOR_NAMES = [
   'paintImageXObjectRepeat',
   'paintSolidColorImageMask',
   'shadingFill',
+  'clip',
+  'eoClip',
   'constructPath',
   'stroke',
   'closeStroke',
@@ -90,6 +92,8 @@ export interface PageSource {
   width: number
   height: number
   font: (id: string) => PdfFont | undefined
+  /** Cor média de um degradê ("RRGGBB"), pelo nome dele no PDF. */
+  gradient?: (id: string) => string | undefined
   /** Camadas opcionais: o conteúdo está visível? */
   isVisible: (properties: unknown) => boolean
   links: LinkArea[]
@@ -110,6 +114,10 @@ interface State {
   ctm: Matrix
   fill: string | null
   stroke: string | null
+  /** Preenchimento com degradê ou estampa: a cor média, ou `null` quando não se sabe. */
+  gradient: { color: string | null } | null
+  /** Área visível: o que fica fora dela não aparece. */
+  clip: Rect | null
   fillAlpha: number
   strokeAlpha: number
   lineWidth: number
@@ -142,6 +150,8 @@ const initialState = (ctm: Matrix): State => ({
   ctm,
   fill: '000000',
   stroke: '000000',
+  gradient: null,
+  clip: null,
   fillAlpha: 1,
   strokeAlpha: 1,
   lineWidth: 1,
@@ -168,6 +178,9 @@ export const WORD_GAP = 0.17
 const BREAK_GAP = 1.2
 /** Com um espaço escrito, o vão pode ser maior: texto justificado estica os espaços. */
 const JUSTIFIED_GAP = 2.4
+
+/** Forma menor que isto, em pontos, é enfeite. */
+const MIN_POLYGON = 8
 
 const parseColor = (value: unknown): string | null => {
   const match = typeof value === 'string' ? /^#([0-9a-f]{6})$/i.exec(value) : null
@@ -198,6 +211,17 @@ const nameOf = (value: unknown): string => {
   return typeof value === 'object' && value !== null && 'name' in value ? String(value.name) : ''
 }
 
+/** Onde um comando pinta, e o que é. */
+export interface Painted {
+  box: Rect
+  kind: 'text' | 'gradient' | 'other'
+}
+
+const PAINTS_TEXT: ReadonlySet<string> = new Set(['showText', 'showSpacedText', 'nextLineShowText', 'nextLineSetSpacingShowText'])
+const PAINTS_IMAGE = /^paint(?!Form)/
+
+const intersect = (a: Rect, b: Rect | null): Rect => (b ? { x0: Math.max(a.x0, b.x0), y0: Math.max(a.y0, b.y0), x1: Math.min(a.x1, b.x1), y1: Math.min(a.y1, b.y1) } : a)
+
 interface OpenRun {
   text: string
   xs: number[]
@@ -226,6 +250,10 @@ class PageReader {
   private readonly groups: boolean[] = []
   private open: OpenRun | null = null
   private order = 0
+  /** O comando de recorte vale a partir do fim do próximo caminho. */
+  private clipping = false
+  /** Onde o comando atual pintou. */
+  private painted: Rect | null = null
 
   constructor(source: PageSource) {
     this.source = source
@@ -243,7 +271,25 @@ class PageReader {
       links: source.links,
       dots: [],
       drawings: [],
+      gradients: [],
     }
+  }
+
+  /** Executa um comando e diz onde ele pinta; `null` quando ele só muda o estado (posição, cor, recorte). */
+  step(operator: number, args: unknown): Painted | null {
+    const name = this.names.get(operator)
+    if (!name) return null
+    this.painted = null
+    const gradients = this.content.gradients.length
+    this.execute(name, Array.isArray(args) ? args : [])
+    const kind = PAINTS_TEXT.has(name) ? 'text' : this.content.gradients.length > gradients ? 'gradient' : 'other'
+    const paints = kind === 'text' || name === 'shadingFill' || PAINTS_IMAGE.test(name) || (name === 'constructPath' && this.painted !== null)
+    // Sem lugar conhecido (textura repetida, fora da folha): um ponto fora de qualquer área.
+    return paints ? { box: this.painted ?? { x0: -1, y0: -1, x1: -1, y1: -1 }, kind } : null
+  }
+
+  private mark(box: Rect): void {
+    this.painted = this.painted ? { x0: Math.min(this.painted.x0, box.x0), y0: Math.min(this.painted.y0, box.y0), x1: Math.max(this.painted.x1, box.x1), y1: Math.max(this.painted.y1, box.y1) } : box
   }
 
   read(): ReadPage {
@@ -334,13 +380,18 @@ class PageReader {
         return
       case 'setFillRGBColor':
         state.fill = parseColor(args[0])
+        state.gradient = null
         return
       case 'setStrokeRGBColor':
         state.stroke = parseColor(args[0])
         return
       case 'setFillColorN':
+        state.fill = null
+        state.gradient = { color: this.source.gradient?.(String(args[1])) ?? null }
+        return
       case 'setFillTransparent':
         state.fill = null
+        state.gradient = null
         return
       case 'setStrokeColorN':
       case 'setStrokeTransparent':
@@ -373,10 +424,20 @@ class PageReader {
         this.transform([args[2]])
         this.transform([args[3]])
         return
-      case 'shadingFill':
+      case 'shadingFill': {
+        // Pinta tudo o que o recorte deixa ver.
+        const { width, height } = this.content
+        if (this.isDrawn()) this.addGradient(intersect({ x0: 0, y0: 0, x1: width, y1: height }, state.clip), this.source.gradient?.(String(args[0])) ?? null)
+        return
+      }
+      case 'clip':
+      case 'eoClip':
+        this.clipping = true
         return
       case 'constructPath':
         if (this.isDrawn()) this.paintPath(args)
+        if (this.clipping) this.clipTo(args)
+        this.clipping = false
         return
       case 'paintImageXObject':
         if (this.isDrawn()) this.placeImage({ kind: 'object', id: String(args[0]) }, state.ctm)
@@ -509,6 +570,8 @@ class PageReader {
     const hidden = state.renderMode === 3 || state.renderMode === 7 || (state.fill !== null && state.fillAlpha < 0.02)
     const rotatedText: string[] = []
     let rotatedBox: Rect | null = null
+    // Letra comum (•, ≤, ✓) escrita com fonte de símbolos: fora do PDF, essa fonte a mostraria como um quadrado.
+    const plain = isSymbolFont(style.font) ? { mark: { ...style, font: SYMBOL_FALLBACK.mark }, letter: { ...style, font: SYMBOL_FALLBACK.letter }, sign: { ...style, font: SYMBOL_FALLBACK.sign }, own: style } : null
 
     let x = 0
     for (const glyph of glyphs as Array<Glyph | number | null>) {
@@ -525,7 +588,8 @@ class PageReader {
         const [startX, startY] = applyMatrix(base, state.x + x * scale, state.y + state.rise)
         const [endX, endY] = applyMatrix(base, state.x + (x + width) * scale, state.y + state.rise)
         if (!space) this.directions[(quarter + 4) % 4] = (this.directions[(quarter + 4) % 4] ?? 0) + 1
-        if (upright) this.addGlyph(text, space, startX, endX, startY, style, hidden)
+        if (!space && !hidden) this.mark(growAcross({ x0: Math.min(startX, endX), y0: Math.min(startY, endY), x1: Math.max(startX, endX), y1: Math.max(startY, endY) }, size))
+        if (upright) this.addGlyph(text, space, startX, endX, startY, plain ? plain[symbolKind(text)] : style, hidden)
         else if (!hidden) {
           rotatedText.push(text)
           const box = { x0: Math.min(startX, endX), y0: Math.min(startY, endY), x1: Math.max(startX, endX), y1: Math.max(startY, endY) }
@@ -536,7 +600,7 @@ class PageReader {
       x += width + spacing * state.fontDirection
     }
     state.x += x * scale
-    if (rotatedBox) this.addRotated(rotatedText.join(''), growAcross(rotatedBox, style.size), style, slant < 0.035 ? (((quarter + 4) % 4) as 0 | 1 | 2 | 3) : null)
+    if (rotatedBox) this.addRotated(rotatedText.join(''), growAcross(rotatedBox, style.size), plain?.letter ?? style, slant < 0.035 ? (((quarter + 4) % 4) as 0 | 1 | 2 | 3) : null)
   }
 
   /** Escrita vertical (japonês, chinês): entra como texto comum, na ordem em que foi escrita. */
@@ -644,6 +708,9 @@ class PageReader {
     const previous: RotatedText | undefined = this.content.rotated.at(-1)
     // Palavras seguidas do mesmo texto girado: a folga entre elas é de um espaço ou pouco mais.
     if (previous && previous.style.size === style.size && previous.quarterTurns === quarterTurns && isNear(previous, box, style.size)) {
+      // Afastado de través, na largura de uma letra: é a linha seguinte do mesmo texto em pé.
+      const across = quarterTurns === 1 || quarterTurns === 3 ? Math.min(Math.abs(previous.x0 - box.x0), Math.abs(previous.x1 - box.x1)) : 0
+      if (across > style.size * 0.6) previous.lines = (previous.lines ?? 1) + 1
       previous.text += ` ${clean}`
       previous.x0 = Math.min(previous.x0, box.x0)
       previous.x1 = Math.max(previous.x1, box.x1)
@@ -663,32 +730,61 @@ class PageReader {
     const fills = [operators.fill, operators.eoFill, operators.fillStroke, operators.eoFillStroke, operators.closeFillStroke, operators.closeEOFillStroke]
     const stroke = strokes.includes(op as number) ? this.strokeColor() : null
     const fill = fills.includes(op as number) ? this.fillColor() : null
+    const gradient = fills.includes(op as number) ? this.state.gradient : null
+    if (stroke === null && fill === null && gradient === null) return
+    const shapes = this.pathShapes(args)
+    if (gradient !== null) for (const { bounds } of shapes) this.addGradient(intersect(bounds, this.state.clip), gradient.color)
     if (stroke === null && fill === null) return
-    const data = Array.isArray(args[1]) ? (args[1][0] as unknown) : null
-    if (!ArrayBuffer.isView(data) && !Array.isArray(data)) return
-    const shapes = readShapes(data as ArrayLike<number>, this.state.ctm)
     const ring = fill === null ? null : readRing(shapes)
     if (ring && fill !== null) {
       this.addFrame(ring.box, ring.thickness, fill)
       return
     }
     for (const shape of shapes) {
-      if (isDot(shape.bounds)) {
-        if (this.onPage(shape.bounds)) this.content.dots.push(shape.bounds)
+      const box = shape.bounds
+      if (isDot(box)) {
+        if (!this.onPage(box) || (this.state.clip && !centerInside(box, this.state.clip))) continue
+        this.mark(box)
+        this.content.dots.push({ ...box, color: fill ?? stroke ?? '000000', shape: shape.triangle ? 'arrow' : shape.straight ? 'square' : 'round' })
         continue
       }
       if (shape.straight) {
         if (fill !== null && shape.rect) this.addBox(shape.rect, fill)
-        if (stroke !== null) this.addStrokes(shape, stroke)
+        // Lados retos sem ser um retângulo ("L", cruz, escada): fundo nenhum o representa, é desenho.
+        else if (fill !== null && Math.min(box.x1 - box.x0, box.y1 - box.y0) > MIN_POLYGON) this.addDrawing(box)
+        if (stroke !== null && shape.rect && shape.closed) this.addFrame(shape.rect, this.strokeThickness(), stroke)
+        else if (stroke !== null) this.addStrokes(shape, stroke)
         continue
       }
-      const box = shape.bounds
       // Cantos arredondados continuam sendo um fundo; o resto é desenho.
       if (shape.rounded) {
-        if (fill !== null) this.addBox(box, fill)
-        if (stroke !== null) this.addFrame(box, this.strokeThickness(), stroke)
-      } else if (this.onPage(box)) this.content.drawings.push(box)
+        if (fill !== null) this.addBox(box, fill, shape.radius)
+        if (stroke !== null) this.addFrame(box, this.strokeThickness(), stroke, shape.radius)
+      } else this.addDrawing(box)
     }
+  }
+
+  private pathShapes(args: unknown[]): Shape[] {
+    const data = Array.isArray(args[1]) ? (args[1][0] as unknown) : null
+    return ArrayBuffer.isView(data) || Array.isArray(data) ? readShapes(data as ArrayLike<number>, this.state.ctm) : []
+  }
+
+  /** Daqui em diante, só aparece o que estiver dentro do caminho. */
+  private clipTo(args: unknown[]): void {
+    const area = unionOf(this.pathShapes(args).map((shape) => shape.bounds))
+    if (area) this.state.clip = intersect(area, this.state.clip)
+  }
+
+  private addDrawing(box: Rect): void {
+    if (!this.onPage(box)) return
+    this.mark(box)
+    this.content.drawings.push(box)
+  }
+
+  private addGradient(box: Rect, color: string | null): void {
+    if (this.state.fillAlpha < 0.05 || box.x1 - box.x0 < MIN_POLYGON || box.y1 - box.y0 < MIN_POLYGON || !this.onPage(box)) return
+    this.mark(box)
+    this.content.gradients.push({ ...box, color: color === null ? null : overWhite(color, this.state.fillAlpha), order: this.order })
   }
 
   private onPage(box: Rect): boolean {
@@ -696,23 +792,36 @@ class PageReader {
     return box.x1 > 0 && box.y1 > 0 && box.x0 < width && box.y0 < height
   }
 
-  private addBox(box: Rect, color: string | null): void {
-    if (color === null || !this.onPage(box)) return
+  private addBox(whole: Rect, color: string | null, radius = 0): void {
+    // Muitos geradores pintam um retângulo enorme dentro de um recorte: só o que aparece conta.
+    const box = intersect(whole, this.state.clip)
+    if (color === null || box.x1 <= box.x0 || box.y1 <= box.y0 || !this.onPage(box)) return
+    this.mark(box)
     const width = box.x1 - box.x0
     const height = box.y1 - box.y0
     if (isRule(width, height)) {
       this.addRule(box, height <= width, Math.min(width, height), color)
       return
     }
-    this.content.fills.push({ ...box, color, order: this.order } satisfies Fill)
+    this.content.fills.push({ ...box, color, order: this.order, ...(radius > 0 && { radius }) } satisfies Fill)
   }
 
-  private addRule(box: Rect, horizontal: boolean, thickness: number, color: string): void {
+  /** Até onde um traço aparece: na beira do recorte, metade da espessura dele fica de fora. */
+  private strokeClip(thickness: number): Rect | null {
+    const { clip } = this.state
+    const edge = thickness / 2 + 0.5
+    return clip && { x0: clip.x0 - edge, y0: clip.y0 - edge, x1: clip.x1 + edge, y1: clip.y1 + edge }
+  }
+
+  private addRule(whole: Rect, horizontal: boolean, thickness: number, color: string, outline?: Outline): void {
+    const box = intersect(whole, this.strokeClip(thickness))
+    if (box.x1 < box.x0 || box.y1 < box.y0) return
     if (Math.max(box.x1 - box.x0, box.y1 - box.y0) < MIN_RULE_LENGTH || !this.onPage(box)) return
+    this.mark(box)
     const x = (box.x0 + box.x1) / 2
     const y = (box.y0 + box.y1) / 2
     const line = horizontal ? { x0: box.x0, x1: box.x1, y0: y, y1: y } : { x0: x, x1: x, y0: box.y0, y1: box.y1 }
-    this.content.rules.push({ ...line, horizontal, thickness: Math.max(0.25, thickness), color } satisfies Rule)
+    this.content.rules.push({ ...line, horizontal, thickness: Math.max(0.25, thickness), color, ...(outline && { outline }) } satisfies Rule)
   }
 
   private strokeThickness(): number {
@@ -720,12 +829,16 @@ class PageReader {
     return lineWidth * Math.sqrt(Math.abs(ctm[0] * ctm[3] - ctm[1] * ctm[2]))
   }
 
-  /** Contorno de uma caixa (os cantos arredondados viram retos). */
-  private addFrame({ x0, y0, x1, y1 }: Rect, thickness: number, color: string): void {
-    this.addRule({ x0, x1, y0, y1: y0 }, true, thickness, color)
-    this.addRule({ x0, x1, y0: y1, y1 }, true, thickness, color)
-    this.addRule({ x0, x1: x0, y0, y1 }, false, thickness, color)
-    this.addRule({ x0: x1, x1, y0, y1 }, false, thickness, color)
+  /** Contorno de uma caixa: os quatro lados, que podem ser a borda de uma célula ou a de uma forma. */
+  private addFrame({ x0, y0, x1, y1 }: Rect, thickness: number, color: string, radius = 0): void {
+    const clip = this.strokeClip(thickness)
+    // Cortada pelo recorte (um gráfico dividido entre duas páginas), não é mais uma moldura: valem só os lados que aparecem.
+    const isWhole = !clip || (x0 >= clip.x0 && y0 >= clip.y0 && x1 <= clip.x1 && y1 <= clip.y1)
+    const outline: Outline | undefined = isWhole ? { x0, y0, x1, y1, thickness: Math.max(0.25, thickness), color, radius } : undefined
+    this.addRule({ x0, x1, y0, y1: y0 }, true, thickness, color, outline)
+    this.addRule({ x0, x1, y0: y1, y1 }, true, thickness, color, outline)
+    this.addRule({ x0, x1: x0, y0, y1 }, false, thickness, color, outline)
+    this.addRule({ x0: x1, x1, y0, y1 }, false, thickness, color, outline)
   }
 
   private addStrokes(shape: Shape, color: string): void {
@@ -744,6 +857,7 @@ class PageReader {
   private placeImage(source: ImageSource, matrix: Matrix, maskColor?: string): void {
     const box = transformRect(matrix, { x0: 0, y0: 0, x1: 1, y1: 1 })
     if (!this.onPage(box)) return
+    this.mark(box)
     const width = box.x1 - box.x0
     const height = box.y1 - box.y0
     if (isRule(width, height)) {
@@ -751,7 +865,7 @@ class PageReader {
       if (Math.max(width, height) > 20) this.addRule(box, height <= width, Math.min(width, height), maskColor ?? '808080')
       return
     }
-    this.content.images.push({ ...box, source, ...imageOrientation(matrix), ...(maskColor !== undefined && { maskColor }) } satisfies PlacedImage)
+    this.content.images.push({ ...box, source, ...imageOrientation(matrix), order: this.order, ...(maskColor !== undefined && { maskColor }) } satisfies PlacedImage)
   }
 
   private placeMask(image: unknown, matrix: Matrix): void {
@@ -803,4 +917,13 @@ export function imageOrientation([a, b, c, d]: Matrix): Pick<PlacedImage, 'quart
 /** Lê uma página. Ver `PageSource`. */
 export function readPage(source: PageSource): ReadPage {
   return new PageReader(source).read()
+}
+
+/**
+ * Acompanha a lista de desenho comando a comando e diz onde cada um pinta: serve para desenhar só parte da
+ * página (o fundo sem o texto, uma forma sem o que está embaixo dela). Os comandos têm de vir todos, na ordem.
+ */
+export function trackPainting(source: Omit<PageSource, 'fnArray' | 'argsArray'>): (operator: number, args: unknown) => Painted | null {
+  const reader = new PageReader({ ...source, fnArray: [], argsArray: [] })
+  return (operator, args) => reader.step(operator, args)
 }

@@ -175,6 +175,48 @@ export function toReadingOrder<T>(units: ReadonlyArray<Unit<T>>, base: 0 | 1): A
   })
 }
 
+/**
+ * Sentido de cada letra do parágrafo na ordem de leitura (verdadeiro: da direita para a esquerda), para a marca
+ * que o Word pede em cada trecho. As letras têm o delas. Espaços e pontuação ficam com o dos dois vizinhos quando
+ * eles concordam, senão com o do parágrafo (`base`): o espaço entre "שלום" e "means" é da frase, e não da palavra.
+ * `marked`: o sentido do trecho de onde cada letra veio; vale para os números e os sinais grudados neles ("50%").
+ */
+export function readingDirections(chars: readonly string[], marked: readonly boolean[], base: boolean): boolean[] {
+  const kinds = chars.map(kindOf)
+  const inNumber = (index: number) => {
+    const [before, after] = [kinds[index - 1] === 'N', kinds[index + 1] === 'N']
+    const char = chars[index] ?? ''
+    return kinds[index] === 'N' || ((before || after) && NUMBER_SIGN.test(char)) || (before && after && NUMBER_JOINER.test(char))
+  }
+  let strong = base
+  /** O que cada letra é para os neutros em volta: na frase em hebraico, o número acompanha a palavra de antes. */
+  const context = kinds.map((kind, index): boolean | null => {
+    if (kind === 'R' || kind === 'L') strong = kind === 'R'
+    else if (!inNumber(index)) return null
+    else if (!base) return marked[index] ?? base
+    return strong
+  })
+  const following: boolean[] = []
+  let near = base
+  for (let index = chars.length - 1; index >= 0; index -= 1) {
+    near = context[index] ?? near
+    following[index] = near
+  }
+  const result: boolean[] = []
+  const open: number[] = []
+  near = base
+  chars.forEach((char, index) => {
+    const own = context[index] ?? (near === following[index] ? near : base)
+    result.push(inNumber(index) ? (marked[index] ?? base) : own)
+    near = context[index] ?? near
+    if (OPENING.has(char)) open.push(index)
+    // O que fecha acompanha o que abriu: "(PDF)" não pode sair com um parêntese para cada lado.
+    const start = CLOSING.has(char) ? open.pop() : undefined
+    if (start !== undefined) result[index] = result[start] ?? base
+  })
+  return result
+}
+
 /** Letras do trecho na ordem da página, com a largura de cada uma e os espaços entre os pedaços. */
 function pageUnits(segment: Segment): Array<Unit<Span>> {
   const units: Array<Unit<Span>> = []

@@ -59,7 +59,7 @@ export interface FlowContext {
 function splitMarker(line: Line): { marker: ParagraphMarker; rest: Line | null } | null {
   const [segment, ...others] = line.segments
   const [span, ...spans] = segment?.spans ?? []
-  if (!segment || !span) return null
+  if (!segment || !span || span.note) return null
   const space = span.text.indexOf(' ')
   const word = space < 0 ? span.text : span.text.slice(0, space)
   const marker = parseMarker(word)
@@ -153,6 +153,9 @@ function describeLines(lines: readonly Line[], context: FlowContext, leadings: M
   return described
 }
 
+/** Linha de texto corrido: comprida e de várias palavras. Três rótulos do mesmo tamanho não são um bloco justificado. */
+const isProse = (line: Line) => line.x1 - line.x0 >= line.size * 12 && lineText(line).trim().split(/\s+/).length >= 4
+
 /** Linhas seguidas que começam e terminam nos mesmos lugares, antes da borda da região: bloco justificado recuado. */
 function markInsets(items: FlowLine[], context: FlowContext): FlowLine[] {
   let start = 0
@@ -166,7 +169,7 @@ function markInsets(items: FlowLine[], context: FlowContext): FlowLine[] {
     const reach = Math.max(...run.map(({ line }) => line.x1))
     // A pontuação pode passar um pouco da borda (margem óptica): conta a borda mais comum.
     const edge = weightedMode(run.map(({ line }) => [line.x1, 1] as const), 1, reach)
-    const full = run.filter(({ line }) => Math.abs(line.x1 - edge) < line.size * 0.2).length
+    const full = run.filter(({ line }) => Math.abs(line.x1 - edge) < line.size * 0.2 && isProse(line)).length
     if (run.length >= 3 && full >= run.length * 0.5 && context.reach - reach > 6) for (const member of run) member.inset = reach
     start = index
   }
@@ -314,7 +317,10 @@ function finish(building: Building, context: FlowContext, justified: boolean): P
   else if (simple && all.every((line) => isRightAligned(line, left, right))) align = 'right'
   else if (simple && all.length > 1 && isCenteredTogether(all)) align = 'center'
   else if (all.length > 1) {
-    if (justified && all.slice(0, -1).every((line) => Math.abs(line.x1 - reach) <= tolerance)) align = 'both'
+    const wrapped = all.slice(0, -1)
+    if (justified && wrapped.every((line) => Math.abs(line.x1 - reach) <= tolerance)) align = 'both'
+    // Só este parágrafo é justificado, numa página que não é: todas as linhas dele param no mesmo ponto da borda.
+    else if (wrapped.length > 1 && wrapped.every((line) => Math.abs(line.x1 - reach) <= size * 0.08 && isProse(line))) align = 'both'
   } else if (justified && Math.abs(first.x0 - left) < size * 4 && !firstItem.marker && simple) align = 'both'
 
   const bodyLines = rest.length > 0 ? rest : []

@@ -17,6 +17,7 @@ export function settleLists(doc: Doc, lists: readonly ListDef[]): ListDef[] {
   for (const section of doc.sections) visit(section.blocks)
   visit(doc.header)
   visit(doc.footer)
+  for (const { content } of [...doc.footnotes.notes, ...doc.endnotes.notes]) visit(content)
   return lists.filter((list) => {
     const paragraphs = uses.get(list.id) ?? []
     if (list.kind === 'bullet' || paragraphs.length > 1) return paragraphs.length > 0

@@ -11,6 +11,8 @@ export interface Span extends TextRun {
   link?: string
   /** Fundo do texto (tarja), em "RRGGBB". */
   shade?: string
+  /** A faixa pintada que dá esse fundo: de margem a margem, o fundo é do parágrafo inteiro. */
+  band?: Rect
 }
 
 /** Trecho sem vãos grandes: palavras seguidas na mesma linha de base. */
@@ -99,7 +101,8 @@ function ruleRole(rule: Rule, span: Span): 'underline' | 'strike' | null {
 /** Aplica a marca só na parte do pedaço que está sobre o filete. */
 function markUnder(span: Span, rule: Rule, role: 'underline' | 'strike'): Span[] {
   const marked = { ...span, [role]: true }
-  if (overlap(span.x0, span.x1, rule.x0, rule.x1) >= (span.x1 - span.x0) * 0.85) return [marked]
+  // O filete cobre tudo, com a folga do arredondamento: nada a dividir.
+  if (rule.x0 <= span.x0 + 0.5 && rule.x1 >= span.x1 - 0.5) return [marked]
   const result: Span[] = []
   for (const piece of splitSpanAt(span, [rule.x0, rule.x1])) {
     const inside = overlap(piece.x0, piece.x1, rule.x0, rule.x1) >= (piece.x1 - piece.x0) * 0.6
@@ -229,6 +232,8 @@ export const lineSpans = (line: Line): Span[] => line.segments.flatMap((segment)
 /** Precisa de espaço entre dois pedaços vizinhos? */
 export function needsSpace(left: Span, right: Span): boolean {
   const size = Math.min(left.style.size, right.style.size)
+  // O número que abre a nota é só um pouco afastado do texto dela.
+  if (left.note?.self) return right.x0 - left.x1 > size * 0.1
   return right.x0 - left.x1 > size * (right.vertical || left.vertical ? 0.22 : WORD_GAP * 0.8)
 }
 

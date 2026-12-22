@@ -2,13 +2,15 @@
  * Monta a estrutura da página: tabelas, colunas, parágrafos, figuras e filetes, na ordem de leitura.
  * Trabalha com o que `read-page` encontrou; nada aqui depende do pdf.js.
  */
-import { rectOf, type Block, type Flow, type ImageBlock, type Items } from './blocks'
+import { rectOf, type Block, type Flow, type ImageBlock, type Items, type ShapeBlock } from './blocks'
 import { joinMarkers, withDrawnBullets } from './bullets'
 import { findBand, type Band } from './columns'
-import { areaOf, centerInside, intersectionArea, weightedMode, type Rect } from './geometry'
+import { areaOf, centerInside, intersectionArea, overlap, weightedMode, type Rect } from './geometry'
 import { findGrids, type Grid } from './grid'
 import { applyLinks, applyUnderlines, attachScripts, buildLines, buildSegments, mergeRules, spanRect, type Line, type Segment, type Span } from './lines'
-import type { PageContent, PlacedImage, RotatedText } from './page-content'
+import { looseShapes } from './loose-shapes'
+import type { NoteArea } from './notes'
+import type { PageContent, PlacedImage, RotatedText, Rule } from './page-content'
 import { buildParagraphs, continues, joinBlocks, type Tags } from './paragraphs'
 import { applyShades, findBoxes } from './shading'
 import { EDGE_RULE, buildOpenTable, buildTable, findSignatures } from './tables'
@@ -25,10 +27,16 @@ export interface PageLayout {
   width: number
   height: number
   blocks: Block[]
+  /** Formas atrás do texto, da de baixo para a de cima. */
+  shapes: ShapeBlock[]
+  /** Filetes que viraram sublinhado ou tachado: já estão no texto. */
+  textRules: Rule[]
   /** Texto girado: não entra nas linhas. */
   rotated: RotatedText[]
   /** Página que é só uma imagem (escaneada, sem reconhecimento de texto). */
   scanned: boolean
+  /** Notas de rodapé, que não estão nos blocos: ocupam o pé da página. */
+  notes?: NoteArea
 }
 
 interface Context {
@@ -151,10 +159,16 @@ function layoutBand(band: Band<Flow>, rules: Flow[], rect: Rect, context: Contex
   ] as const) {
     const [only] = side
     if (side.length === 1 && only?.image) {
-      const image: ImageBlock = { kind: 'image', ...rectOf(only), image: only.image, placement: 'beside', align: side === band.left ? 'left' : 'right' }
-      return [image, ...layoutFlow([...text], textRect, inner)]
+      const wraps = text.some((box) => box.segment)
+      const image: ImageBlock = { kind: 'image', ...rectOf(only), image: only.image, placement: wraps ? 'beside' : 'fixed', align: side === band.left ? 'left' : 'right' }
+      const others = layoutFlow([...text], textRect, inner)
+      return [image, ...(wraps ? others : others.map(inPlace))]
     }
   }
+
+  // Um lado sem texto e quase nada no outro: são peças soltas (um slide, um cartaz), e não colunas de texto.
+  const texts = [band.left, band.right].map((side) => side.filter((box) => box.segment).length)
+  if (Math.min(...texts) === 0 && Math.max(...texts) < 4) return stack([...leftItems, ...rightItems], rect, context)
 
   const left = layoutFlow(leftItems, leftRect, inner)
   const right = layoutFlow(rightItems, rightRect, inner)
@@ -167,6 +181,13 @@ function layoutBand(band: Band<Flow>, rules: Flow[], rect: Rect, context: Contex
   }
   return [{ kind: 'columns', x0: rect.x0, x1: rect.x1, y0: band.y0, y1: band.y1, columns: [...flatten(left, leftRect), ...flatten(right, rightRect)] }]
 }
+
+/** Sem texto para contornar as figuras lado a lado: cada uma fica no lugar dela, sem descer para baixo da outra. */
+const inPlace = (block: Block): Block => (block.kind === 'image' && block.placement !== 'behind' ? { ...block, placement: 'fixed' } : block)
+
+/** Outra figura ou tabela na mesma altura, ao lado. */
+const isAbreast = (a: Flow, b: Flow) =>
+  a !== b && !a.rule && !b.rule && (a.x1 <= b.x0 + 2 || a.x0 >= b.x1 - 2) && overlap(a.y0, a.y1, b.y0, b.y1) > Math.min(a.y1 - a.y0, b.y1 - b.y0) * 0.4
 
 /** Borda direita do texto justificado da coluna: uma figura ou linha que passa dela não a muda. */
 function columnEdge(boxes: readonly Flow[]): number | undefined {
@@ -204,7 +225,8 @@ function stack(flow: Flow[], rect: Rect, context: Context): Block[] {
       index += 1
     }
     flush()
-    blocks.push(toBlock(other, rect, lines))
+    const block = toBlock(other, rect, lines)
+    blocks.push(others.some((box) => isAbreast(box, other)) ? inPlace(block) : block)
   }
   pending.push(...lines.slice(index))
   flush()
@@ -225,7 +247,9 @@ function toBlock(box: Flow, rect: Rect, lines: readonly Line[]): Block {
   const center = (image.x0 + image.x1) / 2
   const middle = (rect.x0 + rect.x1) / 2
   const free = rect.x1 - rect.x0 - (image.x1 - image.x0)
-  const align = Math.abs(center - middle) < Math.max(4, free * 0.1) ? 'center' : image.x0 - rect.x0 < free * 0.35 ? 'left' : 'right'
+  // Nem no meio nem encostada à direita: fica à esquerda, com o recuo exato.
+  const slack = Math.max(6, free * 0.04)
+  const align = Math.abs(center - middle) < slack ? 'center' : rect.x1 - image.x1 < slack ? 'right' : 'left'
   const beside = lines.some((line) => line.y > image.y0 + line.size * 0.5 && line.y < image.y1 && (line.x1 <= image.x0 + 2 || line.x0 >= image.x1 - 2))
   const covered = lines.reduce((sum, line) => sum + intersectionArea(line, image), 0)
   const placement = covered > areaOf(image) * 0.04 ? 'behind' : beside ? 'beside' : 'inline'
@@ -252,7 +276,9 @@ export function layoutPage(page: PageContent, options: LayoutOptions = {}): Page
 
   const { grids, rules: loose } = findGrids(page.rules)
   const kept = grids.filter((grid) => !isFrame(grid, page) && !isEmpty(grid, runs, images))
-  const underlined = applyUnderlines(withDrawnBullets(attachScripts(runs), page.dots), mergeRules(loose))
+  const frames = grids.filter((grid) => !kept.includes(grid))
+  const merged = mergeRules(loose)
+  const underlined = applyUnderlines(withDrawnBullets(attachScripts(runs), page.dots), merged)
   const linked = applyLinks(underlined.spans, page.links)
   kept.push(...findBoxes(page, kept, linked))
   const spans = applyShades(linked, page.fills, page, kept)
@@ -268,6 +294,8 @@ export function layoutPage(page: PageContent, options: LayoutOptions = {}): Page
     width: page.width,
     height: page.height,
     blocks: [...behind, ...blocks],
+    shapes: looseShapes(page, blocks, spans, frames, background),
+    textRules: merged.filter((rule) => !underlined.rules.includes(rule)),
     rotated: page.rotated,
     scanned: letters + hiddenLetters === 0 && images.some((image) => areaOf(image) > page.width * page.height * 0.4),
   }

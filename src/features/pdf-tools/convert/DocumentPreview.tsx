@@ -85,12 +85,19 @@ function inlineNode(inline: Inline, key: number, context: RenderContext): ReactN
           1
         </span>
       )
+    case 'note':
+      return (
+        <span key={key} style={textStyle(inline.props)}>
+          {inline.mark}
+        </span>
+      )
     case 'image': {
       const url = context.imageUrls.get(inline.image)
       if (!url || inline.float?.behind) return null
       const floating = inline.float ? ({ float: 'left', marginRight: pt(9) } as const) : undefined
       return <img key={key} src={url} alt="" className="inline-block max-w-full" style={{ width: pt(inline.width), ...floating }} />
     }
+    case 'shape':
     case 'break':
       return null
   }

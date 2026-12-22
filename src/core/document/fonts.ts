@@ -73,6 +73,19 @@ const FAMILIES: ReadonlyArray<readonly [prefix: string, family: string]> = [
   ['wingdings', 'Wingdings'],
 ]
 
+/** Fontes que só têm símbolos, com códigos próprios. */
+export const isSymbolFont = (family: string) => /^(?:symbol|wingdings|webdings|zapf ?dingbats)/i.test(family)
+
+/** O que usar no lugar delas quando a letra é comum: a marca de lista, uma letra (o alfabeto grego), outro sinal. */
+export const SYMBOL_FALLBACK = { mark: 'Arial', letter: 'Times New Roman', sign: 'Segoe UI Symbol' } as const
+
+/** `own`: código da própria fonte de símbolos (área privada do Unicode), que só ela desenha. */
+export function symbolKind(text: string): keyof typeof SYMBOL_FALLBACK | 'own' {
+  if (/\p{Co}/u.test(text)) return 'own'
+  if (/^[•·∙◦▪■]$/.test(text)) return 'mark'
+  return /^[\p{L}\p{N}\p{P}]/u.test(text) ? 'letter' : 'sign'
+}
+
 /** Fontes do LaTeX (Computer Modern e Latin Modern): CMR10, CMBX12, SFRM1000, LMRoman10-Bold. */
 const LATEX = /^(?:cm|sf|lm)(roman|sans|mono|[a-z]{1,5})\d+/
 

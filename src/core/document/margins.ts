@@ -84,7 +84,7 @@ export function marginsFor(key: string, layouts: readonly PageLayout[], boundsOf
   const { left, right } = boundsOf(sample)
   const bodies = own.map((layout) => unionOf(layout.blocks.filter((block) => !(block.kind === 'image' && block.placement === 'behind')))).filter((rect) => rect !== null)
   const top = bodies.length > 0 ? Math.min(...bodies.map((rect) => rect.y0)) : 72
-  const bottom = bodies.length > 0 ? Math.max(...bodies.map((rect) => rect.y1)) : sample.height - 72
+  const bottom = bodies.length > 0 ? Math.max(...bodies.map((rect) => rect.y1), ...own.map((layout) => layout.notes?.y1 ?? 0)) : sample.height - 72
   const header = furniture.header && sizeKey(furniture.header) === key ? furnitureExtent(furniture.header) : null
   const footer = furniture.footer && sizeKey(furniture.footer) === key ? furnitureExtent(furniture.footer) : null
   const headerTop = Math.max(MIN_MARGIN, header?.y0 ?? Math.min(36, top / 2))

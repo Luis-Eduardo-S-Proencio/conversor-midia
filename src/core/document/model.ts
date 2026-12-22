@@ -2,6 +2,8 @@
 import type { CellBorders, Border } from './grid'
 import type { Align } from './paragraphs'
 import type { MarkerKind } from './markers'
+import type { NoteNumbering } from './notes'
+import type { NoteKind } from './page-content'
 
 export interface TextProps {
   font: string
@@ -22,6 +24,8 @@ export interface FloatPosition {
   x: number
   y: number
   behind: boolean
+  /** Fica onde está sem o texto a contornar (o padrão, quando não está atrás dele). */
+  wraps?: boolean
 }
 
 export type Inline =
@@ -30,6 +34,8 @@ export type Inline =
   | { kind: 'break'; type: 'page' | 'column' }
   | { kind: 'field'; field: 'page' | 'pages'; props: TextProps }
   | { kind: 'image'; image: number; width: number; height: number; float?: FloatPosition }
+  | { kind: 'shape'; width: number; height: number; float: FloatPosition; fill?: string; line?: Border; radius: number }
+  | { kind: 'note'; note: NoteKind; id: number; mark: string; self?: true; props: TextProps }
 
 /** Parágrafo num lugar fixo da folha, com o texto em pé. */
 export interface Frame {
@@ -62,6 +68,10 @@ export interface Paragraph {
   tabs: TabStop[]
   children: Inline[]
   frame?: Frame
+  /** Parágrafo vazio que só ocupa esta altura, exata. */
+  height?: number
+  /** Fundo do parágrafo, de recuo a recuo, em "RRGGBB". */
+  shade?: string
   /** Filete embaixo do parágrafo, e a distância do texto até ele. */
   rule?: Border & { space: number }
   /** Parágrafo da direita para a esquerda: "left" e "right" (alinhamento, recuos, tabulações) são o início e o fim. */
@@ -127,6 +137,17 @@ export interface Section {
   blocks: DocBlock[]
 }
 
+/** Nota de rodapé ou de fim: o texto dela começa pelo próprio número. */
+export interface DocNote {
+  id: number
+  content: DocBlock[]
+}
+
+export interface NoteList {
+  numbering: NoteNumbering
+  notes: DocNote[]
+}
+
 export interface Doc {
   base: TextProps
   sections: Section[]
@@ -135,6 +156,8 @@ export interface Doc {
   /** A primeira página não tem cabeçalho nem rodapé. */
   plainFirstPage: boolean
   lists: ListDef[]
+  footnotes: NoteList
+  endnotes: NoteList
   /** Imagens usadas, na ordem dos índices. */
   images: string[]
 }

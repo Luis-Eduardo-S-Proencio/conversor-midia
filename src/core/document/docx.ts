@@ -2,7 +2,8 @@
 import { naturalLineHeight } from './fonts'
 import type { Border, CellBorders } from './grid'
 import { sameProps } from './inlines'
-import type { Cell, Doc, DocBlock, Inline, ListDef, Paragraph, Row, Section, Table, TextProps } from './model'
+import type { Cell, Doc, DocBlock, FloatPosition, Inline, ListDef, NoteList, Paragraph, Row, Section, Table, TextProps } from './model'
+import type { NoteKind } from './page-content'
 
 /** Figura pronta para entrar no arquivo. */
 export interface DocxImage {
@@ -26,9 +27,11 @@ const R = 'http://schemas.openxmlformats.org/officeDocument/2006/relationships'
 const WP = 'http://schemas.openxmlformats.org/drawingml/2006/wordprocessingDrawing'
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
 const PIC = 'http://schemas.openxmlformats.org/drawingml/2006/picture'
+const MC = 'http://schemas.openxmlformats.org/markup-compatibility/2006'
+const WPS = 'http://schemas.microsoft.com/office/word/2010/wordprocessingShape'
 const REL = 'http://schemas.openxmlformats.org/package/2006/relationships'
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
-const NAMESPACES = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:pic="${PIC}"`
+const NAMESPACES = `xmlns:w="${W}" xmlns:r="${R}" xmlns:wp="${WP}" xmlns:a="${A}" xmlns:pic="${PIC}" xmlns:mc="${MC}" xmlns:wps="${WPS}"`
 
 /** Caractere que o XML não aceita: de controle, substituto solto, FFFE e FFFF. */
 function isXmlChar(code: number): boolean {
@@ -127,6 +130,10 @@ class PartWriter {
         return this.field(inline.field === 'page' ? 'PAGE' : 'NUMPAGES', this.runProps(inline.props, base))
       case 'image':
         return this.picture(inline)
+      case 'shape':
+        return this.shape(inline)
+      case 'note':
+        return this.note(inline, this.runProps(inline.props, base))
     }
   }
 
@@ -134,6 +141,14 @@ class PartWriter {
     const run = (content: string) => `<w:r>${properties}${content}</w:r>`
     const mark = (type: string) => run(`<w:fldChar w:fldCharType="${type}"/>`)
     return mark('begin') + run(`<w:instrText xml:space="preserve"> ${instruction} </w:instrText>`) + mark('separate') + run('<w:t>1</w:t>') + mark('end')
+  }
+
+  /** O número da nota: contado pelo Word, ou o do PDF quando ele não segue uma sequência. */
+  private note({ note, id, mark, self }: Extract<Inline, { kind: 'note' }>, properties: string): string {
+    const counted = (note === 'footnote' ? this.doc.footnotes : this.doc.endnotes).numbering.format !== null
+    const text = counted ? '' : `<w:t xml:space="preserve">${escapeXml(mark)}</w:t>`
+    if (self) return `<w:r>${properties}${counted ? `<w:${note}Ref/>` : text}</w:r>`
+    return `<w:r>${properties}<w:${note}Reference${counted ? '' : ' w:customMarkFollows="1"'} w:id="${id}"/>${text}</w:r>`
   }
 
   private link(url: string): string {
@@ -161,12 +176,23 @@ class PartWriter {
     const names = `<wp:docPr id="${id}" name="Imagem ${id}"/><wp:cNvGraphicFramePr/>`
     const { float } = inline
     if (!float) return `<w:r><w:drawing><wp:inline distT="0" distB="0" distL="0" distR="0">${extent}${names}${graphic}</wp:inline></w:drawing></w:r>`
-    const wrap = float.behind ? '<wp:wrapNone/>' : '<wp:wrapSquare wrapText="bothSides"/>'
-    return (
-      `<w:r><w:drawing><wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="${251658240 + id}" behindDoc="${float.behind ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1">` +
-      `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${emu(float.x)}</wp:posOffset></wp:positionH>` +
-      `<wp:positionV relativeFrom="page"><wp:posOffset>${emu(float.y)}</wp:posOffset></wp:positionV>${extent}<wp:effectExtent l="0" t="0" r="0" b="0"/>${wrap}${names}${graphic}</wp:anchor></w:drawing></w:r>`
-    )
+    return `<w:r><w:drawing>${anchor(float, PICTURE_LEVEL + id, `${extent}<wp:effectExtent l="0" t="0" r="0" b="0"/>`, `${names}${graphic}`)}</w:drawing></w:r>`
+  }
+
+  /** Forma de verdade, que dá para recolorir e mover no Word. Fica acima das figuras de fundo e abaixo do texto. */
+  private shape({ width, height, float, fill, line, radius }: Extract<Inline, { kind: 'shape' }>): string {
+    const id = this.counter.next
+    this.counter.next += 1
+    const cx = Math.max(1, emu(width))
+    const cy = Math.max(1, emu(height))
+    const rounding = Math.round(Math.min(50_000, (radius / Math.max(1, Math.min(width, height))) * 100_000))
+    const geometry = rounding > 0 ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${rounding}"/></a:avLst></a:prstGeom>` : '<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>'
+    const paint = (color: string) => `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`
+    const graphic =
+      `<a:graphic><a:graphicData uri="${WPS}"><wps:wsp><wps:cNvSpPr/><wps:spPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="${cx}" cy="${cy}"/></a:xfrm>${geometry}` +
+      `${fill === undefined ? '<a:noFill/>' : paint(fill)}${line ? `<a:ln w="${emu(line.thickness)}">${paint(line.color)}</a:ln>` : '<a:ln><a:noFill/></a:ln>'}</wps:spPr><wps:bodyPr/></wps:wsp></a:graphicData></a:graphic>`
+    const body = anchor(float, SHAPE_LEVEL + id, `<wp:extent cx="${cx}" cy="${cy}"/><wp:effectExtent l="0" t="0" r="0" b="0"/>`, `<wp:docPr id="${id}" name="Forma ${id}"/><wp:cNvGraphicFramePr/>${graphic}`)
+    return `<w:r><mc:AlternateContent><mc:Choice Requires="wps"><w:drawing>${body}</w:drawing></mc:Choice></mc:AlternateContent></w:r>`
   }
 
   /* Parágrafos */
@@ -181,17 +207,20 @@ class PartWriter {
     }
     if (paragraph.list) properties.push(`<w:numPr><w:ilvl w:val="0"/><w:numId w:val="${paragraph.list.id}"/></w:numPr>`)
     if (paragraph.rule) properties.push(`<w:pBdr>${border('bottom', paragraph.rule, Math.round(paragraph.rule.space))}</w:pBdr>`)
+    if (paragraph.shade !== undefined) properties.push(`<w:shd w:val="clear" w:color="auto" w:fill="${paragraph.shade}"/>`)
     if (paragraph.tabs.length > 0) {
       const stops = paragraph.tabs.map((tab) => `<w:tab w:val="${tab.align}"${tab.leader ? ` w:leader="${tab.leader}"` : ''} w:pos="${twips(tab.at)}"/>`)
       properties.push(`<w:tabs>${stops.join('')}</w:tabs>`)
     }
     if (paragraph.rtl) properties.push('<w:bidi/>')
     const empty = paragraph.children.length === 0
-    const size = empty ? (options.emptySize ?? (paragraph.before > 0 || paragraph.rule || options.section ? 1 : this.doc.base.size)) : null
+    // Só com o que flutua: a linha é apenas onde ele fica preso, e não pode empurrar o que vem depois.
+    const anchorOnly = !empty && paragraph.children.every((inline) => inline.kind === 'shape' || (inline.kind === 'image' && inline.float !== undefined))
+    const size = anchorOnly ? 1 : empty ? (options.emptySize ?? (paragraph.before > 0 || paragraph.rule || options.section ? 1 : this.doc.base.size)) : null
     const spacing = [
       ...(paragraph.before > 0 ? [`w:before="${twips(paragraph.before)}"`] : []),
       ...(paragraph.after > 0 ? [`w:after="${twips(paragraph.after)}"`] : []),
-      ...(size !== null && size <= 2 ? ['w:line="20" w:lineRule="exact"'] : Math.abs(paragraph.lineHeight - 1) > 0.005 ? [`w:line="${Math.round(paragraph.lineHeight * 240)}" w:lineRule="auto"`] : []),
+      ...(paragraph.height !== undefined ? [`w:line="${twips(Math.min(MAX_LINE, paragraph.height))}" w:lineRule="exact"`] : size !== null && size <= 2 ? ['w:line="20" w:lineRule="exact"'] : Math.abs(paragraph.lineHeight - 1) > 0.005 ? [`w:line="${Math.round(paragraph.lineHeight * 240)}" w:lineRule="auto"`] : []),
     ]
     if (spacing.length > 0) properties.push(`<w:spacing ${spacing.join(' ')}/>`)
     const left = twips(paragraph.left)
@@ -264,10 +293,35 @@ class PartWriter {
   }
 }
 
+/** Alturas na pilha: as figuras embaixo, as formas em cima delas. */
+const PICTURE_LEVEL = 251_658_240
+const SHAPE_LEVEL = PICTURE_LEVEL + 1_000_000
+
+/** Algo solto na folha, em posição contada da borda dela. */
+function anchor({ x, y, behind, wraps = !behind }: FloatPosition, level: number, size: string, content: string): string {
+  return (
+    `<wp:anchor distT="0" distB="0" distL="114300" distR="114300" simplePos="0" relativeHeight="${level}" behindDoc="${behind ? 1 : 0}" locked="0" layoutInCell="1" allowOverlap="1">` +
+    `<wp:simplePos x="0" y="0"/><wp:positionH relativeFrom="page"><wp:posOffset>${emu(x)}</wp:posOffset></wp:positionH>` +
+    `<wp:positionV relativeFrom="page"><wp:posOffset>${emu(y)}</wp:posOffset></wp:positionV>${size}${wraps ? '<wp:wrapSquare wrapText="bothSides"/>' : '<wp:wrapNone/>'}${content}</wp:anchor>`
+  )
+}
+
+/** Maior altura de linha que o Word aceita, em pontos. */
+const MAX_LINE = 1584
+
 const EMPTY: Paragraph = { kind: 'paragraph', heading: 0, align: 'left', left: 0, right: 0, firstLine: 0, before: 0, after: 0, lineHeight: 1, tabs: [], children: [] }
 
+/** Espessuras do menu do Word, em oitavos de ponto: as do meio ele desenha como a menor, e a borda sairia apagada. */
+const BORDER_SIZES = [2, 4, 6, 8, 12, 18, 24, 36, 48]
+
+function borderSize(thickness: number): number {
+  const size = thickness * 8
+  if (size > 52) return Math.min(96, Math.round(size))
+  return BORDER_SIZES.reduce((best, option) => (Math.abs(option - size) < Math.abs(best - size) ? option : best))
+}
+
 function border(side: string, { color, thickness }: Border, space = 0): string {
-  return `<w:${side} w:val="single" w:sz="${Math.max(2, Math.min(96, Math.round(thickness * 8)))}" w:space="${space}" w:color="${color}"/>`
+  return `<w:${side} w:val="single" w:sz="${borderSize(thickness)}" w:space="${space}" w:color="${color}"/>`
 }
 
 const cellBorders = ({ top, left, bottom, right }: CellBorders) =>
@@ -363,9 +417,24 @@ function numberingXml(lists: readonly ListDef[]): string {
   return `${DECLARATION}<w:numbering xmlns:w="${W}">${abstracts.join('')}${numbers.join('')}</w:numbering>`
 }
 
-const SETTINGS =
-  `${DECLARATION}<w:settings xmlns:w="${W}"><w:zoom w:percent="100"/><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/>` +
-  '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'
+/** Filetes das notas, que o Word quer na parte delas e citados nas configurações. */
+const NOTE_RULES = [
+  ['separator', -1],
+  ['continuationSeparator', 0],
+] as const
+
+function settingsXml(doc: Doc): string {
+  const notes = (kind: NoteKind, { numbering, notes: list }: NoteList) => {
+    if (list.length === 0) return ''
+    const format = numbering.format === null ? '' : `<w:numFmt w:val="${numbering.format}"/><w:numStart w:val="${numbering.start}"/>`
+    return `<w:${kind}Pr>${format}${NOTE_RULES.map(([, id]) => `<w:${kind} w:id="${id}"/>`).join('')}</w:${kind}Pr>`
+  }
+  return (
+    `${DECLARATION}<w:settings xmlns:w="${W}"><w:zoom w:percent="100"/><w:defaultTabStop w:val="708"/><w:characterSpacingControl w:val="doNotCompress"/>` +
+    `${notes('footnote', doc.footnotes)}${notes('endnote', doc.endnotes)}` +
+    '<w:compat><w:compatSetting w:name="compatibilityMode" w:uri="http://schemas.microsoft.com/office/word" w:val="15"/></w:compat></w:settings>'
+  )
+}
 
 const OVERRIDE_TYPES: ReadonlyArray<readonly [path: RegExp, type: string]> = [
   [/^word\/document\.xml$/, 'document.main'],
@@ -374,6 +443,8 @@ const OVERRIDE_TYPES: ReadonlyArray<readonly [path: RegExp, type: string]> = [
   [/^word\/numbering\.xml$/, 'numbering'],
   [/^word\/header\d\.xml$/, 'header'],
   [/^word\/footer\d\.xml$/, 'footer'],
+  [/^word\/footnotes\.xml$/, 'footnotes'],
+  [/^word\/endnotes\.xml$/, 'endnotes'],
 ]
 
 function contentTypesXml(paths: readonly string[]): string {
@@ -411,6 +482,18 @@ export function docxParts(doc: Doc, { images, language = 'pt-BR' }: DocxOptions)
     references += `<w:${zone}Reference w:type="default" r:id="${body.relate(zone, `${zone}1.xml`)}"/>`
   }
 
+  for (const kind of ['footnote', 'endnote'] as const) {
+    const { notes } = doc[`${kind}s`]
+    if (notes.length === 0) continue
+    const writer = new PartWriter(doc, images, headings, counter)
+    const rules = NOTE_RULES.map(([type, id]) => `<w:${kind} w:type="${type}" w:id="${id}"><w:p><w:r><w:${type}/></w:r></w:p></w:${kind}>`)
+    const texts = notes.map(({ id, content }) => `<w:${kind} w:id="${id}">${writer.blocks(content)}${content.at(-1)?.kind === 'paragraph' ? '' : '<w:p/>'}</w:${kind}>`)
+    parts.push({ path: `word/${kind}s.xml`, xml: `${DECLARATION}<w:${kind}s ${NAMESPACES}>${rules.join('')}${texts.join('')}</w:${kind}s>` })
+    const relations = writer.relationsXml()
+    if (relations) parts.push({ path: `word/_rels/${kind}s.xml.rels`, xml: relations })
+    body.relate(`${kind}s`, `${kind}s.xml`)
+  }
+
   const content = doc.sections
     .map((section, index) => {
       // As referências valem para as seções seguintes: só a primeira precisa delas.
@@ -423,7 +506,7 @@ export function docxParts(doc: Doc, { images, language = 'pt-BR' }: DocxOptions)
     { path: 'word/document.xml', xml: `${DECLARATION}<w:document ${NAMESPACES}><w:body>${content}</w:body></w:document>` },
     { path: 'word/_rels/document.xml.rels', xml: body.relationsXml() ?? '' },
     { path: 'word/styles.xml', xml: stylesXml(doc, headings, language) },
-    { path: 'word/settings.xml', xml: SETTINGS },
+    { path: 'word/settings.xml', xml: settingsXml(doc) },
     ...(doc.lists.length > 0 ? [{ path: 'word/numbering.xml', xml: numberingXml(doc.lists) }] : []),
   )
   return [

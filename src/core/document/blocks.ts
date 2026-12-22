@@ -30,8 +30,11 @@ export interface TableBlock extends Rect {
 export interface ImageBlock extends Rect {
   kind: 'image'
   image: PlacedImage
-  /** Ao lado de texto: a figura flutua e o texto a contorna. Atrás: o texto passa por cima. */
-  placement: 'inline' | 'beside' | 'behind'
+  /**
+   * Ao lado de texto: a figura flutua e o texto a contorna. Atrás: o texto passa por cima. Fixa: ao lado de outras
+   * figuras ou de caixas, no lugar da página, sem empurrar nenhuma.
+   */
+  placement: 'inline' | 'beside' | 'behind' | 'fixed'
   align: 'left' | 'center' | 'right'
 }
 
@@ -40,12 +43,20 @@ export interface RuleBlock extends Rect {
   border: Border
 }
 
+/** Retângulo colorido ou contornado, atrás do texto. Só no Word: `layoutPage` o devolve à parte. */
+export interface ShapeBlock extends Rect {
+  kind: 'shape'
+  fill?: string
+  line?: Border
+  radius: number
+}
+
 export interface ColumnsBlock extends Rect {
   kind: 'columns'
   columns: Array<Rect & { blocks: Block[] }>
 }
 
-export type Block = ParagraphBlock | TableBlock | ImageBlock | RuleBlock | ColumnsBlock
+export type Block = ParagraphBlock | TableBlock | ImageBlock | RuleBlock | ShapeBlock | ColumnsBlock
 
 /** Conteúdo ainda por montar de uma região (página ou célula). */
 export interface Items {

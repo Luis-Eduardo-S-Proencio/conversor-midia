@@ -54,7 +54,7 @@ export const image = (x0: number, y0: number, x1: number, y1: number, media = 'f
 
 /** Página A4 com o que for pedido. */
 export function page(content: Partial<PageContent> = {}): PageContent {
-  return { width: 595, height: 842, runs: [], hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], links: [], dots: [], drawings: [], ...content }
+  return { width: 595, height: 842, runs: [], hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], links: [], dots: [], drawings: [], gradients: [], ...content }
 }
 
 export const LOREM =

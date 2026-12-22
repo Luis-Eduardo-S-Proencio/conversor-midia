@@ -8,8 +8,9 @@ import 'pdfjs-dist/legacy/build/pdf.worker.mjs'
 import jbig2Url from 'pdfjs-dist/wasm/jbig2.wasm?url'
 import openJpegUrl from 'pdfjs-dist/wasm/openjpeg.wasm?url'
 import type { Matrix, Rect } from '../core/document/geometry'
+import { meanColor } from '../core/document/gradients'
 import type { LinkArea } from '../core/document/page-content'
-import { readPage, type OperatorTable, type PdfFont, type ReadPage } from '../core/document/read-page'
+import { readPage, trackPainting, type OperatorTable, type PageSource, type Painted, type PdfFont, type ReadPage } from '../core/document/read-page'
 import { readTags, type PageTags } from '../core/document/structure'
 import { IMAGE_LIMITS } from '../core/image/inspect'
 
@@ -153,8 +154,12 @@ async function readLinks(page: PDFPageProxy, viewport: { convertToViewportPoint:
   })
 }
 
+/** O que é preciso para acompanhar a lista de desenho de uma página (ver `trackPainting`). */
+export type PaintSource = Omit<PageSource, 'fnArray' | 'argsArray'>
+
 export interface PdfPageResult {
   read: ReadPage
+  source: PaintSource
   tags: PageTags | undefined
   /** Rotação usada na leitura: figuras desenhadas depois precisam da mesma. */
   rotation: number
@@ -173,44 +178,80 @@ export async function readPdfPage(doc: PDFDocumentProxy, page: PDFPageProxy): Pr
       if (font) fonts.set(id, font)
     }
   }
-  const read = async (rotation: number) => {
+  const gradients = await readGradients(page, operators)
+  const sourceAt = async (rotation: number): Promise<PaintSource> => {
     const viewport = page.getViewport({ scale: 1, rotation })
-    return readPage({
+    return {
       operators: OPS as unknown as OperatorTable,
-      fnArray: operators.fnArray,
-      argsArray: operators.argsArray,
       viewport: viewport.transform as unknown as Matrix,
       width: viewport.width,
       height: viewport.height,
       font: (id) => fonts.get(id),
+      gradient: (id) => gradients.get(id),
       isVisible: (properties) => Boolean(layers.isVisible(properties)),
       links: await readLinks(page, viewport),
-    })
+    }
   }
+  const read = (source: PaintSource) => readPage({ ...source, fnArray: operators.fnArray, argsArray: operators.argsArray })
   const tags = readTags(await page.getStructTree(), `p${page.pageNumber}`)
-  const upright = await read(page.rotate)
+  const uprightSource = await sourceAt(page.rotate)
+  const upright = read(uprightSource)
   const [normal, right, , left] = upright.directions
   const lying = Math.max(right, left)
-  if (lying < 40 || lying < normal * 3) return { read: upright, tags, rotation: page.rotate }
+  if (lying < 40 || lying < normal * 3) return { read: upright, source: uprightSource, tags, rotation: page.rotate }
   // Texto que desce (90°) fica em pé girando a página 270°, e vice-versa.
   const rotation = (page.rotate + (right > left ? 270 : 90)) % 360
-  return { read: await read(rotation), tags, rotation }
+  const source = await sourceAt(rotation)
+  return { read: read(source), source, tags, rotation }
+}
+
+/** Cor média de cada degradê usado na página, pelo nome dele. */
+async function readGradients(page: PDFPageProxy, operators: { fnArray: ArrayLike<number>; argsArray: unknown[] }): Promise<Map<string, string>> {
+  const colors = new Map<string, string>()
+  for (let index = 0; index < operators.fnArray.length; index += 1) {
+    const fn = operators.fnArray[index]
+    if (fn !== OPS.setFillColorN && fn !== OPS.shadingFill) continue
+    const args = operators.argsArray[index] as unknown[]
+    const id = fn === OPS.shadingFill ? args[0] : args[0] === 'Shading' ? args[1] : undefined
+    if (typeof id !== 'string' || colors.has(id)) continue
+    const color = meanColor(await resolveObject(page, id))
+    if (color !== undefined) colors.set(id, color)
+  }
+  return colors
+}
+
+/** Desenhar só parte do que há na página: `shows` decide por comando de pintura. O que não é pintado fica transparente. */
+export interface LayerFilter {
+  source: PaintSource
+  shows: (painted: Painted) => boolean
 }
 
 /** Desenha a página (ou uma área dela) num canvas; `null` onde o Worker não tem canvas. */
-export async function drawPage(page: PDFPageProxy, rotation: number, area: Rect, scale: number): Promise<OffscreenCanvas | null> {
+export async function drawPage(page: PDFPageProxy, rotation: number, area: Rect, scale: number, layer?: LayerFilter): Promise<OffscreenCanvas | null> {
   if (typeof OffscreenCanvas === 'undefined') return null
   const canvas = new OffscreenCanvas(Math.max(1, Math.ceil((area.x1 - area.x0) * scale)), Math.max(1, Math.ceil((area.y1 - area.y0) * scale)))
   const context = canvas.getContext('2d')
   if (!context) return null
-  context.fillStyle = '#ffffff'
-  context.fillRect(0, 0, canvas.width, canvas.height)
+  if (!layer) {
+    context.fillStyle = '#ffffff'
+    context.fillRect(0, 0, canvas.width, canvas.height)
+  }
+  const track = layer && trackPainting(layer.source)
   const parameters = {
     canvas: null,
     // O pdf.js só usa o que os dois contextos têm em comum.
     canvasContext: context as unknown as CanvasRenderingContext2D,
     viewport: page.getViewport({ scale, rotation }),
     transform: [1, 0, 0, 1, -area.x0 * scale, -area.y0 * scale],
+    ...(track && {
+      background: 'rgba(0, 0, 0, 0)',
+      // O pdf.js consulta comando a comando, na ordem. A lista desta hora pode não ser a da leitura (ele junta
+      // comandos ao desenhar): por isso a posição de cada um é recalculada aqui, e não guardada.
+      operationsFilter: (index: number, list: { fnArray: ArrayLike<number>; argsArray: unknown[] }) => {
+        const painted = track(list.fnArray[index] ?? -1, list.argsArray[index])
+        return painted === null || layer.shows(painted)
+      },
+    }),
   }
   await page.render(parameters).promise
   return canvas

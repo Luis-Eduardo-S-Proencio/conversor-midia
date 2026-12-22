@@ -132,5 +132,5 @@ export function contentFromOcr(page: OcrPage, width: number, height: number): Pa
       }
     }
   }
-  return { width, height, runs, hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], links: [], dots: [], drawings: [] }
+  return { width, height, runs, hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], links: [], dots: [], drawings: [], gradients: [] }
 }

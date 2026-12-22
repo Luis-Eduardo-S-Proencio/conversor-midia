@@ -163,6 +163,57 @@ describe('PDF → Word', () => {
     expect(at(0.75)).toEqual([170, 0, 170])
   })
 
+  it('degradê: atrás do texto é o fundo dele, na cor média; sozinho, uma figura com as duas cores', async () => {
+    const page = writeBody(A4().gradient(72, 88, 522, 108, '000000', 'FFFFFF').text('Titulo da faixa', 80, 102).gradient(100, 400, 300, 500, 'FF0000', '0000FF'), 160)
+    const { docx, notes } = await convert([page])
+    expect(notes.drawingPages).toBe(0)
+    expect(docx.text('word/document.xml')).toContain('w:fill="808080"')
+    const [path] = docx.files.filter((name) => name.startsWith('word/media/'))
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(docx.bytes(path ?? ''))]))
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+    context?.drawImage(bitmap, 0, 0)
+    const at = (y: number) => Array.from(context?.getImageData(Math.round(bitmap.width / 2), Math.round(bitmap.height * y), 1, 1).data ?? [])
+    const [top, bottom] = [at(0.1), at(0.9)]
+    expect((top[0] ?? 0) - (top[2] ?? 0)).toBeGreaterThan(150)
+    expect((bottom[2] ?? 0) - (bottom[0] ?? 0)).toBeGreaterThan(150)
+  })
+
+  it('quadrados coloridos viram formas do Word, no lugar deles', async () => {
+    const page = writeBody(writeBody(A4(), 100).rect(72, 200, 172, 260, '4472C4').rect(200, 200, 300, 260, 'ED7D31'), 320)
+    const { docx } = await convert([page])
+    const xml = docx.text('word/document.xml')
+    expect(xml.match(/<wps:wsp>/g)).toHaveLength(2)
+    expect(xml).toMatch(/<wp:posOffset>914400<\/wp:posOffset><\/wp:positionH>.*?<wp:posOffset>2540000<\/wp:posOffset>.*?srgbClr val="4472C4"/)
+    expect(texts(docx)).toHaveLength(2)
+  })
+
+  it('gráfico de colunas vira uma figura, com as colunas e os rótulos dentro dela', async () => {
+    const page = writeBody(A4(), 100)
+    for (let y = 300; y <= 460; y += 40) page.line(120, y, 300, y)
+    for (const [index, height] of [60, 120, 90, 150].entries()) page.rect(130 + index * 40, 460 - height, 150 + index * 40, 460, '4472C4').text('T' + (index + 1), 134 + index * 40, 472)
+    const { docx } = await convert([writeBody(page, 520)])
+    expect(texts(docx).join(' ')).not.toContain('T1')
+    const media = docx.files.filter((name) => name.startsWith('word/media/'))
+    expect(media).toHaveLength(1)
+    const bitmap = await createImageBitmap(new Blob([new Uint8Array(docx.bytes(media[0] ?? ''))]))
+    const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')
+    context?.drawImage(bitmap, 0, 0)
+    const { data = [] } = context?.getImageData(0, 0, bitmap.width, bitmap.height) ?? {}
+    let blue = 0
+    for (let at = 0; at < data.length; at += 4) if (data[at] === 0x44 && data[at + 1] === 0x72 && data[at + 2] === 0xc4) blue += 1
+    // As quatro colunas somam 8.400 pontos quadrados em uns 180 x 180.
+    expect(blue / (bitmap.width * bitmap.height)).toBeGreaterThan(0.15)
+  })
+
+  it('nota de rodapé vira nota do Word: o texto sai do corpo e a chamada fica na frase', async () => {
+    const phrase = 'Frase com uma nota.'
+    const page = writeBody(A4().text(phrase, 72, 100).text('1', 72 + courierWidth(phrase), 96, { size: 6 }), 130).line(72, 740, 216, 740).text('1', 72, 749, { size: 6 }).text('O texto da nota.', 77, 752, { size: 9 })
+    const { docx } = await convert([page])
+    expect(texts(docx).join(' ')).not.toContain('O texto da nota.')
+    expect(docx.text('word/document.xml')).toContain('<w:footnoteReference w:id="1"/>')
+    expect(docx.text('word/footnotes.xml')).toContain('O texto da nota.')
+  })
+
   it('folha deitada e tamanho da página', async () => {
     const { docx } = await convert([new PdfPage(842, 595).text(SENTENCE, 72, 100).text('Fim.', 72, 130)])
     expect(docx.text('word/document.xml')).toContain('<w:pgSz w:w="16840" w:h="11900" w:orient="landscape"/>')
@@ -213,10 +264,10 @@ describe('PDF → Word', () => {
     expect(written.map((paragraph) => paragraph.text)).toEqual([RTL.title, RTL.hebrew, RTL.arabic, RTL.english])
     expect(written.map((paragraph) => paragraph.bidi)).toEqual([true, true, true, false])
     // Encostados no começo, à direita ("left", o padrão, num parágrafo da direita para a esquerda); nenhum do lado errado.
-    // O hebraico é justificado, mas a página tem poucas linhas para a regra do justificado (a mesma do português).
+    // O parágrafo em hebraico é o único justificado, como no original.
     expect(written.map((paragraph) => [paragraph.style, paragraph.align])).toEqual([
       ['Heading1', null],
-      [null, null],
+      [null, 'both'],
       [null, null],
       [null, null],
     ])

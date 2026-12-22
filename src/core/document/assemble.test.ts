@@ -107,6 +107,28 @@ describe('emendas de linhas', () => {
     expect(first?.tabs[0]?.at).toBeCloseTo(320 - LEFT, 0)
   })
 
+  it('pontilhado seguido de uma coluna: os pontos levam até ela, sem outra tabulação', () => {
+    const doc = build(page({ runs: [run('Nome ....................', LEFT, 100), run('Maria', 480, 100), ...body(160)] }))
+    const [first] = paragraphsOf(doc)
+    expect(inlineText(first?.children ?? [])).toBe('Nome\tMaria')
+    expect(first?.tabs).toMatchObject([{ align: 'right', leader: 'dot' }])
+  })
+
+  it('o sublinhado para onde o traço para: a vírgula depois dele fica sem', () => {
+    const doc = build(page({ runs: [run('texto sublinhado, e o resto', LEFT, 100), ...body(160)], rules: [hRule(LEFT + 30, LEFT + 80, 101.5)] }))
+    const parts = (paragraphsOf(doc)[0]?.children ?? []).flatMap((child) => (child.kind === 'text' ? [[child.text, Boolean(child.props.underline)]] : []))
+    expect(parts).toEqual([['texto ', false], ['sublinhado', true], [', e o resto', false]])
+  })
+
+  it('faixa pintada de margem a margem é fundo do parágrafo; a que cobre só as palavras, do texto', () => {
+    const band = build(page({ runs: [run('Título na faixa', LEFT, 100), ...body(160)], fills: [fill(LEFT, 90, 522, 104, 'DDEBF7')] }))
+    expect(paragraphsOf(band)[0]?.shade).toBe('DDEBF7')
+    expect(paragraphsOf(band)[0]?.children).toMatchObject([{ props: { shade: undefined } }])
+    const marked = build(page({ runs: [run('Título marcado', LEFT, 100), ...body(160)], fills: [fill(LEFT, 90, 142, 104, 'FFFF00')] }))
+    expect(paragraphsOf(marked)[0]?.shade).toBeUndefined()
+    expect(paragraphsOf(marked)[0]?.children).toMatchObject([{ props: { shade: 'FFFF00' } }])
+  })
+
   it('pontilhado de sumário vira tabulação à direita com pontos', () => {
     const doc = build(page({ runs: [run('Introdução ........................ 3', LEFT, 100), run('Método ............................ 12', LEFT, 114), ...body(160)] }))
     expect(textsOf(doc).slice(0, 2)).toEqual(['Introdução\t3', 'Método\t12'])
@@ -263,10 +285,47 @@ describe('cabeçalho e rodapé', () => {
     expect(pages.every((item) => item.images.length === 1)).toBe(true)
   })
 
+  it('a faixa pintada atrás do cabeçalho vai com ele, e não por cima do texto', () => {
+    const banded = (number: number) => page({ runs: [run('Relatório anual', LEFT, 40, { color: 'FFFFFF' }), ...body(120, `Página ${'xabc'[number]}. ${LOREM}`)], fills: [fill(0, 0, 595, 60, '1F4E79')] })
+    const doc = build(banded(1), banded(2), banded(3))
+    const isPainted = (block: DocBlock) => block.kind === 'table' ? block.rows[0]?.cells[0]?.shade === '1F4E79' : block.children.some((inline) => inline.kind === 'shape' && inline.fill === '1F4E79')
+    expect(doc.header.filter(isPainted)).toHaveLength(1)
+    expect(blocksOf(doc).some(isPainted)).toBe(false)
+  })
+
   it('numa página só, o que o PDF etiqueta como enfeite é rodapé', () => {
     const single = build(page({ runs: [...body(120), run('1', 520, 810, {}, { artifact: true })] }))
     expect(single.footer).toMatchObject([{ children: [{ kind: 'field', field: 'page' }] }])
   })
+})
+
+it('fotos lado a lado no fim da página não ocupam lugar no texto: a página seguinte começa com uma quebra', () => {
+  const doc = build(page({ runs: body(100), images: [image(72, 200, 280, 760, 'um'), image(300, 200, 522, 760, 'dois')] }), page({ runs: body(80, `Página dois. ${LOREM}`) }))
+  const inlines = paragraphsOf(doc).flatMap((block) => block.children)
+  expect(inlines.filter((inline) => inline.kind === 'image')).toMatchObject([{ float: { x: 72, y: 200, wraps: false } }, { float: { x: 300, y: 200, wraps: false } }])
+  const at = inlines.findIndex((inline) => inline.kind === 'break' && inline.type === 'page')
+  expect(at).toBeGreaterThan(0)
+  expect(inlines.slice(at + 1).find((inline) => inline.kind === 'text')).toMatchObject({ text: expect.stringContaining('Página dois.') as unknown })
+})
+
+it('texto que começa no meio da página seguinte: uma linha vazia guarda o lugar, porque o Word ignora o espaço depois da quebra', () => {
+  const doc = build(page({ runs: body(80) }), page({ runs: [run('CAPÍTULO DOIS', 240, 400, { size: 20 })] }), page({ runs: body(80, `Página três. ${LOREM}`) }))
+  const paragraphs = paragraphsOf(doc)
+  const at = paragraphs.findIndex((block) => inlineText(block.children) === 'CAPÍTULO DOIS')
+  expect(paragraphs[at]?.before).toBe(0)
+  expect(paragraphs[at - 1]).toMatchObject({ children: [] })
+  expect(paragraphs[at - 1]?.height).toBeGreaterThan(280)
+  // Começando no alto, como a primeira, não há linha a mais.
+  expect(paragraphs.filter((block) => block.height !== undefined)).toHaveLength(1)
+})
+
+it('tabela no meio da página seguinte: a linha que guarda o lugar é uma só', () => {
+  const doc = build(page({ runs: body(80) }), page({ runs: [run('Um', 80, 415), run('Dois', 200, 415)], rules: gridRules([72, 190, 310], [400, 420]) }), page({ runs: body(80, `Página três. ${LOREM}`) }))
+  const blocks = blocksOf(doc)
+  const at = blocks.findIndex((block) => block.kind === 'table')
+  expect(blocks[at - 1]).toMatchObject({ kind: 'paragraph', children: [], before: 0 })
+  expect((blocks[at - 1] as Paragraph).height).toBeGreaterThan(280)
+  expect(blocks[at - 2]).not.toMatchObject({ children: [] })
 })
 
 it('caixa com fundo e texto claro vira tabela de uma célula', () => {

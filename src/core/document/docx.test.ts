@@ -28,6 +28,8 @@ const doc = (blocks: DocBlock[], extra: Partial<Doc> = {}): Doc => ({
   footer: [],
   plainFirstPage: false,
   lists: [],
+  footnotes: { numbering: { format: 'decimal', start: 1 }, notes: [] },
+  endnotes: { numbering: { format: 'lowerRoman', start: 1 }, notes: [] },
   images: [],
   ...extra,
 })
@@ -103,6 +105,70 @@ describe('texto', () => {
     expect(xml).toContain('<w:br w:type="page"/>')
     expect(xml).toContain('<w:framePr w:w="240" w:h="4000"')
     expect(xml).toContain('<w:textDirection w:val="btLr"/>')
+  })
+})
+
+describe('notas', () => {
+  const note = (mark: string, id: number, self = false): Inline => ({ kind: 'note', note: 'footnote', id, mark, ...(self && { self: true as const }), props: { ...BASE, vertical: 'super' } })
+  const noted = (marks: readonly string[], format: 'decimal' | null) =>
+    parts(doc([paragraph([text('Frase'), ...marks.map((mark, index) => note(mark, index + 1))])], { footnotes: { numbering: { format, start: 3 }, notes: marks.map((mark, index) => ({ id: index + 1, content: [paragraph([note(mark, index + 1, true), text(` Nota <${mark}>`, {}, 'https://exemplo.com')])] })) } }))
+
+  it('uma parte só delas, declarada e ligada, com os filetes que o Word exige', () => {
+    const files = noted(['3', '4'], 'decimal')
+    const notes = files.get('word/footnotes.xml') ?? ''
+    expect(notes).toContain('<w:footnote w:type="separator" w:id="-1"><w:p><w:r><w:separator/></w:r></w:p></w:footnote><w:footnote w:type="continuationSeparator" w:id="0">')
+    expect(notes).toMatch(/<w:footnote w:id="1"><w:p><w:r><w:rPr><w:vertAlign w:val="superscript"\/><\/w:rPr><w:footnoteRef\/><\/w:r>.*Nota &lt;3&gt;.*<\/w:footnote><w:footnote w:id="2">/)
+    expect(files.get('word/document.xml')).toMatch(/<w:footnoteReference w:id="1"\/>.*<w:footnoteReference w:id="2"\/>/)
+    expect(files.get('word/settings.xml')).toContain('<w:footnotePr><w:numFmt w:val="decimal"/><w:numStart w:val="3"/><w:footnote w:id="-1"/><w:footnote w:id="0"/></w:footnotePr><w:compat>')
+    expect(files.get('[Content_Types].xml')).toContain('PartName="/word/footnotes.xml" ContentType="application/vnd.openxmlformats-officedocument.wordprocessingml.footnotes+xml"')
+    expect(files.get('word/_rels/document.xml.rels')).toContain('/footnotes" Target="footnotes.xml"')
+    // O link de dentro da nota pertence à parte das notas.
+    expect(files.get('word/_rels/footnotes.xml.rels')).toContain('https://exemplo.com')
+    expect(files.has('word/endnotes.xml')).toBe(false)
+  })
+
+  it('números fora de sequência ficam escritos como no PDF', () => {
+    const files = noted(['*', '7'], null)
+    expect(files.get('word/document.xml')).toContain('<w:footnoteReference w:customMarkFollows="1" w:id="1"/><w:t xml:space="preserve">*</w:t>')
+    expect(files.get('word/footnotes.xml')).not.toContain('footnoteRef/')
+    expect(files.get('word/settings.xml')).not.toContain('numFmt')
+  })
+})
+
+describe('formas e fundos', () => {
+  it('forma: de verdade, atrás do texto, no lugar da página, com cor, contorno e cantos', () => {
+    const xml = body(doc([paragraph([{ kind: 'shape', width: 100, height: 50, float: { x: 72, y: 200, behind: true }, fill: '4472C4', line: { color: '2F528F', thickness: 1 }, radius: 5 }, text('oi')])]))
+    expect(xml).toContain('<mc:AlternateContent><mc:Choice Requires="wps"><w:drawing><wp:anchor')
+    expect(xml).toContain('behindDoc="1"')
+    expect(xml).toContain('<wp:positionH relativeFrom="page"><wp:posOffset>914400</wp:posOffset></wp:positionH>')
+    expect(xml).toContain('<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val 10000"/></a:avLst></a:prstGeom><a:solidFill><a:srgbClr val="4472C4"/></a:solidFill><a:ln w="12700"><a:solidFill><a:srgbClr val="2F528F"/></a:solidFill></a:ln>')
+    expect(xml).toMatch(/xmlns:mc=.*xmlns:wps=|xmlns:wps=.*xmlns:mc=/)
+  })
+
+  it('só moldura, sem preenchimento; reta, sem cantos', () => {
+    const xml = body(doc([paragraph([{ kind: 'shape', width: 100, height: 50, float: { x: 0, y: 0, behind: true }, radius: 0 }])]))
+    expect(xml).toContain('<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/><a:ln><a:noFill/></a:ln>')
+  })
+
+  it('linha vazia da altura pedida, até a maior que o Word aceita', () => {
+    expect(body(doc([paragraph([], { height: 300 })]))).toContain('<w:spacing w:line="6000" w:lineRule="exact"/>')
+    expect(body(doc([paragraph([], { height: 9000 })]))).toContain('w:line="31680"')
+  })
+
+  it('parágrafo só com o que flutua não ocupa altura; com texto, continua normal', () => {
+    const float: Inline = { kind: 'image', image: 0, width: 72, height: 36, float: { x: 10, y: 20, behind: false } }
+    expect(body(doc([paragraph([float])], { images: ['a'] }))).toContain('<w:spacing w:line="20" w:lineRule="exact"/>')
+    expect(body(doc([paragraph([float, text('a')])], { images: ['a'] }))).not.toContain('w:lineRule="exact"')
+    expect(body(doc([paragraph([{ kind: 'image', image: 0, width: 72, height: 36 }])], { images: ['a'] }))).not.toContain('w:lineRule="exact"')
+  })
+
+  it('fundo do parágrafo inteiro, no lugar que o Word exige', () => {
+    expect(body(doc([paragraph([text('a')], { shade: 'DDEBF7', tabs: [{ at: 100, align: 'left' }] })]))).toContain('<w:pPr><w:shd w:val="clear" w:color="auto" w:fill="DDEBF7"/><w:tabs>')
+  })
+
+  it('bordas nas espessuras do menu do Word: as do meio ele desenha apagadas', () => {
+    const size = (thickness: number) => /<w:bottom w:val="single" w:sz="(\d+)"/.exec(body(doc([paragraph([text('a')], { rule: { color: '000000', thickness, space: 1 } })])))?.[1]
+    expect([0.36, 0.48, 0.72, 1, 1.3, 2.3, 6, 10].map(size)).toEqual(['2', '4', '6', '8', '12', '18', '48', '80'])
   })
 })
 

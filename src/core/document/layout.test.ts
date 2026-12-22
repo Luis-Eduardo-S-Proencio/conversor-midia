@@ -22,6 +22,23 @@ const onlyTable = (blocks: readonly Block[]): TableBlock => {
 }
 const cellTexts = (table: TableBlock) => table.cells.map((cell) => textsOf(cell.blocks).join(' / '))
 
+describe('figuras lado a lado', () => {
+  const placements = (blocks: readonly Block[]) => blocks.flatMap((block) => (block.kind === 'image' ? [[block.image.media, block.placement]] : []))
+
+  it('sem texto entre elas, cada uma fica no lugar, sem empurrar a outra', () => {
+    expect(placements(layout({ runs: lines(LOREM, LEFT, 60, 90), images: [image(72, 200, 172, 300, 'um'), image(200, 200, 300, 300, 'dois'), image(330, 200, 430, 300, 'tres')] }))).toEqual([['um', 'fixed'], ['dois', 'fixed'], ['tres', 'fixed']])
+  })
+
+  it('ao lado de uma caixa com texto, também: a caixa não desce', () => {
+    const boxed = { fills: [fill(72, 200, 172, 260, '00B050')], runs: [...lines(LOREM, LEFT, 60, 90), run('Etapa', 100, 234)] }
+    expect(placements(layout({ ...boxed, images: [image(200, 200, 300, 260, 'seta')] }))).toEqual([['seta', 'fixed']])
+  })
+
+  it('ao lado de texto corrido, o texto a contorna', () => {
+    expect(placements(layout({ runs: lines(LOREM, 250, 210, 50), images: [image(72, 200, 230, 300, 'foto')] }))).toEqual([['foto', 'beside']])
+  })
+})
+
 describe('parágrafos', () => {
   it('linhas que quebraram por falta de espaço são o mesmo parágrafo', () => {
     const blocks = layout({ runs: lines(LOREM, LEFT, 100, 90) })
@@ -54,6 +71,20 @@ describe('parágrafos', () => {
     const body = lines(LOREM, LEFT, 100, 90, { justify: true })
     const blocks = paragraphs(layout({ runs: [...body, runCenter('Título no meio', 297, 220), runRight('Curitiba, 30 de novembro', RIGHT, 260)] }))
     expect(blocks.map((block) => block.align)).toEqual(['both', 'center', 'right'])
+  })
+
+  it('só um parágrafo justificado numa página que não é: ele continua justificado', () => {
+    const ragged = ['Texto comum da carta, com as linhas de comprimento diferente, como em toda carta que se', 'escreve sem justificar, e que por isso acabam em lugares variados,', 'uma mais curta que a outra até a última.'].map((text, index) => run(text, LEFT, 100 + index * 12))
+    const blocks = paragraphs(layout({ runs: [...ragged, ...lines(LOREM, LEFT, 180, 82, { justify: true })] }))
+    expect(blocks.at(-1)?.align).toBe('both')
+    expect(blocks[0]?.align).toBe('left')
+  })
+
+  it('linhas curtas do mesmo tamanho, umas embaixo das outras, não são um bloco justificado', () => {
+    // O texto de uma célula mesclada: "Norte", "Total", "Geral" ficavam com um recuo à direita que não existe.
+    const labels = ['Norte', 'Total', 'Geral'].map((text, index) => run(text, 80, 114 + index * 12))
+    const blocks = paragraphs(layout({ runs: labels }))
+    expect(blocks.every((block) => block.right === 0 && block.align !== 'both')).toBe(true)
   })
 
   it('bloco justificado recuado dos dois lados (citação) não vira linhas centralizadas', () => {
@@ -276,6 +307,13 @@ describe('figuras e filetes', () => {
     const blocks = layout({ runs: [run('Antes', LEFT, 100), run('Depois', LEFT, 320)], images: [image(217, 120, 377, 300)] })
     expect(blocks.map((block) => block.kind)).toEqual(['paragraph', 'image', 'paragraph'])
     expect(blocks[1]).toMatchObject({ placement: 'inline', align: 'center' })
+  })
+
+  it('nem no meio nem encostada à direita: fica à esquerda, com o recuo exato', () => {
+    const alignOf = (x0: number, x1: number) => layout({ runs: [run('Antes', LEFT, 100), run('Depois', LEFT, 320)], images: [image(x0, 120, x1, 300)] })[1]
+    expect(alignOf(260, 420)).toMatchObject({ x0: 260, align: 'left' })
+    expect(alignOf(RIGHT - 160, RIGHT)).toMatchObject({ align: 'right' })
+    expect(alignOf(LEFT, LEFT + 160)).toMatchObject({ align: 'left' })
   })
 
   it('ao lado do texto, flutua, e o parágrafo continua embaixo dela', () => {

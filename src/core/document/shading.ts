@@ -32,9 +32,10 @@ export function applyShades(spans: Span[], fills: readonly Fill[], page: PageCon
     const cell = grids.flatMap((grid) => (centerInside(rect, grid) ? grid.cells.filter((item) => centerInside(rect, item)) : []))[0]
     // O fundo é o da célula: a tabela cuida dele.
     if (cell && shade === shadeAt(cellSample(cell), fills)) return span
-    if (isPale(span.style.color)) return shade && !isPale(shade) ? { ...span, shade } : { ...span, style: { ...span.style, color: '000000' } }
     const highlight = fills.find((fill) => fill.color === shade && centerInside(rect, fill) && fill.y1 - fill.y0 < span.style.size * 1.9 && areaOf(fill) < page.width * page.height * 0.05)
-    return shade && highlight ? { ...span, shade } : span
+    const band = highlight && { band: rectOf(highlight) }
+    if (isPale(span.style.color)) return shade && !isPale(shade) ? { ...span, shade, ...band } : { ...span, style: { ...span.style, color: '000000' } }
+    return shade && band ? { ...span, shade, ...band } : span
   })
 }
 

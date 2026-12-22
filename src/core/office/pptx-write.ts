@@ -1,7 +1,8 @@
 /** Dos slides às partes de um arquivo .pptx (Office Open XML). O ZIP e as figuras são de quem chama. */
 import { escapeXml, safeLink, type DocxPart } from '../document/docx'
+import type { Border, CellBorders } from '../document/grid'
 import type { Align } from '../document/paragraphs'
-import type { Slide, SlideCell, SlideItem, SlideParagraph, SlideRun } from '../document/slides'
+import type { Slide, SlideBackground, SlideCell, SlideItem, SlideParagraph, SlideRun } from '../document/slides'
 
 const DECLARATION = '<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n'
 const A = 'http://schemas.openxmlformats.org/drawingml/2006/main'
@@ -14,7 +15,7 @@ const TYPE = 'application/vnd.openxmlformats-officedocument.presentationml'
 const emu = (points: number) => Math.round(points * 12700)
 /** O PowerPoint aceita de 1 a 56 polegadas. */
 const slideSide = (points: number) => Math.min(51_206_400, Math.max(914_400, emu(points)))
-const ALIGN: Record<Align, string> = { left: 'l', center: 'ctr', right: 'r', both: 'l' }
+const ALIGN: Record<Align, string> = { left: 'l', center: 'ctr', right: 'r', both: 'just' }
 
 const fill = (color: string) => `<a:solidFill><a:srgbClr val="${color}"/></a:solidFill>`
 
@@ -36,13 +37,27 @@ function runXml(run: SlideRun, relations: Relations): string {
   const link = run.link === undefined ? null : safeLink(run.link)
   const click = link === null ? '' : `<a:hlinkClick r:id="${relations.add('hyperlink', link, true)}"/>`
   const face = escapeXml(run.font)
-  return `<a:r><a:rPr lang="pt-BR" sz="${Math.round(Math.min(400, Math.max(1, run.size)) * 100)}"${run.bold ? ' b="1"' : ''}${run.italic ? ' i="1"' : ''}${run.underline ? ' u="sng"' : ''} dirty="0">${fill(run.color)}<a:latin typeface="${face}"/><a:cs typeface="${face}"/>${click}</a:rPr><a:t>${escapeXml(run.text)}</a:t></a:r>`
+  return `<a:r><a:rPr lang="pt-BR" sz="${Math.round(Math.min(400, Math.max(1, run.size)) * 100)}"${run.bold ? ' b="1"' : ''}${run.italic ? ' i="1"' : ''}${run.underline ? ' u="sng"' : ''}${run.strike ? ' strike="sngStrike"' : ''}${run.vertical ? ` baseline="${run.vertical === 'super' ? 30_000 : -25_000}"` : ''} dirty="0">${fill(run.color)}<a:latin typeface="${face}"/><a:cs typeface="${face}"/>${click}</a:rPr><a:t>${escapeXml(run.text)}</a:t></a:r>`
+}
+
+/** O marcador fica em Arial, que tem os símbolos comuns em qualquer aparelho. */
+function bulletXml({ bullet }: SlideParagraph): string {
+  if (!bullet) return '<a:buNone/>'
+  return `<a:buClr><a:srgbClr val="${bullet.color}"/></a:buClr><a:buSzPct val="${Math.round(bullet.scale * 100_000)}"/><a:buFont typeface="Arial"/><a:buChar char="${escapeXml(bullet.char)}"/>`
 }
 
 function paragraphXml(paragraph: SlideParagraph, relations: Relations): string {
   // Justificado da direita para a esquerda: a última linha encosta no começo, à direita.
   const align = paragraph.rtl && paragraph.align === 'both' ? 'r' : ALIGN[paragraph.align]
-  return `<a:p><a:pPr algn="${align}"${paragraph.rtl ? ' rtl="1"' : ''}><a:lnSpc><a:spcPct val="100000"/></a:lnSpc><a:spcBef><a:spcPts val="0"/></a:spcBef><a:buNone/></a:pPr>${paragraph.runs.map((run) => runXml(run, relations)).join('')}</a:p>`
+  const indent = paragraph.hanging === undefined ? '' : ` marL="${emu(paragraph.hanging)}" indent="${-emu(paragraph.hanging)}"`
+  const tabs = (paragraph.tabs ?? []).filter((tab) => tab.at > 0).map((tab) => `<a:tab pos="${emu(tab.at)}" algn="${tab.align === 'right' ? 'r' : 'l'}"/>`)
+  const properties = [
+    `<a:lnSpc><a:spcPct val="${Math.round((paragraph.lineHeight ?? 1) * 100_000)}"/></a:lnSpc>`,
+    `<a:spcBef><a:spcPts val="${Math.round((paragraph.before ?? 0) * 100)}"/></a:spcBef>`,
+    bulletXml(paragraph),
+    ...(tabs.length > 0 ? [`<a:tabLst>${tabs.join('')}</a:tabLst>`] : []),
+  ]
+  return `<a:p><a:pPr${indent} algn="${align}"${paragraph.rtl ? ' rtl="1"' : ''}>${properties.join('')}</a:pPr>${paragraph.runs.map((run) => runXml(run, relations)).join('')}</a:p>`
 }
 
 const bodyParagraphs = (paragraphs: readonly SlideParagraph[], relations: Relations) => paragraphs.map((paragraph) => paragraphXml(paragraph, relations)).join('') || '<a:p><a:endParaRPr lang="pt-BR"/></a:p>'
@@ -63,24 +78,28 @@ function textXml(item: Extract<SlideItem, { kind: 'text' }>, id: number, relatio
     y0 = cy - height / 2
   }
   const single = item.lines === 1
+  // Em pé, a caixa tem as medidas das letras, menores que as da linha: o texto fica no meio dela.
+  const anchor = item.rotation ? 'ctr' : 't'
   // Folga para a letra trocada não quebrar a linha; texto de uma linha só nunca quebra.
   const slack = single ? 0 : Math.max(2, width * 0.015)
   const rotation = item.rotation ? ` rot="${item.rotation * 60000}"` : ''
-  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${frame('a', x0, y0, width + slack, height, rotation)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${single ? 'none' : 'square'}" lIns="0" tIns="0" rIns="0" bIns="0" anchor="t"><a:noAutofit/></a:bodyPr><a:lstStyle/>${bodyParagraphs(item.paragraphs, relations)}</p:txBody></p:sp>`
+  return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Texto ${id}"/><p:cNvSpPr txBox="1"/><p:nvPr/></p:nvSpPr><p:spPr>${frame('a', x0, y0, width + slack, height, rotation)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom><a:noFill/></p:spPr><p:txBody><a:bodyPr wrap="${single ? 'none' : 'square'}" lIns="0" tIns="0" rIns="0" bIns="0" anchor="${anchor}"><a:noAutofit/></a:bodyPr><a:lstStyle/>${bodyParagraphs(item.paragraphs, relations)}</p:txBody></p:sp>`
 }
 
-function cellBorders(bordered: boolean): string {
-  const line = bordered ? `w="9525">${fill('7F7F7F')}` : 'w="0"><a:noFill/>'
-  return ['lnL', 'lnR', 'lnT', 'lnB'].map((side) => `<a:${side} ${line}</a:${side}>`).join('')
-}
+const stroke = (tag: string, line: Border | undefined) => (line ? `<a:${tag} w="${Math.max(3175, emu(line.thickness))}">${fill(line.color)}</a:${tag}>` : `<a:${tag} w="0"><a:noFill/></a:${tag}>`)
 
+const cellBorders = ({ left, right, top, bottom }: CellBorders) => stroke('lnL', left) + stroke('lnR', right) + stroke('lnT', top) + stroke('lnB', bottom)
+
+const VERTICAL: Record<SlideCell['valign'], string> = { top: 't', center: 'ctr', bottom: 'b' }
+
+/** `spanned`: parte de uma célula mesclada, que repete as bordas dela (o PowerPoint tira daí as do outro lado). */
 function cellXml(cell: SlideCell | undefined, spanned: 'h' | 'v' | 'both' | undefined, relations: Relations): string {
   if (!cell || spanned) {
     const marks = `${spanned === 'h' || spanned === 'both' ? ' hMerge="1"' : ''}${spanned === 'v' || spanned === 'both' ? ' vMerge="1"' : ''}`
-    return `<a:tc${marks}><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="pt-BR" sz="800"/></a:p></a:txBody><a:tcPr marL="36000" marR="36000" marT="18000" marB="18000">${cellBorders(false)}<a:noFill/></a:tcPr></a:tc>`
+    return `<a:tc${marks}><a:txBody><a:bodyPr/><a:lstStyle/><a:p><a:endParaRPr lang="pt-BR" sz="800"/></a:p></a:txBody><a:tcPr marL="36000" marR="36000" marT="18000" marB="18000">${cellBorders(cell?.borders ?? {})}<a:noFill/></a:tcPr></a:tc>`
   }
   const spans = `${cell.columnSpan > 1 ? ` gridSpan="${cell.columnSpan}"` : ''}${cell.rowSpan > 1 ? ` rowSpan="${cell.rowSpan}"` : ''}`
-  return `<a:tc${spans}><a:txBody><a:bodyPr/><a:lstStyle/>${bodyParagraphs(cell.paragraphs, relations)}</a:txBody><a:tcPr marL="36000" marR="36000" marT="18000" marB="18000" anchor="ctr">${cellBorders(cell.bordered)}${cell.shade ? fill(cell.shade) : '<a:noFill/>'}</a:tcPr></a:tc>`
+  return `<a:tc${spans}><a:txBody><a:bodyPr/><a:lstStyle/>${bodyParagraphs(cell.paragraphs, relations)}</a:txBody><a:tcPr marL="${emu(cell.padding.left)}" marR="${emu(cell.padding.right)}" marT="${emu(cell.padding.top)}" marB="0" anchor="${VERTICAL[cell.valign]}">${cellBorders(cell.borders)}${cell.shade ? fill(cell.shade) : '<a:noFill/>'}</a:tcPr></a:tc>`
 }
 
 function tableXml(item: Extract<SlideItem, { kind: 'table' }>, id: number, relations: Relations): string {
@@ -90,7 +109,7 @@ function tableXml(item: Extract<SlideItem, { kind: 'table' }>, id: number, relat
       if (own) return cellXml(own, undefined, relations)
       const over = item.cells.find((cell) => row >= cell.row && row < cell.row + cell.rowSpan && column >= cell.column && column < cell.column + cell.columnSpan)
       if (!over) return cellXml(undefined, undefined, relations)
-      return cellXml(undefined, over.row === row ? 'h' : over.column === column ? 'v' : 'both', relations)
+      return cellXml(over, over.row === row ? 'h' : over.column === column ? 'v' : 'both', relations)
     })
     return `<a:tr h="${emu(height)}">${cells.join('')}</a:tr>`
   })
@@ -110,17 +129,34 @@ function itemXml(item: SlideItem, id: number, relations: Relations, images: Read
       const relation = relations.add('image', path.replace(/^ppt\//, '../'))
       return `<p:pic><p:nvPicPr><p:cNvPr id="${id}" name="Figura ${id}"/><p:cNvPicPr/><p:nvPr/></p:nvPicPr><p:blipFill><a:blip r:embed="${relation}"/><a:stretch><a:fillRect/></a:stretch></p:blipFill><p:spPr>${frame('a', item.x0, item.y0, item.x1 - item.x0, item.y1 - item.y0)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom></p:spPr></p:pic>`
     }
-    case 'rect':
-      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Forma ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${frame('a', item.x0, item.y0, item.x1 - item.x0, item.y1 - item.y0)}<a:prstGeom prst="rect"><a:avLst/></a:prstGeom>${fill(item.color)}<a:ln><a:noFill/></a:ln></p:spPr></p:sp>`
+    case 'shape': {
+      const rounding = Math.round(Math.min(50_000, (item.radius / Math.max(1, Math.min(item.x1 - item.x0, item.y1 - item.y0))) * 100_000))
+      const geometry = item.geometry === 'rect' && rounding > 0 ? `<a:prstGeom prst="roundRect"><a:avLst><a:gd name="adj" fmla="val ${rounding}"/></a:avLst></a:prstGeom>` : `<a:prstGeom prst="${item.geometry}"><a:avLst/></a:prstGeom>`
+      return `<p:sp><p:nvSpPr><p:cNvPr id="${id}" name="Forma ${id}"/><p:cNvSpPr/><p:nvPr/></p:nvSpPr><p:spPr>${frame('a', item.x0, item.y0, item.x1 - item.x0, item.y1 - item.y0)}${geometry}${item.color === undefined ? '<a:noFill/>' : fill(item.color)}${item.line ? stroke('ln', item.line) : '<a:ln><a:noFill/></a:ln>'}</p:spPr></p:sp>`
+    }
     case 'line': {
       const horizontal = item.x1 - item.x0 >= item.y1 - item.y0
       const middleX = (item.x0 + item.x1) / 2
       const middleY = (item.y0 + item.y1) / 2
       const box = horizontal ? frame('a', item.x0, middleY, item.x1 - item.x0, 0) : frame('a', middleX, item.y0, 0, item.y1 - item.y0)
-      return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Linha ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>${box.replace(/c([xy])="1"/g, 'c$1="0"')}<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="${Math.max(3175, emu(item.thickness))}">${fill(item.color)}</a:ln></p:spPr></p:cxnSp>`
+      return `<p:cxnSp><p:nvCxnSpPr><p:cNvPr id="${id}" name="Linha ${id}"/><p:cNvCxnSpPr/><p:nvPr/></p:nvCxnSpPr><p:spPr>${box.replace(/c([xy])="1"/g, 'c$1="0"')}<a:prstGeom prst="line"><a:avLst/></a:prstGeom><a:ln w="${Math.max(3175, emu(item.thickness))}">${fill(item.color)}${item.arrows?.start ? '<a:headEnd type="triangle"/>' : ''}${item.arrows?.end ? '<a:tailEnd type="triangle"/>' : ''}</a:ln></p:spPr></p:cxnSp>`
     }
   }
 }
+
+function backgroundXml(background: SlideBackground | undefined, relations: Relations, images: ReadonlyMap<string, string>): string {
+  if (!background) return ''
+  const path = 'media' in background ? images.get(background.media) : undefined
+  if ('media' in background && path === undefined) return ''
+  const paint = 'color' in background ? fill(background.color) : `<a:blipFill><a:blip r:embed="${relations.add('image', (path ?? '').replace(/^ppt\//, '../'))}"/><a:stretch><a:fillRect/></a:stretch></a:blipFill>`
+  return `<p:bg><p:bgPr>${paint}<a:effectLst/></p:bgPr></p:bg>`
+}
+
+/** As figuras que o slide usa, com repetição. */
+export const slideMedia = (slide: Slide): string[] => [
+  ...(slide.background && 'media' in slide.background ? [slide.background.media] : []),
+  ...slide.items.flatMap((item) => (item.kind === 'image' ? [item.media] : [])),
+]
 
 const EMPTY_TREE = '<p:nvGrpSpPr><p:cNvPr id="1" name=""/><p:cNvGrpSpPr/><p:nvPr/></p:nvGrpSpPr><p:grpSpPr><a:xfrm><a:off x="0" y="0"/><a:ext cx="0" cy="0"/><a:chOff x="0" y="0"/><a:chExt cx="0" cy="0"/></a:xfrm></p:grpSpPr>'
 
@@ -130,12 +166,21 @@ function fitted(slide: Slide, width: number, height: number): SlideItem[] {
   const scale = Math.min(width / slide.width, height / slide.height)
   const dx = (width - slide.width * scale) / 2
   const dy = (height - slide.height * scale) / 2
-  const paragraphs = (list: SlideParagraph[]) => list.map((paragraph) => ({ ...paragraph, runs: paragraph.runs.map((run) => ({ ...run, size: run.size * scale })) }))
+  const paragraphs = (list: SlideParagraph[]) =>
+    list.map((paragraph) => ({
+      ...paragraph,
+      runs: paragraph.runs.map((run) => ({ ...run, size: run.size * scale })),
+      ...(paragraph.hanging !== undefined && { hanging: paragraph.hanging * scale }),
+      ...(paragraph.before !== undefined && { before: paragraph.before * scale }),
+      ...(paragraph.tabs && { tabs: paragraph.tabs.map((tab) => ({ ...tab, at: tab.at * scale })) }),
+    }))
   return slide.items.map((item): SlideItem => {
     const place = { x0: item.x0 * scale + dx, x1: item.x1 * scale + dx, y0: item.y0 * scale + dy, y1: item.y1 * scale + dy }
     if (item.kind === 'text') return { ...item, ...place, paragraphs: paragraphs(item.paragraphs) }
+    if (item.kind === 'shape') return { ...item, ...place, radius: item.radius * scale }
     if (item.kind !== 'table') return { ...item, ...place }
-    return { ...item, ...place, widths: item.widths.map((side) => side * scale), heights: item.heights.map((side) => side * scale), cells: item.cells.map((cell) => ({ ...cell, paragraphs: paragraphs(cell.paragraphs) })) }
+    const padding = ({ left, right, top }: SlideCell['padding']) => ({ left: left * scale, right: right * scale, top: top * scale })
+    return { ...item, ...place, widths: item.widths.map((side) => side * scale), heights: item.heights.map((side) => side * scale), cells: item.cells.map((cell) => ({ ...cell, padding: padding(cell.padding), paragraphs: paragraphs(cell.paragraphs) })) }
   })
 }
 
@@ -163,8 +208,9 @@ export function pptxParts(slides: readonly Slide[], images: ReadonlyMap<string, 
   for (const [index, slide] of slides.entries()) {
     const relations = new Relations()
     relations.add('slideLayout', '../slideLayouts/slideLayout1.xml')
+    const background = backgroundXml(slide.background, relations, images)
     const items = fitted(slide, width, height).map((item, at) => itemXml(item, at + 2, relations, images))
-    parts.push({ path: `ppt/slides/slide${index + 1}.xml`, xml: `${DECLARATION}<p:sld ${NAMESPACES}><p:cSld><p:spTree>${EMPTY_TREE}${items.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>` })
+    parts.push({ path: `ppt/slides/slide${index + 1}.xml`, xml: `${DECLARATION}<p:sld ${NAMESPACES}><p:cSld>${background}<p:spTree>${EMPTY_TREE}${items.join('')}</p:spTree></p:cSld><p:clrMapOvr><a:masterClrMapping/></p:clrMapOvr></p:sld>` })
     parts.push({ path: `ppt/slides/_rels/slide${index + 1}.xml.rels`, xml: relations.xml() })
   }
 

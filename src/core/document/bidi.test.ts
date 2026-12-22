@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest'
 import { page, run, runRight } from '../../test/page-builder'
 import { assemble } from './assemble'
-import { isRtlText, lineDirections, mirrorLine, readLine, toReadingOrder } from './bidi'
+import { isRtlText, lineDirections, mirrorLine, readLine, readingDirections, toReadingOrder } from './bidi'
 import { inPageOrder } from './glyphs'
 import { inlineText } from './inlines'
 import { buildLines, buildSegments, lineText, needsSpace, type Line } from './lines'
@@ -159,5 +159,38 @@ describe('parágrafos da direita para a esquerda', () => {
     const [paragraph] = paragraphsOf(build([run('A palavra םולש quer dizer paz.', LEFT, 100)]))
     expect(paragraph && inlineText(paragraph.children)).toBe('A palavra שלום quer dizer paz.')
     expect(paragraph?.rtl).toBeUndefined()
+  })
+})
+
+describe('sentido de cada letra, para a marca do Word', () => {
+  /** "R" onde é da direita para a esquerda; `marked`: os trechos da página marcados assim. */
+  const show = (text: string, base: boolean, marked = (char: string) => /[\u0590-\u06FF]/.test(char)) => {
+    const chars = Array.from(text)
+    return readingDirections(chars, chars.map(marked), base).map((rtl) => (rtl ? 'R' : 'L')).join('')
+  }
+
+  it('o espaço entre uma palavra de cada sentido é o da frase', () => {
+    expect(show('oi שלום tu', false)).toBe('LLLRRRRLLL')
+    expect(show('שלום oi עולם', true)).toBe('RRRRRLLRRRRR')
+    // Entre duas do mesmo sentido, o delas.
+    expect(show('a שלום עולם b', false)).toBe('LLRRRRRRRRRLL')
+    expect(show('של My PC של', true)).toBe('RRRLLLLLRRR')
+  })
+
+  it('a pontuação do fim é da frase', () => {
+    expect(show('של PDF.', true)).toBe('RRRLLLR')
+    expect(show('PDF של.', false)).toBe('LLLLRRL')
+  })
+
+  it('número: o sinal grudado e a hora ficam inteiros; o espaço em volta segue a frase', () => {
+    expect(show('של 12:30 של', true)).toBe('RRRLLLLLRRR')
+    expect(show('של 50% של', true)).toBe('RRRLLLRRR')
+    expect(show('של PC 10 של', true)).toBe('RRRLLLLLRRR')
+    expect(show('של 10, 20', true)).toBe('RRRLLRRLL')
+  })
+
+  it('o parêntese que fecha acompanha o que abre', () => {
+    expect(show('של (PDF) של', true)).toBe('RRRRLLLRRRR')
+    expect(show('PC (oi)', true)).toBe('LLLLLLL')
   })
 })

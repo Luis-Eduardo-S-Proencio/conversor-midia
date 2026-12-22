@@ -2,6 +2,7 @@
 import type { Block, ColumnsBlock } from './blocks'
 import { emptyParagraph, type BlockContext, type DocBuilder, type FlowState } from './doc-builder'
 import { unionOf } from './geometry'
+import { placeShapes } from './loose-shapes'
 import type { PageLayout } from './layout'
 import { sizeKey, type Bounds } from './margins'
 import type { DocBlock, Margins, Paragraph, Section, Table, TextProps } from './model'
@@ -58,6 +59,9 @@ const propsFromStyle = (style: { font: string; size: number; bold: boolean; ital
 
 const contentBottom = (blocks: readonly Block[]) => unionOf(blocks)?.y1 ?? 0
 
+/** Altura do filete das notas (um parágrafo do Word) e a folga antes dele. */
+const NOTE_RULE = 16
+
 const lastParagraph = (blocks: readonly Block[]): ParagraphBlock | null => {
   const last = blocks.at(-1)
   return last?.kind === 'paragraph' ? last : null
@@ -103,9 +107,16 @@ export function buildSections(
   const bottoms = new Map<string, number>()
   for (const layout of layouts) {
     const known = bottoms.get(sizeKey(layout)) ?? layout.height - marginsOf(layout).bottom
-    bottoms.set(sizeKey(layout), Math.max(known, contentBottom(layout.blocks)))
+    bottoms.set(sizeKey(layout), Math.max(known, contentBottom(layout.blocks), layout.notes?.y1 ?? 0))
   }
   const joined = joinAcross(chunks)
+  layouts.forEach((layout, page) => {
+    const own = chunks.filter((chunk) => chunk.page === page)
+    for (const shape of layout.shapes) {
+      const chunk = own.find(({ blocks, columns }) => (columns?.y1 ?? contentBottom(blocks)) > shape.y0) ?? own.at(-1)
+      placeShapes(chunk?.columns?.columns[0]?.blocks ?? chunk?.blocks ?? [], [shape])
+    }
+  })
 
   let state: FlowState = { bottom: 0 }
   chunks.forEach((chunk, index) => {
@@ -141,7 +152,8 @@ export function buildSections(
     if (chunk.first) section.blocks.push(...rotatedParagraphs(layout))
 
     if (!columns) {
-      append(section.blocks, builder.blocks(chunk.blocks, rect, state, context, false))
+      const added = builder.blocks(chunk.blocks, rect, state, context, false)
+      append(section.blocks, breaks && section === current ? withTopSpace(added) : added)
     } else {
       const limit = bottoms.get(sizeKey(layout)) ?? 0
       columns.columns.forEach((column, at) => {
@@ -181,13 +193,28 @@ function append(blocks: DocBlock[], added: readonly DocBlock[]): void {
   blocks.push(...added)
 }
 
+/** Espaço no alto da página a partir do qual ele faz falta. */
+const TOP_SPACE = 18
+
+/** Depois de uma quebra de página (a de seção, não), o Word ignora o espaço antes do parágrafo: uma linha vazia o ocupa. */
+function withTopSpace(blocks: DocBlock[]): DocBlock[] {
+  const [first, ...rest] = blocks
+  if (first?.kind !== 'paragraph' || first.before < TOP_SPACE) return blocks
+  // A linha que já era só espaço (antes de uma tabela) ganha a altura, sem outra embaixo dela.
+  if (first.children.length === 0 && !first.rule) return [{ ...first, height: first.before + 1, before: 0 }, ...rest]
+  return [{ ...emptyParagraph('left', 0), height: first.before }, { ...first, before: 0 }, ...rest]
+}
+
 /** Começo forçado de página: quando sobrou espaço na anterior, a quebra foi de propósito. */
 function needsPageBreak(previous: Chunk, next: Chunk, limit: number): boolean {
-  const bottom = contentBottom(previous.layout.blocks)
+  // Figura que flutua não ocupa lugar no texto do Word: sem a quebra, a página seguinte subiria para baixo dela.
+  const bottom = contentBottom(previous.layout.blocks.filter((block) => block.kind !== 'image' || (block.placement !== 'beside' && block.placement !== 'fixed')))
   const top = next.layout.blocks[0]
   if (top?.kind === 'image' && top.placement === 'behind') return true
   if (previous.layout.blocks.length === 0 || next.layout.blocks.length === 0) return true
-  const room = limit - bottom
+  // O texto da página acaba onde começam as notas dela.
+  const { notes } = previous.layout
+  const room = (notes ? notes.y0 - NOTE_RULE : limit) - bottom
   const height = top ? Math.min(top.y1 - top.y0, 60) : 0
   return room > Math.max(40, height + 24)
 }

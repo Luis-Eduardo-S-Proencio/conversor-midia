@@ -1,7 +1,7 @@
 /** Tabelas: com linhas visíveis, pelo alinhamento do texto e as assinaturas lado a lado. */
 import { rectOf, type Block, type Flow, type Items, type TableBlock, type TableCell } from './blocks'
 import { columnIntervals, type Band } from './columns'
-import { centerInside, median, overlap, unionOf, type Rect } from './geometry'
+import { centerInside, intersectionArea, median, overlap, unionOf, type Rect } from './geometry'
 import type { Border, CellBorders, Grid } from './grid'
 import { groupByBaseline, spanRect, splitSpanAt, type Segment } from './lines'
 import type { Fill, Rule } from './page-content'
@@ -52,6 +52,72 @@ export function buildTable(grid: Grid, items: Items, fills: readonly Fill[], lay
     }
   })
   return alignColumns({ kind: 'table', x0: grid.x0, x1: grid.x1, y0: grid.y0, y1: grid.y1, xs: grid.xs, ys: grid.ys, cells, padding, paddingRight })
+}
+
+/** Diferença de altura até a qual duas caixas lado a lado contam como uma linha só. */
+const SAME_ROW = 8
+
+/**
+ * Caixas da mesma altura, lado a lado: no Word, uma tabela não fica ao lado da outra, e a segunda desceria. Viram
+ * uma tabela de uma linha, com uma célula vazia, sem bordas, em cada vão.
+ */
+export function joinBoxes(blocks: readonly Block[]): Block[] {
+  const rows: Array<{ table: TableBlock; boxes: TableBlock[] }> = []
+  // Da esquerda para a direita, e não na ordem de leitura: a do meio pode vir por último.
+  for (const box of blocks.filter((block) => block.kind === 'table').filter((table) => table.cells.length === 1).toSorted((a, b) => a.x0 - b.x0)) {
+    const row = rows.find(({ table }) => canJoin(table, box, blocks))
+    if (!row) rows.push({ table: box, boxes: [box] })
+    else {
+      row.table = joined(row.table, box)
+      row.boxes.push(box)
+    }
+  }
+  /** A linha fica no lugar da primeira caixa dela na ordem de leitura. */
+  const placed = new Set<TableBlock>()
+  return blocks.flatMap((block): Block[] => {
+    const row = block.kind === 'table' ? rows.find(({ boxes }) => boxes.includes(block)) : undefined
+    if (!row) return [block]
+    if (placed.has(row.table)) return []
+    placed.add(row.table)
+    return [row.table]
+  })
+}
+
+function canJoin(row: TableBlock, box: TableBlock, blocks: readonly Block[]): boolean {
+  if (box.x0 < row.x1 - 1 || Math.abs(row.y0 - box.y0) > SAME_ROW || Math.abs(row.y1 - box.y1) > SAME_ROW) return false
+  const gap = { x0: row.x1, x1: box.x0, y0: Math.max(row.y0, box.y0), y1: Math.min(row.y1, box.y1) }
+  return !blocks.some((block) => (block.kind === 'paragraph' || block.kind === 'table') && intersectionArea(block, gap) > 0)
+}
+
+function joined(left: TableBlock, right: TableBlock): TableBlock {
+  const y0 = Math.min(left.y0, right.y0)
+  const y1 = Math.max(left.y1, right.y1)
+  const padding = Math.min(left.padding, right.padding)
+  const paddingRight = Math.min(left.paddingRight, right.paddingRight)
+  const hasGap = right.x0 - left.x1 >= 1
+  const gap: TableCell = { x0: left.x1, x1: right.x0, y0, y1, row: 0, column: left.xs.length - 1, rowSpan: 1, columnSpan: 1, borders: {}, valign: 'top', blocks: [] }
+  /** A distância do texto à borda é uma só na tabela: a diferença vira recuo. */
+  const cellsOf = (table: TableBlock, shift: number) =>
+    table.cells.map((cell): TableCell => ({
+      ...cell,
+      y0,
+      y1,
+      column: cell.column + shift,
+      blocks: cell.blocks.map((block) => (block.kind === 'paragraph' ? { ...block, left: block.left + table.padding - padding, right: block.right + table.paddingRight - paddingRight } : block)),
+    }))
+  const shift = left.xs.length - 1 + (hasGap ? 1 : 0)
+  return {
+    kind: 'table',
+    x0: left.x0,
+    x1: right.x1,
+    y0,
+    y1,
+    xs: [...left.xs, ...(hasGap ? right.xs : right.xs.slice(1))],
+    ys: [y0, y1],
+    cells: [...cellsOf(left, 0), ...(hasGap ? [gap] : []), ...cellsOf(right, shift)],
+    padding,
+    paddingRight,
+  }
 }
 
 const RANGE = (values: readonly number[]) => Math.max(...values) - Math.min(...values)

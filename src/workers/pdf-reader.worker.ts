@@ -7,12 +7,12 @@ import type { Rect } from '../core/document/geometry'
 import { assembleSheets, assembleTables, toCsv } from '../core/document/sheets'
 import { layoutPage } from '../core/document/layout'
 import { pageText } from '../core/document/plain-text'
-import { slideFromPage, type Slide } from '../core/document/slides'
+import { forLayout, slideFromPage, type Slide } from '../core/document/slides'
 import { safeBaseName } from '../core/file-name'
-import { pptxParts } from '../core/office/pptx-write'
+import { pptxParts, slideMedia } from '../core/office/pptx-write'
 import { xlsxParts } from '../core/office/xlsx-write'
 import { UserError } from '../core/user-error'
-import { readContent } from './pdf-content'
+import { readContent, type ReadOptions } from './pdf-content'
 import { MediaStore } from './pdf-images'
 import { drawPage, openPdf } from './pdf-source'
 import { serveTasks, type TaskContext } from './rpc-host'
@@ -156,11 +156,11 @@ interface ImagesInput extends FileInput {
 
 const pad = (number: number, total: number) => String(number).padStart(String(total).length, '0')
 
-async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskContext) {
+async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskContext, options: ReadOptions = {}) {
   const contents: Awaited<ReturnType<typeof readContent>>[] = []
   context.step('Lendo as páginas')
   for (let number = 1; number <= doc.numPages; number += 1) {
-    contents.push(await readContent(doc, number, media))
+    contents.push(await readContent(doc, number, media, options))
     context.progress((number / doc.numPages) * 0.9)
   }
   return contents
@@ -302,9 +302,9 @@ const tasks = {
   toPptx: (input: FileInput, context: TaskContext) =>
     withPdf(input, async (doc) => {
       const media = new MediaStore()
-      const contents = await readAll(doc, media, context)
-      const slides: Slide[] = contents.map(({ content, tags }) => slideFromPage(content, layoutPage(content, tags ? { tags } : {})))
-      const keys = [...new Set(slides.flatMap((slide) => slide.items.flatMap((item) => (item.kind === 'image' ? [item.media] : []))))]
+      const contents = await readAll(doc, media, context, { layered: true })
+      const slides: Slide[] = contents.map(({ content, tags }) => slideFromPage(content, layoutPage(forLayout(content), tags ? { tags } : {})))
+      const keys = [...new Set(slides.flatMap(slideMedia))]
       const images = keys.flatMap((key, index) => {
         const blob = media.get(key)
         return blob ? [{ key, blob, path: `ppt/media/image${index + 1}.${blob.type === 'image/jpeg' ? 'jpg' : 'png'}` }] : []

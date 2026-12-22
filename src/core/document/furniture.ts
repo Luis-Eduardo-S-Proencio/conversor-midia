@@ -1,6 +1,7 @@
 /** Cabeçalho, rodapé e número de página: o que se repete nas pontas das páginas sai do texto corrido. */
 import { groupByBaseline, spanRect } from './lines'
-import type { PageContent, PlacedImage, Rule, TextRun } from './page-content'
+import { centerInside } from './geometry'
+import type { Fill, PageContent, PlacedImage, Rule, TextRun } from './page-content'
 
 /** Marcas que o gerador do Word troca por campos: número da página e total de páginas. */
 export const PAGE_FIELD = ''
@@ -66,6 +67,10 @@ function repeatedRows(pages: readonly PageContent[], zone: Zone): RowInfo[][] {
   })
 }
 
+/** O texto que se repete nas pontas das páginas. */
+export const repeatedText = (pages: readonly PageContent[]): Set<TextRun> =>
+  new Set([...repeatedRows(pages, 'header'), ...repeatedRows(pages, 'footer')].flat().flatMap((row) => row.runs))
+
 /** Troca os números que acompanham a página (e o total) pelas marcas de campo. */
 function withFields(row: RowInfo, pageNumber: number, offset: number | null, total: number): TextRun[] {
   let usedPage = false
@@ -96,12 +101,14 @@ function pageOffset(rows: ReadonlyArray<{ row: RowInfo; page: number }>): number
   return null
 }
 
-const sameBox = (a: PlacedImage | Rule, b: PlacedImage | Rule) =>
+type Box = PlacedImage | Rule | Fill
+
+const sameBox = (a: Box, b: Box) =>
   ('media' in a ? a.media : '') === ('media' in b ? b.media : '') &&
   Math.abs(a.x0 - b.x0) < POSITION_TOLERANCE && Math.abs(a.x1 - b.x1) < POSITION_TOLERANCE && Math.abs(a.y0 - b.y0) < POSITION_TOLERANCE && Math.abs(a.y1 - b.y1) < POSITION_TOLERANCE
 
-/** Figuras e filetes que se repetem no mesmo lugar (logotipo do papel timbrado, linha do cabeçalho). */
-function repeatedBoxes<T extends PlacedImage | Rule>(pages: readonly PageContent[], pick: (page: PageContent) => T[]): Set<T> {
+/** Figuras, filetes e faixas que se repetem no mesmo lugar (logotipo do papel timbrado, linha do cabeçalho). */
+function repeatedBoxes<T extends Box>(pages: readonly PageContent[], pick: (page: PageContent) => T[]): Set<T> {
   const needed = Math.max(2, Math.ceil(pages.length * SHARE))
   const lists = pages.map(pick)
   const result = new Set<T>()
@@ -110,7 +117,7 @@ function repeatedBoxes<T extends PlacedImage | Rule>(pages: readonly PageContent
   return result
 }
 
-const emptyLike = (page: PageContent): PageContent => ({ ...page, runs: [], hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], dots: [], drawings: [] })
+const emptyLike = (page: PageContent): PageContent => ({ ...page, runs: [], hiddenRuns: [], rotated: [], rules: [], fills: [], images: [], dots: [], drawings: [], gradients: [] })
 
 /** Separa cabeçalho e rodapé do texto de todas as páginas. */
 export function extractFurniture(pages: readonly PageContent[]): Furniture {
@@ -122,9 +129,18 @@ export function extractFurniture(pages: readonly PageContent[]): Furniture {
   const images = repeatedBoxes(pages, (page) => page.images.filter((image) => image.y1 < page.height * 0.3 || image.y0 > page.height * 0.75 || isBackdrop(image, page)))
   const rules = repeatedBoxes(pages, (page) => page.rules.filter((rule) => rule.horizontal && (rule.y0 < page.height * ZONE || rule.y0 > page.height * (1 - ZONE))))
 
+  const removed = new Set<TextRun>([...rows.header, ...rows.footer].flat().flatMap((row) => row.runs))
+  // A faixa pintada atrás do cabeçalho vai com ele: no corpo, ficaria por cima do texto dele.
+  const isLow = (fill: Fill, page: PageContent) => fill.y1 - fill.y0 < page.height * 0.3 && (fill.y1 < page.height * 0.3 || fill.y0 > page.height * 0.7)
+  const fills = repeatedBoxes(pages, (page) => page.fills.filter((fill) => isLow(fill, page) && (fill.y0 < page.height * ZONE || fill.y1 > page.height * (1 - ZONE))))
+  for (const page of pages) {
+    const texts = page.runs.filter((run) => removed.has(run)).map(spanRect)
+    for (const fill of page.fills) if (isLow(fill, page) && texts.some((text) => centerInside(text, fill))) fills.add(fill)
+  }
+
   const build = (zone: Zone): PageContent | null => {
     const zoneOf = rows[zone]
-    const inZone = (box: PlacedImage | Rule, page: PageContent) => (zone === 'header') === ((box.y0 + box.y1) / 2 < page.height / 2 || ('source' in box && isBackdrop(box, page)))
+    const inZone = (box: Box, page: PageContent) => (zone === 'header') === ((box.y0 + box.y1) / 2 < page.height / 2 || ('source' in box && isBackdrop(box, page)))
     // A página com mais linhas repetidas serve de modelo; a segunda costuma ser a mais típica.
     const order = pages.map((_, index) => index).toSorted((a, b) => (zoneOf[b]?.length ?? 0) - (zoneOf[a]?.length ?? 0) || (a === 1 ? -1 : b === 1 ? 1 : a - b))
     const model = order[0] ?? 0
@@ -138,17 +154,17 @@ export function extractFurniture(pages: readonly PageContent[]): Furniture {
       const same = zoneOf.flatMap((list, index) => list.filter((other) => other.key === row.key).map((other) => ({ row: other, page: index + 1 })))
       return withFields(row, model + 1, pageOffset(same), pages.length)
     })
-    return { ...emptyLike(page), runs, images: modelImages, rules: modelRules, links: page.links, fills: [] }
+    return { ...emptyLike(page), runs, images: modelImages, rules: modelRules, links: page.links, fills: page.fills.filter((fill) => fills.has(fill) && inZone(fill, page)) }
   }
   const header = build('header')
   const footer = build('footer')
 
-  const removed = new Set<TextRun>([...rows.header, ...rows.footer].flat().flatMap((row) => row.runs))
   const stripped = pages.map((page) => ({
     ...page,
     runs: page.runs.filter((run) => !removed.has(run)),
     images: page.images.filter((image) => !images.has(image)),
     rules: page.rules.filter((rule) => !rules.has(rule) || (header === null && footer === null)),
+    fills: page.fills.filter((fill) => !fills.has(fill) || (fill.y0 < page.height / 2 ? header : footer) === null),
   }))
   const firstIsPlain = pages.length > 1 && (rows.header[0]?.length ?? 0) === 0 && (rows.footer[0]?.length ?? 0) === 0 && !firstPage.images.some((image) => images.has(image))
   return { pages: stripped, header, footer, plainFirstPage: firstIsPlain && (header !== null || footer !== null) }

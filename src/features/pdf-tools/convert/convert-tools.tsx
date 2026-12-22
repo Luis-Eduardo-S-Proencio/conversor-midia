@@ -1,4 +1,5 @@
-import { IMAGE_KINDS, type FileKind } from '../../../core/file-kind'
+import { toolById } from '../../../app/tool-catalog'
+import { EXCEL_KINDS, IMAGE_KINDS, OFFICE_KINDS, POWERPOINT_KINDS, WORD_KINDS, type FileKind } from '../../../core/file-kind'
 import { formatDimensions } from '../../../core/format'
 import { convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
 import { documentErrorMessage } from '../../../core/document/messages'
@@ -71,9 +72,9 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: 'Os textos ficam em caixas editáveis, na mesma posição do original. Gráficos e desenhos complexos são incluídos como imagem, e o PowerPoint substitui as fontes que não estão instaladas no computador.',
   },
   imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na resolução necessária.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
-  docx: { lead: 'Converta um documento do Word (.docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
+  docx: { lead: 'Converta um documento do Word (.doc ou .docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
   pptx: {
-    lead: 'Converta uma apresentação (.pptx) em PDF, com um slide por página e texto selecionável.',
+    lead: 'Converta uma apresentação do PowerPoint (.ppt ou .pptx) em PDF, com um slide por página e texto selecionável.',
     action: 'Converter para PDF',
     busy: 'Convertendo a apresentação',
     done: 'PDF pronto',
@@ -81,12 +82,12 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: OFFICE_CAVEAT,
   },
   xlsx: {
-    lead: 'Converta planilhas (.xlsx) em PDF, mantendo as cores, as bordas e os formatos das células.',
+    lead: 'Converta uma planilha do Excel (.xls ou .xlsx) em PDF, mantendo as cores, as bordas, os gráficos e os formatos das células.',
     action: 'Converter para PDF',
     busy: 'Convertendo a planilha',
     done: 'PDF pronto',
     download: 'Baixar PDF',
-    caveat: 'As fórmulas exibem o último valor salvo no arquivo. Gráficos e imagens das planilhas não são incluídos.',
+    caveat: 'As fórmulas exibem o último valor salvo no arquivo. As fontes do Office são substituídas por equivalentes gratuitas de mesma largura.',
   },
   images: { lead: 'Reúna imagens em um único PDF, na ordem da lista. Arquivos JPG são incluídos sem recompressão, sem perda de qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
 }
@@ -96,6 +97,25 @@ const GENERAL: Texts = {
   action: 'Converter',
   busy: 'Convertendo',
   done: 'Pronto',
+}
+
+/** O nome de cada conversão no catálogo, pelo que vai no endereço dela. */
+const ADDRESS: Record<Conversion, string> = { word: 'para=word', excel: 'para=excel', powerpoint: 'para=powerpoint', imagem: 'para=imagem', docx: 'de=word', xlsx: 'de=excel', pptx: 'de=powerpoint', images: 'de=imagens' }
+
+/** Aberta por uma das conversões, a tela tem o nome dela (e o acompanha, se o arquivo aberto for de outra). */
+function titleOf(options: ConvertOptions, files: ReadonlyArray<KitFile<ConvertInfo>>): string {
+  const { title, features = [] } = toolById('pdf-convert')
+  const conversion = options.expected ? conversionOf(options, files) : null
+  return (conversion && features.find(({ query }) => query === ADDRESS[conversion])?.title) || title
+}
+
+/** O que cada conversão pede para abrir. */
+const ASKS: Record<ConvertSource, Pick<InputSpec, 'kinds' | 'noun' | 'max'>> = {
+  pdf: { kinds: ['pdf'], noun: { one: 'PDF', many: 'PDFs' } },
+  docx: { kinds: WORD_KINDS, noun: { one: 'documento', many: 'documentos' } },
+  xlsx: { kinds: EXCEL_KINDS, noun: { one: 'planilha', many: 'planilhas', female: true } },
+  pptx: { kinds: POWERPOINT_KINDS, noun: { one: 'apresentação', many: 'apresentações', female: true } },
+  images: { kinds: IMAGE_KINDS, noun: { one: 'imagem', many: 'imagens', female: true }, max: MANY },
 }
 
 const kindsOf = (files: ReadonlyArray<KitFile<ConvertInfo>>): FileKind[] => files.map((item) => item.kind)
@@ -113,7 +133,7 @@ const textsOf = (options: ConvertOptions, files: ReadonlyArray<KitFile<ConvertIn
 }
 
 const INPUT: InputSpec = {
-  kinds: ['pdf', 'docx', 'xlsx', 'pptx', ...IMAGE_KINDS],
+  kinds: ['pdf', ...OFFICE_KINDS, ...IMAGE_KINDS],
   max: MANY,
   maxFor: maxFilesFor,
   noun: { one: 'arquivo', many: 'arquivos' },
@@ -294,8 +314,10 @@ const FROM_PDF = { word: toWord, excel: toExcel, powerpoint: toPowerPoint, image
 
 export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
   id: 'pdf-convert',
+  title: titleOf,
   lead: (options, files) => textsOf(options, files).lead,
   input: INPUT,
+  asks: ({ expected }) => (expected ? ASKS[expected] : null),
   inspect,
   // O PDF para Word só precisa do Worker; o que desenha ou monta PDF confere o canvas ao abrir o arquivo.
   supported: () => typeof Worker !== 'undefined',

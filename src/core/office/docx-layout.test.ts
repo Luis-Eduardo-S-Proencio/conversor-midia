@@ -22,6 +22,67 @@ function texts(ops: readonly Op[]): Array<Extract<Op, { op: 'text' }>> {
   return ops.flatMap((op) => (op.op === 'text' ? [op] : op.op === 'group' ? texts(op.ops) : []))
 }
 
+/** Documento com outras partes (notas, gráfico) e as relações dele. */
+function layoutParts(body: string, parts: Record<string, string>): OpsPage[] {
+  const all: Record<string, string> = { 'word/document.xml': `<w:document ${W}><w:body>${body}${SECTION}</w:body></w:document>`, ...parts }
+  return layoutDocx(new DocxReader((path) => all[path] ?? null, measure).document(), measure)
+}
+
+describe('Word para PDF: linhas', () => {
+  const lines = (body: string) => {
+    const rows = new Map<number, string>()
+    for (const op of texts(layout(body).flatMap((page) => page.ops)).toSorted((one, other) => one.y - other.y || one.x - other.x)) rows.set(Math.round(op.y), (rows.get(Math.round(op.y)) ?? '') + op.text)
+    return [...rows.values()]
+  }
+  const run = (text: string, rPr = '') => `<w:r>${rPr && `<w:rPr>${rPr}</w:rPr>`}<w:t xml:space="preserve">${text}</w:t></w:r>`
+
+  // O Word grava a palavra em pedaços (metade em negrito, a vírgula fora dele): a linha não quebra entre eles.
+  it('palavra partida em trechos desce inteira para a linha seguinte', () => {
+    // 82 letras de 5 pontos cabem na linha de 425 pontos; "palavra" só não cabe a partir do "vra,".
+    const filler = `${'x'.repeat(79)} `
+    const [first, second] = lines(`<w:p>${run(filler)}${run('pala', '<w:b/>')}${run('vra, fim')}</w:p>`)
+    expect(first?.trim()).toBe('x'.repeat(79))
+    expect(second).toBe('palavra,fim')
+  })
+
+  it('depois de um hífen a linha ainda pode quebrar, mesmo entre trechos', () => {
+    const [first, second] = lines(`<w:p>${run(`${'x'.repeat(79)} `)}${run('bem-')}${run('sucedido')}</w:p>`)
+    expect(first).toContain('bem-')
+    expect(second).toBe('sucedido')
+  })
+})
+
+describe('Word para PDF: notas e gráficos', () => {
+  it('a nota de rodapé fica no pé da página da chamada', () => {
+    const note = '<w:p><w:r><w:t>Texto da nota</w:t></w:r></w:p>'
+    const pages = layoutParts(`<w:p><w:r><w:t>Corpo</w:t></w:r><w:r><w:footnoteReference w:id="2"/></w:r></w:p>${paragraph('Outra', '<w:pageBreakBefore/>')}`, {
+      'word/footnotes.xml': `<w:footnotes ${W}><w:footnote w:id="2">${note}</w:footnote></w:footnotes>`,
+    })
+    expect(pages).toHaveLength(2)
+    const [first] = pages
+    const placed = texts(first?.ops ?? [])
+    const [body, foot] = ['Corpo', 'nota'].map((text) => placed.find((op) => op.text.includes(text)))
+    expect(foot!.y).toBeGreaterThan(body!.y + 500)
+    expect(foot!.y).toBeLessThanOrEqual(first!.height - 1417 / 20 + 1)
+  })
+
+  const CHART = '<c:chartSpace xmlns:c="c" xmlns:a="a"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:val><c:numRef><c:numCache><c:ptCount val="2"/><c:pt idx="0"><c:v>1</c:v></c:pt><c:pt idx="1"><c:v>2</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>'
+  const drawing = '<w:p><w:r><w:drawing><wp:inline xmlns:wp="wp"><wp:extent cx="2540000" cy="1270000"/><a:graphic xmlns:a="a"><a:graphicData uri="http://schemas.openxmlformats.org/drawingml/2006/chart"><c:chart xmlns:c="c" xmlns:r="r" r:id="rId9"/></a:graphicData></a:graphic></wp:inline></w:drawing></w:r></w:p>'
+  const RELS = '<Relationships><Relationship Id="rId9" Target="charts/chart1.xml"/></Relationships>'
+
+  it('gráfico na linha do texto é desenhado no tamanho dele, e o texto continua embaixo', () => {
+    const [page] = layoutParts(`${drawing}${paragraph('Depois')}`, { 'word/_rels/document.xml.rels': RELS, 'word/charts/chart1.xml': CHART })
+    const view = page?.ops.find((op) => op.op === 'view')
+    expect(view).toMatchObject({ width: 201, height: 101 })
+    expect(texts(page?.ops ?? []).find((op) => op.text === 'Depois')!.y).toBeGreaterThan((view as { y: number }).y + 100)
+  })
+
+  it('gráfico que falta no pacote é contado, para o aviso', () => {
+    const source = `<w:document ${W}><w:body>${drawing}${SECTION}</w:body></w:document>`
+    expect(new DocxReader((path) => (path === 'word/document.xml' ? source : null), measure).document().charts).toBe(1)
+  })
+})
+
 describe('Word para PDF: páginas', () => {
   it('documento de mais de 1000 páginas não é recusado: o número de páginas vem do conteúdo', () => {
     const body = Array.from({ length: 1100 }, (_, index) => paragraph(`Página${index + 1}`, '<w:pageBreakBefore/>')).join('')

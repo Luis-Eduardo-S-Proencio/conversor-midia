@@ -11,6 +11,18 @@ const pages = new Map<string, string | RegExp>(PUBLIC_ROUTES.map(({ path, headin
 const removed = new Set(['image-metadata', 'pdf-metadata'])
 const retired = LEGACY_TOOLS.filter(({ id, path }) => !pages.has(path) && !removed.has(id))
 
+/** No Converter PDF, cada conversão abre com o próprio nome, o que a ferramenta tinha. */
+const CONVERSIONS = new Map([
+  ['/documentos/pdf-para-word', 'PDF para Word'],
+  ['/documentos/word-para-pdf', 'Word para PDF'],
+  ['/documentos/pdf-para-excel', 'PDF para Excel'],
+  ['/documentos/excel-para-pdf', 'Excel para PDF'],
+  ['/documentos/pdf-para-powerpoint', 'PDF para PowerPoint'],
+  ['/documentos/powerpoint-para-pdf', 'PowerPoint para PDF'],
+  ['/documentos/pdf-para-imagem', 'PDF para imagem'],
+  ['/documentos/imagens-para-pdf', 'Imagens para PDF'],
+])
+
 test('as 89 ferramentas de antes têm endereço: o próprio ou o da que ficou com a função', () => {
   expect(LEGACY_TOOLS).toHaveLength(90) // com o Cortar trecho, mais antigo
   for (const { id, path, home } of LEGACY_TOOLS) if (!pages.has(path)) expect(home, id).not.toBe(id)
@@ -21,7 +33,7 @@ for (const { path, query = '' } of retired) {
     await page.goto(`${path}?origem=favorito`)
     await expect(page).not.toHaveURL(new RegExp(`${path}\\b`))
     const url = new URL(page.url())
-    const heading = pages.get(url.pathname)
+    const heading = CONVERSIONS.get(path) ?? pages.get(url.pathname)
     expect(heading, url.pathname).toBeDefined()
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     for (const [key, value] of new URLSearchParams(query)) expect(url.searchParams.get(key)).toBe(value)

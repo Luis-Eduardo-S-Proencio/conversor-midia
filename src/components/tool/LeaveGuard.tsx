@@ -17,6 +17,8 @@ interface LeaveGuardProps {
    * para o resultado não baixado, que segue junto, não para o processamento, que seria cancelado.
    */
   letHandOffThrough?: boolean
+  /** A tela recomeça quando muda o que vem depois do "?" (ferramentas do kit: `?de=word`): isso também é sair dela. */
+  bySearch?: boolean
 }
 
 /**
@@ -24,9 +26,9 @@ interface LeaveGuardProps {
  * lateral, gesto do Android), um diálogo próprio; ao fechar ou recarregar a aba, o aviso do navegador.
  * Painéis no mesmo endereço (que empilham um passo no histórico) não contam como sair.
  */
-export function LeaveGuard({ active, title, description, confirmLabel, cancelLabel, letHandOffThrough = false }: LeaveGuardProps) {
+export function LeaveGuard({ active, title, description, confirmLabel, cancelLabel, letHandOffThrough = false, bySearch = false }: LeaveGuardProps) {
   const blocker = useBlocker(
-    ({ currentLocation, nextLocation }) => active && currentLocation.pathname !== nextLocation.pathname && !(letHandOffThrough && isHandingOff()),
+    ({ currentLocation, nextLocation }) => active && (currentLocation.pathname !== nextLocation.pathname || (bySearch && currentLocation.search !== nextLocation.search)) && !(letHandOffThrough && isHandingOff()),
   )
 
   useEffect(() => {

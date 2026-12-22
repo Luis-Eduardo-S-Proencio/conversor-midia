@@ -2,7 +2,10 @@
 import type { PartReader } from './docx-read'
 import { BUILTIN_FORMATS, formatValue } from './number-format'
 import type { Measure, Op, OpsPage } from './ops'
-import { drawLine, layoutText, linesHeight, type RunStyle } from './text-layout'
+import { openPart, type Part } from './package'
+import { drawSheetShape } from './pptx-layout'
+import { Theme } from './pptx-theme'
+import { drawLine, fontOf, layoutText, linesHeight, type RunStyle } from './text-layout'
 import { at, child, childrenOf, find, flag, num, parseXml, type XmlNode } from './xml'
 
 export interface XlsxOptions {
@@ -30,6 +33,24 @@ interface Cell {
   style: CellStyle
   numeric: boolean
   color?: string
+  /** Número sem formato: numa coluna estreita, ele perde casas em vez de virar "###". */
+  plain?: number
+}
+
+/** Uma ponta do lugar de um desenho: a célula e quanto anda dentro dela, em pontos. */
+interface Corner {
+  row: number
+  column: number
+  dx: number
+  dy: number
+}
+
+interface SheetDrawing {
+  shape: XmlNode
+  part: Part
+  from: Corner
+  /** Até onde vai: outra célula ou as medidas. */
+  to: Corner | { width: number; height: number }
 }
 
 interface SheetData {
@@ -45,13 +66,14 @@ interface SheetData {
   columns: number
   landscape: boolean
   defaultHeight: number
+  drawings: SheetDrawing[]
 }
 
 export interface XlsxResult {
   pages: OpsPage[]
   sheets: number
-  /** Planilhas com gráficos ou imagens, que não são levados. */
-  drawings: number
+  /** Gráficos e objetos que não sabemos desenhar. */
+  skipped: number
 }
 
 const key = (row: number, column: number) => `${row}:${column}`
@@ -80,11 +102,24 @@ class Workbook {
   private readonly styles: CellStyle[] = []
   private theme: string[] = []
   private epoch1904 = false
+  private readonly opened = new Map<string, Part | null>()
   private readonly base: RunStyle = { family: 'Calibri', size: 11, bold: false, italic: false, color: '#000000' }
-  drawings = 0
 
   constructor(read: PartReader) {
     this.read = read
+  }
+
+  open(path: string): Part | null {
+    const known = this.opened.get(path)
+    if (known !== undefined) return known
+    const part = openPart(this.read, path)
+    this.opened.set(path, part)
+    return part
+  }
+
+  /** O tema, para as formas e os gráficos. */
+  look(): Theme {
+    return new Theme(this.part('xl/theme/theme1.xml'), undefined)
   }
 
   private part(path: string): XmlNode | null {
@@ -105,7 +140,7 @@ class Workbook {
       const target = relations.get(node.attrs['r:id'] ?? '') ?? ''
       const path = target.startsWith('/') ? target.slice(1) : `xl/${target}`
       const root = this.part(path)
-      return root && root.name === 'worksheet' ? [this.sheet(root, node.attrs.name ?? '')] : []
+      return root && (root.name === 'worksheet' || root.name === 'chartsheet') ? [this.sheet(root, node.attrs.name ?? '', path)] : []
     })
   }
 
@@ -199,12 +234,35 @@ class Workbook {
       default: {
         if (raw === '') return { text: '', style, numeric: false }
         const { text, color } = formatValue(Number(raw), style.format, this.epoch1904)
-        return { text, style, numeric: true, ...(color && { color }) }
+        return { text, style, numeric: true, ...(color && { color }), ...(style.format === 'General' && { plain: Number(raw) }) }
       }
     }
   }
 
-  private sheet(root: XmlNode, name: string): SheetData {
+  /** Figuras, formas e gráficos da planilha, com as células em que cada um está preso. */
+  private sheetDrawings(root: XmlNode, path: string): SheetDrawing[] {
+    const id = child(root, 'drawing')?.attrs['r:id']
+    const target = id === undefined ? undefined : this.open(path)?.relations.get(id)
+    const part = target === undefined ? null : this.open(target)
+    if (!part) return []
+    const corner = (node: XmlNode | undefined): Corner => {
+      const value = (name: string, most: number) => Math.min(most, Math.max(0, num(child(node, name)?.text) ?? 0))
+      return { row: value('row', MAX_ROWS - 1), column: value('col', MAX_COLUMNS - 1), dx: value('colOff', Number.MAX_SAFE_INTEGER) / EMU, dy: value('rowOff', Number.MAX_SAFE_INTEGER) / EMU }
+    }
+    return part.root.children.flatMap((anchor): SheetDrawing[] => {
+      if (!/Anchor$/.test(anchor.name) || child(anchor, 'clientData')?.attrs.fPrintsWithSheet === '0') return []
+      const shape = anchor.children.find((item) => /^(sp|cxnSp|pic|grpSp|graphicFrame|AlternateContent)$/.test(item.name))
+      if (!shape) return []
+      const ext = child(anchor, 'ext')?.attrs
+      const size = { width: (num(ext?.cx) ?? 0) / EMU, height: (num(ext?.cy) ?? 0) / EMU }
+      const pos = child(anchor, 'pos')?.attrs
+      const from = pos ? { row: 0, column: 0, dx: (num(pos.x) ?? 0) / EMU, dy: (num(pos.y) ?? 0) / EMU } : corner(child(anchor, 'from'))
+      const to = child(anchor, 'to')
+      return [{ shape, part, from, to: to ? corner(to) : size }]
+    })
+  }
+
+  private sheet(root: XmlNode, name: string, path: string): SheetData {
     const cells = new Map<string, Cell>()
     const columnsByRow = new Map<number, number[]>()
     const heights = new Map<number, number>()
@@ -243,20 +301,40 @@ class Workbook {
       return { row: start.row, column: start.column, rows: end.row - start.row + 1, columns: end.column - start.column + 1 }
     })
     for (const merge of merges) if (cells.has(key(merge.row, merge.column))) columns = Math.max(columns, merge.column + merge.columns)
+    const drawings = this.sheetDrawings(root, path)
+    // O que está desenhado fora das células também precisa de linhas e colunas.
+    for (const { from, to } of drawings) {
+      const end = 'row' in to ? to : from
+      rows = Math.max(rows, end.row + 1)
+      columns = Math.max(columns, end.column + 1)
+    }
     // Largura em caracteres → pontos (Calibri 11: 7 px por caractere, mais 5 px de folga).
     const toPoints = (chars: number) => (Math.trunc(chars * 7 + 5) * 72) / 96
-    const standard = toPoints(num(format.defaultColWidth) ?? (num(format.baseColWidth) ?? 8) + 0.43)
+    const own = num(format.defaultColWidth)
+    const standard = toPoints(own === undefined ? (num(format.baseColWidth) ?? 8) + 0.43 : own - 0.71)
     const widths = Array.from({ length: columns }, () => standard)
     for (const node of childrenOf(child(root, 'cols'), 'col')) {
       const hidden = node.attrs.hidden === '1' || node.attrs.hidden === 'true'
       for (let index = Number(node.attrs.min) - 1; index < Math.min(columns, Number(node.attrs.max)); index += 1) widths[index] = hidden ? 0 : toPoints((num(node.attrs.width) ?? 9) - 0.71)
     }
-    if (child(root, 'drawing')) this.drawings += 1
-    return { name, cells, columnsByRow, widths, heights, hiddenRows, merges, rows, columns, landscape: child(root, 'pageSetup')?.attrs.orientation === 'landscape', defaultHeight: num(format.defaultRowHeight) ?? 15 }
+    // Desenho com medidas próprias (uma folha que é só um gráfico): as linhas e colunas de que ele precisa.
+    for (const { from, to } of drawings) {
+      if ('row' in to) continue
+      let room = widths.slice(from.column).reduce((sum, width) => sum + width, 0) - from.dx
+      for (; room < to.width - 0.5 && widths.length < MAX_COLUMNS; room += standard) widths.push(standard)
+      columns = Math.max(columns, widths.length)
+      rows = Math.min(MAX_ROWS, Math.max(rows, from.row + Math.ceil((from.dy + to.height) / (num(format.defaultRowHeight) ?? 15)) + 1))
+    }
+    return { name, drawings, cells, columnsByRow, widths, heights, hiddenRows, merges, rows, columns, landscape: child(root, 'pageSetup')?.attrs.orientation === 'landscape', defaultHeight: num(format.defaultRowHeight) ?? 15 }
   }
 }
 
 const A4 = [595.28, 841.89] as const
+/** Medidas dos desenhos do Office, por ponto. */
+const EMU = 12_700
+/** O tamanho da planilha do Excel. */
+const MAX_ROWS = 1_048_576
+const MAX_COLUMNS = 16_384
 const MARGIN = 36
 const PAD = 2.5
 /** Abaixo desta escala as letras ficam ilegíveis: as colunas vão para outra página. */
@@ -311,7 +389,10 @@ function lastStartingAt<T>(items: readonly T[], position: number, startOf: (item
 /** Sem quebra de linha, a altura do texto não depende das larguras: medir as letras seria trabalho à toa. */
 const NO_WIDTHS: Measure = () => 0
 
-function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, out: OpsPage[]): void {
+/** Desenha uma forma no lugar pedido, em pontos da planilha. */
+type ShapeDrawer = (drawing: SheetDrawing, rect: { x: number; y: number; width: number; height: number }) => Op[]
+
+function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, draw: ShapeDrawer, out: OpsPage[]): void {
   const { widths, cells, merges, columnsByRow } = sheet
   const mergeAt = new Map<string, { rows: number; columns: number }>()
   for (const merge of merges) mergeAt.set(key(merge.row, merge.column), merge)
@@ -387,6 +468,24 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
     const band = lastStartingAt(rowSlices, row, startOf)
     for (const column of columns) if (widths[column]) occupied.add(lastStartingAt(columnSlices, column, startOf) * rowSlices.length + band)
   }
+  /** Onde cada linha e cada coluna começa, em pontos da planilha inteira. */
+  const starts = (sizes: readonly number[]) => {
+    let sum = 0
+    return [0, ...sizes.map((size) => (sum += size))]
+  }
+  const [columnStarts, rowStarts] = [starts(widths), starts(heights)]
+  const drawings = sheet.drawings.map((drawing) => {
+    const spot = (corner: Corner) => ({ x: (columnStarts[corner.column] ?? 0) + Math.min(corner.dx, widths[corner.column] ?? 0), y: (rowStarts[corner.row] ?? 0) + Math.min(corner.dy, heights[corner.row] ?? 0) })
+    const start = spot(drawing.from)
+    const end = 'row' in drawing.to ? spot(drawing.to) : { x: start.x + drawing.to.width, y: start.y + drawing.to.height }
+    const rect = { ...start, width: Math.max(0, end.x - start.x), height: Math.max(0, end.y - start.y) }
+    return { rect, ops: draw(drawing, rect) }
+  })
+  for (const { rect, ops } of drawings) {
+    if (ops.length === 0) continue
+    const over = (slicesOf: ReadonlyArray<readonly [number, number]>, begins: readonly number[], from: number, to: number) => slicesOf.flatMap(([first, last], index) => ((begins[first] ?? 0) < to - 0.5 && (begins[last] ?? 0) > from + 0.5 ? [index] : []))
+    for (const column of over(columnSlices, columnStarts, rect.x, rect.x + rect.width)) for (const band of over(rowSlices, rowStarts, rect.y, rect.y + rect.height)) occupied.add(column * rowSlices.length + band)
+  }
   // Ordem do Excel: para baixo, depois para o lado.
   const pages = [...occupied].toSorted((a, b) => a - b).map((id) => ({ columns: columnSlices[Math.floor(id / rowSlices.length)] ?? [0, 0], rows: rowSlices[id % rowSlices.length] ?? [0, 0] }))
   const pageRows = mergesOnRows(
@@ -432,7 +531,15 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
       }
       y += rowHeight
     }
-    out.push({ width: pageWidth, height: pageHeight, ops: [...ops, ...borders, ...texts] })
+    const views: Op[] = []
+    if (drawings.length > 0) {
+      const [x1, y1] = [columnStarts[firstColumn] ?? 0, rowStarts[firstRow] ?? 0]
+      const [width, height] = [(columnStarts[lastColumn] ?? 0) - x1, (rowStarts[lastRow] ?? 0) - y1]
+      const window = { x: MARGIN, y: MARGIN + titleHeight, width: width * scale, height: height * scale, left: x1, top: y1, scale }
+      // Meio ponto a mais: o contorno do desenho fica metade para fora da última célula.
+      for (const { rect, ops } of drawings) if (ops.length > 0 && rect.x < x1 + width && rect.x + rect.width > x1 && rect.y < y1 + height && rect.y + rect.height > y1) views.push({ op: 'view', ...window, x: window.x - 0.5, y: window.y - 0.5, width: window.width + 1, height: window.height + 1, left: x1 - 0.5 / scale, top: y1 - 0.5 / scale, ops })
+    }
+    out.push({ width: pageWidth, height: pageHeight, ops: [...ops, ...borders, ...texts, ...views] })
   }
 
   function drawCell(cell: Cell, x: number, y: number, width: number, height: number, row: number, column: number, span: number, texts: Op[]): void {
@@ -442,7 +549,13 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
     const widest = Math.max(0, ...lines.map((line) => line.width))
     const room = natural - 2 * PAD
     // Número que não cabe vira "###", como no Excel; texto vaza para as células vazias ao lado.
-    if (cell.numeric && widest > room + 2) {
+    // Um número pode encostar nas bordas da célula; o texto, não.
+    if (cell.numeric && widest > natural - 1) {
+      const short = cell.plain === undefined ? null : shorter(cell.plain, (text) => measure(text, fontOf(style.run), style.run.size) <= natural - 1)
+      if (short !== null) {
+        drawLines(textOf({ ...cell, text: short }, natural).lines, horizontal)
+        return
+      }
       const marks = '#'.repeat(Math.max(1, Math.floor(room / measure('#', { name: 'carlito', bold: style.run.bold, italic: false }, style.run.size))))
       drawLines(layoutText([{ kind: 'text', text: marks, style: style.run }], { width: room, firstLine: 0, align: 'right', tabs: [], spacing: { rule: 'auto', factor: 1 }, defaultTab: 36, noWrap: true }, style.run, measure), 'right')
       return
@@ -495,6 +608,20 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, o
   }
 }
 
+/** Número sem formato com menos casas, até caber; sem nenhuma, em notação científica, como no Excel. */
+function shorter(value: number, fits: (text: string) => boolean): string | null {
+  for (let digits = 9; digits >= 0; digits -= 1) {
+    const text = formatValue(Number(value.toFixed(digits)), 'General').text
+    if (fits(text)) return text
+  }
+  if (Math.abs(value) < 1e5) return null
+  for (const format of ['0.00E+00', '0.0E+00', '0E+00']) {
+    const { text } = formatValue(value, format)
+    if (fits(text)) return text
+  }
+  return null
+}
+
 function scaled(op: Op, scale: number, dx: number, dy: number): Op {
   switch (op.op) {
     case 'text':
@@ -512,6 +639,17 @@ export function layoutXlsx(read: PartReader, options: XlsxOptions, measure: Meas
   const book = new Workbook(read)
   const sheets = book.sheets().filter((sheet) => sheet.rows > 0 && sheet.columns > 0)
   const pages: OpsPage[] = []
-  for (const sheet of sheets) layoutSheet(sheet, options, measure, pages)
-  return { pages, sheets: sheets.length, drawings: book.drawings }
+  let skipped = 0
+  const theme = book.look()
+  const draw: ShapeDrawer = ({ shape, part }, rect) => {
+    // Os tipos novos de gráfico (cascata, funil) trazem no lugar só um aviso para Excel antigo: melhor deixar de fora.
+    if (shape.name === 'AlternateContent' && find(child(shape, 'Choice'), 'graphicFrame')) {
+      skipped += 1
+      return []
+    }
+    const inner = shape.name === 'AlternateContent' ? child(shape, 'Fallback')?.children[0] : shape
+    return inner ? drawSheetShape(inner, rect, part, theme, measure, (path) => book.open(path), () => (skipped += 1)) : []
+  }
+  for (const sheet of sheets) layoutSheet(sheet, options, measure, draw, pages)
+  return { pages, sheets: sheets.length, skipped }
 }

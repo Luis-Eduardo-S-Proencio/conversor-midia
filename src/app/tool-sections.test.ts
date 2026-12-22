@@ -52,12 +52,27 @@ describe('seções das páginas de categoria', () => {
     // PDF para imagem e Imagens para PDF ficam só no PDF e documentos (pedido do usuário, 15/12/2026).
     expect(toolsOnPage('image').map((tool) => tool.id)).not.toContain('pdf-to-image')
     expect(toolsOnPage('image').map((tool) => tool.id)).not.toContain('images-to-pdf')
-    expect(inSection('document', 'Converter PDF').toSorted()).toEqual(['images-to-pdf', 'pdf-to-image'])
+    expect(inSection('document', 'Converter PDF').slice(-2)).toEqual(['pdf-to-image', 'images-to-pdf'])
     // Os utilitários não levam ferramentas de outras páginas. Em dois grupos, para não ficarem todos em um "Principais" só.
     expect(titles(pageSections('utility'))).toEqual(['Gerar e calcular', 'Arquivos'])
     expect(pageSections('utility').every((section) => section.main)).toBe(true)
     expect(inSection('utility', 'Gerar e calcular')).toEqual(['util-qr', 'util-barcode', 'util-password', 'util-units'])
     expect(inSection('utility', 'Arquivos')).toEqual(['util-file-info', 'util-zip'])
+  })
+
+  it('as conversões do PDF em pares por programa, a ida e a volta lado a lado (pedido do usuário, 22/12/2026)', () => {
+    const section = pageSections('document').find((item) => item.title === 'Converter PDF')
+    expect(section?.groups?.map((group) => [group.title, ids(group.tools)])).toEqual([
+      ['Word', ['document-pdf-to-word', 'word-to-pdf']],
+      ['Excel', ['pdf-to-excel', 'excel-to-pdf']],
+      ['PowerPoint', ['pdf-to-powerpoint', 'powerpoint-to-pdf']],
+      ['Imagens', ['pdf-to-image', 'images-to-pdf']],
+    ])
+    // No Início do celular, quatro por linha: os pares não se separam.
+    const onPhone = ids(toolsOnPage('document'))
+    for (const { tools } of section?.groups ?? []) expect(onPhone.indexOf(tools[0]?.id ?? '') % 2).toBe(0)
+    // As outras seções não têm subgrupos.
+    for (const category of CATEGORIES) for (const item of pageSections(category.id)) if (item !== section && item.title !== 'Converter PDF') expect(item.groups, item.id).toBeUndefined()
   })
 
   it('cada ferramenta aparece em uma categoria só (pedido do usuário, 19/12/2026)', () => {

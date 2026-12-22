@@ -1,9 +1,12 @@
 /** Cores, preenchimentos e formas do PowerPoint (DrawingML), já no que o PDF desenha. */
+import type { Gradient } from './ops'
 import { at, child, childrenOf, find, num, type XmlNode } from './xml'
 
 export interface Paint {
+  /** No degradê, a cor do meio: é a que vale onde ele não pode ser desenhado. */
   color: string
   opacity: number
+  gradient?: Gradient
 }
 
 const PRESET: Record<string, string> = { black: '000000', white: 'ffffff', red: 'ff0000', green: '008000', blue: '0000ff', yellow: 'ffff00', gray: '808080', orange: 'ffa500', purple: '800080' }
@@ -97,24 +100,48 @@ export class Theme {
     return { color: toHex(rgb), opacity }
   }
 
-  /** Preenchimento liso; do degradê, a cor do meio. `null` é "sem preenchimento" dito pelo arquivo. */
+  /** Preenchimento liso ou em degradê. `null` é "sem preenchimento" dito pelo arquivo. */
   fill(holder: XmlNode | undefined, placeholder?: string): Paint | null | undefined {
     for (const node of holder?.children ?? []) {
       if (node.name === 'noFill') return null
       if (node.name === 'solidFill') return this.paint(node, placeholder)
       if (node.name === 'gradFill') {
-        const stops = childrenOf(child(node, 'gsLst'), 'gs').flatMap((stop) => this.paint(stop, placeholder) ?? [])
+        const stops = childrenOf(child(node, 'gsLst'), 'gs')
+          .flatMap((stop) => {
+            const paint = this.paint(stop, placeholder)
+            return paint ? [{ ...paint, at: Math.min(1, Math.max(0, (num(stop.attrs.pos) ?? 0) / 100_000)) }] : []
+          })
+          .sort((one, other) => one.at - other.at)
         const [first] = stops
         const last = stops.at(-1)
         if (!first || !last) return undefined
         const a = toRgb(first.color.slice(1))
         const b = toRgb(last.color.slice(1))
-        return { color: toHex([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]), opacity: (first.opacity + last.opacity) / 2 }
+        const opacity = (first.opacity + last.opacity) / 2
+        const flat = { color: toHex([(a[0] + b[0]) / 2, (a[1] + b[1]) / 2, (a[2] + b[2]) / 2]), opacity }
+        if (opacity < 1 || stops.length < 2) return flat
+        const path = child(node, 'path')
+        const inner = child(path, 'fillToRect')?.attrs
+        const share = (value: string | undefined) => (num(value) ?? 0) / 100_000
+        const from = path && { x: (share(inner?.l) + 1 - share(inner?.r)) / 2, y: (share(inner?.t) + 1 - share(inner?.b)) / 2 }
+        return { ...flat, gradient: { stops: stops.map((stop) => ({ at: stop.at, color: stop.color })), angle: (num(child(node, 'lin')?.attrs.ang) ?? 0) / 60_000, ...(from && { from }) } }
       }
       if (node.name === 'pattFill') return this.paint(child(node, 'fgClr'), placeholder)
     }
     return undefined
   }
+}
+
+/** O que vai na operação de desenho, a partir do preenchimento e do contorno. */
+export const fillOf = (paint: Paint | null | undefined): { fill?: string; gradient?: Gradient; opacity?: number } =>
+  paint ? { fill: paint.color, ...(paint.gradient && { gradient: paint.gradient }), ...(paint.opacity < 1 && { opacity: paint.opacity }) } : {}
+
+/** Traços e vãos, em larguras da linha. */
+const DASHES: Record<string, readonly number[]> = { sysDot: [1, 1], sysDash: [3, 1], dot: [1, 3], dash: [4, 3], lgDash: [8, 3], dashDot: [4, 3, 1, 3], lgDashDot: [8, 3, 1, 3], lgDashDotDot: [8, 3, 1, 3, 1, 3], sysDashDot: [3, 1, 1, 1], sysDashDotDot: [3, 1, 1, 1, 1, 1] }
+
+export function dashOf(line: XmlNode | undefined, width: number): { dash?: readonly number[] } {
+  const dash = DASHES[child(line, 'prstDash')?.attrs.val ?? '']
+  return dash ? { dash: dash.map((part) => part * width) } : {}
 }
 
 /* Formas */
@@ -200,7 +227,28 @@ function customPath(geometry: XmlNode, w: number, h: number): string | null {
   return d === '' ? null : d
 }
 
-export type Shape = { kind: 'rect' } | { kind: 'ellipse' } | { kind: 'line' } | { kind: 'path'; d: string }
+type Point = readonly [number, number]
+
+/** Linha: reta entre os cantos ou, no conector, por `d`. `near` são os pontos vizinhos das pontas: a direção das setas. */
+export type Shape = { kind: 'rect' } | { kind: 'ellipse' } | { kind: 'line'; d?: string; near?: readonly [Point, Point] } | { kind: 'path'; d: string }
+
+/** Conectores em cotovelo e em curva: saem na horizontal e viram onde o ajuste diz (em geral, no meio). */
+function connector(name: string, preset: XmlNode | undefined, w: number, h: number): Shape {
+  const guides = childrenOf(child(preset, 'avLst'), 'gd')
+  const adjust = (index: number) => {
+    const guide = /val (-?\d+)/.exec(guides.find((node) => node.attrs.name === `adj${index}`)?.attrs.fmla ?? '')
+    return guide ? Number(guide[1]) / 100_000 : 0.5
+  }
+  const [a, b, c] = [w * adjust(1), h * adjust(2), w * adjust(3)]
+  if (name === 'curvedConnector2') return { kind: 'line', d: `M 0 0 C ${point(w / 2, 0)} ${point(w, h / 2)} ${point(w, h)}`, near: [[w / 2, 0], [w, h / 2]] }
+  if (name === 'curvedConnector3') return { kind: 'line', d: `M 0 0 C ${point(a / 2, 0)} ${point(a, h / 4)} ${point(a, h / 2)} C ${point(a, (h * 3) / 4)} ${point((w + a) / 2, h)} ${point(w, h)}`, near: [[a / 2, 0], [(w + a) / 2, h]] }
+  const turns: Record<string, Point[]> = { 2: [[w, 0]], 3: [[a, 0], [a, h]], 4: [[a, 0], [a, b], [w, b]], 5: [[a, 0], [a, b], [c, b], [c, h]] }
+  const middle = turns[name.slice(-1)]
+  const [first] = middle ?? []
+  const last = middle?.at(-1)
+  if (!middle || !first || !last) return { kind: 'line' }
+  return { kind: 'line', d: `M 0 0 ${[...middle, [w, h] as const].map(([x, y]) => `L ${point(x, y)}`).join(' ')}`, near: [first, last] }
+}
 
 export function shapeOf(spPr: XmlNode | undefined, w: number, h: number): Shape {
   const custom = child(spPr, 'custGeom')
@@ -211,7 +259,8 @@ export function shapeOf(spPr: XmlNode | undefined, w: number, h: number): Shape 
   const preset = child(spPr, 'prstGeom')
   const name = preset?.attrs.prst ?? 'rect'
   if (name === 'ellipse' || name === 'flowChartConnector') return { kind: 'ellipse' }
-  if (name === 'line' || /Connector\d$/.test(name)) return { kind: 'line' }
+  if (name === 'line' || name === 'straightConnector1') return { kind: 'line' }
+  if (/^(bent|curved)Connector\d$/.test(name)) return connector(name, preset, w, h)
   if (/^(roundRect|flowChartAlternateProcess|flowChartTerminator|round\dSameRect|round\dDiagRect|round1Rect)$/.test(name)) {
     const guide = /val (\d+)/.exec(childrenOf(child(preset, 'avLst'), 'gd')[0]?.attrs.fmla ?? '')
     const share = name === 'flowChartTerminator' ? 0.5 : guide ? Number(guide[1]) / 100_000 : 0.16667

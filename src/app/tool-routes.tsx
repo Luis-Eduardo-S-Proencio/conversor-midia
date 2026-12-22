@@ -1,5 +1,5 @@
 import type { ComponentType } from 'react'
-import type { RouteObject } from 'react-router'
+import { useLocation, type RouteObject } from 'react-router'
 import { LegacyRedirect } from '../components/layout/LegacyRedirect'
 import type { RouteHandle } from '../components/layout/route-handle'
 import type { AnyTool } from '../features/kit/types'
@@ -15,12 +15,17 @@ const page =
   <K extends string>(load: () => Promise<Record<K, ComponentType>>, name: K): LoadPage =>
   async () => ({ Component: (await load())[name] })
 
-/** Ferramenta do kit: a definição dela mais a tela padrão. */
+/** Ferramenta do kit: a definição dela mais a tela padrão, que recomeça quando o endereço pede outra função dela (de `?para=word` para `?de=word`). */
 const kit =
   (load: () => Promise<{ tool: AnyTool }>): LoadPage =>
   async () => {
     const [{ tool }, { KitToolPage }] = await Promise.all([load(), import('../features/kit/KitToolPage')])
-    return { Component: () => <KitToolPage tool={tool} /> }
+    return {
+      Component: function KitRoute() {
+        const { search } = useLocation()
+        return <KitToolPage key={search} tool={tool} />
+      },
+    }
   }
 
 /** Várias ferramentas do kit no mesmo módulo. */

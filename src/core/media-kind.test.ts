@@ -51,6 +51,11 @@ describe('detectMediaKind', () => {
     expect(detectMedia(concat('PK', [3, 4], 'ppt/presentation.xml'))?.fileKind).toBe('pptx')
   })
 
+  it('os formatos de 97 a 2003 também são documentos', () => {
+    expect((['doc', 'xls', 'ppt'] as const).map(mediaKindOf)).toEqual(['document', 'document', 'document'])
+    expect(mediaKindOf('locked-office')).toBeNull()
+  })
+
   it.each([
     ['ZIP comum', concat('PK', [3, 4], 'foto.jpg')],
     ['texto', concat('olá, isto não é mídia')],
@@ -87,6 +92,11 @@ describe('planOpening', () => {
       { name: 'programa.exe', kind: null },
     ])
     expect(plan).toEqual({ ok: false, message: expect.stringContaining('"programa.exe"') })
+  })
+
+  it('documento do Office com senha: diz que é a senha, e não que o formato é desconhecido', () => {
+    const plan = planOpening([{ name: 'contrato.docx', kind: null, fileKind: 'locked-office' }])
+    expect(plan).toEqual({ ok: false, message: expect.stringContaining('protegido por senha') })
   })
 
   it('não mistura tipos', () => {

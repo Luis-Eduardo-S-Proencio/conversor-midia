@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useRef } from 'react'
+import type { FileKind } from '../../core/file-kind'
 import type { MediaKind } from '../../core/media-kind'
 
 /**
@@ -36,6 +37,8 @@ export function clearHandOff(files: readonly File[]): void {
 interface OpenFilesSource {
   kind: MediaKind
   getFiles: () => readonly File[]
+  /** O formato de cada um, para as funções que só abrem alguns (Word para PDF). */
+  getKinds?: () => readonly FileKind[]
 }
 
 /** A ferramenta aberta agora e como obter os arquivos (originais) que estão nela. */
@@ -45,14 +48,16 @@ let openSource: OpenFilesSource | null = null
  * A ferramenta informa enquanto está aberta como obter os arquivos que estão nela, para que
  * qualquer caminho até outra ferramenta (troca de ferramenta, barra lateral) os leve junto.
  */
-export function useOpenFilesSource(kind: MediaKind, getFiles: () => readonly File[]): void {
+export function useOpenFilesSource(kind: MediaKind, getFiles: () => readonly File[], getKinds?: () => readonly FileKind[]): void {
   const getFilesRef = useRef(getFiles)
+  const getKindsRef = useRef(getKinds)
   useLayoutEffect(() => {
     getFilesRef.current = getFiles
+    getKindsRef.current = getKinds
   })
 
   useEffect(() => {
-    const source: OpenFilesSource = { kind, getFiles: () => getFilesRef.current() }
+    const source: OpenFilesSource = { kind, getFiles: () => getFilesRef.current(), getKinds: () => getKindsRef.current?.() ?? [] }
     openSource = source
     return () => {
       if (openSource === source) openSource = null
@@ -60,9 +65,10 @@ export function useOpenFilesSource(kind: MediaKind, getFiles: () => readonly Fil
   }, [kind])
 }
 
-/** Indo para outra ferramenta: leva os arquivos abertos, se ela abre o mesmo tipo de arquivo. */
-export function handOffOpenFiles(targetKind: MediaKind): void {
+/** Indo para outra ferramenta: leva os arquivos abertos, se ela abre o mesmo tipo de arquivo (e, com `opens`, o formato deles). */
+export function handOffOpenFiles(targetKind: MediaKind, opens?: readonly FileKind[]): void {
   if (openSource?.kind !== targetKind) return
+  if (opens && openSource.getKinds?.().some((kind) => !opens.includes(kind))) return
   const files = openSource.getFiles()
   if (files.length > 0) handOffFiles(targetKind, files)
 }

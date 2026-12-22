@@ -1,9 +1,10 @@
-import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, VIDEO_KINDS, type FileKind } from './file-kind'
+import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, OFFICE_KINDS, VIDEO_KINDS, type FileKind } from './file-kind'
+import { LOCKED } from './office/legacy/messages'
 
 /** O que o Moldak sabe abrir: imagem, vídeo, documento (PDF e Office) ou som. */
 export type MediaKind = 'image' | 'video' | 'document' | 'audio'
 
-const DOCUMENT_KINDS: readonly FileKind[] = ['pdf', 'docx', 'xlsx', 'pptx']
+const DOCUMENT_KINDS: readonly FileKind[] = ['pdf', ...OFFICE_KINDS]
 
 /** Vídeo que só algumas ferramentas abrem (Converter, Comprimir e Criar GIF): o catálogo diz quais (`opens`). */
 const SOME_VIDEO_KINDS: readonly FileKind[] = ['mkv']
@@ -46,10 +47,11 @@ export function planOpening(chosen: readonly ChosenMedia[]): OpeningPlan {
   const [first] = chosen
   if (!first) return { ok: false, message: 'Nenhum arquivo foi escolhido.' }
   const unknown = chosen.find((item) => item.kind === null)
+  if (unknown?.fileKind === 'locked-office') return { ok: false, message: `"${unknown.name}": ${LOCKED}` }
   if (unknown) {
     return {
       ok: false,
-      message: `"${unknown.name}" não é de um formato que o Moldak abre. Escolha uma imagem, um vídeo, um áudio, um PDF ou um documento do Word, Excel ou PowerPoint (DOCX, XLSX, PPTX).`,
+      message: `"${unknown.name}" não é de um formato que o Moldak abre. Escolha uma imagem, um vídeo, um áudio, um PDF ou um documento do Word, Excel ou PowerPoint.`,
     }
   }
   if (!first.kind || chosen.some((item) => item.kind !== first.kind)) return { ok: false, message: MIXED }

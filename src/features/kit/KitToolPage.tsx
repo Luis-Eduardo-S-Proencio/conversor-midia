@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { categoryInfo, toolById } from '../../app/tool-catalog'
 import { ActionBar } from '../../components/layout/ActionBar'
 import { TopAppBar } from '../../components/layout/TopAppBar'
@@ -30,7 +30,7 @@ import { subjectOf } from '../../core/operation'
 import { runUtil } from '../../workers/util-client'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
-import { labelOf, type ConfirmRequest, type KitFile, type Label, type ToolDefinition } from './types'
+import { labelOf, type ConfirmRequest, type InputSpec, type KitFile, type Label, type ToolDefinition } from './types'
 import { acceptFor, inputHint, maxFiles } from './useKitFiles'
 import { useKitTool } from './useKitTool'
 import { measuredOf, operationOf } from './useRun'
@@ -50,6 +50,24 @@ function metaOf(item: KitFile<unknown>) {
 
 /** Ler e processar arquivos acontece em Workers, com o canvas deles (Safari a partir do 16.4). */
 const SUPPORTED = () => typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
+
+/** A área de abrir: botão, dica de formatos e onde soltar. */
+function InputZone({ input, buttonRef, onFiles }: { input: InputSpec; buttonRef: Ref<HTMLButtonElement>; onFiles: (files: File[]) => void }) {
+  const { noun, max = 1 } = input
+  const several = max > 1
+  return (
+    <Dropzone
+      buttonRef={buttonRef}
+      accept={acceptFor(input)}
+      onFiles={onFiles}
+      multiple={several}
+      buttonLabel={`Selecionar ${several ? noun.many : noun.one}`}
+      dragLabel={several ? `Arraste ${noun.many} para cá` : `Arraste ${noun.female ? 'uma' : 'um'} ${noun.one} para cá`}
+      hint={inputHint(input)}
+      className="lg:min-h-80"
+    />
+  )
+}
 
 /**
  * Tela padrão das ferramentas do kit: escolher (botão, arrastar, colar), conferir, ajustar as opções, processar
@@ -108,10 +126,11 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const { Workspace } = tool
   const hideFileList = typeof tool.hideFileList === 'function' ? tool.hideFileList(kit.ready) : tool.hideFileList === true
   const noun = input?.noun ?? { one: 'arquivo', many: 'arquivos' }
+  const asked = empty ? tool.asks?.(kit.options) : null
   const label = (text: Label<O, I>) => labelOf(text, kit.options, kit.ready)
   const caveat = tool.caveat ? label(tool.caveat) : ''
   const { ResultPreview } = tool
-  const chooseLabel = max > 1 ? `Selecionar ${noun.many}` : `Selecionar ${noun.one}`
+  const title = tool.title ? label(tool.title) : entry.title
   const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
   const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
 
@@ -166,8 +185,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
   return (
     <>
-      <title>{`${entry.title} · Moldak`}</title>
-      <TopAppBar title={entry.title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
+      <title>{`${title} · Moldak`}</title>
+      <TopAppBar title={title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
       {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{label(tool.lead)}</p>
@@ -180,16 +199,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
           </div>
         ) : empty && input ? (
           <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-            <Dropzone
-              buttonRef={pickerButton}
-              accept={acceptFor(input)}
-              onFiles={kit.addFiles}
-              multiple={max > 1}
-              buttonLabel={chooseLabel}
-              dragLabel={max > 1 ? `Arraste ${noun.many} para cá` : `Arraste ${noun.female ? 'uma' : 'um'} ${noun.one} para cá`}
-              hint={inputHint(input)}
-              className="lg:min-h-80"
-            />
+            <InputZone input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
             {caveat && <p className="max-w-text text-secondary text-fg-subtle">{caveat}</p>}
           </div>
         ) : (
@@ -347,9 +357,9 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
         onCancel={() => setConfirming(null)}
       />
       {busy ? (
-        <LeaveGuard active title="Cancelar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele será cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+        <LeaveGuard active bySearch title="Cancelar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele será cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
       ) : (
-        <LeaveGuard active={unsaved} letHandOffThrough {...LEAVE_UNSAVED} />
+        <LeaveGuard active={unsaved} bySearch letHandOffThrough {...LEAVE_UNSAVED} />
       )}
     </>
   )

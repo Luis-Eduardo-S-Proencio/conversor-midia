@@ -1,6 +1,6 @@
 import { useCallback, useRef, useState } from 'react'
 import { detectFileKind, type FileKind } from '../../core/file-kind'
-import { describeMedia, planOpening, type DetectedMedia, type MediaKind } from '../../core/media-kind'
+import { describeMedia, planOpening, type ChosenMedia, type MediaKind } from '../../core/media-kind'
 
 /** Arquivos abertos numa tela de entrada (Início, Imagens, Vídeos), à espera da ferramenta escolhida. */
 export interface OpenedMedia {
@@ -11,11 +11,12 @@ export interface OpenedMedia {
   fileKind?: FileKind
 }
 
-async function readMedia(file: File): Promise<DetectedMedia | null> {
+async function readMedia(file: File): Promise<ChosenMedia & { formatLabel?: string }> {
   try {
-    return describeMedia(await detectFileKind(file))
+    const fileKind = await detectFileKind(file)
+    return { name: file.name, kind: null, fileKind, ...describeMedia(fileKind) }
   } catch {
-    return null // arquivo ilegível (ex.: apagado depois de escolhido): vira "não é imagem nem vídeo"
+    return { name: file.name, kind: null } // arquivo ilegível (ex.: apagado depois de escolhido): vira "não é imagem nem vídeo"
   }
 }
 
@@ -32,7 +33,7 @@ export function useOpenMedia() {
     const current = ++request.current
     void Promise.all(incoming.map(readMedia)).then((detected) => {
       if (current !== request.current) return // outro arquivo foi escolhido no meio da leitura
-      const plan = planOpening(incoming.map((file, index) => ({ name: file.name, kind: detected[index]?.kind ?? null, fileKind: detected[index]?.fileKind })))
+      const plan = planOpening(detected)
       if (!plan.ok) {
         setOpened(null)
         setError(plan.message)

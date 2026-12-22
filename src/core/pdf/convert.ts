@@ -2,7 +2,7 @@
 import { documentErrorMessage } from '../document/messages'
 import { IMAGE_KINDS, type FileKind } from '../file-kind'
 
-/** De onde vem: um PDF, um documento do Office ou fotos. */
+/** De onde vem: um PDF, um documento do Office (o de 97 a 2003 segue o caminho do atual) ou fotos. */
 export type ConvertSource = 'pdf' | 'docx' | 'xlsx' | 'pptx' | 'images'
 
 /** Para onde vai um PDF. Os outros só vão para PDF. */
@@ -11,7 +11,7 @@ export type PdfTarget = 'word' | 'excel' | 'powerpoint' | 'imagem'
 export const PDF_TARGETS: readonly PdfTarget[] = ['word', 'excel', 'powerpoint', 'imagem']
 
 /** Quem converte um por vez. */
-const SINGLE: Partial<Record<FileKind, ConvertSource>> = { pdf: 'pdf', docx: 'docx', xlsx: 'xlsx', pptx: 'pptx' }
+const SINGLE: Partial<Record<FileKind, ConvertSource>> = { pdf: 'pdf', docx: 'docx', doc: 'docx', xlsx: 'xlsx', xls: 'xlsx', pptx: 'pptx', ppt: 'pptx' }
 
 const sourceOfKind = (kind: FileKind): ConvertSource | 'mixed' => (IMAGE_KINDS.includes(kind) ? 'images' : (SINGLE[kind] ?? 'mixed'))
 

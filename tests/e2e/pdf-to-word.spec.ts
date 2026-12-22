@@ -17,7 +17,7 @@ test.describe.configure({ timeout: 60_000 })
 
 /** O endereço de antes (/documentos/pdf-para-word) leva para cá. */
 const PATH = '/documentos/converter?para=word'
-const HEADING = 'Converter PDF'
+const HEADING = 'PDF para Word'
 const TIMEOUT = 20_000
 
 const A4 = () => new PdfPage(595, 842)
@@ -188,7 +188,7 @@ test('cancelar volta a poder converter; outro PDF toma o lugar do anterior', asy
   expect((await download(page, action(page, 'Baixar Word'))).name).toBe('outro.docx')
 
   await action(page, 'Escolher outro arquivo').click()
-  await expect(page.getByRole('button', { name: /^Selecionar arquivos?$/ }).first()).toBeFocused()
+  await expect(page.getByRole('button', { name: 'Selecionar PDF', exact: true }).first()).toBeFocused()
   expect(errorsOf(page)).toEqual([])
 })
 
@@ -196,12 +196,15 @@ test('sair no meio da conversão pede confirmação', async ({ page, browserName
   // O WebKit do Playwright no Windows cai ao voltar com transição de página (View Transitions), em qualquer tela.
   if (browserName === 'webkit') await page.addInitScript(() => Reflect.deleteProperty(Document.prototype, 'startViewTransition'))
   await page.goto('/')
-  await page.getByRole('main').getByRole('link', { name: /^PDF para Word/ }).click()
+  // No celular, aparece também nos destaques.
+  await page.getByRole('main').getByRole('link', { name: /^PDF para Word/ }).first().click()
   await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible()
   await openPdf(page, pdf(longDocument(480), 'longo.pdf'))
   await action(page, 'Converter para Word').click()
   await expect(action(page, 'Cancelar')).toBeVisible()
-  await page.getByRole('button', { name: 'Voltar' }).click()
+  // No celular, a janela do andamento cobre a tela: quem volta é o gesto do aparelho.
+  if (await page.locator('dialog.operation-dialog[open]').isVisible()) await page.evaluate(() => history.back())
+  else await page.getByRole('button', { name: 'Voltar' }).click()
   const dialog = page.getByRole('alertdialog', { name: 'Cancelar o processamento?' })
   await expect(dialog).toBeVisible()
   await dialog.getByRole('button', { name: 'Sair e cancelar' }).click()
@@ -215,7 +218,7 @@ test('um PDF aberto no Início vai para a ferramenta já aberto', async ({ page 
   await expect(sheet.getByText('contrato.pdf')).toBeVisible()
   await expect(sheet.getByText('PDF', { exact: true })).toBeVisible()
   await sheet.getByRole('link', { name: /^Converter PDF/ }).click()
-  await expect(page.getByRole('heading', { level: 1, name: HEADING })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: 'Converter PDF' })).toBeVisible()
   await expect(action(page, 'Converter para Word')).toBeEnabled({ timeout: TIMEOUT })
 })
 

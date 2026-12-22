@@ -61,7 +61,7 @@ export function useEditorFiles<I>({ kind, input, inspect, supported, onSettled }
   const dragging = usePageFileDrop(add, supported)
   usePasteFiles(add, supported)
   useHandedOffFiles(kind, supported ? addFiles : () => {}, clearFiles)
-  useOpenFilesSource(kind, () => readyFiles().map(({ file }) => file))
+  useOpenFilesSource(kind, () => readyFiles().map(({ file }) => file), () => readyFiles().map((item) => item.kind))
 
   // Entrando no editor (ou saindo dele), o botão focado some: o foco vai para o começo da tela nova.
   useEffect(() => {

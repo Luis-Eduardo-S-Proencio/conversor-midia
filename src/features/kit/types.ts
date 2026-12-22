@@ -154,8 +154,15 @@ export interface ResultPreviewProps<O, I> {
 export interface ToolDefinition<O extends object, I = unknown> {
   /** Identificador no catálogo: dá o título, o endereço e a categoria. */
   id: string
+  /** Título da tela, quando o endereço pede uma função com nome próprio ("Word para PDF"). Sem ele, o nome no catálogo. */
+  title?: Label<O, I>
   lead: Label<O, I>
   input?: InputSpec
+  /**
+   * Antes de abrir um arquivo, o que a função pedida no endereço espera (Word para PDF: DOC ou DOCX): filtro do
+   * seletor, nomes e dica. O que mais a ferramenta abre continua aceito.
+   */
+  asks?: (options: O) => Pick<InputSpec, 'kinds' | 'noun' | 'max'> | null
   defaults: O
   /** Opções pedidas no endereço ("?modo=unir", de uma ferramenta que entrou nesta), lidas uma vez ao abrir. */
   fromAddress?: (params: URLSearchParams) => Partial<O>

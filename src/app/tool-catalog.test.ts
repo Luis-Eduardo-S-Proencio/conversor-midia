@@ -112,6 +112,7 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 1, 'pptx'))).toEqual(['pdf-convert'])
+    for (const kind of ['doc', 'xls', 'ppt'] as const) expect(ids(toolsForOpened('document', 1, kind)), kind).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
   })
 

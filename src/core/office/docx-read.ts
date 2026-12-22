@@ -1,4 +1,8 @@
 /** Do XML do Word ao documento para desenhar: parágrafos com a aparência já resolvida, tabelas e seções. */
+import { drawChart } from './chart'
+import type { Measure, Op } from './ops'
+import { openPart, resolvePath } from './package'
+import { dashOf, shapeOf, Theme, type Paint, type Shape } from './pptx-theme'
 import type { InlineItem, LineRule, RunStyle, TabStop } from './text-layout'
 import { at, child, childrenOf, find, flag, num, parseXml, type XmlNode } from './xml'
 
@@ -15,7 +19,23 @@ export interface AnchoredItem {
   width: number
   height: number
   behind: boolean
-  content: { kind: 'image'; image: string; crop?: { left: number; top: number; right: number; bottom: number } } | { kind: 'box'; blocks: DocxBlock[]; fill?: string; stroke?: DocBorder; inset: number }
+  /** As formas do desenho, com o lugar de cada uma a partir do canto dele. */
+  shapes: PlacedShape[]
+}
+
+export interface PlacedShape {
+  x: number
+  y: number
+  width: number
+  height: number
+  rotation: number
+  flipH: boolean
+  flipV: boolean
+  stroke?: DocBorder
+  content:
+    | { kind: 'image'; image: string; crop?: { left: number; top: number; right: number; bottom: number } }
+    | { kind: 'drawing'; ops: readonly Op[] }
+    | { kind: 'box'; shape: Shape; blocks: DocxBlock[]; fill?: Paint; inset: { top: number; right: number; bottom: number; left: number }; valign: 'top' | 'center' | 'bottom' }
 }
 
 export interface DocxParagraph {
@@ -85,6 +105,10 @@ export interface DocxSection {
 
 export interface DocxDocument {
   sections: DocxSection[]
+  /** Notas de rodapé, na ordem das chamadas. */
+  footnotes: DocxBlock[][]
+  /** Entre dois parágrafos valem os dois espaços somados, e não o maior deles. */
+  addSpaces: boolean
   /** Caminhos das imagens usadas, no pacote. */
   images: string[]
   /** O que não é levado. */
@@ -164,15 +188,24 @@ export class DocxReader {
   private readonly counters = new Map<string, number[]>()
   private readonly themeFonts: { major: string; minor: string } = { major: 'Calibri', minor: 'Calibri' }
   private readonly images = new Set<string>()
-  private readonly footnotes = new Map<string, XmlNode>()
-  private readonly notes: DocxBlock[] = []
+  private theme = new Theme(null, undefined)
+  private settings: XmlNode | undefined
+  private readonly noteNodes = { footnote: new Map<string, XmlNode>(), endnote: new Map<string, XmlNode>() }
+  private readonly footnotes: DocxBlock[][] = []
+  private readonly endnotes: DocxBlock[] = []
+  private endnoteCount = 0
+  /** Cor do texto sem cor própria: dentro de uma forma, a do estilo dela. */
+  private ink = '#000000'
   private charts = 0
   private equations = 0
   private relations: Map<string, { target: string; external: boolean }> = new Map()
   private readonly read: PartReader
+  /** Para os textos dos gráficos. Sem ela, os gráficos só são contados. */
+  private readonly measure: Measure | undefined
 
-  constructor(read: PartReader) {
+  constructor(read: PartReader, measure?: Measure) {
     this.read = read
+    this.measure = measure
   }
 
   document(): DocxDocument {
@@ -181,15 +214,20 @@ export class DocxReader {
     this.loadTheme()
     this.loadStyles()
     this.loadNumbering()
-    this.loadFootnotes()
+    const settings = this.read('word/settings.xml')
+    this.settings = settings === null ? undefined : parseXml(settings)
+    this.loadNotes('footnote')
+    this.loadNotes('endnote')
     this.relations = this.loadRelations('word/_rels/document.xml.rels')
     const body = child(parseXml(source), 'body')
     const sections = this.sections(body)
     const last = sections.at(-1)
-    if (last && this.notes.length > 0) {
-      last.blocks.push({ ...this.emptyParagraph(), borderBottom: { color: '#9a9a9a', width: 0.5 } }, ...this.notes)
+    if (last && this.endnotes.length > 0) {
+      const room = last.width - last.margins.left - last.margins.right
+      last.blocks.push({ ...this.emptyParagraph(), right: last.columns.count > 1 ? 0 : Math.max(0, room - NOTE_LINE), borderBottom: { color: '#000000', width: 0.5 } }, ...this.endnotes)
     }
-    return { sections, images: [...this.images], charts: this.charts, equations: this.equations }
+    const addSpaces = flag(at(this.settings, 'compat', 'doNotUseHTMLParagraphAutoSpacing')) ?? false
+    return { sections, footnotes: this.footnotes, addSpaces, images: [...this.images], charts: this.charts, equations: this.equations }
   }
 
   /* Partes do pacote */
@@ -205,7 +243,9 @@ export class DocxReader {
   private loadTheme(): void {
     const source = this.read('word/theme/theme1.xml')
     if (source === null) return
-    const fonts = find(parseXml(source), 'fontScheme')
+    const root = parseXml(source)
+    this.theme = new Theme(root, undefined)
+    const fonts = find(root, 'fontScheme')
     this.themeFonts.major = at(fonts, 'majorFont', 'latin')?.attrs.typeface ?? 'Calibri'
     this.themeFonts.minor = at(fonts, 'minorFont', 'latin')?.attrs.typeface ?? 'Calibri'
   }
@@ -250,10 +290,29 @@ export class DocxReader {
     }
   }
 
-  private loadFootnotes(): void {
-    const source = this.read('word/footnotes.xml')
+  private loadNotes(kind: 'footnote' | 'endnote'): void {
+    const source = this.read(`word/${kind}s.xml`)
     if (source === null) return
-    for (const node of childrenOf(parseXml(source), 'footnote')) if (!node.attrs.type) this.footnotes.set(node.attrs.id ?? '', node)
+    for (const node of childrenOf(parseXml(source), kind)) if (!node.attrs.type) this.noteNodes[kind].set(node.attrs.id ?? '', node)
+  }
+
+  /** O número da nota, no texto e no começo dela. As de rodapé vão ao pé da página da chamada; as do fim, ao fim do documento. */
+  private note(kind: 'footnote' | 'endnote', id: string, style: RunStyle, out: RunCollector): void {
+    const node = this.noteNodes[kind].get(id)
+    if (!node) return
+    this.noteNodes[kind].delete(id)
+    const index = this.footnotes.length
+    if (kind === 'endnote') this.endnoteCount += 1
+    const format = at(this.settings, `${kind}Pr`, 'numFmt')?.attrs.val ?? (kind === 'endnote' ? 'lowerRoman' : 'decimal')
+    const label = formatNumber(kind === 'endnote' ? this.endnoteCount : index + 1, format)
+    out.text(label, { ...style, vertical: 'super', ...(kind === 'footnote' && { note: index }) })
+    // As figuras e os links da nota são os das relações dela, que aqui não são lidas.
+    const blocks: DocxBlock[] = []
+    if (kind === 'footnote') this.footnotes.push(blocks)
+    blocks.push(...node.children.flatMap((inner) => this.block(inner)))
+    const first = blocks.find((block): block is DocxParagraph => block.kind === 'paragraph')
+    first?.items.unshift({ kind: 'text', text: label, style: { ...first.base, vertical: 'super' } })
+    if (kind === 'endnote') this.endnotes.push(...blocks)
   }
 
   /* Aparência */
@@ -296,7 +355,7 @@ export class DocxReader {
           next.caps = flag(node) ?? false
           break
         case 'color':
-          next.color = hexColor(node.attrs.val) ?? (node.attrs.val === 'auto' ? '#000000' : next.color)
+          next.color = hexColor(node.attrs.val) ?? (node.attrs.val === 'auto' ? this.ink : next.color)
           break
         case 'highlight':
           next.highlight = HIGHLIGHTS[node.attrs.val ?? '']
@@ -315,7 +374,7 @@ export class DocxReader {
   }
 
   private baseRun(): RunStyle {
-    return this.applyRun({ family: 'Times New Roman', size: 10, bold: false, italic: false, color: '#000000' }, this.defaultRun)
+    return this.applyRun({ family: 'Times New Roman', size: 10, bold: false, italic: false, color: this.ink }, this.defaultRun)
   }
 
   private border(node: XmlNode | undefined): DocBorder | undefined {
@@ -413,8 +472,12 @@ export class DocxReader {
         close(node)
         continue
       }
-      blocks.push(...this.block(node))
       const inner = node.name === 'p' ? at(node, 'pPr', 'sectPr') : undefined
+      const own = this.block(node)
+      const [mark] = own
+      // Parágrafo vazio que só guarda o fim da seção: no Word ele não ocupa lugar.
+      const hidden = inner !== undefined && blocks.length > 0 && own.length === 1 && mark?.kind === 'paragraph' && mark.items.length === 0 && mark.anchored.length === 0 && !mark.label
+      if (!hidden) blocks.push(...own)
       if (inner) close(inner)
     }
     if (blocks.length > 0 || sections.length === 0) close(undefined)
@@ -609,18 +672,12 @@ export class DocxReader {
         case 'instrText':
           out.instruction(item.text)
           break
-        case 'footnoteReference': {
-          const note = this.footnotes.get(item.attrs.id ?? '')
-          if (!note) break
-          this.footnotes.delete(item.attrs.id ?? '')
-          const label = String(++this.noteCount)
-          out.text(label, { ...style, vertical: 'super' })
-          const blocks = note.children.flatMap((inner) => this.block(inner))
-          const first = blocks.find((block): block is DocxParagraph => block.kind === 'paragraph')
-          first?.items.unshift({ kind: 'text', text: label, style: { ...first.base, vertical: 'super' } })
-          this.notes.push(...blocks)
+        case 'footnoteReference':
+          this.note('footnote', item.attrs.id ?? '', style, out)
           break
-        }
+        case 'endnoteReference':
+          this.note('endnote', item.attrs.id ?? '', style, out)
+          break
         case 'drawing':
         case 'pict':
         case 'object':
@@ -634,8 +691,6 @@ export class DocxReader {
       }
     }
   }
-
-  private noteCount = 0
 
   private imagePath(id: string | undefined): string | null {
     const target = id === undefined ? undefined : this.relations.get(id)
@@ -666,7 +721,8 @@ export class DocxReader {
     const width = emu(extent.attrs.cx)
     const height = emu(extent.attrs.cy)
     const graphic = at(frame, 'graphic', 'graphicData')
-    if (/chart|diagram/.test(graphic?.attrs.uri ?? '')) {
+    const chart = this.chart(graphic, width, height)
+    if (!chart && /chart|diagram/.test(graphic?.attrs.uri ?? '')) {
       this.charts += 1
       return
     }
@@ -676,38 +732,110 @@ export class DocxReader {
     const crop = cropOf(find(picture, 'srcRect'))
     const box = picture ? undefined : find(graphic, 'txbxContent')
     if (frame.name === 'inline') {
-      if (path) out.push({ kind: 'image', image: path, width, height, ...(crop && { crop }) })
+      if (chart) out.push({ kind: 'drawing', ops: chart, width, height })
+      else if (path) out.push({ kind: 'image', image: path, width, height, ...(crop && { crop }) })
       else if (box) for (const inner of box.children) if (inner.name === 'p') this.runs(inner, base, out, undefined)
       return
     }
     const wraps = ['wrapTopAndBottom', 'wrapSquare', 'wrapTight', 'wrapThrough'].some((name) => child(frame, name))
     const behind = frame.attrs.behindDoc === '1'
-    if (path && wraps && !behind) {
+    if (path && wraps && !behind && child(graphic, 'pic')) {
       // Figura com texto em volta: entra na própria linha, para nada ficar por cima do texto.
       out.push({ kind: 'image', image: path, width, height, ...(crop && { crop }) })
+      return
+    }
+    if (chart && wraps && !behind) {
+      out.push({ kind: 'drawing', ops: chart, width, height })
       return
     }
     const horizontal = child(frame, 'positionH')
     const vertical = child(frame, 'positionV')
     const alignText = child(horizontal, 'align')?.text.trim()
-    const spPr = find(graphic, 'spPr')
-    const content: AnchoredItem['content'] | null = path
-      ? { kind: 'image', image: path, ...(crop && { crop }) }
-      : box || spPr
-        ? { kind: 'box', blocks: box ? box.children.flatMap((inner) => this.block(inner)) : [], inset: 5, ...(solidFill(spPr) && { fill: solidFill(spPr) }), ...(lineOf(spPr) && { stroke: lineOf(spPr) }) }
-        : null
-    if (!content) return
+    const whole = { x: 0, y: 0, width, height }
+    const shapes: PlacedShape[] = chart ? [{ ...whole, rotation: 0, flipH: false, flipV: false, content: { kind: 'drawing', ops: chart } }] : (graphic?.children ?? []).flatMap((item) => this.shapes(item, whole))
+    if (shapes.length === 0) return
     out.anchor({
       x: { from: horizontal?.attrs.relativeFrom === 'page' ? 'page' : horizontal?.attrs.relativeFrom === 'margin' ? 'margin' : 'column', offset: emu(child(horizontal, 'posOffset')?.text), ...(alignText === 'center' || alignText === 'right' || alignText === 'left' ? { align: alignText } : {}) },
       y: { from: vertical?.attrs.relativeFrom === 'page' ? 'page' : vertical?.attrs.relativeFrom === 'margin' ? 'margin' : 'paragraph', offset: emu(child(vertical, 'posOffset')?.text) },
       width,
       height,
       behind,
-      content,
+      shapes,
     })
   }
 
+  private chart(graphic: XmlNode | undefined, width: number, height: number): Op[] | null {
+    const target = this.relations.get(child(graphic, 'chart')?.attrs['r:id'] ?? '')
+    const part = !this.measure || !target || target.external ? null : openPart(this.read, resolvePath('word/document.xml', target.target))
+    return part && this.measure ? drawChart(part.root, { x: 0, y: 0, width, height }, this.theme, this.measure, true) : null
+  }
+
+  /** As formas de um desenho; de um grupo, cada uma no lugar dela. */
+  private shapes(node: XmlNode, place: { x: number; y: number; width: number; height: number }): PlacedShape[] {
+    if (node.name === 'wgp' || node.name === 'grpSp') {
+      const space = at(node, 'grpSpPr', 'xfrm')
+      const [from, size] = [child(space, 'chOff')?.attrs, child(space, 'chExt')?.attrs]
+      const sx = place.width / (emu(size?.cx) || place.width || 1)
+      const sy = place.height / (emu(size?.cy) || place.height || 1)
+      return node.children.flatMap((item) => {
+        const own = at(item, 'spPr', 'xfrm') ?? at(item, 'grpSpPr', 'xfrm')
+        const [off, ext] = [child(own, 'off')?.attrs, child(own, 'ext')?.attrs]
+        if (!off || !ext) return []
+        return this.shapes(item, { x: place.x + (emu(off.x) - emu(from?.x)) * sx, y: place.y + (emu(off.y) - emu(from?.y)) * sy, width: emu(ext.cx) * sx, height: emu(ext.cy) * sy })
+      })
+    }
+    if (node.name !== 'pic' && node.name !== 'wsp') return []
+    const spPr = child(node, 'spPr')
+    const xfrm = child(spPr, 'xfrm')?.attrs
+    const style = child(node, 'style')
+    const stroke = this.outline(child(spPr, 'ln'), child(style, 'lnRef'))
+    const base = { ...place, rotation: (num(xfrm?.rot) ?? 0) / 60_000, flipH: xfrm?.flipH === '1', flipV: xfrm?.flipV === '1', ...(stroke && { stroke }) }
+    if (node.name === 'pic') {
+      const image = this.imagePath(find(node, 'blip')?.attrs['r:embed'])
+      const crop = cropOf(find(node, 'srcRect'))
+      return image ? [{ ...base, content: { kind: 'image', image, ...(crop && { crop }) } }] : []
+    }
+    const fillRef = child(style, 'fillRef')
+    const fill = this.theme.fill(spPr) ?? (this.theme.fill(spPr) === undefined && (num(fillRef?.attrs.idx) ?? 0) > 0 ? this.theme.paint(fillRef) : undefined)
+    const body = child(node, 'bodyPr')?.attrs
+    const inset = (name: string, fallback: number) => (body?.[name] === undefined ? fallback : emu(body[name]))
+    const outside = this.ink
+    this.ink = this.theme.paint(child(style, 'fontRef'))?.color ?? '#000000'
+    const blocks = (find(node, 'txbxContent')?.children ?? []).flatMap((inner) => this.block(inner))
+    this.ink = outside
+    return [
+      {
+        ...base,
+        content: {
+          kind: 'box',
+          shape: shapeOf(spPr, place.width, place.height),
+          blocks,
+          ...(fill && { fill }),
+          inset: { top: inset('tIns', 3.6), right: inset('rIns', 7.2), bottom: inset('bIns', 3.6), left: inset('lIns', 7.2) },
+          valign: body?.anchor === 'ctr' ? 'center' : body?.anchor === 'b' ? 'bottom' : 'top',
+        },
+      },
+    ]
+  }
+
+  /** Contorno da forma: o dela ou o do estilo que ela segue. */
+  private outline(line: XmlNode | undefined, style: XmlNode | undefined): DocBorder | undefined {
+    const own = this.theme.fill(line)
+    if (own === null) return undefined
+    const index = num(style?.attrs.idx) ?? 0
+    const paint = own ?? (index > 0 ? this.theme.paint(style) : undefined)
+    const width = line?.attrs.w === undefined ? Math.max(0.5, index / 2) : Math.max(0.25, emu(line.attrs.w))
+    return paint && { color: paint.color, width, ...dashOf(line, width) }
+  }
+
   /* Tabelas */
+
+  /** Até o Word 2010, o recuo da tabela é o do texto da primeira célula, e a borda fica para fora dele. */
+  private textAtIndent(): boolean {
+    if (!this.settings) return false
+    const mode = childrenOf(child(this.settings, 'compat'), 'compatSetting').find((node) => node.attrs.name === 'compatibilityMode')
+    return (num(mode?.attrs.val) ?? 12) < 15
+  }
 
   private table(node: XmlNode): DocxTable {
     const tblPr = child(node, 'tblPr')
@@ -801,9 +929,12 @@ export class DocxReader {
     const columns = Math.max(grid.length, ...rows.map((row) => row.cells.reduce((sum, cell) => sum + cell.span, 0)))
     const widths = Array.from({ length: columns }, (_, index) => grid[index] ?? 0)
     const align = child(tblPr, 'jc')?.attrs.val
-    return { kind: 'table', widths, indent: twip(child(tblPr, 'tblInd')?.attrs.w), align: align === 'center' ? 'center' : align === 'right' || align === 'end' ? 'right' : 'left', rows }
+    return { kind: 'table', widths, indent: twip(child(tblPr, 'tblInd')?.attrs.w) - (this.textAtIndent() ? padding.left : 0), align: align === 'center' ? 'center' : align === 'right' || align === 'end' ? 'right' : 'left', rows }
   }
 }
+
+/** Comprimento da linha que separa as notas do texto: duas polegadas. */
+export const NOTE_LINE = 144
 
 /** O Word não faz tabela com mais de 63 colunas. */
 const MAX_TABLE_COLUMNS = 63
@@ -824,13 +955,6 @@ function cropOf(node: XmlNode | undefined): { left: number; top: number; right: 
   const part = (name: string) => Math.min(0.95, Math.max(0, (num(node.attrs[name]) ?? 0) / 100_000))
   const crop = { left: part('l'), top: part('t'), right: part('r'), bottom: part('b') }
   return crop.left + crop.top + crop.right + crop.bottom > 0 ? crop : undefined
-}
-
-const solidFill = (spPr: XmlNode | undefined) => hexColor(at(spPr, 'solidFill', 'srgbClr')?.attrs.val)
-function lineOf(spPr: XmlNode | undefined): DocBorder | undefined {
-  const line = child(spPr, 'ln')
-  const color = hexColor(at(line, 'solidFill', 'srgbClr')?.attrs.val)
-  return color ? { color, width: Math.max(0.25, emu(line?.attrs.w) || 0.75) } : undefined
 }
 
 /** Fórmula em texto corrido: os símbolos na ordem em que aparecem. */

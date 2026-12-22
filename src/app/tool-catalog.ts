@@ -1,4 +1,4 @@
-import type { FileKind } from '../core/file-kind'
+import { OFFICE_KINDS, type FileKind } from '../core/file-kind'
 import type { MediaKind } from '../core/media-kind'
 import { AUDIO_TOOLS } from './catalog/audio-tools'
 import { DOCUMENT_TOOLS } from './catalog/document-tools'
@@ -87,8 +87,8 @@ export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'im
 
 /** Uma função como item de lista: o nome dela e o link que abre a ferramenta já nela. */
 export function featureEntry(tool: ToolEntry, feature: ToolFeature): ToolEntry {
-  const { id, title, description, query, keywords, icon = tool.icon, receives, single, tone } = feature
-  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(tone && { tone }), ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }) }
+  const { id, title, description, query, keywords, icon = tool.icon, receives, single, tone, opens, group } = feature
+  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(tone && { tone }), ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }), ...(opens && { opens }), ...(group && { group }) }
 }
 
 /** A cor do ícone: a da categoria, ou a própria quando a ferramenta tem outra. */
@@ -125,7 +125,7 @@ const isSingle = (tool: ToolEntry) => tool.single ?? (tool.media === 'video' && 
  * MKV só vão para as ferramentas que dizem abri-los (`opens`).
  */
 export function toolsForOpened(kind: MediaKind, count: number, fileKind?: FileKind): readonly ToolEntry[] {
-  const uncommon = fileKind === 'docx' || fileKind === 'xlsx' || fileKind === 'pptx' || fileKind === 'mkv'
+  const uncommon = fileKind !== undefined && (fileKind === 'mkv' || OFFICE_KINDS.includes(fileKind))
   const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind), ...featureEntries((feature) => feature.receives === kind)]
   return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !uncommon) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
 }

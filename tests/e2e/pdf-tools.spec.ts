@@ -218,7 +218,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF do Word para Excel: a tabela vira células, com moeda como número', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-excel', 'Converter PDF')
+    await openTool(page, '/documentos/pdf-para-excel', 'PDF para Excel')
     await expect(page).toHaveURL(/\/documentos\/converter\?para=excel$/)
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const file = await process(page, 'Converter para Excel')
@@ -231,7 +231,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF do Excel, só as tabelas: datas e porcentagens são valores', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-excel', 'Converter PDF')
+    await openTool(page, '/documentos/pdf-para-excel', 'PDF para Excel')
     await chooseFiles(page, [documentFixture('vendas.pdf')])
     await page.getByLabel('Como montar a planilha').selectOption('tables')
     const file = await process(page, 'Converter para Excel')
@@ -242,7 +242,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF do PowerPoint para PPTX: um slide por página, com texto e tabela editáveis', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-powerpoint', 'Converter PDF')
+    await openTool(page, '/documentos/pdf-para-powerpoint', 'PDF para PowerPoint')
     await chooseFiles(page, [documentFixture('slides.pdf')])
     const file = await process(page, 'Converter para PowerPoint')
     const names = Object.keys(unzip(file.bytes))
@@ -254,7 +254,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('PDF para imagem: JPG e PNG nas medidas da nitidez pedida', async ({ page }) => {
-    await openTool(page, '/documentos/pdf-para-imagem', 'Converter PDF')
+    await openTool(page, '/documentos/pdf-para-imagem', 'PDF para imagem')
     await chooseFiles(page, [documentFixture('relatorio.pdf')])
     const jpg = unzip((await process(page, 'Converter em imagens')).bytes)
     expect(Object.keys(jpg)).toEqual(['relatorio-pagina-1.jpg', 'relatorio-pagina-2.jpg'])
@@ -271,7 +271,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('imagens para PDF: várias fotos, na ordem, num PDF só', async ({ page }) => {
-    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
     await expect(page).toHaveURL(/\/documentos\/converter\?de=imagens$/)
     await chooseFiles(page, [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('transparente.webp')])
     const doc = await loadPdf((await process(page, 'Criar PDF')).bytes)
@@ -281,7 +281,7 @@ test.describe('Converter PDF', () => {
   })
 
   test('imagens para PDF: a prévia da página muda com as opções, e o PDF sai igual a ela', async ({ page }) => {
-    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
     const photos = [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('foto.jpg'), fixture('quadrantes.png'), fixture('foto.jpg')]
     await chooseFiles(page, photos)
     const counter = page.getByText(/^Página \d+ de \d+$/).filter({ visible: true })
@@ -308,7 +308,7 @@ test.describe('Converter PDF', () => {
     const secret = Buffer.from('\xff\xe1\x00\x20Exif\0\0MM\0*SEGREDO-DO-GPS-0000', 'latin1')
     secret.writeUInt16BE(secret.length - 2, 2)
     const buffer = Buffer.concat([photo.subarray(0, 2), secret, photo.subarray(2), Buffer.from('SEGREDO-NO-FIM')])
-    await openTool(page, '/documentos/imagens-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
     await page.locator('input[type="file"]').first().setInputFiles({ name: 'foto.jpg', mimeType: 'image/jpeg', buffer })
     const { bytes } = await process(page, 'Criar PDF')
     expect(Buffer.from(bytes).includes('SEGREDO')).toBe(false)
@@ -536,7 +536,7 @@ test.describe('Proteger e otimizar', () => {
 
 test.describe('Office para PDF', () => {
   test('Word: texto, tabela, figura, cabeçalho e número de página', async ({ page }) => {
-    await openTool(page, '/documentos/word-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
     await expect(page).toHaveURL(/\/documentos\/converter\?de=word$/)
     await chooseFiles(page, [documentFixture('relatorio.docx')])
     const file = await process(page, 'Converter para PDF')
@@ -552,7 +552,7 @@ test.describe('Office para PDF', () => {
   })
 
   test('Excel: formatos de moeda, data e porcentagem como no Excel', async ({ page }) => {
-    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
     await chooseFiles(page, [documentFixture('vendas.xlsx')])
     const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
     expect(pages[0]).toContain('R$ 98.765,43')
@@ -563,7 +563,7 @@ test.describe('Office para PDF', () => {
   })
 
   test('PowerPoint: um slide por página, com o que vem do layout', async ({ page }) => {
-    await openTool(page, '/documentos/powerpoint-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/powerpoint-para-pdf', 'PowerPoint para PDF')
     await chooseFiles(page, [documentFixture('slides.pptx')])
     const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
     expect(pages).toHaveLength(3)
@@ -572,10 +572,71 @@ test.describe('Office para PDF', () => {
     expect(pages[2]).toMatch(/Alfa\s+10/)
   })
 
+  // Formatos de antes do Office 2007: o mesmo documento, no formato antigo, dá o mesmo PDF que o novo.
+  test('Word antigo (DOC): texto, tabela, figura, listas e cabeçalho', async ({ page }) => {
+    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
+    await chooseFiles(page, [documentFixture('relatorio.doc')])
+    const file = await process(page, 'Converter para PDF')
+    expect(file.name).toBe('relatorio.pdf')
+    const pages = await pdfText(file.bytes)
+    expect(pages).toHaveLength(2)
+    expect(pages[0]).toContain('Relatório de Vendas')
+    expect(pages[0]).toContain('R$ 1.234,56')
+    expect(pages[0]).toMatch(/1\.\s+Passo um/)
+    expect(pages[1]).toContain('Empresa Exemplo')
+    const doc = await loadPdf(file.bytes)
+    expect(doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(1)
+  })
+
+  test('Excel antigo (XLS): formatos de moeda, data e porcentagem', async ({ page }) => {
+    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
+    await chooseFiles(page, [documentFixture('vendas.xls')])
+    const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
+    expect(pages[0]).toContain('R$ 98.765,43')
+    expect(pages[0]).toContain('31/08/2025')
+    expect(pages[0]).toContain('115%')
+    expect(pages[1]).toContain('Segunda planilha')
+  })
+
+  test('PowerPoint antigo (PPT): um slide por página, com as formas e as tabelas', async ({ page }) => {
+    await openTool(page, '/documentos/powerpoint-para-pdf', 'PowerPoint para PDF')
+    await chooseFiles(page, [documentFixture('slides.ppt')])
+    const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
+    expect(pages).toHaveLength(3)
+    expect(pages[0]).toContain('Apresentação de teste')
+    expect(pages[1]).toContain('Forma com texto')
+    expect(pages[2]).toMatch(/Alfa\s+10/)
+  })
+
+  test('documento com senha: explica o que fazer', async ({ page }) => {
+    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
+    await chooseFiles(page, [documentFixture('com-senha.xls')])
+    await action(page, 'Converter para PDF').click()
+    await expect(page.getByRole('alert')).toContainText(/está protegido por senha.*remova a senha/, { timeout: 30_000 })
+  })
+
+  test('cada conversão pede o arquivo dela, e a troca em Outras ferramentas muda a página', async ({ page }) => {
+    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
+    const input = page.locator('input[type="file"]').first()
+    await expect(input).toHaveAttribute('accept', /\.docx?\b/)
+    await expect(input).not.toHaveAttribute('accept', /\.pdf/)
+    await page.getByRole('button', { name: 'Outras ferramentas' }).click()
+    await page.getByRole('dialog').getByRole('link', { name: /^PDF para Excel/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF para Excel', exact: true })).toBeVisible()
+    await expect(page.locator('input[type="file"]').first()).toHaveAttribute('accept', /\.pdf/)
+    await chooseFiles(page, [documentFixture('vendas.pdf')])
+    await expect(action(page, 'Converter para Excel')).toBeEnabled({ timeout: 30_000 })
+    // O PDF aberto vai junto para outra conversão de PDF.
+    await page.getByRole('button', { name: 'Outras ferramentas' }).click()
+    await page.getByRole('dialog').getByRole('link', { name: /^PDF para PowerPoint/ }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF para PowerPoint', exact: true })).toBeVisible()
+    await expect(action(page, 'Converter para PowerPoint')).toBeEnabled({ timeout: 30_000 })
+  })
+
   // Antes, a planilha com uma célula em A1 e outra na última (XFD1048576) travava a conversão (o retângulo entre
   // elas era percorrido célula por célula), e a que passava de 1000 páginas era recusada.
   test('Excel com células nos dois cantos da planilha: só as páginas com algo, sem travar', async ({ page }) => {
-    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
     await chooseFiles(page, [spreadsheet('cantos.xlsx', `<sheetData><row r="1">${inlineCell('A1', 'Começo')}</row><row r="1048576">${inlineCell('XFD1048576', 'Fim')}</row></sheetData>`)])
     const pages = await pdfText((await process(page, 'Converter para PDF')).bytes)
     expect(pages).toHaveLength(2)
@@ -586,7 +647,7 @@ test.describe('Office para PDF', () => {
   test('Excel de mais de 1000 páginas vira PDF inteiro', async ({ page }) => {
     // Linhas de 400 pontos: uma por página.
     const rows = Array.from({ length: 1005 }, (_, index) => `<row r="${index + 1}">${inlineCell(`A${index + 1}`, `Linha${index + 1}`)}</row>`).join('')
-    await openTool(page, '/documentos/excel-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/excel-para-pdf', 'Excel para PDF')
     await chooseFiles(page, [spreadsheet('longa.xlsx', `<sheetFormatPr defaultRowHeight="400" customHeight="1"/><sheetData>${rows}</sheetData>`)])
     const doc = await loadPdf((await process(page, 'Converter para PDF')).bytes)
     expect(doc.getPageCount()).toBe(1005)
@@ -594,7 +655,7 @@ test.describe('Office para PDF', () => {
 
   test('arquivo do Office corrompido: explica', async ({ page }) => {
     const whole = await readFile(documentFixture('relatorio.docx'))
-    await openTool(page, '/documentos/word-para-pdf', 'Converter PDF')
+    await openTool(page, '/documentos/word-para-pdf', 'Word para PDF')
     const broken = Buffer.from(whole)
     broken.fill(0x41, 200, 9000)
     await chooseFiles(page, [{ name: 'ruim.docx', mimeType: 'application/octet-stream', buffer: broken }])

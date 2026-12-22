@@ -16,7 +16,7 @@ async function workerGone(context: BrowserContext) {
 }
 
 async function convert(page: Page) {
-  await openTool(page, '/documentos/converter?de=imagens', 'Converter PDF')
+  await openTool(page, '/documentos/converter?de=imagens', 'Imagens para PDF')
   await chooseFiles(page, [fixture('foto.jpg')])
   await action(page, 'Criar PDF').click()
 }

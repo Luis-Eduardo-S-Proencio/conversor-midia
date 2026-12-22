@@ -1,9 +1,11 @@
 /** Da apresentação do PowerPoint às páginas: cada slide, com o que herda do layout e do mestre. */
+import { drawChart } from './chart'
 import type { PartReader } from './docx-read'
 import type { Measure, Op, OpsPage } from './ops'
-import { Theme, shapeOf, type Paint } from './pptx-theme'
-import { drawLine, layoutText, type InlineItem, type LineRule, type RunStyle, type TextLine } from './text-layout'
-import { at, child, childrenOf, find, flag, num, parseXml, type XmlNode } from './xml'
+import { openPart, type Part } from './package'
+import { dashOf, fillOf, shapeOf, Theme, type Paint, type Shape } from './pptx-theme'
+import { drawLine, fontOf, layoutText, type InlineItem, type LineRule, type RunStyle, type TextLine } from './text-layout'
+import { at, child, childrenOf, find, flag, num, type XmlNode } from './xml'
 
 export interface PptxResult {
   pages: OpsPage[]
@@ -24,13 +26,6 @@ interface Box {
   flipV: boolean
 }
 
-/** Uma parte (slide, layout ou mestre) com as relações dela. */
-interface Part {
-  path: string
-  root: XmlNode
-  relations: Map<string, string>
-}
-
 interface Transform {
   dx: number
   dy: number
@@ -39,16 +34,6 @@ interface Transform {
 }
 
 const IDENTITY: Transform = { dx: 0, dy: 0, sx: 1, sy: 1 }
-
-function resolve(base: string, target: string): string {
-  if (target.startsWith('/')) return target.slice(1)
-  const stack = base.split('/').slice(0, -1)
-  for (const piece of target.split('/')) {
-    if (piece === '..') stack.pop()
-    else if (piece !== '.') stack.push(piece)
-  }
-  return stack.join('/')
-}
 
 function readBox(xfrm: XmlNode | undefined): Box | null {
   const off = child(xfrm, 'off')
@@ -89,20 +74,7 @@ class Deck {
   private part(path: string): Part | null {
     const known = this.cache.get(path)
     if (known !== undefined) return known
-    const source = this.read(path)
-    let part: Part | null = null
-    if (source !== null) {
-      const slash = path.lastIndexOf('/')
-      const rels = this.read(`${path.slice(0, slash)}/_rels/${path.slice(slash + 1)}.rels`)
-      const relations = new Map<string, string>()
-      for (const node of rels === null ? [] : parseXml(rels).children) {
-        if (node.attrs.TargetMode === 'External') continue
-        relations.set(node.attrs.Id ?? '', resolve(path, node.attrs.Target ?? ''))
-        // O tipo acha o layout, o mestre e o tema sem conhecer o identificador.
-        relations.set(`type:${(node.attrs.Type ?? '').split('/').at(-1)}`, resolve(path, node.attrs.Target ?? ''))
-      }
-      part = { path, root: parseXml(source), relations }
-    }
+    const part = openPart(this.read, path)
     this.cache.set(path, part)
     return part
   }
@@ -171,8 +143,10 @@ class SlidePainter {
   private readonly image: (part: Part, id: string | undefined) => string | null
   private readonly skip: () => void
   private readonly open: (path: string) => Part | null
+  /** Gráfico sem cor de fundo escrita ganha papel branco e contorno (no Excel) ou fica transparente (no PowerPoint). */
+  private readonly framed: boolean
 
-  constructor(theme: Theme, parts: Parts, measure: Measure, defaults: XmlNode | undefined, image: (part: Part, id: string | undefined) => string | null, skip: () => void, open: (path: string) => Part | null) {
+  constructor(theme: Theme, parts: Parts, measure: Measure, defaults: XmlNode | undefined, image: (part: Part, id: string | undefined) => string | null, skip: () => void, open: (path: string) => Part | null, framed = false) {
     this.theme = theme
     this.parts = parts
     this.measure = measure
@@ -180,6 +154,7 @@ class SlidePainter {
     this.image = image
     this.skip = skip
     this.open = open
+    this.framed = framed
   }
 
   background(bg: XmlNode, part: Part, width: number, height: number, ops: Op[]): void {
@@ -193,14 +168,14 @@ class SlidePainter {
       }
     }
     const paint = properties ? this.theme.fill(properties) : this.theme.paint(child(bg, 'bgRef'))
-    ops.push({ op: 'rect', x: 0, y: 0, width, height, fill: paint?.color ?? '#ffffff' })
+    ops.push({ op: 'rect', x: 0, y: 0, width, height, fill: '#ffffff', ...fillOf(paint) })
   }
 
   tree(part: Part, transform: Transform, ops: Op[], inherited: boolean): void {
     this.shapes(at(part.root, 'cSld', 'spTree')?.children ?? [], part, transform, ops, inherited)
   }
 
-  private shapes(nodes: readonly XmlNode[], part: Part, transform: Transform, ops: Op[], inherited: boolean): void {
+  shapes(nodes: readonly XmlNode[], part: Part, transform: Transform, ops: Op[], inherited: boolean): void {
     for (const node of nodes) {
       const placeholder = find(node, 'nvPr') && find(find(node, 'nvPr'), 'ph')
       // Os espaços reservados do layout e do mestre são modelos, não desenho.
@@ -306,17 +281,19 @@ class SlidePainter {
     const inner: Op[] = []
     const picture = find(child(spPr, 'blipFill'), 'blip')
     const geometry = shapeOf(chain.map((item) => child(item, 'spPr')).find((item) => child(item, 'prstGeom') ?? child(item, 'custGeom')), box.width, box.height)
-    const paint = { ...(fill && { fill: fill.color }), ...(stroke && { stroke: stroke.color, line }), ...(fill && fill.opacity < 1 && { opacity: fill.opacity }) }
+    const dash = dashOf(lineNode, line)
+    const paint = { ...fillOf(fill), ...(stroke && { stroke: stroke.color, line, ...dash }) }
     if (picture) {
       const image = this.image(part, picture.attrs['r:embed'])
       if (image) inner.push({ op: 'image', x: box.x, y: box.y, width: box.width, height: box.height, image })
     } else if (geometry.kind === 'line') {
       if (stroke) {
-        inner.push({ op: 'line', x1: box.x, y1: box.y, x2: box.x + box.width, y2: box.y + box.height, color: stroke.color, width: line })
-        this.arrow(lineNode, box, stroke.color, line, inner)
+        if (geometry.d === undefined) inner.push({ op: 'line', x1: box.x, y1: box.y, x2: box.x + box.width, y2: box.y + box.height, color: stroke.color, width: line, ...dash })
+        else inner.push({ op: 'path', x: box.x, y: box.y, d: geometry.d, stroke: stroke.color, line, ...dash })
+        this.arrow(lineNode, box, geometry.near, stroke.color, line, inner)
       }
     } else if (fill || stroke) {
-      if (geometry.kind === 'path') inner.push({ op: 'path', x: box.x, y: box.y, d: geometry.d, ...paint })
+      if (geometry.kind === 'path') inner.push({ op: 'path', x: box.x, y: box.y, d: geometry.d, box: { width: box.width, height: box.height }, ...paint })
       else inner.push({ op: geometry.kind, x: box.x, y: box.y, width: box.width, height: box.height, ...paint })
     }
     const body = child(node, 'txBody')
@@ -329,8 +306,9 @@ class SlidePainter {
     } else this.wrap(box, [...inner, ...texts], ops)
   }
 
-  private arrow(node: XmlNode | undefined, box: Box, color: string, width: number, ops: Op[]): void {
-    const ends = [[child(node, 'tailEnd'), box.x + box.width, box.y + box.height, box.x, box.y], [child(node, 'headEnd'), box.x, box.y, box.x + box.width, box.y + box.height]] as const
+  private arrow(node: XmlNode | undefined, box: Box, near: Extract<Shape, { kind: 'line' }>['near'], color: string, width: number, ops: Op[]): void {
+    const [afterStart, beforeEnd] = near ?? [[box.width, box.height], [0, 0]]
+    const ends = [[child(node, 'tailEnd'), box.x + box.width, box.y + box.height, box.x + beforeEnd[0], box.y + beforeEnd[1]], [child(node, 'headEnd'), box.x, box.y, box.x + afterStart[0], box.y + afterStart[1]]] as const
     for (const [end, x, y, fromX, fromY] of ends) {
       if (!end || !end.attrs.type || end.attrs.type === 'none') continue
       const angle = Math.atan2(y - fromY, x - fromX)
@@ -371,6 +349,13 @@ class SlidePainter {
     const shapes = diagram ? child(diagram.root, 'spTree')?.children : undefined
     if (diagram && shapes) {
       this.shapes(shapes, diagram, { dx: box.x, dy: box.y, sx: 1, sy: 1 }, ops, false)
+      return
+    }
+    const chart = part.relations.get(child(data, 'chart')?.attrs['r:id'] ?? '')
+    const space = chart === undefined ? null : this.open(chart)
+    const drawn = space && drawChart(space.root, box, this.theme, this.measure, this.framed)
+    if (drawn) {
+      ops.push(...drawn)
       return
     }
     const fallback = find(data, 'pic')
@@ -431,7 +416,9 @@ class SlidePainter {
     const type = placeholder?.attrs.type ?? (placeholder ? 'body' : undefined)
     const styles = child(this.parts.master?.root, 'txStyles')
     const family = type === undefined ? 'otherStyle' : /title/i.test(type) && type !== 'subTitle' ? 'titleStyle' : /^(body|subTitle|obj)$/.test(type) ? 'bodyStyle' : 'otherStyle'
-    const sources = [this.defaults, child(styles, family), ...chain.toReversed().map((node) => at(node, 'txBody', 'lstStyle'))]
+    // Em caixa comum, o PowerPoint segue o padrão da apresentação, e não o "otherStyle" do mestre.
+    const common = type === undefined ? [child(styles, family), this.defaults] : [this.defaults, child(styles, family)]
+    const sources = [...common, ...chain.toReversed().map((node) => at(node, 'txBody', 'lstStyle'))]
     return (index) => {
       const dark = this.theme.paint({ name: 'x', attrs: {}, text: '', children: [{ name: 'schemeClr', attrs: { val: 'tx1' }, text: '', children: [] }] })?.color ?? '#000000'
       let level: Level = { marL: 0, indent: 0, align: 'left', before: {}, after: {}, spacing: { rule: 'auto', factor: 1 }, bullet: { kind: 'none' }, run: { family: this.theme.minor, size: 18, bold: false, italic: false, color: dark } }
@@ -452,7 +439,7 @@ class SlidePainter {
     const scale = (num(fit?.attrs.fontScale?.replace('%', '000')) ?? 100_000) / 100_000
     const reduction = (num(fit?.attrs.lnSpcReduction?.replace('%', '000')) ?? 0) / 100_000
     const vertical = attribute('vert')
-    const turned = vertical === 'vert' || vertical === 'vert270' || vertical === 'eaVert'
+    const turned = vertical === 'vert' || vertical === 'vert270' || vertical === 'eaVert' || vertical === 'mongolianVert'
     const area = turned ? { x: box.x + (box.width - box.height) / 2, y: box.y + (box.height - box.width) / 2, width: box.height, height: box.width } : box
     const width = area.width - left - right
     const noWrap = attribute('wrap') === 'none'
@@ -508,8 +495,10 @@ class SlidePainter {
       for (const key of [...counters.keys()]) if (key > depth) counters.delete(key)
       const symbolFont = /wingdings|symbol|webdings/i.test(level.bulletFont ?? '')
       const style: RunStyle = { ...lead, underline: false, ...(level.bulletFont && !symbolFont && level.bullet.kind === 'char' && { family: level.bulletFont }), ...(level.bulletColor && { color: level.bulletColor }), ...(level.bulletSize && { size: lead.size * level.bulletSize }) }
-      const tabs = label !== null && level.indent < 0 ? [{ position: 0, align: 'left' as const }] : []
-      if (label !== null) items.unshift({ kind: 'text', text: label, style }, ...(level.indent < 0 ? [{ kind: 'tab' as const, style }] : [{ kind: 'text' as const, text: ' ', style }]))
+      // Marcador mais largo que o recuo: o texto começa logo depois dele.
+      const hangs = label !== null && this.measure(label, fontOf(style), style.size) < -level.indent
+      const tabs = hangs ? [{ position: 0, align: 'left' as const }] : []
+      if (label !== null) items.unshift({ kind: 'text', text: label, style }, ...(hangs ? [{ kind: 'tab' as const, style }] : level.indent < 0 ? [] : [{ kind: 'text' as const, text: ' ', style }]))
       const spacing: LineRule = level.spacing.rule === 'auto' ? { rule: 'auto', factor: Math.max(0.5, level.spacing.factor - reduction) } : level.spacing
       const set = layoutText(items, { width: Math.max(8, width - level.marL), firstLine: level.indent, align: level.align, tabs, spacing, defaultTab: 72, noWrap }, scaled(filled ? lead : base), this.measure)
       const gap = (value: Level['before']) => value.points ?? (value.percent ?? 0) * lead.size
@@ -600,6 +589,33 @@ function numberLabel(value: number, type: string): string {
   if (/ParenBoth/.test(type)) return `(${text})`
   if (/ParenR/.test(type)) return `${text})`
   return /Plain/.test(type) ? text : `${text}.`
+}
+
+/** Uma forma, figura ou gráfico de planilha, no lugar dado pelas células. O texto sem tamanho escrito sai em 11 pontos. */
+export function drawSheetShape(shape: XmlNode, rect: { x: number; y: number; width: number; height: number }, drawing: Part, theme: Theme, measure: Measure, open: (path: string) => Part | null, skip: () => void): Op[] {
+  const size = element('defRPr', { sz: '1100' })
+  const defaults = element('defaultTextStyle', {}, Array.from({ length: 9 }, (_, index) => element(`lvl${index + 1}pPr`, {}, [size])))
+  const image = (part: Part, id: string | undefined) => (id === undefined ? null : (part.relations.get(id) ?? null))
+  const ops: Op[] = []
+  new SlidePainter(theme, { slide: drawing, layout: null, master: null }, measure, defaults, image, skip, open, true).shapes([placed(shape, rect)], drawing, IDENTITY, ops, false)
+  return ops
+}
+
+const element = (name: string, attrs: Record<string, string>, children: XmlNode[] = []): XmlNode => ({ name, attrs, children, text: '' })
+
+/** A mesma forma com o lugar trocado. Deitada (entre 45° e 135°), as células guardam o lugar que ela ocupa já girada. */
+function placed(shape: XmlNode, rect: { x: number; y: number; width: number; height: number }): XmlNode {
+  const holder = shape.name === 'graphicFrame' ? undefined : shape.name === 'grpSp' ? 'grpSpPr' : 'spPr'
+  const xfrm = holder ? at(shape, holder, 'xfrm') : child(shape, 'xfrm')
+  const turn = (((num(xfrm?.attrs.rot) ?? 0) / 60_000) % 180 + 180) % 180
+  const [width, height] = turn >= 45 && turn < 135 ? [rect.height, rect.width] : [rect.width, rect.height]
+  const emu = (value: number) => String(Math.round(value * 12_700))
+  const off = element('off', { x: emu(rect.x + (rect.width - width) / 2), y: emu(rect.y + (rect.height - height) / 2) })
+  const place = element('xfrm', xfrm?.attrs ?? {}, [off, element('ext', { cx: emu(width), cy: emu(height) }), ...(xfrm?.children ?? []).filter((item) => /^ch(Off|Ext)$/.test(item.name))])
+  const swap = (node: XmlNode): XmlNode => ({ ...node, children: [place, ...node.children.filter((item) => item.name !== 'xfrm')] })
+  if (!holder) return swap(shape)
+  const own = child(shape, holder) ?? element(holder, {})
+  return { ...shape, children: [...shape.children.filter((item) => item !== own), swap(own)] }
 }
 
 export const layoutPptx = (read: PartReader, measure: Measure): PptxResult => new Deck(read, measure).layout()

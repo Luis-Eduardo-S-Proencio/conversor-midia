@@ -48,7 +48,7 @@ const FORMATS: ReadonlyArray<{ subject: string; value: string }> = [
   { subject: 'Áudio do vídeo', value: joinList(labels(AUDIO_FORMATS)) },
   { subject: 'Áudio aberto', value: kindNames(AUDIO_KINDS) },
   { subject: 'Áudio salvo', value: 'MP3, WAV, M4A e OGG' },
-  { subject: 'Documentos abertos', value: 'PDF, Word (DOCX), Excel (XLSX) e PowerPoint (PPTX)' },
+  { subject: 'Documentos abertos', value: 'PDF, Word (DOC e DOCX), Excel (XLS e XLSX) e PowerPoint (PPT e PPTX)' },
   { subject: 'Documentos salvos', value: 'PDF, Word, Excel, PowerPoint, CSV, TXT e imagens' },
 ]
 

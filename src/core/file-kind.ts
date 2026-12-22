@@ -1,6 +1,7 @@
 import { isPdf } from './document/signature'
 import { readAscii } from './image/bytes'
 import { detectImageType } from './image/signature'
+import { detectCompound } from './office/legacy/compound'
 import { detectVideoType } from './video/signature'
 
 /** O que um arquivo é de verdade, pelo conteúdo. */
@@ -9,7 +10,13 @@ export type FileKind =
   | 'docx'
   | 'xlsx'
   | 'pptx'
+  | 'doc'
+  | 'xls'
+  | 'ppt'
   | 'zip'
+  /** Documento do Office com senha para abrir (de qualquer versão). */
+  | 'locked-office'
+  /** Outro arquivo no formato antigo do Office, que ninguém abre aqui (Publisher, mensagem do Outlook...). */
   | 'legacy-office'
   | 'jpeg'
   | 'png'
@@ -48,7 +55,11 @@ export const FILE_KINDS: Record<FileKind, KindInfo> = {
   docx: { label: 'DOCX', accept: `.docx,${OFFICE_TYPE}.wordprocessingml.document` },
   xlsx: { label: 'XLSX', accept: `.xlsx,${OFFICE_TYPE}.spreadsheetml.sheet` },
   pptx: { label: 'PPTX', accept: `.pptx,${OFFICE_TYPE}.presentationml.presentation` },
+  doc: { label: 'DOC', accept: '.doc,application/msword' },
+  xls: { label: 'XLS', accept: '.xls,application/vnd.ms-excel' },
+  ppt: { label: 'PPT', accept: '.ppt,application/vnd.ms-powerpoint' },
   zip: { label: 'ZIP', accept: '.zip,application/zip' },
+  'locked-office': { label: 'Office com senha', accept: '' },
   'legacy-office': { label: 'Office antigo', accept: '' },
   jpeg: { label: 'JPG', accept: 'image/jpeg' },
   png: { label: 'PNG', accept: 'image/png' },
@@ -127,7 +138,11 @@ export function kindFromBytes(bytes: Uint8Array, names = ''): FileKind {
 /** Tipo do arquivo pelo conteúdo, nunca pela extensão. */
 export async function detectFileKind(file: Blob): Promise<FileKind> {
   const bytes = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer())
-  if (readAscii(bytes, 0, 2) !== 'PK') return kindFromBytes(bytes)
+  if (readAscii(bytes, 0, 2) !== 'PK') {
+    const kind = kindFromBytes(bytes)
+    // Word, Excel e PowerPoint de 97 a 2003 começam igual: quem diz qual é são os nomes de dentro.
+    return kind === 'legacy-office' ? detectCompound(file) : kind
+  }
   const tail = new Uint8Array(await file.slice(Math.max(0, file.size - TAIL_BYTES)).arrayBuffer())
   return kindFromBytes(bytes, new TextDecoder('latin1').decode(tail))
 }
@@ -135,6 +150,11 @@ export async function detectFileKind(file: Blob): Promise<FileKind> {
 export const IMAGE_KINDS: readonly FileKind[] = ['jpeg', 'png', 'webp', 'heic', 'avif', 'gif', 'bmp', 'tiff']
 export const VIDEO_KINDS: readonly FileKind[] = ['mp4', 'mov', 'webm']
 export const AUDIO_KINDS: readonly FileKind[] = ['mp3', 'wav', 'm4a', 'aac', 'ogg', 'flac']
+/** Cada programa do Office: o formato de 97 a 2003 e o atual. */
+export const WORD_KINDS: readonly FileKind[] = ['doc', 'docx']
+export const EXCEL_KINDS: readonly FileKind[] = ['xls', 'xlsx']
+export const POWERPOINT_KINDS: readonly FileKind[] = ['ppt', 'pptx']
+export const OFFICE_KINDS: readonly FileKind[] = [...WORD_KINDS, ...EXCEL_KINDS, ...POWERPOINT_KINDS]
 
 export const acceptOf = (kinds: readonly FileKind[]): string => kinds.map((kind) => FILE_KINDS[kind].accept).filter(Boolean).join(',')
 

@@ -71,7 +71,7 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const openKinds = new Set(ready.map((item) => mediaKindOf(item.kind)))
   const [onlyKind] = openKinds
   useHandedOffFiles(kinds, addFiles, reset)
-  useOpenFilesSource(openKinds.size === 1 && onlyKind && kinds.includes(onlyKind) ? onlyKind : ownKind, () => readyFiles().map((item) => item.file))
+  useOpenFilesSource(openKinds.size === 1 && onlyKind && kinds.includes(onlyKind) ? onlyKind : ownKind, () => readyFiles().map((item) => item.file), () => readyFiles().map((item) => item.kind))
 
   return { files, ready, options, phase, progress, stage, step, runId, result, error, notice, announcement, completedRuns, problem, canStart, addFiles, removeFile, moveFile, updateOptions, reset, start, cancel, dropResult }
 }

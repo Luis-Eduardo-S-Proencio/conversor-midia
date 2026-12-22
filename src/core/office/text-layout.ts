@@ -14,11 +14,15 @@ export interface RunStyle {
   vertical?: 'super' | 'sub'
   caps?: boolean
   link?: string
+  /** Chamada de nota de rodapé: a nota (pelo número de ordem) fica na página em que esta letra cair. */
+  note?: number
 }
 
 export type InlineItem =
   | { kind: 'text'; text: string; style: RunStyle }
   | { kind: 'image'; image: string; width: number; height: number; crop?: { left: number; top: number; right: number; bottom: number } }
+  /** Desenho pronto (gráfico), com a origem no canto de cima dele. */
+  | { kind: 'drawing'; ops: readonly Op[]; width: number; height: number }
   | { kind: 'tab'; style: RunStyle }
   | { kind: 'break' }
 
@@ -79,14 +83,36 @@ function tokenize(text: string): Token[] {
   return (text.match(/[ 　]+|[^ 　]+?(?:[-‐–—/](?=[^\s\d])|(?=[ 　])|$)/gu) ?? []).map((part) => ({ text: part, space: /^[ 　]+$/.test(part) }))
 }
 
+/** Depois de hífen, travessão ou barra a linha pode quebrar, menos antes de número (como em `tokenize`). */
+const breaksBetween = (before: string, after: string) => /[-‐–—/]$/u.test(before) && !/^[\s\d]/.test(after)
+
 class LineBuilder {
   pieces: Piece[] = []
   x = 0
   /** Início da linha (recuo da primeira). */
   readonly start: number
-  constructor(start: number) {
+  /** Até onde a linha vai: uma parada de tabulação além da margem leva o fim dela junto, como no Word. */
+  limit: number
+  constructor(start: number, limit: number) {
     this.start = start
     this.x = start
+    this.limit = limit
+  }
+
+  /**
+   * O fim da linha que é o começo da palavra seguinte, para descer com ela: o Word parte a palavra em trechos (metade
+   * em negrito, a vírgula fora dele, ou só pelo jeito de gravar). Vazio quando a linha inteira é essa palavra.
+   */
+  takeWordStart(text: string): Piece[] {
+    let [index, after, edge] = [this.pieces.length, text, this.x]
+    while (index > 0) {
+      const piece = this.pieces[index - 1]
+      if (!piece || piece.space || piece.item.kind !== 'text' || edge - piece.x - piece.width > 0.01 || breaksBetween(piece.item.text, after)) break
+      after = piece.item.text
+      edge = piece.x
+      index -= 1
+    }
+    return index === 0 ? [] : this.pieces.splice(index)
   }
 
   add(piece: Omit<Piece, 'x'>): void {
@@ -105,7 +131,7 @@ function metrics(pieces: readonly Piece[], fallback: RunStyle, spacing: LineRule
     descent = Math.max(descent, family.descent * style.size)
   }
   for (const { item } of pieces) {
-    if (item.kind === 'image') ascent = Math.max(ascent, item.height)
+    if (item.kind === 'image' || item.kind === 'drawing') ascent = Math.max(ascent, item.height)
     else grow(item.style)
   }
   if (ascent === 0) grow(fallback)
@@ -119,7 +145,7 @@ function metrics(pieces: readonly Piece[], fallback: RunStyle, spacing: LineRule
 export function layoutText(items: readonly InlineItem[], format: ParagraphFormat, fallback: RunStyle, measure: Measure): TextLine[] {
   const lines: TextLine[] = []
   const limit = format.noWrap ? Number.POSITIVE_INFINITY : Math.max(1, format.width)
-  let line = new LineBuilder(format.firstLine)
+  let line = new LineBuilder(format.firstLine, limit)
 
   function finish(last: boolean): void {
     // Espaços do fim não contam na largura nem no alinhamento.
@@ -144,7 +170,7 @@ export function layoutText(items: readonly InlineItem[], format: ParagraphFormat
       }
     }
     lines.push({ pieces: line.pieces, width, height, ascent, offset })
-    line = new LineBuilder(0)
+    line = new LineBuilder(0, limit)
   }
 
   const widthOf = (text: string, style: RunStyle) => measure(style.caps ? text.toLocaleUpperCase('pt-BR') : text, fontOf(style), sizeOf(style))
@@ -154,7 +180,7 @@ export function layoutText(items: readonly InlineItem[], format: ParagraphFormat
     let total = 0
     for (const next of items.slice(from)) {
       if (next.kind === 'tab' || next.kind === 'break') break
-      total += next.kind === 'image' ? next.width : widthOf(next.text, next.style)
+      total += next.kind === 'text' ? widthOf(next.text, next.style) : next.width
     }
     return total
   }
@@ -167,6 +193,7 @@ export function layoutText(items: readonly InlineItem[], format: ParagraphFormat
       const follow = upcoming(index + 1)
       target = stop.align === 'right' ? position - follow : position - follow / 2
     }
+    if (stop) line.limit = Math.max(line.limit, stop.position)
     if (target > limit && !stop && line.pieces.length > 0) {
       finish(false)
       target = format.defaultTab
@@ -178,8 +205,8 @@ export function layoutText(items: readonly InlineItem[], format: ParagraphFormat
 
   function addWord(text: string, style: RunStyle): void {
     const width = widthOf(text, style)
-    if (line.x + width <= limit + 0.01 || line.pieces.length === 0) {
-      if (width <= limit - line.x + 0.01 || width <= limit) {
+    if (line.x + width <= line.limit + 0.01 || line.pieces.length === 0) {
+      if (width <= line.limit - line.x + 0.01 || width <= limit) {
         line.add({ width, item: { kind: 'text', text, style }, space: false })
         return
       }
@@ -187,22 +214,24 @@ export function layoutText(items: readonly InlineItem[], format: ParagraphFormat
       let rest = text
       while (rest !== '') {
         let count = rest.length
-        while (count > 1 && widthOf(rest.slice(0, count), style) > limit - line.x) count -= 1
+        while (count > 1 && widthOf(rest.slice(0, count), style) > line.limit - line.x) count -= 1
         line.add({ width: widthOf(rest.slice(0, count), style), item: { kind: 'text', text: rest.slice(0, count), style }, space: false })
         rest = rest.slice(count)
         if (rest !== '') finish(false)
       }
       return
     }
+    const start = line.takeWordStart(text)
     finish(false)
+    for (const { width: own, item } of start) line.add({ width: own, item, space: false })
     addWord(text, style)
   }
 
   for (const [index, item] of items.entries()) {
     if (item.kind === 'break') finish(true)
     else if (item.kind === 'tab') addTab(item.style, index)
-    else if (item.kind === 'image') {
-      if (line.x + item.width > limit + 0.01 && line.pieces.length > 0) finish(false)
+    else if (item.kind === 'image' || item.kind === 'drawing') {
+      if (line.x + item.width > line.limit + 0.01 && line.pieces.length > 0) finish(false)
       line.add({ width: item.width, item, space: false })
     } else {
       for (const token of tokenize(item.text)) {
@@ -221,6 +250,9 @@ function mergeable(a: Piece | undefined, b: Piece): boolean {
   return a.item.style === b.item.style && Math.abs(a.x + a.width - b.x) < 0.05 && !a.space && !b.space
 }
 
+/** O desenho pronto no lugar dele na página, com meio ponto de folga em volta para o contorno. */
+export const drawingAt = ({ ops, width, height }: { ops: readonly Op[]; width: number; height: number }, x: number, y: number): Op => ({ op: 'view', x: x - 0.5, y: y - 0.5, width: width + 1, height: height + 1, left: -0.5, top: -0.5, scale: 1, ops })
+
 /** Desenha uma linha com o alto em `y` e o começo em `x`. */
 export function drawLine(line: TextLine, x: number, y: number, out: Op[], shadeHeight = line.height): void {
   const baseline = y + line.ascent
@@ -237,6 +269,10 @@ export function drawLine(line: TextLine, x: number, y: number, out: Op[], shadeH
     const { item } = piece
     if (item.kind === 'image') {
       out.push({ op: 'image', x: left, y: baseline - item.height, width: item.width, height: item.height, image: item.image, ...(item.crop && { crop: item.crop }) })
+      continue
+    }
+    if (item.kind === 'drawing') {
+      out.push(drawingAt(item, left, baseline - item.height))
       continue
     }
     const { style } = item

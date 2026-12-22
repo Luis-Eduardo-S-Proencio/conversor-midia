@@ -33,6 +33,8 @@ export interface ToolEntry {
   receives?: MediaKind
   /** Aparece também no pé de outra página (ex.: Extrair áudio, na de áudio). */
   alsoIn?: readonly Category[]
+  /** Dentro da seção, o subgrupo dela (Word: PDF para Word e Word para PDF, lado a lado). */
+  group?: string
   /** O que ela faz por dentro: cada função tem a própria busca e o próprio link. */
   features?: readonly ToolFeature[]
 }
@@ -55,6 +57,10 @@ export interface ToolFeature {
   tone?: Category
   /** Abre arquivos de outra categoria: é oferecida para eles com o próprio nome (Imagens para PDF, para fotos). */
   receives?: MediaKind
+  /** O que a função abre, quando é menos do que a ferramenta (Word para PDF: DOC e DOCX): só esses arquivos vão junto para ela. */
+  opens?: readonly FileKind[]
+  /** Dentro da seção, o subgrupo dela (Word: PDF para Word e Word para PDF, lado a lado). */
+  group?: string
   /** Trabalha com um arquivo por vez, como `single` da ferramenta (Transcrever vídeo, oferecido para um vídeo só). */
   single?: boolean
 }

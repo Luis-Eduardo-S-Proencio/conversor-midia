@@ -22,8 +22,12 @@ const SHEET_TITLE: Record<Category, string> = {
  */
 export function ToolMenuButton({ media }: { media: Category }) {
   const [open, setOpen] = useState(false)
-  const { pathname } = useLocation()
+  const { pathname, search } = useLocation()
   const title = SHEET_TITLE[media]
+  const sections = pageSections(media)
+  // Uma função com lugar próprio na lista (Word para PDF) é a aberta, e não a ferramenta em que ela mora.
+  const address = `${pathname}${search}`
+  const current = sections.some((section) => section.tools.some((tool) => tool.to === address)) ? address : pathname
 
   return (
     <>
@@ -31,10 +35,10 @@ export function ToolMenuButton({ media }: { media: Category }) {
       <BottomSheet open={open} onClose={() => setOpen(false)} title={title} closeLabel="Fechar">
         <nav aria-label={title}>
           <div className="grid gap-5">
-            {pageSections(media).map((section) => (
+            {sections.map((section) => (
               <section key={section.id} aria-label={section.title} className="grid gap-2">
                 <h3 className="text-caption text-fg-subtle">{section.title}</h3>
-                <ToolList tools={section.tools} currentPath={pathname} replace raised onNavigate={(tool) => handOffOpenFiles(openedKind(tool))} />
+                <ToolList tools={section.tools} currentPath={current} replace raised onNavigate={(tool) => handOffOpenFiles(openedKind(tool), tool.opens)} />
               </section>
             ))}
           </div>

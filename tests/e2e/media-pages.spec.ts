@@ -54,8 +54,8 @@ for (const page_ of [
       await page.goto(page_.path)
       test.skip(!(await isPhone(page)), 'no computador e no tablet, os cartões')
       await expect(page.getByRole('heading', { level: 1, name: page_.heading })).toBeVisible()
-      // Só nos Utilitários os grupos têm título; nas outras, um painel só.
-      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(page_.path === '/utilitarios' ? [...page_.groups] : [])
+      // Com título, os grupos dos Utilitários e os pares do Converter PDF; o resto, em um painel só.
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(page_.path === '/utilitarios' ? [...page_.groups] : page_.path === '/documentos' ? ['Converter PDF'] : [])
       if (open) {
         const button = await page.getByRole('button', { name: open }).boundingBox()
         expect(button?.width).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) - 34)
@@ -84,3 +84,26 @@ for (const page_ of [
     })
   })
 }
+
+/** Conversões entre PDF e Office, em pares com o nome do programa, sempre lado a lado. */
+test('PDF e documentos: as conversões do Office em pares, lado a lado em qualquer largura', async ({ page }) => {
+  // Sem a entrada em cascata, que move os cartões enquanto são medidos.
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/documentos')
+  const section = page.getByRole('region', { name: 'Converter PDF', exact: true })
+  await expect(section.getByRole('heading', { level: 3 })).toHaveText(['Word', 'Excel', 'PowerPoint', 'Imagens'])
+  const places: number[] = []
+  for (const program of ['Word', 'Excel', 'PowerPoint']) {
+    const links = section.getByRole('list', { name: program, exact: true }).getByRole('link')
+    await expect(links).toHaveCount(2)
+    await expect(links.nth(0)).toHaveAccessibleName(new RegExp(`^PDF para ${program}`))
+    await expect(links.nth(1)).toHaveAccessibleName(new RegExp(`^${program} para PDF`))
+    const [first, second] = [await links.nth(0).boundingBox(), await links.nth(1).boundingBox()]
+    expect(second?.y).toBeCloseTo(first?.y ?? -1, 0)
+    expect(second?.x).toBeGreaterThanOrEqual((first?.x ?? 0) + (first?.width ?? 0))
+    places.push(first?.y ?? 0)
+  }
+  expect(places).toEqual([...places].sort((a, b) => a - b))
+  await section.getByRole('link', { name: /^Word para PDF/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Word para PDF', exact: true })).toBeVisible()
+})

@@ -9,6 +9,8 @@ describe('Converter PDF: o que foi aberto', () => {
     expect(sourceOf(['docx'])).toBe('docx')
     expect(sourceOf(['xlsx'])).toBe('xlsx')
     expect(sourceOf(['pptx'])).toBe('pptx')
+    // Os de 97 a 2003 seguem o caminho dos atuais.
+    expect((['doc', 'xls', 'ppt'] as const).map((kind) => sourceOf([kind]))).toEqual(['docx', 'xlsx', 'pptx'])
     expect(sourceOf(['jpeg', 'png', 'heic'])).toBe('images')
     expect(sourceOf(['pdf', 'jpeg'])).toBe('mixed')
     expect(sourceOf(['docx', 'xlsx'])).toBe('mixed')
@@ -21,6 +23,7 @@ describe('Converter PDF: o que foi aberto', () => {
     expect(maxFilesFor(['jpeg', 'png'])).toBe(Number.POSITIVE_INFINITY)
     expect(maxFilesFor(['pdf'])).toBe(1)
     expect(maxFilesFor(['pptx'])).toBe(1)
+    expect(maxFilesFor(['doc'])).toBe(1)
   })
 })
 

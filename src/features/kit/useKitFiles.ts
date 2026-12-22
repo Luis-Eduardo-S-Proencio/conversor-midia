@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FILE_KINDS, acceptOf, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
+import { LOCKED } from '../../core/office/legacy/messages'
 import { UserError, isAbort } from '../../core/user-error'
 import type { InputSpec, Inspected, KitFile } from './types'
 
@@ -36,7 +37,8 @@ function rejection(file: File, kind: FileKind, input: InputSpec): string | null 
   if (file.size === 0) return 'O arquivo está vazio.'
   if (input.kinds.includes(kind)) return null
   const expected = `Escolha ${kindList(input.kinds)}.`
-  if (kind === 'legacy-office') return 'É um documento do Office no formato antigo (.doc, .xls, .ppt) ou com senha. Salve uma cópia no formato atual, sem senha, e escolha a cópia.'
+  if (kind === 'locked-office') return LOCKED
+  if (kind === 'legacy-office') return `Este arquivo é de um formato antigo que esta ferramenta não abre. ${expected}`
   // A mesma frase das ferramentas de imagem e de vídeo: a extensão pode estar certa e o arquivo, estragado.
   if (kind === 'unknown') return `Não foi possível abrir o arquivo: ele pode estar danificado ou não ser ${whatItShouldBe(input.noun)}. ${expected}`
   return `Este arquivo é ${FILE_KINDS[kind].label}, que esta ferramenta não abre. ${expected}`

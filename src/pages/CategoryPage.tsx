@@ -9,6 +9,7 @@ import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { ToolApps } from '../components/tool/ToolApps'
 import { ToolGrid } from '../components/tool/ToolGrid'
+import { ToolPairs } from '../components/tool/ToolPairs'
 import { ToolTiles } from '../components/tool/ToolTiles'
 import { usePageFileDrop } from '../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../components/tool/usePasteFiles'
@@ -30,18 +31,22 @@ interface OpenText {
 const OPEN: Partial<Record<Category, OpenText>> = {
   image: { button: 'Abrir imagens', accept: IMAGE_ACCEPT, formats: 'JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP e TIFF.' },
   video: { button: 'Abrir vídeo', accept: VIDEO_ACCEPT, formats: 'MP4, MOV, WEBM e MKV.' },
-  document: { button: 'Abrir PDF', accept: PDF_ACCEPT, formats: 'PDF, Word (DOCX), Excel (XLSX) e PowerPoint (PPTX).' },
+  document: { button: 'Abrir PDF', accept: PDF_ACCEPT, formats: 'PDF, Word (DOC e DOCX), Excel (XLS e XLSX) e PowerPoint (PPT e PPTX).' },
   audio: { button: 'Abrir áudio', accept: AUDIO_ACCEPT, formats: 'MP3, WAV, M4A, AAC, OGG e FLAC.' },
 }
 
 /**
  * No celular, como o Início: o emblema e o nome, o botão de abrir na largura toda e as ferramentas como aplicativos
- * em um painel (nos Utilitários, um painel com título para cada grupo), com os formatos aceitos no fim.
+ * em um painel (com título, um para cada grupo dos Utilitários e um para as seções em pares), com os formatos aceitos
+ * no fim.
  */
 function PhoneCategory({ category, alert, openButton }: { category: Category; alert: ReactNode; openButton: ReactNode }) {
   const info = categoryInfo(category)
   const open = OPEN[category]
   const sections = pageSections(category)
+  // Com título próprio: os grupos dos Utilitários e as seções em pares (Converter PDF). O resto, em um painel só.
+  const titled = category === 'utility' ? sections : sections.filter((section) => section.groups)
+  const together = sections.filter((section) => !titled.includes(section)).flatMap((section) => section.tools)
   const baseId = useId()
   const titleId = `${baseId}-titulo`
   const panel = 'tone-panel rise-in grid gap-1 rounded-xl px-2.5 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5'
@@ -60,20 +65,19 @@ function PhoneCategory({ category, alert, openButton }: { category: Category; al
       </div>
 
       <div data-tone={category} className="grid gap-3">
-        {category === 'utility' ? (
-          sections.map((section, index) => (
-            <section key={section.id} aria-labelledby={`${baseId}-${section.id}`} className={`${panel} pt-2`} style={riseIndex(index + 1)}>
-              <h2 id={`${baseId}-${section.id}`} className="flex min-h-12 items-center px-1 text-section text-fg">
-                {section.title}
-              </h2>
-              <ToolApps tools={section.tools} labelledBy={`${baseId}-${section.id}`} />
-            </section>
-          ))
-        ) : (
+        {together.length > 0 && (
           <div className={`${panel} pt-3 sm:pt-5`} style={riseIndex(1)}>
-            <ToolApps tools={sections.flatMap((section) => section.tools)} labelledBy={titleId} />
+            <ToolApps tools={together} labelledBy={titleId} />
           </div>
         )}
+        {titled.map((section, index) => (
+          <section key={section.id} aria-labelledby={`${baseId}-${section.id}`} className={`${panel} pt-2`} style={riseIndex(index + (together.length > 0 ? 2 : 1))}>
+            <h2 id={`${baseId}-${section.id}`} className="flex min-h-12 items-center px-1 text-section text-fg">
+              {section.title}
+            </h2>
+            {section.groups ? <ToolPairs groups={section.groups} apps /> : <ToolApps tools={section.tools} labelledBy={`${baseId}-${section.id}`} />}
+          </section>
+        ))}
       </div>
 
       {open && <p className="text-caption text-fg-subtle">{`Formatos aceitos: ${open.formats}`}</p>}
@@ -138,7 +142,7 @@ export function CategoryPage({ category }: { category: Category }) {
             <h2 id={titleId} className="text-section text-fg">
               {section.title}
             </h2>
-            <List tools={section.tools} labelledBy={titleId} />
+            {section.groups ? <ToolPairs groups={section.groups} /> : <List tools={section.tools} labelledBy={titleId} />}
           </section>
         )
       })}

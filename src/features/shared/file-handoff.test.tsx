@@ -76,6 +76,21 @@ describe('entrega de arquivos entre telas', () => {
     expect(peekHandOff('image')).toBeNull()
   })
 
+  it('a função que só abre certos formatos (Word para PDF) não recebe os outros documentos', async () => {
+    function OpenTool() {
+      useOpenFilesSource('document', () => [new File(['a'], 'contrato.pdf')], () => ['pdf'])
+      return <p>PDF aberto</p>
+    }
+    await render(<OpenTool />)
+
+    handOffOpenFiles('document', ['doc', 'docx'])
+    expect(peekHandOff('document')).toBeNull()
+
+    handOffOpenFiles('document', ['pdf'])
+    expect(peekHandOff('document')?.map((file) => file.name)).toEqual(['contrato.pdf'])
+    clearHandOff(peekHandOff('document') ?? [])
+  })
+
   it('indo para outra ferramenta, os arquivos abertos vão junto, só se ela abre o mesmo tipo', async () => {
     const photos = [new File(['a'], 'praia.jpg')]
     function OpenTool() {

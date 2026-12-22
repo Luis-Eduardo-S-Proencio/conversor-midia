@@ -20,16 +20,20 @@ const OWN_PAGE = /^\/(imagens\/(converter|comprimir|melhorar|colagem)|videos\/(e
 /** Sem arquivo de entrada. */
 const NO_INPUT = /^\/(utilitarios\/(qr-code|codigo-de-barras|senhas|unidades)|audio\/gravar)$/
 /** O Converter PDF abre PDF, documentos do Office e fotos: cada origem, estragada, também (eram ferramentas separadas). */
-const CONVERTER_SOURCES = [
-  { path: '/documentos/converter?de=word', heading: 'Converter PDF' },
-  { path: '/documentos/converter?de=excel', heading: 'Converter PDF' },
-  { path: '/documentos/converter?de=powerpoint', heading: 'Converter PDF' },
-  { path: '/documentos/converter?de=imagens', heading: 'Converter PDF' },
+const CONVERTER_SOURCES: ReadonlyArray<{ path: string; heading: string; source?: string }> = [
+  { path: '/documentos/converter?de=word', heading: 'Word para PDF' },
+  { path: '/documentos/converter?de=excel', heading: 'Excel para PDF' },
+  { path: '/documentos/converter?de=powerpoint', heading: 'PowerPoint para PDF' },
+  { path: '/documentos/converter?de=imagens', heading: 'Imagens para PDF' },
+  // Os formatos antigos têm leitor próprio.
+  { path: '/documentos/converter?de=word', heading: 'Word para PDF', source: 'relatorio.doc' },
+  { path: '/documentos/converter?de=excel', heading: 'Excel para PDF', source: 'graficos.xls' },
+  { path: '/documentos/converter?de=powerpoint', heading: 'PowerPoint para PDF', source: 'slides.ppt' },
 ]
 /** As ferramentas, todas com o título escrito (só o do Início muda com a largura). */
 const isTool = (route: (typeof PUBLIC_ROUTES)[number]): route is Extract<(typeof PUBLIC_ROUTES)[number], { heading: string }> =>
   typeof route.heading === 'string' && /^\/(imagens|videos|documentos|audio|utilitarios)\/./.test(route.path) && !OWN_PAGE.test(route.path) && !NO_INPUT.test(route.path)
-const TOOLS = [...PUBLIC_ROUTES.filter(isTool), ...CONVERTER_SOURCES]
+const TOOLS: typeof CONVERTER_SOURCES = [...PUBLIC_ROUTES.filter(isTool).map(({ path, heading }) => ({ path, heading })), ...CONVERTER_SOURCES]
 
 function sourceFor(path: string): string {
   if (path === '/documentos/converter?de=word') return documentFixture('relatorio.docx')
@@ -66,9 +70,9 @@ async function settle(page: Page) {
   await expect(ended.first()).toBeVisible({ timeout: 90_000 })
 }
 
-for (const { path, heading } of TOOLS) {
-  test(`${path}: arquivo estragado não trava nem quebra a página`, async ({ page }) => {
-    const { cut, noisy } = await broken(sourceFor(path))
+for (const { path, heading, source } of TOOLS) {
+  test(`${path}${source ? ` (${source})` : ''}: arquivo estragado não trava nem quebra a página`, async ({ page }) => {
+    const { cut, noisy } = await broken(source ? documentFixture(source) : sourceFor(path))
     for (const file of [cut, noisy]) {
       await openTool(page, path, heading)
       await page.locator('input[type="file"]').first().setInputFiles(file)

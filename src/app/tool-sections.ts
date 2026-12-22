@@ -6,6 +6,8 @@ export interface ToolSection {
   id: string
   title: string
   tools: readonly ToolEntry[]
+  /** As mesmas ferramentas em pares ou subgrupos com nome (Word, Excel, PowerPoint...), na ordem do catálogo. */
+  groups?: ReadonlyArray<{ title: string; tools: readonly ToolEntry[] }>
   /** Ferramentas principais (cartões com a descrição), e não as secundárias. */
   main?: boolean
 }
@@ -34,6 +36,12 @@ function mainSections(main: readonly ToolEntry[]): ToolSection[] {
   }))
 }
 
+/** Os subgrupos de uma seção, quando todas as ferramentas dela têm um. */
+function groupsOf(tools: readonly ToolEntry[]): Pick<ToolSection, 'groups'> {
+  const titles = [...new Set(tools.map((tool) => tool.group))]
+  return titles.includes(undefined) ? {} : { groups: titles.map((title = '') => ({ title, tools: tools.filter((tool) => tool.group === title) })) }
+}
+
 /**
  * Ferramentas agrupadas pela nova estrutura: primeiro as principais; depois as que ainda são separadas, juntas
  * pelo editor em que vão entrar; por último as sozinhas e as de outra categoria. Quando todas tiverem entrado nos
@@ -43,7 +51,7 @@ export function groupTools(tools: readonly ToolEntry[], category: Category): Too
   const own = tools.filter((tool) => homeOf(tool).category === category)
   const main = own.filter((tool) => homeOf(tool).id === tool.id).toSorted(inHomeOrder)
   const rest = own.filter((tool) => homeOf(tool).id !== tool.id)
-  const families = HOMES.map((home) => ({ id: home.id, title: home.title, tools: rest.filter((tool) => homeOf(tool) === home) }))
+  const families = HOMES.map((home) => ({ id: home.id, title: home.title, tools: rest.filter((tool) => homeOf(tool) === home) })).map((family) => ({ ...family, ...groupsOf(family.tools) }))
   const sections: ToolSection[] = [
     ...mainSections(main),
     // Um título para uma ferramenta só não ajuda a achar nada: as sozinhas ficam no fim.

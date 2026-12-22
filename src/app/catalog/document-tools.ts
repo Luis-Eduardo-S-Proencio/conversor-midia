@@ -29,6 +29,7 @@ import {
   TextSelect,
   Wrench,
 } from 'lucide-react'
+import { EXCEL_KINDS, OFFICE_KINDS, POWERPOINT_KINDS, WORD_KINDS } from '../../core/file-kind'
 import type { ToolEntry } from './types'
 
 const at = (path: string) => `/documentos/${path}`
@@ -42,16 +43,17 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     media: 'document',
     to: at('converter'),
     single: true,
-    opens: ['pdf', 'docx', 'xlsx', 'pptx'],
-    keywords: 'converter transformar pdf word excel powerpoint imagem docx xlsx pptx jpg png salvar como',
+    opens: ['pdf', ...OFFICE_KINDS],
+    keywords: 'converter transformar pdf word excel powerpoint imagem doc docx xls xlsx ppt pptx jpg png salvar como',
+    // Em pares, cada um de um programa: a ida e a volta ficam lado a lado nas páginas.
     features: [
-      { id: 'document-pdf-to-word', title: 'PDF para Word', description: 'Documento editável', query: 'para=word', icon: FileText, keywords: 'transformar pdf em word docx doc editavel converter texto' },
-      { id: 'pdf-to-excel', title: 'PDF para Excel', description: 'Tabelas em planilha editável', query: 'para=excel', icon: FileSpreadsheet, keywords: 'transformar pdf em planilha xlsx tabela excel converter' },
-      { id: 'pdf-to-powerpoint', title: 'PDF para PowerPoint', description: 'Slides com texto editável', query: 'para=powerpoint', icon: FileChartColumn, keywords: 'transformar pdf em apresentacao slides pptx converter' },
-      { id: 'pdf-to-image', title: 'PDF para imagem', description: 'Cada página em JPG ou PNG', query: 'para=imagem', icon: FileImage, keywords: 'pdf para jpg pdf para png transformar paginas em foto figura converter', alsoIn: ['document'] },
-      { id: 'word-to-pdf', title: 'Word para PDF', description: 'De DOCX para PDF', query: 'de=word', icon: FileOutput, keywords: 'transformar docx documento em pdf salvar converter' },
-      { id: 'excel-to-pdf', title: 'Excel para PDF', description: 'De XLSX para PDF', query: 'de=excel', icon: Sheet, keywords: 'transformar xlsx planilha em pdf converter' },
-      { id: 'powerpoint-to-pdf', title: 'PowerPoint para PDF', description: 'De PPTX para PDF', query: 'de=powerpoint', icon: Presentation, keywords: 'transformar pptx slides apresentacao em pdf converter' },
+      { id: 'document-pdf-to-word', title: 'PDF para Word', description: 'Documento editável', query: 'para=word', icon: FileText, keywords: 'transformar pdf em word docx doc editavel converter texto', alsoIn: ['document'], opens: ['pdf'], group: 'Word' },
+      { id: 'word-to-pdf', title: 'Word para PDF', description: 'De DOC ou DOCX para PDF', query: 'de=word', icon: FileOutput, keywords: 'transformar doc docx documento em pdf salvar converter', alsoIn: ['document'], opens: WORD_KINDS, group: 'Word' },
+      { id: 'pdf-to-excel', title: 'PDF para Excel', description: 'Tabelas em planilha editável', query: 'para=excel', icon: FileSpreadsheet, keywords: 'transformar pdf em planilha xlsx tabela excel converter', alsoIn: ['document'], opens: ['pdf'], group: 'Excel' },
+      { id: 'excel-to-pdf', title: 'Excel para PDF', description: 'De XLS ou XLSX para PDF', query: 'de=excel', icon: Sheet, keywords: 'transformar xls xlsx planilha em pdf converter', alsoIn: ['document'], opens: EXCEL_KINDS, group: 'Excel' },
+      { id: 'pdf-to-powerpoint', title: 'PDF para PowerPoint', description: 'Slides com texto editável', query: 'para=powerpoint', icon: FileChartColumn, keywords: 'transformar pdf em apresentacao slides pptx converter', alsoIn: ['document'], opens: ['pdf'], group: 'PowerPoint' },
+      { id: 'powerpoint-to-pdf', title: 'PowerPoint para PDF', description: 'De PPT ou PPTX para PDF', query: 'de=powerpoint', icon: Presentation, keywords: 'transformar ppt pptx slides apresentacao em pdf converter', alsoIn: ['document'], opens: POWERPOINT_KINDS, group: 'PowerPoint' },
+      { id: 'pdf-to-image', title: 'PDF para imagem', description: 'Cada página em JPG ou PNG', query: 'para=imagem', icon: FileImage, keywords: 'pdf para jpg pdf para png transformar paginas em foto figura converter', alsoIn: ['document'], opens: ['pdf'], group: 'Imagens' },
       {
         id: 'images-to-pdf',
         title: 'Imagens para PDF',
@@ -61,6 +63,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
         keywords: 'jpg para pdf png para pdf foto para pdf juntar fotos imagens em um unico pdf converter transformar',
         alsoIn: ['document'],
         receives: 'image',
+        group: 'Imagens',
       },
     ],
   },

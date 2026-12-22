@@ -124,7 +124,7 @@ test.describe('Sem internet', () => {
     await goOffline(site, page)
 
     await page.goto('/documentos/converter?para=word')
-    await expect(page.getByRole('heading', { level: 1, name: 'Converter PDF' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF para Word' })).toBeVisible()
     const buffer = Buffer.from(buildPdf([new PdfPage(595, 842).text('Sem internet', 72, 100)]))
     await fileInput(page).setInputFiles({ name: 'nota.pdf', mimeType: 'application/pdf', buffer })
     const start = page.getByRole('button', { name: 'Converter para Word', exact: true }).filter({ visible: true }).first()

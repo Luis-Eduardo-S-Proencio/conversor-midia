@@ -11,17 +11,36 @@ export interface FontKey {
   italic: boolean
 }
 
+/** Degradê: as cores ao longo de uma reta (o ângulo, em graus, no sentido horário) ou, com `from`, de um ponto para fora. */
+export interface Gradient {
+  stops: ReadonlyArray<{ at: number; color: string }>
+  angle: number
+  /** Em frações da forma. */
+  from?: { x: number; y: number }
+}
+
+interface ShapePaint {
+  fill?: string
+  gradient?: Gradient
+  stroke?: string
+  line?: number
+  dash?: readonly number[]
+  opacity?: number
+}
+
 export type Op =
   /** `y` é a linha de base. */
   | { op: 'text'; x: number; y: number; text: string; font: FontKey; size: number; color: string; link?: string }
-  | { op: 'rect'; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; line?: number; opacity?: number }
-  | { op: 'ellipse'; x: number; y: number; width: number; height: number; fill?: string; stroke?: string; line?: number; opacity?: number }
+  | ({ op: 'rect'; x: number; y: number; width: number; height: number } & ShapePaint)
+  | ({ op: 'ellipse'; x: number; y: number; width: number; height: number } & ShapePaint)
   | { op: 'line'; x1: number; y1: number; x2: number; y2: number; color: string; width: number; dash?: readonly number[] }
-  /** Caminho SVG com a origem em (x, y). */
-  | { op: 'path'; x: number; y: number; d: string; fill?: string; stroke?: string; line?: number; opacity?: number }
+  /** Caminho SVG com a origem em (x, y); `box` são as medidas da forma, para o degradê. */
+  | ({ op: 'path'; x: number; y: number; d: string; box?: { width: number; height: number } } & ShapePaint)
   | { op: 'image'; x: number; y: number; width: number; height: number; image: string; crop?: { left: number; top: number; right: number; bottom: number } }
   /** Girado (graus, sentido horário) e espelhado em volta do centro. */
   | { op: 'group'; cx: number; cy: number; rotation: number; flipH?: boolean; flipV?: boolean; ops: Op[] }
+  /** Janela da página que mostra parte de um desenho maior, na escala dada: `left` e `top` são o ponto dele no canto. */
+  | { op: 'view'; x: number; y: number; width: number; height: number; left: number; top: number; scale: number; ops: readonly Op[] }
 
 export interface OpsPage {
   width: number

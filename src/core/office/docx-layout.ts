@@ -2,9 +2,10 @@
  * Do documento do Word às páginas: cada bloco vira uma lista de pedaços com altura (linhas, linhas de tabela,
  * espaços), que são postos em colunas e páginas. Tudo em pontos.
  */
-import { PAGES_MARK, PAGE_MARK, type AnchoredItem, type DocBorder, type DocxBlock, type DocxCell, type DocxDocument, type DocxParagraph, type DocxSection, type DocxTable } from './docx-read'
+import { NOTE_LINE, PAGES_MARK, PAGE_MARK, type AnchoredItem, type DocBorder, type DocxBlock, type DocxCell, type DocxDocument, type DocxParagraph, type DocxSection, type DocxTable, type PlacedShape } from './docx-read'
 import type { Measure, Op, OpsPage } from './ops'
-import { drawLine, layoutText, type InlineItem } from './text-layout'
+import { fillOf } from './pptx-theme'
+import { drawingAt, drawLine, layoutText, type InlineItem } from './text-layout'
 
 interface Chunk {
   height: number
@@ -17,6 +18,8 @@ interface Chunk {
   split?: (available: number) => [Chunk, Chunk] | null
   /** 'before': quebra de página antes do parágrafo, que no alto de uma página não cria página em branco (como no Word). */
   break?: 'page' | 'column' | 'before'
+  /** Notas de rodapé chamadas aqui: ficam no pé da mesma página. */
+  notes?: readonly number[]
 }
 
 interface PageContext {
@@ -31,6 +34,14 @@ interface PageContext {
 
 const DEFAULT_TAB = 35.4
 const EMPTY: Chunk['draw'] = () => {}
+/** Altura do espaço com a linha que separa as notas do texto. */
+const NOTE_GAP = 13
+
+const heightOf = (chunks: readonly Chunk[]) => chunks.reduce((sum, chunk) => sum + chunk.height, 0)
+const withNotes = (chunks: readonly Chunk[]): Pick<Chunk, 'notes'> => {
+  const notes = chunks.flatMap((chunk) => chunk.notes ?? [])
+  return notes.length > 0 ? { notes } : {}
+}
 
 function borderLine(border: DocBorder, x1: number, y1: number, x2: number, y2: number): Op {
   return { op: 'line', x1, y1, x2, y2, color: border.color, width: border.width, ...(border.dash && { dash: border.dash }) }
@@ -38,8 +49,22 @@ function borderLine(border: DocBorder, x1: number, y1: number, x2: number, y2: n
 
 class Layout {
   private readonly measure: Measure
-  constructor(measure: Measure) {
+  private readonly addSpaces: boolean
+  /** Linhas de tabela já desenhadas em cada página: a de baixo de uma célula é a de cima da seguinte. */
+  private readonly ruled = new WeakMap<Op[], Set<string>>()
+
+  constructor(measure: Measure, addSpaces: boolean) {
     this.measure = measure
+    this.addSpaces = addSpaces
+  }
+
+  private rule(out: Op[], border: DocBorder, x1: number, y1: number, x2: number, y2: number): void {
+    const key = [border.color, border.width, ...[x1, y1, x2, y2].map((value) => Math.round(value * 10))].join(' ')
+    const known = this.ruled.get(out) ?? new Set()
+    this.ruled.set(out, known)
+    if (known.has(key)) return
+    known.add(key)
+    out.push(borderLine(border, x1, y1, x2, y2))
   }
 
   /* Blocos → pedaços */
@@ -85,16 +110,20 @@ class Layout {
     const chunks: Chunk[] = []
     if (paragraph.pageBreakBefore) chunks.push({ height: 0, draw: EMPTY, break: 'before' })
     const same = previous?.contextual && paragraph.contextual && previous.styleId === paragraph.styleId
-    if (paragraph.before > 0 && !same) chunks.push({ height: paragraph.before, draw: EMPTY, space: true, keep: true })
+    // O espaço depois do anterior e o antes deste não se somam: vale o maior, salvo se o documento pedir a soma.
+    const before = paragraph.before - (this.addSpaces ? 0 : Math.min(paragraph.before, previous?.after ?? 0))
+    if (before > 0 && !same) chunks.push({ height: before, draw: EMPTY, space: true, keep: true })
     if (same && chunks.length === 0 && previous && previous.after > 0) chunks.push({ height: -previous.after, draw: EMPTY })
     for (const [index, line] of lines.entries()) {
       const first = index === 0
       const last = index === lines.length - 1
       // Viúvas e órfãs: as duas primeiras linhas ficam juntas, e as duas últimas também.
       const keep = (paragraph.keepNext && lines.length <= 3) || (lines.length > 2 && (first || index === lines.length - 2)) || (lines.length === 2 && first)
+      const notes = line.pieces.flatMap(({ item }) => (item.kind === 'text' && item.style.note !== undefined ? [item.style.note] : []))
       chunks.push({
         height: line.height,
         keep,
+        ...(notes.length > 0 && { notes }),
         draw: (x, y, out, page) => {
           if (first) for (const item of paragraph.anchored) this.anchored(item, x, y, out, page)
           const left = x + paragraph.left
@@ -116,13 +145,35 @@ class Layout {
     const left = item.x.align === 'center' ? areaX + (areaWidth - item.width) / 2 : item.x.align === 'right' ? areaX + areaWidth - item.width : areaX + item.x.offset
     const top = (item.y.from === 'page' ? 0 : item.y.from === 'margin' ? section.margins.top : y) + item.y.offset
     const target = item.behind ? page.behind : out
-    const { content } = item
+    for (const shape of item.shapes) this.shape(shape, left + shape.x, top + shape.y, target, page)
+  }
+
+  private shape({ width, height, rotation, flipH, flipV, stroke, content }: PlacedShape, x: number, y: number, out: Op[], page: PageContext): void {
+    const line = stroke && { stroke: stroke.color, line: stroke.width, ...(stroke.dash && { dash: stroke.dash }) }
+    const drawn: Op[] = []
+    const texts: Op[] = []
     if (content.kind === 'image') {
-      target.push({ op: 'image', x: left, y: top, width: item.width, height: item.height, image: content.image, ...(content.crop && { crop: content.crop }) })
-      return
+      drawn.push({ op: 'image', x, y, width, height, image: content.image, ...(content.crop && { crop: content.crop }) })
+      if (line) drawn.push({ op: 'rect', x, y, width, height, ...line })
+    } else if (content.kind === 'drawing') drawn.push(drawingAt({ ops: content.ops, width, height }, x, y))
+    else {
+      const { shape, fill, inset, blocks, valign } = content
+      const paint = { ...fillOf(fill), ...line }
+      if (shape.kind === 'line') {
+        if (stroke) drawn.push(shape.d === undefined ? borderLine(stroke, x, y, x + width, y + height) : { op: 'path', x, y, d: shape.d, ...line })
+      } else if (fill || line) drawn.push(shape.kind === 'path' ? { op: 'path', x, y, d: shape.d, box: { width, height }, ...paint } : { op: shape.kind, x, y, width, height, ...paint })
+      const chunks = this.blocks(blocks, Math.max(8, width - inset.left - inset.right))
+      const slack = Math.max(0, height - inset.top - inset.bottom - heightOf(chunks))
+      this.stack(chunks, x + inset.left, y + inset.top + (valign === 'center' ? slack / 2 : valign === 'bottom' ? slack : 0), texts, page)
     }
-    if (content.fill || content.stroke) target.push({ op: 'rect', x: left, y: top, width: item.width, height: item.height, ...(content.fill && { fill: content.fill }), ...(content.stroke && { stroke: content.stroke.color, line: content.stroke.width }) })
-    this.stack(this.blocks(content.blocks, item.width - 2 * content.inset), left + content.inset, top + content.inset, target, page)
+    const turn = (ops: Op[], mirror: boolean) => {
+      if (ops.length === 0) return
+      if (rotation === 0 && !mirror) out.push(...ops)
+      else out.push({ op: 'group', cx: x + width / 2, cy: y + height / 2, rotation, ...(mirror && { flipH, flipV }), ops })
+    }
+    // O texto gira com a forma, mas não fica espelhado.
+    turn(drawn, flipH || flipV)
+    turn(texts, false)
   }
 
   /** Desenha os pedaços um embaixo do outro, sem quebra de página. */
@@ -164,8 +215,8 @@ class Layout {
       return row.cells.map((cell) => {
         const x = widths.slice(0, column).reduce((sum, value) => sum + value, 0)
         const cellWidth = widths.slice(column, column + cell.span).reduce((sum, value) => sum + value, 0)
-        const chunks = cell.merge === 'continue' ? [] : this.blocks(cell.blocks, Math.max(8, cellWidth - cell.padding.left - cell.padding.right))
-        const placed: Placed = { cell, x, width: cellWidth, column, chunks, height: chunks.reduce((sum, chunk) => sum + chunk.height, 0) + cell.padding.top + cell.padding.bottom }
+        const chunks = cell.merge === 'continue' ? [] : this.blocks(cellBlocks(cell), Math.max(8, cellWidth - cell.padding.left - cell.padding.right))
+        const placed: Placed = { cell, x, width: cellWidth, column, chunks, height: heightOf(chunks) + cell.padding.top + cell.padding.bottom }
         column += cell.span
         return placed
       })
@@ -208,11 +259,11 @@ class Layout {
         const { borders, merge } = item.cell
         const left = x + offset + item.x
         const right = left + item.width
-        if (borders.top && merge !== 'continue') out.push(borderLine(borders.top, left, y, right, y))
+        if (borders.top && merge !== 'continue') this.rule(out, borders.top, left, y, right, y)
         const continues = merge !== undefined && (rows[index + 1]?.some((next) => next.column === item.column && next.cell.merge === 'continue') ?? false)
-        if (borders.bottom && !continues) out.push(borderLine(borders.bottom, left, y + height, right, y + height))
-        if (borders.left) out.push(borderLine(borders.left, left, y, left, y + height))
-        if (borders.right) out.push(borderLine(borders.right, right, y, right, y + height))
+        if (borders.bottom && !continues) this.rule(out, borders.bottom, left, y + height, right, y + height)
+        if (borders.left) this.rule(out, borders.left, left, y, left, y + height)
+        if (borders.right) this.rule(out, borders.right, right, y, right, y + height)
       }
     }
 
@@ -226,16 +277,17 @@ class Layout {
           if (item.cell.shade) out.push({ op: 'rect', x: left, y, width: item.width, height, fill: item.cell.shade })
           this.stack(item.chunks.slice(starts[at], ends?.[at]), left + item.cell.padding.left, y + item.cell.padding.top, out, page)
           const { borders } = item.cell
-          if (borders.top) out.push(borderLine(borders.top, left, y, right, y))
-          if (borders.bottom) out.push(borderLine(borders.bottom, left, y + height, right, y + height))
-          if (borders.left) out.push(borderLine(borders.left, left, y, left, y + height))
-          if (borders.right) out.push(borderLine(borders.right, right, y, right, y + height))
+          if (borders.top) this.rule(out, borders.top, left, y, right, y)
+          if (borders.bottom) this.rule(out, borders.bottom, left, y + height, right, y + height)
+          if (borders.left) this.rule(out, borders.left, left, y, left, y + height)
+          if (borders.right) this.rule(out, borders.right, right, y, right, y + height)
         }
       }
-      const height = Math.max(4, ...cells.map((item, at) => item.chunks.slice(starts[at]).reduce((sum, chunk) => sum + chunk.height, 0) + item.cell.padding.top + item.cell.padding.bottom))
+      const height = Math.max(4, ...cells.map((item, at) => heightOf(item.chunks.slice(starts[at])) + item.cell.padding.top + item.cell.padding.bottom))
       return {
         height,
         draw: piece(null, height),
+        ...withNotes(cells.flatMap((item, at) => item.chunks.slice(starts[at]))),
         split: (available) => {
           const ends = cells.map((item, at) => {
             let used = item.cell.padding.top + item.cell.padding.bottom
@@ -247,7 +299,7 @@ class Layout {
             return end
           })
           if (ends.every((end, at) => end === (starts[at] ?? 0))) return null
-          return [{ height: available, draw: piece(ends, available) }, slice(index, ends)]
+          return [{ height: available, draw: piece(ends, available), ...withNotes(cells.flatMap((item, at) => item.chunks.slice(starts[at], ends[at]))) }, slice(index, ends)]
         },
       }
     }
@@ -257,6 +309,7 @@ class Layout {
     return rows.map((_, index): Chunk => ({
       height: heights[index] ?? 0,
       draw: (x, y, out, page) => drawRow(index, x, y, out, page),
+      ...withNotes((rows[index] ?? []).flatMap((item) => item.chunks)),
       ...(index < headers && { keep: true }),
       split: (available) => slice(index, (rows[index] ?? []).map(() => 0)).split?.(available) ?? null,
       ...(headers > 0 && index >= headers && { header: { height: heights.slice(0, headers).reduce((sum, value) => sum + value, 0), draw: (x: number, y: number, out: Op[], page: PageContext) => {
@@ -268,6 +321,13 @@ class Layout {
       } } }),
     }))
   }
+}
+
+/** O Word não mostra o parágrafo vazio que ele mesmo exige depois de uma tabela no fim de uma célula. */
+function cellBlocks({ blocks }: DocxCell): readonly DocxBlock[] {
+  const last = blocks.at(-1)
+  const empty = last?.kind === 'paragraph' && last.items.length === 0 && last.anchored.length === 0 && !last.label
+  return empty && blocks.at(-2)?.kind === 'table' ? blocks.slice(0, -1) : blocks
 }
 
 interface RepeatedHeader {
@@ -293,7 +353,7 @@ const measureMarks =
  * (ou dividido, gastando ao menos uma linha) uma vez só. O número de páginas acompanha o conteúdo do arquivo.
  */
 export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
-  const layout = new Layout(measureMarks(measure))
+  const layout = new Layout(measureMarks(measure), doc.addSpaces)
   const pages: OpsPage[] = []
   /** O que cada página desenha atrás do texto. */
   const behinds: Op[][] = []
@@ -302,7 +362,11 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
     page: OpsPage
     context: PageContext
     top: number
+    /** Fim da área de texto, acima das notas já postas. */
     bottom: number
+    /** Fim da área de texto, com ou sem notas. */
+    foot: number
+    notes: NoteArea | null
     column: number
     y: number
     /** Início da área de colunas (seção contínua no meio da página). */
@@ -310,6 +374,17 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
     /** Mais baixo já desenhado na página. */
     reach: number
   }
+  /** As notas de uma página (ou de uma coluna), de cima para baixo até o pé. */
+  interface NoteArea {
+    page: OpsPage
+    context: PageContext
+    x: number
+    foot: number
+    chunks: Chunk[]
+  }
+  const areas: NoteArea[] = []
+  /** O que não coube no pé da página continua no da seguinte. */
+  let waiting: Chunk[] = []
   let cursor: Cursor | null = null
   let sectionPage = 0
 
@@ -324,8 +399,8 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
     const context: PageContext = { width: section.width, height: section.height, section, columnX: margins.left, columnWidth: columnWidth(section), behind: [] }
     const header = layout.blocks(first ? section.firstHeader : section.header, width)
     const footer = layout.blocks(first ? section.firstFooter : section.footer, width)
-    const headerHeight = header.reduce((sum, chunk) => sum + chunk.height, 0)
-    const footerHeight = footer.reduce((sum, chunk) => sum + chunk.height, 0)
+    const headerHeight = heightOf(header)
+    const footerHeight = heightOf(footer)
     const furniture: Op[] = []
     layout.stack(header, margins.left, margins.header, furniture, context)
     layout.stack(footer, margins.left, section.height - margins.footer - footerHeight, furniture, context)
@@ -335,13 +410,43 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
     // Cabeçalho alto empurra o texto, como no Word.
     const top = header.length > 0 ? Math.max(margins.top, margins.header + headerHeight) : margins.top
     const bottom = section.height - (footer.length > 0 ? Math.max(margins.bottom, margins.footer + footerHeight) : margins.bottom)
-    return { page, context, top, bottom, column: 0, y: top, columnTop: top, reach: top }
+    const at: Cursor = { page, context, top, bottom, foot: bottom, notes: null, column: 0, y: top, columnTop: top, reach: top }
+    placeNotes(at, section, [])
+    return at
+  }
+
+  const noteChunks = (section: DocxSection, notes: readonly number[]) => notes.flatMap((note) => layout.blocks(doc.footnotes[note] ?? [], columnWidth(section)))
+
+  /** Põe as notas no pé da página, embaixo do que já foi desenhado, e encurta a área do texto. */
+  function placeNotes(at: Cursor, section: DocxSection, notes: readonly number[]): void {
+    const chunks = [...waiting, ...noteChunks(section, notes)]
+    waiting = []
+    while (chunks.length > 0) {
+      const [chunk] = chunks
+      const gap = at.notes ? 0 : NOTE_GAP
+      // Um pedaço maior que a página inteira entra assim mesmo: em nenhuma outra ele caberia.
+      const alone = !at.notes && at.y <= at.top
+      if (!chunk || (at.bottom - chunk.height - gap < at.y && !alone)) {
+        waiting = chunks
+        return
+      }
+      if (!at.notes) {
+        at.notes = { page: at.page, context: at.context, x: section.margins.left + at.column * (columnWidth(section) + section.columns.gap), foot: at.foot, chunks: [] }
+        areas.push(at.notes)
+      }
+      at.notes.chunks.push(chunk)
+      at.bottom -= chunk.height + gap
+      chunks.shift()
+    }
   }
 
   function advance(section: DocxSection, current: Cursor): Cursor {
     if (current.column + 1 < section.columns.count) {
       current.column += 1
       current.y = current.columnTop
+      current.bottom = current.foot
+      current.notes = null
+      placeNotes(current, section, [])
       return current
     }
     return newPage(section)
@@ -370,11 +475,18 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
         at = chunk.break === 'column' ? advance(section, at) : newPage(section)
         continue
       }
-      const fresh = at.y <= at.columnTop + 0.01
-      if (chunk.space && fresh && at.columnTop === at.top && pages.length > 1) continue
+      const atTop = at.y <= at.columnTop + 0.01
+      // Com notas que vieram da página anterior, passar para a seguinte ainda ganha espaço.
+      const fresh = atTop && !at.notes
+      if (chunk.space && atTop && at.columnTop === at.top && pages.length > 1) continue
       // O que fica junto: o pedaço e os seguintes, até o primeiro que pode ficar no pé.
       let needed = chunk.height
-      for (let next = index; queue[next]?.keep && next - index < 8; next += 1) needed += queue[next + 1]?.height ?? 0
+      const notes = [...(chunk.notes ?? [])]
+      for (let next = index; queue[next]?.keep && next - index < 8; next += 1) {
+        needed += queue[next + 1]?.height ?? 0
+        notes.push(...(queue[next + 1]?.notes ?? []))
+      }
+      if (notes.length > 0) needed += heightOf(noteChunks(section, notes)) + (at.notes ? 0 : NOTE_GAP)
       const available = at.bottom - at.y
       const overflow = needed > available + 0.01
       if (overflow && !(chunk.space && chunk.height <= available)) {
@@ -388,9 +500,9 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
           // Mais alto que uma página inteira: começa aqui, no que sobra. Se nem uma linha dele cabe no que sobra
           // (o resto de uma linha de tabela já dividida, por exemplo), vai para a página seguinte, como os outros:
           // antes, ele era desenhado do pé da página para baixo, fora da folha.
-          const tooTall = chunk.height > at.bottom - at.top && chunk.split !== undefined
+          const tooTall = chunk.height > at.foot - at.top && chunk.split !== undefined
           if (tooTall) parts = chunk.split?.(at.bottom - at.y) ?? null
-          if (!parts && !(fitsAlone && needed > at.bottom - at.top)) {
+          if (!parts && !(fitsAlone && needed > at.foot - at.top)) {
             at = advance(section, at)
             if (chunk.header) {
               chunk.header.draw(section.margins.left + at.column * (width + section.columns.gap), at.y, at.page.ops, at.context)
@@ -410,8 +522,19 @@ export function layoutDocx(doc: DocxDocument, measure: Measure): OpsPage[] {
       chunk.draw(x, at.y, at.page.ops, { ...at.context, columnX: x })
       at.y += chunk.height
       at.reach = Math.max(at.reach, at.y)
+      if (chunk.notes) placeNotes(at, section, chunk.notes)
     }
     cursor = at
+  }
+  const last = doc.sections.at(-1)
+  for (let left = Number.POSITIVE_INFINITY; last && waiting.length > 0 && waiting.length < left; ) {
+    left = waiting.length
+    newPage(last)
+  }
+  for (const { page, context, x, foot, chunks } of areas) {
+    const top = foot - heightOf(chunks)
+    page.ops.push({ op: 'line', x1: x, y1: top - NOTE_GAP / 2, x2: x + Math.min(NOTE_LINE, context.columnWidth), y2: top - NOTE_GAP / 2, color: '#000000', width: 0.6 })
+    layout.stack(chunks, x, top, page.ops, context)
   }
 
   for (const [index, page] of pages.entries()) {

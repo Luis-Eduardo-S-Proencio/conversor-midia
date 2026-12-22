@@ -5,6 +5,8 @@ import { cx } from '../ui/cx'
 interface ToolAppsProps {
   tools: readonly ToolEntry[]
   labelledBy?: string
+  /** Um par: sempre duas colunas. */
+  pair?: boolean
   className?: string
 }
 
@@ -13,9 +15,9 @@ interface ToolAppsProps {
  * no celular; no computador, quantas couberem. O desenho do ícone tem traço de 2 px em qualquer tamanho (o 1,75
  * das outras telas some no branco sobre a cor).
  */
-export function ToolApps({ tools, labelledBy, className }: ToolAppsProps) {
+export function ToolApps({ tools, labelledBy, pair = false, className }: ToolAppsProps) {
   return (
-    <ul aria-labelledby={labelledBy} className={cx('grid grid-cols-4 gap-x-0.5 gap-y-3 sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] sm:gap-x-2 lg:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] sm:gap-y-4', className)}>
+    <ul aria-labelledby={labelledBy} className={cx('grid gap-x-0.5 gap-y-3', pair ? 'grid-cols-2' : 'grid-cols-4 sm:grid-cols-[repeat(auto-fill,minmax(4.5rem,1fr))] sm:gap-x-2 lg:grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] sm:gap-y-4', className)}>
       {tools.map(({ id, to, title, icon: Glyph, ...tool }) => (
         <li key={id} className="min-w-0">
           <TransitionLink to={to} data-tone={toneOf(tool)} className="group flex h-full flex-col items-center gap-2 rounded-md pt-1.5 pb-1 text-center">

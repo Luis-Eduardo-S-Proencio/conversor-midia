@@ -1,8 +1,9 @@
-/** Worker de documentos do Office: DOCX, XLSX e PPTX para PDF, com texto de verdade. */
+/** Worker de documentos do Office: Word, Excel e PowerPoint (atuais e de 97 a 2003) para PDF, com texto de verdade. */
 import { PDFDocument } from '@cantoo/pdf-lib'
-import { unzipSync, strFromU8 } from 'fflate'
+import { inflateSync, strFromU8, unzipSync, unzlibSync } from 'fflate'
 import { layoutDocx } from '../core/office/docx-layout'
 import { DocxReader, type PartReader } from '../core/office/docx-read'
+import { isCompound, legacyParts } from '../core/office/legacy'
 import type { FontName, Measure, OpsPage } from '../core/office/ops'
 import { familyOf } from '../core/office/ops'
 import { layoutPptx } from '../core/office/pptx-layout'
@@ -23,7 +24,7 @@ export interface OfficeOutput {
 
 type Input = { kind: 'docx'; file: Blob } | { kind: 'pptx'; file: Blob } | { kind: 'xlsx'; file: Blob; options: XlsxOptions }
 
-const DAMAGED = 'Não foi possível abrir o documento: ele está danificado ou não é um arquivo do Office atual (DOCX, XLSX ou PPTX).'
+const DAMAGED = 'Não foi possível abrir o documento: ele está danificado ou não é um arquivo do Word, Excel ou PowerPoint.'
 const BOMB = 'Este documento parece ter sido criado para sobrecarregar o aparelho: o conteúdo se expande muito mais do que o de um arquivo comum. Ele não foi aberto.'
 
 /**
@@ -36,19 +37,28 @@ const outOfMemory = (error: unknown) => error instanceof Error && (error instanc
  * As partes do pacote. Sem limite de tamanho: só a regra contra bomba de ZIP (a mesma do ZIP comum). O fflate reserva
  * para cada parte o tamanho que o pacote declara e não passa dele, então somar o declarado basta.
  */
-async function open(file: Blob): Promise<Record<string, Uint8Array>> {
-  const limit = maxExtractedBytes(file.size)
+function unpackZip(bytes: Uint8Array): Record<string, Uint8Array> {
+  const limit = maxExtractedBytes(bytes.length)
   let total = 0
   let entries = 0
+  return unzipSync(bytes, {
+    filter: (entry) => {
+      entries += 1
+      total += entry.originalSize
+      if (entries > ZIP_MAX_ENTRIES || total > limit) throw new UserError(BOMB)
+      return true
+    },
+  })
+}
+
+/** Os documentos antigos comprimem com o cabeçalho do zlib; alguns programas o deixam de fora. */
+const inflate = (bytes: Uint8Array): Uint8Array => ((bytes[0] ?? 0) % 16 === 8 ? unzlibSync(bytes) : inflateSync(bytes))
+
+/** O pacote do documento; o de 97 a 2003 (DOC, XLS, PPT) é reescrito nas mesmas partes do atual. */
+async function open(file: Blob): Promise<Record<string, Uint8Array>> {
+  const bytes = new Uint8Array(await file.arrayBuffer())
   try {
-    return unzipSync(new Uint8Array(await file.arrayBuffer()), {
-      filter: (entry) => {
-        entries += 1
-        total += entry.originalSize
-        if (entries > ZIP_MAX_ENTRIES || total > limit) throw new UserError(BOMB)
-        return true
-      },
-    })
+    return isCompound(bytes) ? legacyParts(bytes, { inflate, unzip: unpackZip }) : unpackZip(bytes)
   } catch (error) {
     if (error instanceof UserError || outOfMemory(error)) throw error
     if (import.meta.env.DEV) console.warn(error)
@@ -76,7 +86,7 @@ function familiesIn(parts: Record<string, Uint8Array>): Set<FontName> {
   return names
 }
 
-const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp' }
+const MIME: Record<string, string> = { png: 'image/png', jpg: 'image/jpeg', jpeg: 'image/jpeg', gif: 'image/gif', bmp: 'image/bmp', webp: 'image/webp', tif: 'image/tiff', tiff: 'image/tiff' }
 
 const count = (value: number, one: string, many: string) => (value === 1 ? `1 ${one}` : `${value} ${many}`)
 
@@ -112,7 +122,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
   let pages: OpsPage[]
   try {
     if (input.kind === 'docx') {
-      const document = new DocxReader(read).document()
+      const document = new DocxReader(read, measure).document()
       pages = layoutDocx(document, measure)
       if (document.charts > 0) notes.push(`${count(document.charts, 'gráfico ou diagrama não foi incluído', 'gráficos ou diagramas não foram incluídos')}.`)
       if (document.equations > 0) notes.push(`${count(document.equations, 'fórmula foi convertida', 'fórmulas foram convertidas')} em texto simples.`)
@@ -123,7 +133,7 @@ async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> 
     } else {
       const result = layoutXlsx(read, input.options, measure)
       pages = result.pages
-      if (result.drawings > 0) notes.push('Gráficos e imagens das planilhas não foram incluídos.')
+      if (result.skipped > 0) notes.push(`${count(result.skipped, 'gráfico ou objeto não foi incluído', 'gráficos ou objetos não foram incluídos')}.`)
     }
   } catch (error) {
     if (error instanceof UserError || outOfMemory(error)) throw error

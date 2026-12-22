@@ -1,5 +1,6 @@
+import { readFileSync } from 'node:fs'
 import { describe, expect, it } from 'vitest'
-import { acceptOf, detectFileKind, kindFromBytes, kindList } from './file-kind'
+import { EXCEL_KINDS, WORD_KINDS, acceptOf, detectFileKind, kindFromBytes, kindList } from './file-kind'
 
 const bytes = (...values: Array<number | string>) => new Uint8Array(values.flatMap((value) => (typeof value === 'number' ? [value] : Array.from(value, (char) => char.charCodeAt(0)))))
 
@@ -31,6 +32,15 @@ describe('o que um arquivo é, pelo conteúdo', () => {
     expect(await detectFileKind(zip('foto.jpg'))).toBe('zip')
   })
 
+  it('Word, Excel e PowerPoint de 97 a 2003, e o documento com senha', async () => {
+    const fixture = (name: string) => new Blob([readFileSync(new URL(`../../tests/fixtures/documents/${name}`, import.meta.url))])
+    expect(await detectFileKind(fixture('relatorio.doc'))).toBe('doc')
+    expect(await detectFileKind(fixture('vendas.xls'))).toBe('xls')
+    expect(await detectFileKind(fixture('slides.ppt'))).toBe('ppt')
+    // Um arquivo composto que não é de nenhum dos três.
+    expect(await detectFileKind(new Blob([bytes(0xd0, 0xcf, 0x11, 0xe0, 0xa1, 0xb1, 0x1a, 0xe1)]))).toBe('legacy-office')
+  })
+
   it('a extensão não engana: um executável com nome de PDF continua desconhecido', async () => {
     expect(await detectFileKind(new File([bytes('MZ', 0x90, 0)], 'boleto.pdf', { type: 'application/pdf' }))).toBe('unknown')
   })
@@ -38,6 +48,8 @@ describe('o que um arquivo é, pelo conteúdo', () => {
   it('textos para a pessoa e para o seletor', () => {
     expect(kindList(['jpeg', 'png', 'webp'])).toBe('JPG, PNG ou WEBP')
     expect(kindList(['pdf'])).toBe('PDF')
+    expect(kindList(WORD_KINDS)).toBe('DOC ou DOCX')
+    expect(acceptOf(EXCEL_KINDS)).toContain('.xls,application/vnd.ms-excel,.xlsx,')
     expect(acceptOf(['pdf', 'legacy-office', 'zip'])).toBe('application/pdf,.pdf,.zip,application/zip')
   })
 })

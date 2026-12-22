@@ -10,11 +10,12 @@ const OPTIONS: XlsxOptions = { orientation: 'portrait', fitWidth: true, gridLine
 const NS = 'xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"'
 
 /** Pacote mínimo com uma planilha: o que vai dentro de `<worksheet>`. */
-function workbook(sheet: string): (path: string) => string | null {
+function workbook(sheet: string, more: Record<string, string> = {}): (path: string) => string | null {
   const parts: Record<string, string> = {
     'xl/workbook.xml': `<workbook ${NS}><sheets><sheet name="Dados" sheetId="1" r:id="rId1"/></sheets></workbook>`,
     'xl/_rels/workbook.xml.rels': '<Relationships><Relationship Id="rId1" Target="worksheets/sheet1.xml"/></Relationships>',
     'xl/worksheets/sheet1.xml': `<worksheet ${NS}>${sheet}</worksheet>`,
+    ...more,
   }
   return (path) => parts[path] ?? null
 }
@@ -58,5 +59,41 @@ describe('Excel para PDF: páginas', () => {
     const rows = [1, 100].map((row) => `<row r="${row}">${['A', 'B', 'C', 'D'].map((column) => cell(`${column}${row}`, `${column}${row}`)).join('')}</row>`).join('')
     const pages = layout(`<cols><col min="1" max="4" width="37" customWidth="1"/></cols><sheetData>${rows}</sheetData>`, { ...OPTIONS, fitWidth: false })
     expect(pages.map(textsOf)).toEqual([['A1', 'B1'], ['A100', 'B100'], ['C1', 'D1'], ['C100', 'D100']])
+  })
+})
+
+describe('Excel para PDF: figuras, formas e gráficos', () => {
+  const EMU = 12_700
+  const drawingParts = (anchors: string, more: Record<string, string> = {}) => ({
+    'xl/worksheets/_rels/sheet1.xml.rels': '<Relationships><Relationship Id="rId1" Target="../drawings/drawing1.xml"/></Relationships>',
+    'xl/drawings/drawing1.xml': `<xdr:wsDr xmlns:xdr="xdr" xmlns:a="a" xmlns:r="r" xmlns:c="c">${anchors}</xdr:wsDr>`,
+    'xl/drawings/_rels/drawing1.xml.rels': '<Relationships><Relationship Id="rId1" Target="../media/image1.png"/><Relationship Id="rId2" Target="../charts/chart1.xml"/></Relationships>',
+    ...more,
+  })
+  const picture = '<xdr:pic><xdr:blipFill><a:blip r:embed="rId1"/></xdr:blipFill><xdr:spPr><a:prstGeom prst="rect"/></xdr:spPr></xdr:pic>'
+  const chartFrame = '<xdr:graphicFrame><a:graphic><a:graphicData><c:chart r:id="rId2"/></a:graphicData></a:graphic></xdr:graphicFrame>'
+  const CHART = '<c:chartSpace xmlns:c="c" xmlns:a="a"><c:chart><c:plotArea><c:barChart><c:barDir val="col"/><c:ser><c:idx val="0"/><c:spPr><a:solidFill><a:srgbClr val="FF0000"/></a:solidFill></c:spPr><c:val><c:numRef><c:numCache><c:ptCount val="1"/><c:pt idx="0"><c:v>3</c:v></c:pt></c:numCache></c:numRef></c:val></c:ser></c:barChart></c:plotArea></c:chart></c:chartSpace>'
+  const flat = (ops: readonly Op[]): Op[] => ops.flatMap((op) => (op.op === 'view' || op.op === 'group' ? flat(op.ops) : [op]))
+  const run = (sheet: string, parts: Record<string, string>) => layoutXlsx(workbook(sheet, parts), OPTIONS, measure)
+
+  it('figura presa a uma célula sai no lugar e no tamanho dela, mesmo sem dados embaixo', () => {
+    const anchor = `<xdr:oneCellAnchor><xdr:from><xdr:col>0</xdr:col><xdr:colOff>0</xdr:colOff><xdr:row>5</xdr:row><xdr:rowOff>0</xdr:rowOff></xdr:from><xdr:ext cx="${100 * EMU}" cy="${50 * EMU}"/>${picture}</xdr:oneCellAnchor>`
+    const { pages, skipped } = run(`<sheetData><row r="1">${cell('A1', 'Título')}</row></sheetData><drawing r:id="rId1"/>`, drawingParts(anchor))
+    const image = pages.flatMap((page) => flat(page.ops)).find((op) => op.op === 'image')
+    expect(image).toMatchObject({ image: 'xl/media/image1.png', width: 100, height: 50 })
+    expect(skipped).toBe(0)
+  })
+
+  it('gráfico na planilha e folha que é só um gráfico são desenhados', () => {
+    const anchor = `<xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="${400 * EMU}" cy="${200 * EMU}"/>${chartFrame}</xdr:absoluteAnchor>`
+    const parts = drawingParts(anchor, { 'xl/charts/chart1.xml': CHART })
+    const red = (result: ReturnType<typeof run>) => result.pages.flatMap((page) => flat(page.ops)).filter((op) => op.op === 'rect' && op.fill?.toLowerCase() === '#ff0000')
+    expect(red(run('<sheetData/><drawing r:id="rId1"/>', parts))).toHaveLength(1)
+    expect(red(run('', { ...parts, 'xl/worksheets/sheet1.xml': `<chartsheet ${NS}><drawing r:id="rId1"/></chartsheet>` }))).toHaveLength(1)
+  })
+
+  it('o que não dá para desenhar é contado', () => {
+    const anchor = `<xdr:absoluteAnchor><xdr:pos x="0" y="0"/><xdr:ext cx="${400 * EMU}" cy="${200 * EMU}"/>${chartFrame}</xdr:absoluteAnchor>`
+    expect(run(`<sheetData><row r="1">${cell('A1', 'Dado')}</row></sheetData><drawing r:id="rId1"/>`, drawingParts(anchor)).skipped).toBe(1)
   })
 })

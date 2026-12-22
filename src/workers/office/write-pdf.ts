@@ -5,6 +5,7 @@ import type { Op, OpsPage } from '../../core/office/ops'
 import { toEmbeddable } from '../decode-image'
 import { color } from '../pdf/draw'
 import type { OfficeFonts } from './fonts'
+import { drawGradient } from './gradient'
 
 export type ImageSource = (path: string) => Blob | null
 
@@ -48,7 +49,7 @@ export class OfficeImages {
 function* imageOps(ops: readonly Op[]): Generator<Extract<Op, { op: 'image' }>> {
   for (const op of ops) {
     if (op.op === 'image') yield op
-    else if (op.op === 'group') yield* imageOps(op.ops)
+    else if (op.op === 'group' || op.op === 'view') yield* imageOps(op.ops)
   }
 }
 
@@ -88,8 +89,21 @@ function addLink(doc: PDFDocument, page: PDFPage, rect: readonly [number, number
   else page.node.set(PDFName.of('Annots'), doc.context.obj([ref]))
 }
 
+/** Fundo e contorno, comuns às formas. O degradê é desenhado antes, no lugar da cor lisa. */
+function paintOf(op: Extract<Op, { op: 'rect' | 'ellipse' | 'path' }>) {
+  return {
+    ...(op.fill && !op.gradient && { color: color(op.fill) }),
+    ...(op.stroke && { borderColor: color(op.stroke), borderWidth: op.line ?? 1, ...(op.dash && { borderDashArray: [...op.dash] }) }),
+    ...(op.opacity !== undefined && { opacity: op.opacity }),
+  }
+}
+
 function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: number, fonts: OfficeFonts, images: OfficeImages, links: boolean): void {
   for (const op of ops) {
+    if ((op.op === 'rect' || op.op === 'ellipse' || op.op === 'path') && op.gradient) {
+      drawGradient(doc, page, op, op.gradient, height)
+      if (!op.stroke) continue
+    }
     switch (op.op) {
       case 'text': {
         let { x } = op
@@ -106,9 +120,7 @@ function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: nu
           y: height - op.y - op.height,
           width: op.width,
           height: op.height,
-          ...(op.fill && { color: color(op.fill) }),
-          ...(op.stroke && { borderColor: color(op.stroke), borderWidth: op.line ?? 1 }),
-          ...(op.opacity !== undefined && { opacity: op.opacity }),
+          ...paintOf(op),
         })
         break
       case 'ellipse':
@@ -117,9 +129,7 @@ function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: nu
           y: height - op.y - op.height / 2,
           xScale: op.width / 2,
           yScale: op.height / 2,
-          ...(op.fill && { color: color(op.fill) }),
-          ...(op.stroke && { borderColor: color(op.stroke), borderWidth: op.line ?? 1 }),
-          ...(op.opacity !== undefined && { opacity: op.opacity }),
+          ...paintOf(op),
         })
         break
       case 'line':
@@ -129,9 +139,7 @@ function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: nu
         page.drawSvgPath(op.d, {
           x: op.x,
           y: height - op.y,
-          ...(op.fill && { color: color(op.fill) }),
-          ...(op.stroke && { borderColor: color(op.stroke), borderWidth: op.line ?? 1 }),
-          ...(op.opacity !== undefined && { opacity: op.opacity }),
+          ...paintOf(op),
         })
         break
       case 'image': {
@@ -147,6 +155,13 @@ function drawOps(doc: PDFDocument, page: PDFPage, ops: readonly Op[], height: nu
         // Leva o centro à origem, espelha, gira e devolve.
         const matrix = [cos * sx, sin * sx, -sin * sy, cos * sy] as const
         page.pushOperators(pushGraphicsState(), concatTransformationMatrix(...matrix, op.cx - (matrix[0] * op.cx + matrix[2] * cy), cy - (matrix[1] * op.cx + matrix[3] * cy)))
+        drawOps(doc, page, op.ops, height, fonts, images, false)
+        page.pushOperators(popGraphicsState())
+        break
+      }
+      case 'view': {
+        const { scale } = op
+        page.pushOperators(pushGraphicsState(), rectangle(op.x, height - op.y - op.height, op.width, op.height), clip(), endPath(), concatTransformationMatrix(scale, 0, 0, scale, op.x - op.left * scale, height - op.y + (op.top - height) * scale))
         drawOps(doc, page, op.ops, height, fonts, images, false)
         page.pushOperators(popGraphicsState())
         break

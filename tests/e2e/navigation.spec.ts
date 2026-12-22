@@ -158,7 +158,7 @@ test.describe('navegação', () => {
 
   test('tela nova abre no topo, e o voltar devolve à tela anterior na mesma posição', async ({ page }) => {
     await page.goto('/')
-    // No celular, o do painel dos Vídeos, mais abaixo que o dos destaques.
+    // Onde a ferramenta aparece mais de uma vez, a de baixo.
     const tool = page.getByRole('main').getByRole('link', { name: /^Comprimir vídeo/ }).last()
     // A entrada em cascata parada e o link inteiro na tela antes de medir: assim o clique não precisa rolar a página.
     // Com o computador ocupado, o link ainda se movia, e o Playwright rolava a página por conta própria antes de clicar.
@@ -177,11 +177,20 @@ test.describe('navegação', () => {
     await expect.poll(() => scrollY(page)).toBe(before)
   })
 
-  test('no alto contraste do Windows o item ativo continua identificável', async ({ page }) => {
+  test('no alto contraste do Windows o item ativo continua identificável', async ({ page }, testInfo) => {
     await page.emulateMedia({ forcedColors: 'active' })
     await page.goto('/imagens')
     const active = principal(page).getByRole('link', { name: 'Imagens' })
-    await expect(active).toHaveCSS('text-decoration-line', 'underline')
+    await expect(active).toHaveAttribute('aria-current', 'page')
+    if (testInfo.project.name !== 'mobile') {
+      await expect(active).toHaveCSS('text-decoration-line', 'underline')
+      return
+    }
+    // A barra do celular só tem ícones: quem marca é o contorno da cápsula, na coluna da aba aberta.
+    const lens = principal(page).locator('.bar-lens')
+    expect(await lens.evaluate((element) => { const { borderTopWidth, borderTopStyle } = getComputedStyle(element, '::before'); return [borderTopWidth, borderTopStyle] })).toEqual(['2px', 'solid'])
+    const [column, link] = [await lens.boundingBox(), await active.boundingBox()]
+    expect(column?.x).toBeCloseTo(link?.x ?? 0, 0)
   })
 
   test('endereço inexistente mostra página própria, com caminho de volta', async ({ page }) => {

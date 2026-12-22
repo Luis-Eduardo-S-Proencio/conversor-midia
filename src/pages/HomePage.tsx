@@ -13,8 +13,8 @@ import { PhoneHome } from './home/PhoneHome'
 /**
  * Início. No celular, as ferramentas como aplicativos (`PhoneHome`); no computador, mesmo com a janela estreita, e no
  * tablet, o título, a área de soltar, as categorias e os destaques (`DesktopHome`), como o usuário pediu (regra em
- * `home-layout.ts`). Os dois mostram as ferramentas da própria pessoa neste aparelho, e soltar e colar valem em
- * qualquer ponto da página.
+ * `home-layout.ts`). O do computador mostra as ferramentas da própria pessoa neste aparelho; nos dois, soltar e
+ * colar valem em qualquer ponto da página.
  */
 export function HomePage() {
   const { opened, error, open, close } = useOpenMedia()
@@ -35,7 +35,7 @@ export function HomePage() {
       <title>Moldak · Ferramentas para imagens, vídeos, PDF e áudio</title>
       <div className="relative isolate">
         <div aria-hidden="true" className="stage-light" />
-        {phone ? <PhoneHome personal={personal} alert={alert} onFiles={open} /> : <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />}
+        {phone ? <PhoneHome alert={alert} onFiles={open} /> : <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />}
       </div>
 
       <FileActionSheet opened={opened} onClose={close} onChooseAnother={open} />

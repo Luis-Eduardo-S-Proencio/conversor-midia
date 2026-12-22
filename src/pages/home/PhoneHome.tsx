@@ -1,50 +1,14 @@
-import { History, Plus, Star, type LucideIcon } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
-import { CATEGORIES, FEATURED_TOOLS, type CategoryInfo, type ToolEntry } from '../../app/tool-catalog'
+import { CATEGORIES, type CategoryInfo } from '../../app/tool-catalog'
 import { toolsOnPage } from '../../app/tool-sections'
 import { Container } from '../../components/layout/Container'
 import { CategoryEmblem } from '../../components/tool/CategoryEmblem'
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { ToolApps } from '../../components/tool/ToolApps'
 import { ToolSearch } from '../../components/tool/ToolSearch'
-import { Icon } from '../../components/ui/Icon'
 import { riseIndex } from '../../components/ui/rise-index'
 import { OPEN_ACCEPT } from '../../features/open/accept'
-
-/** Quantas entram em "Suas ferramentas": duas linhas de quatro. */
-const PERSONAL = 8
-
-/** Título de um grupo: o emblema, o nome e, nas categorias, quantas ferramentas há. */
-function GroupHeading({ id, emblem, title, note }: { id: string; emblem: ReactNode; title: string; note?: string }) {
-  return (
-    <div className="flex min-h-12 items-center gap-3">
-      {emblem}
-      <h2 id={id} className="text-section text-fg">
-        {title}
-      </h2>
-      {note && <span className="text-caption whitespace-nowrap text-fg-subtle tabular-nums max-sm:hidden">{note}</span>}
-    </div>
-  )
-}
-
-/** Prateleira acima das categorias: as ferramentas da pessoa ou, num aparelho sem uso, as escolhidas a dedo. */
-function Shelf({ title, icon, tools }: { title: string; icon: LucideIcon; tools: readonly ToolEntry[] }) {
-  const id = useId()
-  return (
-    <section aria-labelledby={id} className="shelf rise-in grid gap-1 rounded-2xl px-2.5 pt-2 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5" style={riseIndex(1)}>
-      <GroupHeading
-        id={id}
-        title={title}
-        emblem={
-          <span aria-hidden="true" className="grid size-8.5 shrink-0 place-items-center rounded-[10px] border border-border-strong bg-surface-3 text-fg">
-            <Icon icon={icon} size="sm" />
-          </span>
-        }
-      />
-      <ToolApps tools={tools} labelledBy={id} />
-    </section>
-  )
-}
 
 /** Uma categoria num painel, com as ferramentas dela. */
 function CategoryPanel({ category, index }: { category: CategoryInfo; index: number }) {
@@ -52,32 +16,29 @@ function CategoryPanel({ category, index }: { category: CategoryInfo; index: num
   const tools = toolsOnPage(category.id)
   return (
     <section aria-labelledby={id} data-tone={category.id} className="tone-panel rise-in grid content-start gap-1 rounded-xl px-2.5 pt-2 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5" style={riseIndex(index)}>
-      <GroupHeading
-        id={id}
-        title={category.title}
-        note={`${tools.length} ferramentas`}
-        emblem={<CategoryEmblem category={category.id} />}
-      />
+      <div className="flex min-h-12 items-center gap-3">
+        <CategoryEmblem category={category.id} />
+        <h2 id={id} className="text-section text-fg">
+          {category.title}
+        </h2>
+        <span className="text-caption whitespace-nowrap text-fg-subtle tabular-nums max-sm:hidden">{`${tools.length} ferramentas`}</span>
+      </div>
       <ToolApps tools={tools} labelledBy={id} />
     </section>
   )
 }
 
 interface PhoneHomeProps {
-  /** As ferramentas da pessoa neste aparelho, as mais abertas primeiro. */
-  personal: readonly ToolEntry[]
   alert: ReactNode
   onFiles: (files: File[]) => void
 }
 
 /**
  * Início no celular, em pé ou deitado (escolhido pelo usuário entre protótipos em 14/12/2026): o nome do site, a pesquisa e "Abrir
- * arquivo"; embaixo, a prateleira (as ferramentas da pessoa ou os destaques) e um painel por categoria, com as
- * ferramentas como aplicativos. Sem "Ver tudo": a barra de baixo (BottomNav) leva às categorias.
+ * arquivo"; embaixo, um painel por categoria, com as ferramentas como aplicativos, cada uma uma vez só. Sem "Suas
+ * ferramentas" nem destaques (22/12/2026, a pedido) e sem "Ver tudo": a barra de baixo (BottomNav) leva às categorias.
  */
-export function PhoneHome({ personal, alert, onFiles }: PhoneHomeProps) {
-  const mine = personal.slice(0, PERSONAL)
-
+export function PhoneHome({ alert, onFiles }: PhoneHomeProps) {
   return (
     <Container className="grid gap-8 pt-4 pb-16">
       <div className="rise-in grid gap-5">
@@ -92,9 +53,8 @@ export function PhoneHome({ personal, alert, onFiles }: PhoneHomeProps) {
       </div>
 
       <div className="grid gap-3">
-        {mine.length > 0 ? <Shelf title="Suas ferramentas" icon={History} tools={mine} /> : <Shelf title="Em destaque" icon={Star} tools={FEATURED_TOOLS} />}
         {CATEGORIES.map((category, index) => (
-          <CategoryPanel key={category.id} category={category} index={index + 2} />
+          <CategoryPanel key={category.id} category={category} index={index + 1} />
         ))}
       </div>
     </Container>

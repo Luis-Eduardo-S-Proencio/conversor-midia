@@ -1,20 +1,26 @@
-import { LayoutGrid } from 'lucide-react'
+import type { CSSProperties } from 'react'
+import { useLocation } from 'react-router'
 import { PHONE_HOME } from '../../pages/home/home-layout'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { useMediaQuery } from '../ui/useMediaQuery'
-import { TAB_ITEMS } from './nav-items'
+import { BarIcon } from './BarIcon'
+import { categoryOfPath, TAB_ITEMS } from './nav-items'
 import { TransitionNavLink } from './TransitionLink'
 
 /**
- * No celular (a mesma regra do Início): as seis opções dentro de uma moldura, o ícone na cor da categoria em cima do
- * nome, e a da tela aberta marcada em grafite, sem o roxo (22/12/2026, a pedido). A primeira, "Todas", leva ao Início. As colunas são iguais e só
- * crescem quando o nome não cabe ("Utilitários" em 320 px).
+ * No celular (a mesma regra do Início): uma barra de vidro solta do fundo da tela, só com os ícones (22/12/2026,
+ * escolhida pelo usuário entre várias). A da tela aberta fica no degradê dela, dentro de uma cápsula que desliza até
+ * ela. A primeira, "Todas", leva ao Início. Os nomes ficam para o leitor de tela.
  */
 function PhoneBar() {
+  const { pathname } = useLocation()
+  const category = categoryOfPath(pathname)
+  const open = category || pathname === '/' ? TAB_ITEMS.findIndex((item) => item.category === category) : -1
   return (
-    <div className="mx-auto h-(--bottomnav-h) max-w-xl px-1 py-0.75">
-      <ul className="grid h-full grid-cols-[repeat(6,minmax(max-content,1fr))] rounded-md border border-border bg-surface-1 p-0.5">
+    <div className="bar-glass pointer-events-auto mx-auto h-(--bar-h) max-w-xl [view-transition-name:phone-bar]">
+      {open >= 0 && <span aria-hidden="true" className="bar-lens" style={{ '--bar-tab': open } as CSSProperties} />}
+      <ul className="relative grid h-full grid-cols-6 px-2">
         {TAB_ITEMS.map((item) => (
           <li key={item.to}>
             <TransitionNavLink
@@ -22,11 +28,9 @@ function PhoneBar() {
               end={item.end}
               direction="tab"
               aria-label={item.category ? item.label : 'Todas as ferramentas'}
-              data-tone={item.category}
-              className="pressable flex h-full flex-col items-center justify-center gap-1 rounded-sm border border-transparent px-0.5 text-nav font-semibold text-fg-muted focus-visible:-outline-offset-2 aria-[current=page]:border-border-strong aria-[current=page]:bg-surface-3 aria-[current=page]:text-fg aria-[current=page]:shadow-1 forced-colors:aria-[current=page]:underline"
+              className="pressable flex h-full items-center justify-center rounded-full text-bar-ink focus-visible:-outline-offset-6"
             >
-              <Icon icon={item.category ? item.icon : LayoutGrid} className={item.category && 'text-tone-fill'} />
-              {item.category ? item.short : 'Todas'}
+              {({ isActive }) => <BarIcon category={item.category} active={isActive} />}
             </TransitionNavLink>
           </li>
         ))}
@@ -70,17 +74,28 @@ function Tabs() {
 }
 
 /**
- * Barra de baixo do celular, igual no navegador e no app instalado: 64 px mais a área da barra de gestos. Com 768 px
- * ou mais de largura (inclusive o celular deitado), a navegação fica no cabeçalho.
+ * Barra de baixo, igual no navegador e no app instalado, acima da área da barra de gestos. No celular, a de vidro, solta
+ * do fundo: em volta dela, o toque passa para o conteúdo. Com 768 px ou mais de largura (inclusive o celular deitado), a
+ * navegação fica no cabeçalho.
  */
 export function BottomNav() {
   const phone = useMediaQuery(PHONE_HOME)
+  if (phone) {
+    return (
+      <nav
+        aria-label="Principal"
+        className="pointer-events-none fixed inset-x-0 bottom-0 z-20 pr-[max(10px,env(safe-area-inset-right))] pb-[max(12px,env(safe-area-inset-bottom))] pl-[max(10px,env(safe-area-inset-left))] md:hidden"
+      >
+        <PhoneBar />
+      </nav>
+    )
+  }
   return (
     <nav
       aria-label="Principal"
       className="glass-header fixed inset-x-0 bottom-0 z-20 border-t border-border pr-[env(safe-area-inset-right)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] [view-transition-name:bottom-nav] md:hidden"
     >
-      {phone ? <PhoneBar /> : <Tabs />}
+      <Tabs />
     </nav>
   )
 }

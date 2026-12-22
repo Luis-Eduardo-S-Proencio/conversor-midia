@@ -20,9 +20,27 @@ const TONES = ['image', 'video', 'document', 'audio', 'utility'] as const
 const TEXT = 4.5
 const NON_TEXT = 3
 
-const SURFACES = ['bg', 'bg-subtle', 'surface-1', 'surface-2', 'surface-3', 'shelf'] as const
+/** As cores com transparência de uma variável do tema: a primeira definição (escuro) ou a do bloco claro. */
+function glass(name: string, theme: string): Array<{ color: string; alpha: number }> {
+  const values = [...tokensCss.matchAll(new RegExp(`--${name}:([^;]*);`, 'g'))].map((match) => match[1] ?? '')
+  const value = values[theme === 'escuro' ? 0 : 1] ?? ''
+  const layers = [...value.matchAll(/rgb\((\d+) (\d+) (\d+) \/ ([\d.]+)\)/g)].map(([, r, g, b, alpha]) => ({
+    color: `#${[r, g, b].map((channel) => Number(channel).toString(16).padStart(2, '0')).join('')}`,
+    alpha: Number(alpha),
+  }))
+  if (layers.length === 0) throw new Error(`Vidro inexistente: ${name}, tema ${theme}`)
+  return layers
+}
 
-describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_name, tokens) => {
+/** As pontas do degradê de cada aba aberta: duas por aba. */
+function barInks(theme: string): string[] {
+  const values = [...tokensCss.matchAll(/--bar-(?:all|image|video|document|audio|utility)-(?:start|end): (#[0-9a-f]{6});/g)].map((match) => match[1] ?? '')
+  return theme === 'escuro' ? values.slice(0, 12) : values.slice(12)
+}
+
+const SURFACES = ['bg', 'bg-subtle', 'surface-1', 'surface-2', 'surface-3'] as const
+
+describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (theme, tokens) => {
   function color(name: string): string {
     const value = tokens[name]
     if (!value) throw new Error(`Token de cor inexistente: ${name}`)
@@ -82,8 +100,21 @@ describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_
       }
     })
 
-    it('ícone da barra de baixo, na cor sóbria, sobre o fundo dela', () => {
-      expect(contrastRatio(color(`tone-${tone}-fill`), color('surface-1'))).toBeGreaterThanOrEqual(NON_TEXT)
+  })
+
+  // O vidro da barra do celular muda com o que passa por trás: vale sobre qualquer superfície do tema.
+  describe.each(SURFACES)('barra de vidro sobre %s', (surface) => {
+    const bar = glass('bar-glass', theme).map((layer) => blend(layer.color, color(surface), layer.alpha))
+    const lens = glass('bar-lens', theme).flatMap((layer) => bar.map((under) => blend(layer.color, under, layer.alpha)))
+
+    it('ícone das abas fechadas', () => {
+      for (const background of bar) expect(contrastRatio(color('bar-ink'), background)).toBeGreaterThanOrEqual(NON_TEXT)
+    })
+
+    it('ícone da aba aberta, nas duas pontas do degradê de cada uma', () => {
+      const inks = barInks(theme)
+      expect(inks).toHaveLength(12)
+      for (const background of lens) for (const ink of inks) expect(contrastRatio(ink, background)).toBeGreaterThanOrEqual(NON_TEXT)
     })
   })
 })
@@ -93,7 +124,7 @@ describe('identidade', () => {
     expect(dark['accent']).toBe('#a78bfa')
     expect(THEMES.claro['accent']).toBe('#6d28d9')
     expect(THEMES.claro['accent-solid']).toBe('#7c3aed')
-    expect(/\[data-tone="image"\]\s*\{\s*--color-tone: var\(--color-tone-image\);\s*--color-tone-fill: var\(--color-tone-image-fill\);\s*\}/.test(tokensCss)).toBe(true)
+    expect(/\[data-tone="image"\]\s*\{\s*--color-tone: var\(--color-tone-image\);\s*\}/.test(tokensCss)).toBe(true)
     expect(dark['primary']).toBe('#f5f5f7')
     expect(THEMES.claro['primary']).toBe('#17171c')
     // Nenhum tom troca o acento: foco e seleção são sempre roxos.

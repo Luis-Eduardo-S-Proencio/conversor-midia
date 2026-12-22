@@ -81,19 +81,8 @@
   --color-tone-audio: #34d399;
   --color-tone-utility: #f5f5f7;
 
-  /*
-   * A cor de cada categoria mais sóbria (menos saturada), nos ícones da barra de baixo do celular; passa 3:1
-   * sobre o fundo da barra (tokens.test.ts). Utilitários é branco (no claro, quase preto). `[data-tone]` troca.
-   */
-  --color-tone-fill: #5a6880;
-  --color-tone-image-fill: #7262cf;
-  --color-tone-video-fill: #1e83a6;
-  --color-tone-document-fill: #b67c2c;
-  --color-tone-audio-fill: #1e8c68;
-  --color-tone-utility-fill: #f5f5f7;
-
-  /* Prateleira do Início (destaques ou as ferramentas da pessoa): um andar acima dos painéis das categorias */
-  --color-shelf: #202025;
+  /* Ícones das abas fechadas na barra de vidro do celular (os da aberta: `--bar-*-start` e `--bar-*-end`) */
+  --color-bar-ink: #ffffff;
 
   /* Estados */
   --color-success: #3dd68c;
@@ -190,7 +179,6 @@
   /* Ícone das ferramentas: só a borda fina; sob o ponteiro, ela reforça e uma sombra curta levanta o ladrilho */
   --shadow-icon: inset 0 0 0 1px var(--color-border);
   --shadow-icon-hover: inset 0 0 0 1px var(--color-border-strong), 0 10px 18px -10px rgb(0 0 0 / 0.7);
-  --shadow-shelf: inset 0 1px 0 rgb(255 255 255 / 0.04), 0 18px 36px -22px rgb(0 0 0 / 0.85);
 
   --ease-*: initial;
   --ease-out: cubic-bezier(0.2, 0.8, 0.2, 1);
@@ -298,6 +286,32 @@
   --shimmer: rgb(255 255 255 / 0.06);
   --knob-shadow: 0 1px 4px rgb(0 0 0 / 0.5);
 
+  /*
+   * Barra de vidro do celular (BottomNav; o desfoque está em base.css): o vidro, o fio de luz da borda, a sombra (com a
+   * espessura do vidro, por dentro), a cápsula da aba aberta e o degradê do ícone dela, um por aba ("Todas", o roxo e o rosa do
+   * logo). As duas pontas passam 3:1 sobre a cápsula (tokens.test.ts).
+   */
+  --bar-glass: linear-gradient(rgb(76 76 84 / 0.68), rgb(58 58 66 / 0.7));
+  --bar-rim: linear-gradient(170deg, rgb(255 255 255 / 0.4), rgb(255 255 255 / 0.62) 45%, rgb(255 255 255 / 0.75));
+  --bar-shadow:
+    inset 0 0 0 3.5px rgb(255 255 255 / 0.06), inset 0 -6px 10px -6px rgb(255 255 255 / 0.25), 0 0 0 1px rgb(16 16 24 / 0.1),
+    0 12px 26px -10px rgb(16 16 24 / 0.38);
+  --bar-lens: rgb(10 10 14 / 0.42);
+  --bar-lens-shadow: none;
+  --bar-all-start: #a98bff;
+  --bar-all-end: #ff74b8;
+  --bar-image-start: #c07dff;
+  --bar-image-end: #5b9dff;
+  --bar-video-start: #3f9bff;
+  --bar-video-end: #2ee8dc;
+  --bar-document-start: #ffd03f;
+  --bar-document-end: #ff6a3a;
+  --bar-audio-start: #c3f24e;
+  --bar-audio-end: #14cf8c;
+  --bar-utility-start: #ff6fa8;
+  --bar-utility-end: #ff4a3d;
+  --bar-slide: 420ms cubic-bezier(0.3, 1.15, 0.4, 1);
+
   --s-1: 4px;
   --s-2: 8px;
   --s-3: 12px;
@@ -319,11 +333,19 @@
 
   --header-h: 56px;
   --bottomnav-h: 64px;
+  --bar-h: 62px;
   --panel-w: 340px;
 
   /* Margem lateral e espaço entre seções por faixa de largura (seção 7) */
   --gutter: 16px;
   --section-gap: 32px;
+}
+
+/* No celular (a regra de PHONE_HOME), a barra de vidro e os 12 px embaixo dela. */
+@media (pointer: coarse) and (width < 48rem), (pointer: coarse) and (height < 48rem) {
+  :root {
+    --bottomnav-h: calc(var(--bar-h) + 12px);
+  }
 }
 
 @media (min-width: 768px) {
@@ -384,9 +406,8 @@
   --color-tone-document: #9a4608;
   --color-tone-audio: #046b4c;
   --color-tone-utility: #17171c;
-  --color-tone-utility-fill: #17171c;
 
-  --color-shelf: #ffffff;
+  --color-bar-ink: #101013;
 
   --color-success: #0f6b37;
   --color-success-subtle: #e7f5ec;
@@ -405,10 +426,30 @@
   --shadow-lift: 0 12px 28px -14px rgb(16 16 24 / 0.28);
   --shadow-sheet: 0 -10px 32px rgb(16 16 24 / 0.14);
   --shadow-icon-hover: inset 0 0 0 1px var(--color-border-strong), 0 10px 18px -10px rgb(16 16 24 / 0.3);
-  --shadow-shelf: 0 1px 2px rgb(16 16 24 / 0.06), 0 14px 30px -18px rgb(16 16 24 / 0.28);
 
   /* Efeitos que, no escuro, são luz branca: no claro, uma sombra de tinta muito leve faz o mesmo papel. */
   --stage-light: rgb(109 40 217 / 0.05);
+
+  --bar-glass: linear-gradient(rgb(196 197 201 / 0.62), rgb(208 209 213 / 0.6));
+  --bar-rim: linear-gradient(170deg, rgb(255 255 255 / 0.75), rgb(255 255 255) 45%);
+  --bar-shadow:
+    inset 0 0 0 3.5px rgb(255 255 255 / 0.22), inset 0 -6px 10px -6px rgb(255 255 255 / 0.7), 0 0 0 1px rgb(16 16 24 / 0.1),
+    0 12px 26px -10px rgb(16 16 24 / 0.38);
+  --bar-lens: rgb(112 114 122 / 0.2);
+  --bar-lens-shadow: inset 0 0 6px rgb(60 60 70 / 0.12);
+  --bar-all-start: #6531da;
+  --bar-all-end: #ab1567;
+  --bar-image-start: #7a1fd6;
+  --bar-image-end: #1a46c4;
+  --bar-video-start: #0a3fc4;
+  --bar-video-end: #005f73;
+  --bar-document-start: #7d4300;
+  --bar-document-end: #a82400;
+  --bar-audio-start: #3f5a00;
+  --bar-audio-end: #00634c;
+  --bar-utility-start: #a8005a;
+  --bar-utility-end: #a81200;
+
   --shimmer: rgb(255 255 255 / 0.7);
   --knob-shadow: 0 1px 3px rgb(16 16 24 / 0.3), 0 0 0 1px rgb(16 16 24 / 0.08);
 }
@@ -420,25 +461,20 @@
  */
 [data-tone="image"] {
   --color-tone: var(--color-tone-image);
-  --color-tone-fill: var(--color-tone-image-fill);
 }
 
 [data-tone="video"] {
   --color-tone: var(--color-tone-video);
-  --color-tone-fill: var(--color-tone-video-fill);
 }
 
 [data-tone="document"] {
   --color-tone: var(--color-tone-document);
-  --color-tone-fill: var(--color-tone-document-fill);
 }
 
 [data-tone="audio"] {
   --color-tone: var(--color-tone-audio);
-  --color-tone-fill: var(--color-tone-audio-fill);
 }
 
 [data-tone="utility"] {
   --color-tone: var(--color-tone-utility);
-  --color-tone-fill: var(--color-tone-utility-fill);
 }

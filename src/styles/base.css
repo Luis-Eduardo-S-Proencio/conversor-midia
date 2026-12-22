@@ -209,13 +209,6 @@
   border: 1px solid var(--color-border);
 }
 
-/* Prateleira do Início: um andar acima dos painéis (mais clara no escuro; no claro, a sombra faz a diferença). */
-@utility shelf {
-  background: linear-gradient(180deg, var(--color-shelf), color-mix(in oklab, var(--color-shelf) 55%, var(--color-surface-1)));
-  border: 1px solid var(--color-border-strong);
-  box-shadow: var(--shadow-shelf);
-}
-
 /* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
 @utility spotlight-glow {
   position: absolute;
@@ -402,6 +395,78 @@
   background: color-mix(in srgb, var(--color-bg) 88%, transparent);
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
+}
+
+/*
+ * Vidro da barra de baixo do celular (BottomNav): o conteúdo passa por trás, um pouco desfocado e com a cor mais viva,
+ * e um fio de luz contorna a cápsula. O desfoque é escrito por extenso: o Safari não lê variável no
+ * -webkit-backdrop-filter. O mesmo valor se repete em ::view-transition-group(phone-bar).
+ */
+@utility bar-glass {
+  position: relative;
+  border-radius: 999px;
+  background: var(--bar-glass);
+  box-shadow: var(--bar-shadow);
+  -webkit-backdrop-filter: blur(5px) saturate(210%);
+  backdrop-filter: blur(5px) saturate(210%);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    padding: 2px;
+    border-radius: inherit;
+    background: var(--bar-rim);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface-3);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+
+  @media (forced-colors: active) {
+    border: 1px solid CanvasText;
+  }
+}
+
+/*
+ * Cápsula da aba aberta: ocupa a coluna da aba (`--bar-tab`, de 0 a 5) e desliza até a próxima. A coluna anda inteira
+ * (100% da própria largura), e a cápsula, dentro dela, é um pouco mais larga.
+ */
+@utility bar-lens {
+  position: absolute;
+  inset: 5px auto 5px 8px;
+  width: calc((100% - 16px) / 6);
+  translate: calc(var(--bar-tab) * 100%) 0;
+  transition: translate var(--bar-slide);
+  pointer-events: none;
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset-block: 0;
+    left: 50%;
+    width: max(100% + 3px, 53px);
+    translate: -50% 0;
+    border-radius: 999px;
+    background: var(--bar-lens);
+    box-shadow: var(--bar-lens-shadow);
+  }
+
+  @media (forced-colors: active) {
+    &::before {
+      border: 2px solid Highlight;
+    }
+  }
 }
 
 /* Toque físico: o elemento afunda um pouco. */
@@ -828,6 +893,38 @@
     animation-duration: var(--dur-3);
     animation-timing-function: var(--ease-emph);
   }
+
+  /*
+   * A barra de vidro do celular não esmaece de uma aba para a outra: a antiga sai na hora e a nova já é a de verdade,
+   * com a cápsula deslizando. Só some aos poucos quando a tela seguinte não a tem.
+   */
+  ::view-transition-old(phone-bar) {
+    display: none;
+  }
+
+  ::view-transition-new(phone-bar) {
+    animation: none;
+  }
+
+  ::view-transition-old(phone-bar):only-child {
+    display: block;
+    animation: var(--dur-2) var(--ease-in) both fade-out;
+  }
+
+  ::view-transition-new(phone-bar):only-child {
+    animation: var(--dur-3) var(--ease-out) both fade-in;
+  }
+
+  html[data-nav="forward"]::view-transition-group(phone-bar) {
+    animation: var(--dur-2) var(--ease-in) both glass-out;
+  }
+}
+
+/* Durante a troca de página, a barra é uma imagem e perde o desfoque dela: quem desfoca o que está atrás é o grupo. */
+::view-transition-group(phone-bar) {
+  border-radius: 999px;
+  -webkit-backdrop-filter: blur(5px) saturate(210%);
+  backdrop-filter: blur(5px) saturate(210%);
 }
 
 /*
@@ -948,6 +1045,14 @@ html.theme-wave::view-transition-group(tema) {
   from {
     opacity: 0;
     transform: translateX(-24px);
+  }
+}
+
+/* O desfoque da barra de vidro some junto com ela, ao entrar em uma ferramenta. */
+@keyframes glass-out {
+  to {
+    -webkit-backdrop-filter: blur(0) saturate(100%);
+    backdrop-filter: blur(0) saturate(100%);
   }
 }
 

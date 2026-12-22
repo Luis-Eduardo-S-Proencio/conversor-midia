@@ -162,17 +162,11 @@ test.describe('Início: abrir foto ou vídeo', () => {
 })
 
 test.describe('Início: ferramentas', () => {
-  test('celular: os destaques e um painel por categoria, cada ferramenta uma vez, sem violações nem rolagem lateral', async ({ page }) => {
+  test('celular: um painel por categoria, cada ferramenta uma vez na tela, sem destaques nem recentes, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto('/')
     test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
     const headings = page.getByRole('main').getByRole('heading', { level: 2 })
-    await expect(headings).toHaveText(['Em destaque', 'Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários'])
-    // Os dois editores primeiro e mais seis; nada da própria pessoa num aparelho sem uso.
-    const featured = page.getByRole('region', { name: 'Em destaque', exact: true }).getByRole('link')
-    await expect(featured).toHaveCount(8)
-    await expect(featured.first()).toHaveText(/^Editar imagem/)
-    await expect(featured.nth(1)).toHaveText(/^Editar vídeo/)
-    await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true })).toHaveCount(0)
+    await expect(headings).toHaveText(['Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários'])
     // Cada ferramenta fica num painel só, e o número do painel é o de ferramentas nele (escondido no celular, lido pelo texto).
     const names: string[] = []
     for (const name of ['Imagens', 'Vídeos', 'PDF e documentos', 'Áudio', 'Utilitários']) {
@@ -194,7 +188,7 @@ test.describe('Início: ferramentas', () => {
     await expect(page.getByRole('radiogroup')).toHaveCount(0)
     const bar = page.getByRole('navigation', { name: 'Principal' })
     await expect(bar).toHaveCount(1)
-    await expect(bar.getByRole('link')).toHaveText(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
+    await expect(bar.getByRole('link')).toHaveText(['', '', '', '', '', '']) // só ícones; o nome é do leitor de tela
     const all = bar.getByRole('link', { name: 'Todas as ferramentas' })
     await expect(all).toHaveAttribute('aria-current', 'page')
 
@@ -211,30 +205,83 @@ test.describe('Início: ferramentas', () => {
     await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
   })
 
-  test('celular: a barra tem o tamanho de antes e os seis nomes cabem de 320 a 393 px', async ({ page }) => {
+  test('celular: a barra de vidro fica solta do fundo, com seis alvos de toque, de 320 a 430 px', async ({ page }) => {
     await page.goto('/')
     test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
-    const bar = page.getByRole('navigation', { name: 'Principal' })
-    for (const width of [320, 360, 393]) {
+    const nav = page.getByRole('navigation', { name: 'Principal' })
+    const bar = nav.locator('.bar-glass')
+    for (const width of [320, 360, 393, 430]) {
       await page.setViewportSize({ width, height: 780 })
-      expect(Math.round((await bar.boundingBox())?.height ?? 0), `${width} px`).toBe(65)
-      const links = await bar.getByRole('link').evaluateAll((elements) =>
+      const box = await bar.boundingBox()
+      if (!box) throw new Error('barra ausente')
+      expect([box.x, width - box.x - box.width, 780 - box.y - box.height, box.height].map(Math.round), `${width} px`).toEqual([10, 10, 12, 62])
+      const links = await nav.getByRole('link').evaluateAll((elements) =>
         elements.map((link) => {
-          const box = link.getBoundingClientRect()
-          const text = document.createRange()
-          text.selectNodeContents(link)
-          const inside = text.getBoundingClientRect()
-          return { left: box.left, right: box.right, height: box.height, fits: inside.left >= box.left && inside.right <= box.right, font: getComputedStyle(link).fontSize }
+          const { left, right, height } = link.getBoundingClientRect()
+          return { left, right, width: right - left, height }
         }),
       )
+      expect(links).toHaveLength(6)
       for (const [index, link] of links.entries()) {
-        expect(link.fits, `${width} px, item ${index}`).toBe(true)
-        expect(link.font).toBe('12px')
         expect(link.height).toBeGreaterThanOrEqual(44)
-        expect(link.right).toBeLessThanOrEqual(width)
-        expect(link.left).toBeGreaterThanOrEqual(index === 0 ? 0 : (links[index - 1]?.right ?? 0) - 0.5)
+        expect(link.width, `${width} px, aba ${index}`).toBeGreaterThanOrEqual(44)
+        expect(link.right).toBeLessThanOrEqual(box.x + box.width)
+        expect(link.left).toBeGreaterThanOrEqual(index === 0 ? box.x : (links[index - 1]?.right ?? 0) - 0.5)
       }
+      // A cápsula da aba aberta não encosta na borda da barra.
+      const lens = await nav.locator('.bar-lens').evaluate((element) => {
+        const column = element.getBoundingClientRect()
+        const capsule = parseFloat(getComputedStyle(element, '::before').width)
+        return { left: column.left + (column.width - capsule) / 2, height: column.height }
+      })
+      expect(lens.left - box.x).toBeGreaterThanOrEqual(4)
+      expect(Math.round(lens.height)).toBe(52)
       expect(await horizontalOverflow(page)).toBe(0)
+    }
+  })
+
+  test('celular: o fim da página aparece inteiro acima da barra, e o toque ao lado dela é do conteúdo', async ({ page }) => {
+    await page.goto('/')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
+    const bar = page.getByRole('navigation', { name: 'Principal' }).locator('.bar-glass')
+    for (const path of ['/', '/imagens', '/utilitarios']) {
+      await page.goto(path)
+      await page.getByRole('heading', { level: 1 }).waitFor()
+      await page.evaluate(() => window.scrollTo(0, document.documentElement.scrollHeight))
+      const top = (await bar.boundingBox())?.y ?? 0
+      const last = await page.getByRole('main').evaluate((main) =>
+        Math.max(...[...main.querySelectorAll('a, button, p, h2, li')].map((element) => element.getBoundingClientRect().bottom)),
+      )
+      expect(last, path).toBeLessThanOrEqual(top)
+    }
+    const beside = await page.evaluate(() => document.elementFromPoint(3, window.innerHeight - 6)?.closest('nav') === null)
+    expect(beside).toBe(true)
+  })
+
+  test('celular: os nomes das ferramentas não encostam nos vizinhos, no Início e em PDF e documentos', async ({ page }) => {
+    await page.goto('/')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
+    for (const path of ['/', '/documentos']) {
+      await page.goto(path)
+      await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+      await page.evaluate(() => document.fonts.ready.then(() => undefined))
+      for (const width of [360, 393, 412, 430]) {
+        await page.setViewportSize({ width, height: 780 })
+        const names = await page.locator('main .app-icon + span').evaluateAll((elements) =>
+          elements.map((element) => {
+            const range = document.createRange()
+            range.selectNodeContents(element)
+            const { left, right, top } = range.getBoundingClientRect()
+            return { name: element.textContent, left, right, top: Math.round(top) }
+          }),
+        )
+        expect(names.length).toBeGreaterThan(8)
+        const tight = names.filter((name, index) => {
+          const next = names[index + 1]
+          return next?.top === name.top && next.left > name.left && next.left - name.right < 7
+        })
+        expect(tight, `${path} em ${width} px`).toEqual([])
+      }
     }
   })
 
@@ -286,13 +333,20 @@ test.describe('Início: ferramentas', () => {
     expect(await horizontalOverflow(page)).toBe(0)
   })
 
-  test('cada item leva à ferramenta, que passa a aparecer nas recentes', async ({ page }) => {
+  test('cada item leva à ferramenta, que passa a aparecer nas recentes (menos no celular)', async ({ page }) => {
     await page.goto('/')
-    await page.getByRole('region', { name: 'Em destaque', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
+    const phone = await isPhone(page)
+    await page.getByRole('region', { name: phone ? 'Imagens' : 'Em destaque', exact: true }).getByRole('link', { name: /^Comprimir imagem/ }).click()
     await expect(page).toHaveURL(/\/imagens\/comprimir$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Comprimir imagem' })).toBeVisible()
     await page.goto('/')
-    await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true }).getByRole('link')).toHaveText([/^Comprimir imagem/])
+    const personal = page.getByRole('region', { name: 'Suas ferramentas', exact: true })
+    if (phone) {
+      await expect(page.getByRole('region', { name: 'Imagens', exact: true })).toBeVisible()
+      await expect(personal).toHaveCount(0)
+    } else {
+      await expect(personal.getByRole('link')).toHaveText([/^Comprimir imagem/])
+    }
     // Só o identificador e quantas vezes: nada sobre arquivos.
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('media-tools:ferramentas') ?? ''))).toEqual([{ id: 'image-compress', uses: 1 }])
   })

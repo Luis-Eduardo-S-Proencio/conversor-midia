@@ -57,7 +57,7 @@ describe('AppShell no celular', () => {
     expect(Math.round(nav.element().getBoundingClientRect().bottom)).toBe(844)
   })
 
-  it('no aparelho celular: uma barra com "Todas" e as categorias, e a da tela aberta marcada', async () => {
+  it('no aparelho celular: uma barra de vidro só com ícones, "Todas" e as categorias, e a cápsula na da tela aberta', async () => {
     const matchMedia = window.matchMedia.bind(window)
     vi.spyOn(window, 'matchMedia').mockImplementation((query) => {
       const list = matchMedia(query)
@@ -69,12 +69,32 @@ describe('AppShell no celular', () => {
 
     await expect.element(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
     expect(linkNames(nav)).toEqual(['Todas as ferramentas', ...ALL_TABS.slice(1)])
-    expect(nav.getByRole('link').elements().map((link) => link.textContent)).toEqual(['Todas', 'Imagens', 'Vídeos', 'PDF', 'Áudio', 'Utilitários'])
-    expect(Math.round(nav.element().getBoundingClientRect().height)).toBe(65)
+    // Os nomes não aparecem: ficam para o leitor de tela.
+    expect(nav.element().textContent).toBe('')
+    // A barra fica solta: 62 px, com 12 px embaixo e 10 px de cada lado.
+    const bar = nav.element().firstElementChild as HTMLElement
+    const box = bar.getBoundingClientRect()
+    expect([box.left, 390 - box.right, 844 - box.bottom, box.height].map(Math.round)).toEqual([10, 10, 12, 62])
+
+    const middle = (element: Element) => {
+      const { left, width } = element.getBoundingClientRect()
+      return left + width / 2
+    }
+    const lens = bar.querySelector('.bar-lens') as HTMLElement
+    const tab = (name: string) => nav.getByRole('link', { name }).element()
+    expect(middle(lens)).toBeCloseTo(middle(tab('Imagens')), 0)
+    // Só a aba aberta tem cor: o degradê dela.
+    const paint = (name: string) => tab(name).querySelector('[data-shape]')?.getAttribute('stroke')
+    expect(['Todas as ferramentas', ...ALL_TABS.slice(1)].map(paint)).toEqual(['currentColor', 'url(#bar-image)', 'currentColor', 'currentColor', 'currentColor', 'currentColor'])
+    const stops = [...tab('Imagens').querySelectorAll('stop')].map((stop) => getComputedStyle(stop).stopColor)
+    expect(new Set(stops).size).toBe(2)
 
     await nav.getByRole('link', { name: 'Todas as ferramentas' }).click()
     await expect.element(screen.getByRole('heading', { name: 'Página inicial' })).toBeVisible()
     await expect.element(nav.getByRole('link', { name: 'Todas as ferramentas' })).toHaveAttribute('aria-current', 'page')
+    await expect.poll(() => Math.abs(middle(lens) - middle(tab('Todas as ferramentas')))).toBeLessThan(1)
+    expect(paint('Imagens')).toBe('currentColor')
+    expect(paint('Todas as ferramentas')).toBe('url(#bar-all)')
     vi.restoreAllMocks()
   })
 

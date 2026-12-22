@@ -31,7 +31,7 @@ describe('setTheme', () => {
     Reflect.deleteProperty(document, 'startViewTransition')
     vi.restoreAllMocks()
     button.remove()
-    root.classList.remove('theme-ink', 'theme-switching')
+    root.classList.remove('theme-ink', 'theme-ink-touch', 'theme-switching')
     root.style.removeProperty('view-transition-name')
     delete root.dataset['theme']
     localStorage.removeItem(THEME_KEY)
@@ -93,19 +93,35 @@ describe('setTheme', () => {
     expect(clicked).toHaveBeenCalledOnce()
   })
 
-  describe('no toque', () => {
+  const touchScreen = () => {
+    const real = window.matchMedia.bind(window)
+    vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(query)))
+  }
+
+  it('no toque: a tinta que revela, com duas camadas só, e limpa tudo no fim', async () => {
+    touchScreen()
+    const animate = vi.spyOn(root, 'animate')
+    setTheme('light', button)
+    expect(root.classList.contains('theme-ink-touch')).toBe(true)
+    expect(document.querySelector('.theme-splash')).toBeNull()
+    await vi.waitFor(() => expect(animate).toHaveBeenCalledTimes(2))
+    const layers = animate.mock.calls.map(([, options]) => (options as KeyframeAnimationOptions).pseudoElement)
+    expect(layers).toEqual(['::view-transition-group(tema)', '::view-transition-new(tema)'])
+    expect(currentTheme()).toBe('light')
+    await vi.waitFor(() => expect(root.className).not.toMatch(/theme-ink/), { timeout: 5000 })
+  })
+
+  describe('no toque, sem View Transitions (iOS antes do 18)', () => {
     const cover = () => document.querySelector<HTMLElement>('.theme-splash')
     const finishInk = () => cover()?.getAnimations({ subtree: true }).forEach((animation) => animation.finish())
 
     beforeEach(() => {
-      const real = window.matchMedia.bind(window)
-      vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query === '(pointer: coarse)' ? ({ matches: true } as MediaQueryList) : real(query)))
+      touchScreen()
+      Object.defineProperty(document, 'startViewTransition', { value: undefined, configurable: true })
     })
 
     it('a tinta leve cobre a tela, o tema troca por baixo e ela sai sem deixar nada', async () => {
-      const { start } = fakeTransitions()
       setTheme('light', button)
-      expect(start).not.toHaveBeenCalled()
       expect(cover()?.matches(':popover-open')).toBe(true)
       // Os respingos e as duas manchas.
       expect(cover()?.children).toHaveLength(3)

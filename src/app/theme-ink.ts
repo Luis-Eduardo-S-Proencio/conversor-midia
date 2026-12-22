@@ -6,9 +6,10 @@
  */
 
 export const INK_MS = 1150
+/** No celular, mais curta: a página fica sem receber toques enquanto a tinta corre. */
+export const INK_TOUCH_MS = 900
 
 const STEPS = 16
-const EDGE_POINTS = 120
 const TURN = Math.PI * 2
 /** Até onde a mancha vai, em raios: com a borda mais recuada possível, ainda cobre a tela. */
 const REACH = 1.45
@@ -23,6 +24,22 @@ const LAYERS = [
   { lag: 0.045, drop: 0.26, shift: 0.36 },
   { lag: 0.1, drop: 0, shift: 0 },
 ] as const
+
+/** Quanto detalhe a mancha tem. Cada ponto da borda e cada gota é recortado de novo a cada quadro da tela. */
+export interface InkDetail {
+  layers: ReadonlyArray<{ lag: number; drop: number; shift: number }>
+  edgePoints: number
+  runs: number
+  splashes: number
+}
+
+export const FULL_INK: InkDetail = { layers: LAYERS, edgePoints: 120, runs: 15, splashes: 34 }
+
+/**
+ * No celular (21/12/2026, a pedido: a "tinta que revela"): o tema novo aparece direto dentro da mancha, sem o tom do
+ * meio, só com a faixa da marca na borda; metade dos pontos e menos escorridos e respingos, para o celular aguentar.
+ */
+export const LIGHT_INK: InkDetail = { layers: [LAYERS[0], { lag: 0.08, drop: 0, shift: 0 }], edgePoints: 60, runs: 10, splashes: 14 }
 
 export interface InkArea {
   /** O ponto de onde a tinta sai. */
@@ -65,20 +82,21 @@ export function drop(x: number, y: number, angle: number, long: number, short: n
 }
 
 /** Os quadros de cada camada, de fora para dentro. `random` como o `Math.random`: cada troca sai diferente. */
-export function inkFrames({ x, y, width, height, radius }: InkArea, random: () => number = Math.random): Keyframe[][] {
+export function inkFrames({ x, y, width, height, radius }: InkArea, random: () => number = Math.random, detail: InkDetail = FULL_INK): Keyframe[][] {
+  const { edgePoints } = detail
   const between = (from: number, to: number) => from + random() * (to - from)
   const scale = Math.min(1.25, Math.max(0.6, Math.min(width, height) / 800))
 
   const waves = [2, 3, 5, 8, 13].map((lobes) => ({ lobes, phase: between(0, TURN), drift: between(-1.2, 1.2), size: between(0.6, 1) / Math.sqrt(lobes) }))
   const total = waves.reduce((sum, wave) => sum + wave.size, 0)
-  const runs = Array.from({ length: 15 }, (_, i) => ({
-    angle: ((i + between(-0.35, 0.35)) / 15) * TURN,
+  const runs = Array.from({ length: detail.runs }, (_, i) => ({
+    angle: ((i + between(-0.35, 0.35)) / detail.runs) * TURN,
     width: between(0.06, 0.15),
     length: between(0.06, 0.24) * radius,
     tip: between(9, 22) * scale,
   }))
   // Respingos: poucos grandes e muitos pequenos, só onde a tela os mostra.
-  const splashes = Array.from({ length: 34 }, () => {
+  const splashes = Array.from({ length: detail.splashes }, () => {
     const atX = between(0, width)
     const atY = between(0, height)
     return {
@@ -95,8 +113,8 @@ export function inkFrames({ x, y, width, height, radius }: InkArea, random: () =
     const front = REACH * radius * spread(t)
     // Os escorridos saem com a mancha e são alcançados por ela.
     const running = Math.sin(Math.PI * clamp(t * 1.15)) * clamp(t * 6)
-    const edge = Array.from({ length: EDGE_POINTS }, (_, i): [number, number] => {
-      const angle = (i / EDGE_POINTS) * TURN
+    const edge = Array.from({ length: edgePoints }, (_, i): [number, number] => {
+      const angle = (i / edgePoints) * TURN
       const wave = waves.reduce((sum, each) => sum + each.size * Math.sin(each.lobes * angle + each.phase + each.drift * t), 0) / total
       let r = front * (1 + ROUGHNESS * wave)
       for (const run of runs) {
@@ -117,7 +135,7 @@ export function inkFrames({ x, y, width, height, radius }: InkArea, random: () =
     return smoothLoop(edge) + tips.join('') + drops.join('')
   }
 
-  return LAYERS.map(({ lag, drop: dropShare, shift }) =>
+  return detail.layers.map(({ lag, drop: dropShare, shift }) =>
     Array.from({ length: STEPS + 1 }, (_, step) => {
       const offset = step / STEPS
       return { offset, clipPath: `path("${shape(clamp((offset - lag) / (1 - lag)), dropShare, shift)}")` }

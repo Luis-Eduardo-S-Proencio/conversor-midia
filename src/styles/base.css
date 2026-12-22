@@ -865,6 +865,11 @@ html.theme-ink::view-transition-image-pair(tema) {
   background-color: var(--ink-inner);
 }
 
+/* No toque, duas camadas só: o tema novo aparece direto dentro da faixa da marca (theme.ts, `TOUCH_INK_PARTS`). */
+html.theme-ink-touch::view-transition-image-pair(tema) {
+  background-color: transparent;
+}
+
 /*
  * Tinta da troca de tema no toque (src/app/theme-splash.ts): as manchas prontas e, na saída, o furo e as tampas em volta
  * dele, que só crescem ou andam. Na camada superior, por cima até do menu aberto, e sem receber toques.

@@ -4,7 +4,7 @@
  */
 import { useSyncExternalStore } from 'react'
 import { flushSync } from 'react-dom'
-import { INK_MS, inkFrames } from './theme-ink'
+import { FULL_INK, INK_MS, INK_TOUCH_MS, LIGHT_INK, inkFrames } from './theme-ink'
 import { canSplash, splash, type Splash } from './theme-splash'
 
 export type Theme = 'dark' | 'light'
@@ -55,6 +55,8 @@ const INK_SLACK = 120
 
 /** As camadas, de fora para dentro: as duas primeiras são cor (base.css, `.theme-ink`), e a última, o tema novo. */
 const INK_PARTS = ['group', 'image-pair', 'new'] as const
+/** No toque, só duas: a faixa da marca e a página nova (o tom do meio fica transparente, `.theme-ink-touch`). */
+const TOUCH_INK_PARTS = ['group', 'new'] as const
 
 /** De onde a tinta sai (o meio do controle tocado) e até onde precisa ir para cobrir a tela. */
 function inkArea(from: Element) {
@@ -110,7 +112,7 @@ function stopSplash(): void {
  * O tema novo se espalha como tinta a partir do controle tocado, por cima do antigo (View Transitions). A página nova
  * ganha um nome próprio (`tema`): assim ela fica em um grupo só dela, e a antiga, inteira, embaixo.
  */
-function spreadInk(theme: Theme, from: Element): void {
+function spreadInk(theme: Theme, from: Element, touch = false): void {
   const root = document.documentElement
   const run = ++inkRun
   const area = inkArea(from)
@@ -118,6 +120,7 @@ function spreadInk(theme: Theme, from: Element): void {
   clearInk()
   root.style.removeProperty('view-transition-name')
   root.classList.add('theme-ink')
+  root.classList.toggle('theme-ink-touch', touch)
   const transition = document.startViewTransition(() => {
     // flushSync: o ícone e o nome do botão já precisam estar trocados na imagem do tema novo.
     flushSync(() => apply(theme))
@@ -137,8 +140,9 @@ function spreadInk(theme: Theme, from: Element): void {
   transition.ready.then(
     () => {
       if (run !== inkRun) return
-      ink = inkFrames(area).map((frames, layer) =>
-        root.animate(frames, { duration: INK_MS, fill: 'both', pseudoElement: `::view-transition-${INK_PARTS[layer]}(tema)` }),
+      const parts = touch ? TOUCH_INK_PARTS : INK_PARTS
+      ink = inkFrames(area, Math.random, touch ? LIGHT_INK : FULL_INK).map((frames, layer) =>
+        root.animate(frames, { duration: touch ? INK_TOUCH_MS : INK_MS, fill: 'both', pseudoElement: `::view-transition-${parts[layer]}(tema)` }),
       )
     },
     () => {
@@ -149,7 +153,7 @@ function spreadInk(theme: Theme, from: Element): void {
     root.removeEventListener('click', passClick)
     if (run !== inkRun) return
     clearInk()
-    root.classList.remove('theme-ink')
+    root.classList.remove('theme-ink', 'theme-ink-touch')
     root.style.removeProperty('view-transition-name')
   })
 }
@@ -179,8 +183,10 @@ export function setTheme(theme: Theme, from?: Element | null): void {
     return
   }
   if (from && matchMedia('(pointer: coarse)').matches) {
-    // Navegador antigo demais para a tinta leve: direto, porque animar as cores de tudo também pesa no celular.
-    if (canSplash()) splashTheme(theme, from)
+    // A tinta que revela, mais leve (21/12/2026, a pedido). Sem View Transitions (iOS antes do 18), a que cobre a tela
+    // e se abre; sem nenhuma das duas, direto, porque animar as cores de tudo também pesa no celular.
+    if (typeof document.startViewTransition === 'function') spreadInk(theme, from, true)
+    else if (canSplash()) splashTheme(theme, from)
     else apply(theme)
     return
   }

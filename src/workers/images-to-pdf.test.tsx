@@ -89,12 +89,21 @@ describe('Imagens para PDF', () => {
     expect(near(first.at(10, 10), WHITE)).toBe(true)
     // O "1", embaixo, no meio.
     const [width, height] = first.size
-    expect(first.dark((width ?? 0) / 2 - 10, (height ?? 0) - 36 - 22, 20, 22)).toBeGreaterThan(5)
+    expect(first.dark((width ?? 0) / 2 - 10, (height ?? 0) - 36 - 30, 20, 28)).toBeGreaterThan(5)
 
     const second = await reader.page(2)
     const last = plan[1]?.images[0]?.image
     if (!last) throw new Error('segunda página vazia')
     expect(near(second.at(last.x + last.width / 2, last.y + last.height / 2), RED)).toBe(true)
+  })
+
+  it('página do tamanho de uma foto de celular: o número aparece, na proporção da página', async () => {
+    const files = [await solid(2448, 3264, '#ff0000')]
+    const reader = await rendered(await imagesToPdf({ files, ...OPTIONS, size: 'image', margin: 0, numbers: true }, context))
+    const page = await reader.page(1)
+    const [width = 0, height = 0] = page.size
+    // Desenhada com um ponto por pixel, a letra tem mais de 30 de altura: centenas de pontos escuros, e não meia dúzia.
+    expect(page.dark(width / 2 - 40, height - 100, 80, 98)).toBeGreaterThan(150)
   })
 
   it('preencher ocupa a página toda e corta as sobras; inteira deixa o branco em volta', async () => {

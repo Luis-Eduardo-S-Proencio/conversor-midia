@@ -48,23 +48,51 @@ export interface PlacedImage {
   image: Rect
 }
 
+/** O número da página, no meio da faixa livre entre as imagens e a margem de baixo. */
+export interface PageNumber {
+  value: number
+  /** Tamanho da letra, em pontos. */
+  size: number
+  /** Onde a faixa começa, medido do alto da página. */
+  top: number
+  /** Linha de base do número, medida do alto da página. */
+  baseline: number
+}
+
 export interface ImagePage {
   width: number
   height: number
   images: PlacedImage[]
   /** O número escrito embaixo, ou `null`. */
-  number: number | null
+  number: PageNumber | null
 }
 
 /** Pixels por ponto quando a página tem o tamanho da imagem (96 pontos por polegada, como na tela). */
 const IMAGE_SCALE = 0.75
 /** Maior lado de página que os leitores abrem (200 polegadas). */
 export const MAX_PAGE_SIDE = 14_400
-/** Faixa embaixo reservada ao número da página, em pontos. */
-export const NUMBER_BAND = 22
-/** Tamanho da letra do número, e o cinza dele (de 0 a 1). */
-export const NUMBER_SIZE = 9
-export const NUMBER_GRAY = 0.35
+/**
+ * O número numa página A4, em pontos: a letra e a faixa reservada a ele. Nas outras, na proporção do lado menor: a
+ * página do tamanho de uma foto de celular tem mais de 60 cm, e uma letra de tamanho fixo sumia nela.
+ */
+const NUMBER = { size: 14, band: 36 }
+/** Em página pequena, a letra não fica menor que esta parte da de A4. */
+const MIN_NUMBER_SCALE = 0.75
+/** Altura de um algarismo, em partes do tamanho da letra. */
+export const DIGIT_HEIGHT = 0.72
+/** O cinza do número (de 0 a 1). */
+export const NUMBER_GRAY = 0.2
+
+const numberScale = (shortSide: number) => Math.max(MIN_NUMBER_SCALE, shortSide / PAGE_SIZES.a4[0])
+const bandFor = (shortSide: number, { numbers }: ImagePagesOptions) => (numbers ? NUMBER.band * numberScale(shortSide) : 0)
+
+function placeNumber(value: number, shortSide: number, height: number, options: ImagePagesOptions): PageNumber | null {
+  if (!options.numbers) return null
+  const size = NUMBER.size * numberScale(shortSide)
+  const band = bandFor(shortSide, options)
+  const top = height - options.margin - band
+  return { value, size, top, baseline: top + (band + size * DIGIT_HEIGHT) / 2 }
+}
 
 /** Colunas e linhas de cada quantidade por página: deitada, mais colunas; em pé, mais linhas. */
 function gridOf(perPage: PerPage, landscape: boolean): readonly [number, number] {
@@ -83,7 +111,7 @@ function fitInto(image: Dimensions, cell: Rect, fit: ImageFit): Rect {
 function layoutPage(images: readonly Dimensions[], first: number, options: ImagePagesOptions, landscape: boolean): Omit<ImagePage, 'number'> {
   const [short, long] = PAGE_SIZES[options.size === 'image' ? 'a4' : options.size]
   const [width, height] = landscape ? [long, short] : [short, long]
-  const band = options.numbers ? NUMBER_BAND : 0
+  const band = bandFor(short, options)
   const [columns, rows] = gridOf(options.perPage, landscape)
   const room = { width: Math.max(1, width - 2 * options.margin), height: Math.max(1, height - 2 * options.margin - band) }
   const cellWidth = Math.max(1, (room.width - options.gap * (columns - 1)) / columns)
@@ -100,13 +128,17 @@ const shownArea = (page: Omit<ImagePage, 'number'>) => page.images.reduce((sum, 
 
 /** As páginas do PDF, na ordem das imagens. "Automática" escolhe, página a página, a posição em que as imagens aparecem maiores. */
 export function planImagePages(images: readonly Dimensions[], options: ImagePagesOptions): ImagePage[] {
-  const band = options.numbers ? NUMBER_BAND : 0
   if (options.size === 'image') {
+    // A faixa do número cresce com a imagem: entra na conta do maior lado que os leitores abrem.
+    const bandShare = options.numbers ? NUMBER.band / PAGE_SIZES.a4[0] : 0
+    const room = MAX_PAGE_SIDE - 2 * options.margin - bandFor(0, options)
     return images.map((image, index) => {
-      const scale = Math.min(IMAGE_SCALE, (MAX_PAGE_SIDE - 2 * options.margin - band) / Math.max(image.width, image.height))
+      const scale = Math.min(IMAGE_SCALE, room / (Math.max(image.width, image.height) + bandShare * Math.min(image.width, image.height)))
       const [width, height] = [image.width * scale, image.height * scale]
+      const short = Math.min(width, height)
       const rect = { x: options.margin, y: options.margin, width, height }
-      return { width: width + 2 * options.margin, height: height + 2 * options.margin + band, images: [{ index, cell: rect, image: rect }], number: options.numbers ? index + 1 : null }
+      const pageHeight = height + 2 * options.margin + bandFor(short, options)
+      return { width: width + 2 * options.margin, height: pageHeight, images: [{ index, cell: rect, image: rect }], number: placeNumber(index + 1, short, pageHeight, options) }
     })
   }
   const pages: ImagePage[] = []
@@ -116,10 +148,7 @@ export function planImagePages(images: readonly Dimensions[], options: ImagePage
       options.orientation === 'auto'
         ? [layoutPage(group, first, options, false), layoutPage(group, first, options, true)].reduce((best, next) => (shownArea(next) > shownArea(best) ? next : best))
         : layoutPage(group, first, options, options.orientation === 'landscape')
-    pages.push({ ...chosen, number: options.numbers ? pages.length + 1 : null })
+    pages.push({ ...chosen, number: placeNumber(pages.length + 1, Math.min(chosen.width, chosen.height), chosen.height, options) })
   }
   return pages
 }
-
-/** Onde fica a linha de base do número, medida do alto da página. */
-export const numberBaseline = (page: Pick<ImagePage, 'height'>, margin: number): number => page.height - margin - (NUMBER_BAND - NUMBER_SIZE) / 2

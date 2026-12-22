@@ -303,6 +303,67 @@ test.describe('Converter PDF', () => {
     expect([Math.round(Math.min(width, height)), Math.round(Math.max(width, height))]).toEqual([420, 595])
   })
 
+  test('imagens para PDF: o número da página aparece na prévia, no resultado e no arquivo', async ({ page }) => {
+    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
+    await chooseFiles(page, [fixture('foto.jpg'), fixture('quadrantes.png')])
+    await page.getByRole('switch', { name: 'Números das páginas' }).click()
+    for (const size of ['a4', 'image']) {
+      await page.getByLabel('Página', { exact: true }).selectOption(size)
+      const number = page.locator('[data-page-number]').filter({ visible: true })
+      await expect(number).toHaveText('1')
+      // Dá para ler: antes, no celular, era um ponto de 3 px.
+      expect(await number.evaluate((element) => parseFloat(getComputedStyle(element).fontSize))).toBeGreaterThanOrEqual(11)
+      const { bytes } = await process(page, 'Criar PDF')
+      expect((await pdfText(bytes)).map((text) => text.trim())).toEqual(['1', '2'])
+      await expect(number).toHaveText('1')
+      await page.getByRole('button', { name: 'Alterar opções' }).click()
+    }
+  })
+
+  test('imagens para PDF: no toque, arrastar a prévia para o lado passa as páginas', async ({ page, browserName }, testInfo) => {
+    test.skip(browserName !== 'chromium' || testInfo.project.name !== 'mobile', 'Toque de verdade só pelo protocolo do Chromium.')
+    await openTool(page, '/documentos/imagens-para-pdf', 'Imagens para PDF')
+    await chooseFiles(page, [fixture('foto.jpg'), fixture('quadrantes.png'), fixture('foto.jpg')])
+    const counter = page.getByText(/^Página \d+ de \d+$/).filter({ visible: true })
+    await expect(counter).toHaveText('Página 1 de 3', { timeout: 30_000 })
+
+    const cdp = await page.context().newCDPSession(page)
+    /** Um dedo que parte do meio da prévia e anda `[dx, dy]`, em dez passos. */
+    async function swipe(dx: number, dy: number) {
+      const box = await page.getByRole('img', { name: /^Página \d de 3/ }).boundingBox()
+      if (!box) throw new Error('sem prévia')
+      const [x, y] = [box.x + box.width / 2, box.y + box.height / 2]
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchStart', touchPoints: [{ x, y }] })
+      for (let step = 1; step <= 10; step += 1) await cdp.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: x + (dx * step) / 10, y: y + (dy * step) / 10 }] })
+      await cdp.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
+    }
+
+    await swipe(-140, 6)
+    await expect(counter).toHaveText('Página 2 de 3')
+    await swipe(-140, -6)
+    await expect(counter).toHaveText('Página 3 de 3')
+    await expect(page.getByRole('button', { name: 'Próxima página' })).toBeDisabled()
+    // Depois da última não há para onde ir.
+    await swipe(-140, 0)
+    await expect(page.getByRole('img', { name: /^Página 3 de 3/ })).toBeVisible()
+    await swipe(140, 0)
+    await expect(counter).toHaveText('Página 2 de 3')
+
+    // Para cima, a partir da prévia, é a tela que rola, e a página continua a mesma.
+    const scrolled = await page.evaluate(() => scrollY)
+    await swipe(10, -110)
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(scrolled + 40)
+    await expect(counter).toHaveText('Página 2 de 3')
+
+    // No resultado, a mesma prévia.
+    await process(page, 'Criar PDF')
+    await expect(page.getByRole('img', { name: /^Página 1 de 3/ })).toBeVisible()
+    await page.getByRole('img', { name: /^Página 1 de 3/ }).scrollIntoViewIfNeeded()
+    await swipe(-140, 0)
+    await expect(counter).toHaveText('Página 2 de 3')
+    await expect(page.getByRole('img', { name: /^Página 2 de 3/ })).toBeVisible()
+  })
+
   test('imagens para PDF: o lugar e o aparelho guardados na foto não vão para o PDF', async ({ page }) => {
     const photo = await readFile(fixture('foto.jpg'))
     const secret = Buffer.from('\xff\xe1\x00\x20Exif\0\0MM\0*SEGREDO-DO-GPS-0000', 'latin1')

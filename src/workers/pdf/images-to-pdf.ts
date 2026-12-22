@@ -1,5 +1,5 @@
 import { PDFDocument, StandardFonts, clip, endPath, popGraphicsState, pushGraphicsState, rectangle, rgb, type PDFImage } from '@cantoo/pdf-lib'
-import { NUMBER_GRAY, NUMBER_SIZE, numberBaseline, planImagePages, type ImagePagesOptions } from '../../core/pdf/image-pages'
+import { NUMBER_GRAY, planImagePages, type ImagePagesOptions } from '../../core/pdf/image-pages'
 import { toEmbeddable } from '../decode-image'
 import type { TaskContext } from '../rpc-host'
 import { savePdf } from './load'
@@ -37,8 +37,9 @@ export async function imagesToPdf({ files, ...options }: ImagesToPdfInput, conte
       if (cut) page.pushOperators(popGraphicsState())
     }
     if (font && plan.number !== null) {
-      const text = String(plan.number)
-      page.drawText(text, { x: (plan.width - font.widthOfTextAtSize(text, NUMBER_SIZE)) / 2, y: plan.height - numberBaseline(plan, options.margin), size: NUMBER_SIZE, font, color: rgb(NUMBER_GRAY, NUMBER_GRAY, NUMBER_GRAY) })
+      const { value, size, baseline } = plan.number
+      const text = String(value)
+      page.drawText(text, { x: (plan.width - font.widthOfTextAtSize(text, size)) / 2, y: plan.height - baseline, size, font, color: rgb(NUMBER_GRAY, NUMBER_GRAY, NUMBER_GRAY) })
     }
   }
   context.step('Gravando o PDF')

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { MAX_PAGE_SIDE, NUMBER_BAND, PAGE_SIZES, planImagePages, type ImagePagesOptions } from './image-pages'
+import { MAX_PAGE_SIDE, PAGE_SIZES, planImagePages, type ImagePagesOptions } from './image-pages'
 
 const OPTIONS: ImagePagesOptions = { size: 'a4', orientation: 'auto', margin: 0, fit: 'contain', perPage: 1, gap: 0, numbers: false }
 const WIDE = { width: 4000, height: 3000 }
@@ -67,7 +67,7 @@ describe('várias por página', () => {
             expect(image.x).toBeGreaterThanOrEqual(72 - 1e-6)
             expect(image.y).toBeGreaterThanOrEqual(72 - 1e-6)
             expect(image.x + image.width).toBeLessThanOrEqual(page.width - 72 + 1e-6)
-            expect(image.y + image.height).toBeLessThanOrEqual(page.height - 72 - NUMBER_BAND + 1e-6)
+            expect(image.y + image.height).toBeLessThanOrEqual((page.number?.top ?? 0) + 1e-6)
           }
         }
       }
@@ -78,9 +78,26 @@ describe('várias por página', () => {
 describe('números das páginas', () => {
   it('cada página ganha o seu, e a faixa dele fica livre embaixo', () => {
     const pages = planImagePages([WIDE, WIDE, WIDE], { ...OPTIONS, orientation: 'landscape', numbers: true })
-    expect(pages.map((page) => page.number)).toEqual([1, 2, 3])
-    const image = pages[0]?.images[0]?.image
-    expect((image?.y ?? 0) + (image?.height ?? 0)).toBeLessThanOrEqual(A4_SHORT - NUMBER_BAND + 1e-6)
+    expect(pages.map((page) => page.number?.value)).toEqual([1, 2, 3])
+    const [page] = pages
+    const image = page?.images[0]?.image
+    expect((image?.y ?? 0) + (image?.height ?? 0)).toBeLessThanOrEqual((page?.number?.top ?? 0) + 1e-6)
+    expect(page?.number?.baseline).toBeLessThan(A4_SHORT)
     expect(planImagePages([WIDE], OPTIONS)[0]?.number).toBeNull()
+  })
+
+  it('dá para ler em qualquer página: a letra acompanha o tamanho dela, da figura pequena à foto de 12 megapixels', () => {
+    const phone = { width: 2448, height: 3264 }
+    for (const [image, size] of [[phone, 'image'], [WIDE, 'image'], [phone, 'a4'], [phone, 'a5'], [phone, 'a3'], [{ width: 120, height: 90 }, 'image'], [{ width: 20_000, height: 15_000 }, 'image']] as const) {
+      const [page] = planImagePages([image], { ...OPTIONS, size, margin: 12, numbers: true })
+      if (!page?.number) throw new Error('sem número')
+      const { size: letter, top, baseline } = page.number
+      expect(letter / Math.min(page.width, page.height), size).toBeGreaterThan(0.02)
+      expect(letter, size).toBeGreaterThanOrEqual(10)
+      // Inteiro entre a imagem e a margem de baixo.
+      expect(baseline - letter * 0.72, size).toBeGreaterThan(top)
+      expect(baseline, size).toBeLessThan(page.height - 12)
+      expect(Math.max(page.width, page.height), size).toBeLessThanOrEqual(MAX_PAGE_SIDE + 1e-6)
+    }
   })
 })

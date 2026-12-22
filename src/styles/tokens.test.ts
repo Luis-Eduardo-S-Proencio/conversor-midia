@@ -46,9 +46,11 @@ describe.each(Object.entries(THEMES))('contraste dos tokens de cor, tema %s', (_
     ['fg', 'surface-hover', TEXT, 'texto principal em hover'],
     ['fg-muted', 'surface-hover', TEXT, 'texto secundário em hover'],
     ['fg-subtle', 'surface-hover', TEXT, 'legenda em hover'],
-    ['on-accent', 'accent-solid', TEXT, 'texto do botão principal'],
-    ['on-accent', 'accent-solid-hover', TEXT, 'texto do botão principal em hover'],
-    ['on-accent', 'accent-solid-active', TEXT, 'texto do botão principal pressionado'],
+    ['on-accent', 'accent-solid', TEXT, 'texto sobre o roxo cheio'],
+    ['on-primary', 'primary', TEXT, 'texto do botão principal'],
+    ['on-primary', 'primary-hover', TEXT, 'texto do botão principal em hover'],
+    ['on-primary', 'primary-active', TEXT, 'texto do botão principal pressionado'],
+    ['primary', 'bg', NON_TEXT, 'botão principal sobre o fundo'],
     ['accent', 'surface-hover', NON_TEXT, 'anel de foco e parte preenchida do slider sobre a trilha'],
     ['fg-muted', 'success-subtle', TEXT, 'corpo de mensagem de sucesso'],
     ['fg-muted', 'warning-subtle', TEXT, 'corpo de aviso'],
@@ -95,8 +97,10 @@ describe('identidade', () => {
     expect(THEMES.claro['accent']).toBe('#6d28d9')
     expect(THEMES.claro['accent-solid']).toBe('#7c3aed')
     expect(/\[data-tone="image"\]\s*\{\s*--color-tone: var\(--color-tone-image\);\s*--color-tone-fill: var\(--color-tone-image-fill\);\s*\}/.test(tokensCss)).toBe(true)
-    // Nenhum tom troca o acento: botão, foco e seleção são sempre roxos.
-    expect(/\[data-tone[^\]]*\]\s*\{[^}]*--color-accent/.test(tokensCss)).toBe(false)
+    expect(dark['primary']).toBe('#f5f5f7')
+    expect(THEMES.claro['primary']).toBe('#17171c')
+    // Nenhum tom troca o acento: foco e seleção são sempre roxos.
+    expect(/\[data-tone[^\]]*\]\s*\{[^}]*--color-(accent|primary)/.test(tokensCss)).toBe(false)
   })
 
   it('mantém o grafite do tema escuro e as cores das categorias', () => {

@@ -42,15 +42,15 @@ test.describe('vitrine de componentes', () => {
     await expect(page.locator('meta[name="robots"]')).toHaveAttribute('content', 'noindex')
   })
 
-  test('o botão principal é roxo em toda parte; cada categoria pinta só o ícone dela', async ({ page }) => {
+  test('o botão principal é branco no escuro em toda parte; cada categoria pinta só o ícone dela', async ({ page }) => {
     await page.goto('/_design')
     const style = (locator: ReturnType<typeof page.locator>, property: 'backgroundColor' | 'color') => locator.evaluate((element, name) => getComputedStyle(element)[name], property)
-    const purple = 'rgb(167, 139, 250)' // #A78BFA
-    expect(await style(page.getByRole('button', { name: 'Converter' }).first(), 'backgroundColor')).toBe(purple)
+    const white = 'rgb(245, 245, 247)' // #F5F5F7
+    expect(await style(page.getByRole('button', { name: 'Converter' }).first(), 'backgroundColor')).toBe(white)
     const tones = { image: 'rgb(167, 139, 250)', video: 'rgb(56, 189, 248)', document: 'rgb(245, 158, 11)', audio: 'rgb(52, 211, 153)', utility: 'rgb(148, 163, 184)' }
     for (const [tone, color] of Object.entries(tones)) {
       const card = page.locator(`li[data-tone="${tone}"]`)
-      expect(await style(card.getByRole('button', { name: 'Exportar' }), 'backgroundColor'), tone).toBe(purple)
+      expect(await style(card.getByRole('button', { name: 'Exportar' }), 'backgroundColor'), tone).toBe(white)
       expect(await style(card.locator('.tone-tile'), 'color'), tone).toBe(color)
     }
     await expect(page.locator('[data-accent]')).toHaveCount(0)

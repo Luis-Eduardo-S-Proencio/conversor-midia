@@ -6,7 +6,7 @@
  * da marca: uma classe como `bg-blue-500` simplesmente não compila.
  *
  * Identidade (10/12/2026, sobre a v3): grafite profundo em camadas, **roxo como cor da marca** em todas as
- * telas (botão principal, seleção, foco, controles e progresso) e uma cor por categoria só para identificar
+ * telas (seleção, foco, controles e progresso; o botão principal é preto e branco desde 22/12/2026) e uma cor por categoria só para identificar
  * o tipo (`tone`: ícones, ponto da navegação, brilho dos cartões), trocada por `[data-tone]` no fim do arquivo.
  * Dois temas: o escuro (padrão, estes valores) e o claro (`:root[data-theme="light"]`, no fim do arquivo),
  * com composição própria: superfícies brancas sobre cinza-claro, não o escuro invertido.
@@ -45,7 +45,7 @@
   --color-brand-end: #ec4899;
 
   /*
-   * Acento: o roxo da marca, em todas as telas, com texto escuro no botão (no tema escuro).
+   * Acento: o roxo da marca, em todas as telas (o botão principal tem cor própria, abaixo).
    * O fundo suave é de 10%: com mais, o texto do acento sobre ele, em cima da surface-3, ficaria
    * abaixo de 4,5:1.
    */
@@ -56,12 +56,21 @@
   --color-accent-soft: color-mix(in oklab, var(--color-accent) 10%, transparent);
   --color-on-accent: #0b0b0d;
 
+  /*
+   * Botão principal em preto e branco (pedido do usuário em 22/12/2026: o roxo pastel "parecia botão feito
+   * por IA"): branco no escuro, quase preto no claro. O roxo continua no foco, na seleção e nos controles.
+   */
+  --color-primary: #f5f5f7;
+  --color-primary-hover: #e2e2e8;
+  --color-primary-active: #cfcfd6;
+  --color-on-primary: #0b0b0d;
+
   /* Alça do controle deslizante */
   --color-knob: #f5f5f7;
 
   /*
    * O tom: a cor que identifica a categoria (ícone, ponto da navegação, brilho do cartão). Fora de uma
-   * categoria, é o roxo; `[data-tone]` troca. Nunca em botão, foco ou seleção: esses são sempre o acento.
+   * categoria, é o roxo; `[data-tone]` troca. Nunca em botão, foco ou seleção.
    */
   --color-tone: var(--color-accent);
 
@@ -335,7 +344,7 @@
 /*
  * Tema claro: composição própria, não o escuro invertido. Superfícies brancas sobre um cinza-claro frio, bordas
  * de tinta escura a poucos por cento, roxo mais fundo (o claro do escuro não passaria 4,5:1 sobre o branco) e
- * botão roxo com texto branco. Sombras mais leves e curtas: no claro, a sombra define a camada; no escuro, a borda.
+ * botão principal quase preto com texto branco. Sombras mais leves e curtas: no claro, a sombra define a camada; no escuro, a borda.
  * Escolhido pela pessoa (botão do tema); o padrão é o escuro. Contraste verificado em tokens.test.ts.
  */
 :root[data-theme="light"] {
@@ -363,6 +372,11 @@
   --color-accent-solid-hover: #6d28d9;
   --color-accent-solid-active: #5b21b6;
   --color-on-accent: #ffffff;
+
+  --color-primary: #17171c;
+  --color-primary-hover: #2e2e36;
+  --color-primary-active: #000000;
+  --color-on-primary: #ffffff;
 
   --color-knob: #ffffff;
 
@@ -403,7 +417,7 @@
 /*
  * Tons por categoria: qualquer elemento com `data-tone` troca a cor que identifica o tipo (`--color-tone`).
  * A casca do app o põe na página de cada categoria e nas ferramentas dela; cartões e ícones o põem em si
- * mesmos (o cartão de Vídeos é azul mesmo no Início). Botões, foco e seleção continuam no roxo da marca.
+ * mesmos (o cartão de Vídeos é azul mesmo no Início). Foco e seleção continuam no roxo da marca.
  */
 [data-tone="image"] {
   --color-tone: var(--color-tone-image);

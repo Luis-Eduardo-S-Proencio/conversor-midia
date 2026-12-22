@@ -88,8 +88,9 @@ const COLOR_GROUPS: Array<{ title: string; tokens: ColorToken[] }> = [
   {
     title: 'Acento (o roxo da marca) e marca',
     tokens: [
-      { name: 'accent', value: '#F5F5F7' },
-      { name: 'accent-solid', value: '#F5F5F7' },
+      { name: 'accent', value: '#A78BFA' },
+      { name: 'accent-solid', value: '#A78BFA' },
+      { name: 'primary', value: '#F5F5F7' },
       { name: 'accent-soft', value: 'acento 10%' },
       { name: 'brand-start', value: '#8B5CF6' },
       { name: 'brand-end', value: '#EC4899' },

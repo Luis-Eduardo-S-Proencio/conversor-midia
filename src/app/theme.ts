@@ -57,9 +57,12 @@ const INK_SLACK = 120
 /** As camadas, de fora para dentro: as duas primeiras são cor (base.css, `.theme-ink`), e a última, o tema novo. */
 const INK_PARTS = ['group', 'image-pair', 'new'] as const
 
-/** A onda do celular (22/12/2026, a pedido): quanto dura e a altura da faixa da borda (base.css, `.theme-wave`). */
-const WAVE_MS = 700
-const WAVE_BAND = 60
+/**
+ * A onda do celular (22/12/2026, a pedido): 1,1 s (com 0,7 s, ela despencava). A curva freia aos poucos, para a onda
+ * chegar ao pé da tela ainda devagar: a parte que passa da tela (a folga) é curta.
+ */
+const WAVE_MS = 1100
+const WAVE_EASING = 'cubic-bezier(.3, 0, .25, 1)'
 
 // A borda da onda é uma imagem: guardada desde já, para a primeira troca não começar sem ela.
 if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches) new Image().src = waveUrl
@@ -70,7 +73,7 @@ if (typeof matchMedia === 'function' && matchMedia('(pointer: coarse)').matches)
  * tanto, para ficar parada na tela. A tinta que revela, que recortava a tela a cada quadro, travava o celular.
  */
 function waveFrames(): Array<[Keyframe[], string]> {
-  const travel = window.innerHeight + INK_SLACK + WAVE_BAND
+  const travel = window.innerHeight + INK_SLACK
   return [
     [[{ transform: 'none' }, { transform: `translateY(${travel}px)` }], '::view-transition-group(root)'],
     [[{ transform: 'none' }, { transform: `translateY(${-travel}px)` }], '::view-transition-old(root)'],
@@ -161,7 +164,7 @@ function spreadInk(theme: Theme, from: Element, wave = false): void {
       if (run !== inkRun) return
       ink = wave
         ? waveFrames().map(([frames, pseudoElement]) =>
-            root.animate(frames, { duration: WAVE_MS, easing: 'cubic-bezier(.45, 0, .3, 1)', fill: 'both', pseudoElement }),
+            root.animate(frames, { duration: WAVE_MS, easing: WAVE_EASING, fill: 'both', pseudoElement }),
           )
         : inkFrames(area).map((frames, layer) =>
             root.animate(frames, { duration: INK_MS, fill: 'both', pseudoElement: `::view-transition-${INK_PARTS[layer]}(tema)` }),

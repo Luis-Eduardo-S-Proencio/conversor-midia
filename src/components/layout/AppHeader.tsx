@@ -1,9 +1,12 @@
 import { Menu, Search } from 'lucide-react'
 import { useState } from 'react'
+import { PHONE_HOME } from '../../pages/home/home-layout'
 import { PaintedLogo } from '../brand/PaintedLogo'
 import { controlLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
+import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
+import { useMediaQuery } from '../ui/useMediaQuery'
 import { MenuDrawer } from './MenuDrawer'
 import { ThemeToggle } from './ThemeToggle'
 import { TAB_ITEMS } from './nav-items'
@@ -14,13 +17,15 @@ import { useScrolled } from './useScrolled'
 /**
  * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca, a navegação principal
  * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e, à direita, o tema e a pesquisa, que abre o painel
- * de pesquisa (também pelo Ctrl+Espaço). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * de pesquisa (também pelo Ctrl+Espaço). No celular, sem a pesquisa (22/12/2026, a pedido): lá, ela é o campo do
+ * Início. A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
  * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
   const scrolled = useScrolled()
   const [menuOpen, setMenuOpen] = useState(false)
   const openSearch = useOpenSearch()
+  const phone = useMediaQuery(PHONE_HOME)
 
   return (
     <header
@@ -61,22 +66,26 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
-        <ThemeToggle className="ml-auto md:ml-0 lg:mr-1" />
-        <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />
-        <button
-          type="button"
-          aria-haspopup="dialog"
-          aria-keyshortcuts="Control+Space"
-          onClick={openSearch}
-          className="pressable hidden h-10 w-48 shrink-0 items-center gap-2.5 rounded-full border border-border-strong bg-surface-1 pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-64"
-        >
-          <Icon icon={Search} size="sm" />
-          <span className="flex-1 text-left">Pesquisar</span>
-          {/* Entre 1024 e 1280 px, a tecla não cabe ao lado da navegação (o campo do Início continua a mostrá-la). */}
-          <span aria-hidden="true" className="kbd max-xl:hidden">
-            {controlLabel()} Espaço
-          </span>
-        </button>
+        <ThemeToggle className={cx('ml-auto md:ml-0', phone ? '-mr-3' : 'lg:mr-1')} />
+        {!phone && (
+          <>
+            <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />
+            <button
+              type="button"
+              aria-haspopup="dialog"
+              aria-keyshortcuts="Control+Space"
+              onClick={openSearch}
+              className="pressable hidden h-10 w-48 shrink-0 items-center gap-2.5 rounded-full border border-border-strong bg-surface-1 pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-64"
+            >
+              <Icon icon={Search} size="sm" />
+              <span className="flex-1 text-left">Pesquisar</span>
+              {/* Entre 1024 e 1280 px, a tecla não cabe ao lado da navegação (o campo do Início continua a mostrá-la). */}
+              <span aria-hidden="true" className="kbd max-xl:hidden">
+                {controlLabel()} Espaço
+              </span>
+            </button>
+          </>
+        )}
       </div>
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>

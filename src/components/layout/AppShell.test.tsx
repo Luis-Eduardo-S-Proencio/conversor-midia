@@ -68,6 +68,10 @@ describe('AppShell no celular', () => {
     const nav = screen.getByRole('navigation', { name: 'Principal' })
 
     await expect.element(nav.getByRole('link', { name: 'Imagens' })).toHaveAttribute('aria-current', 'page')
+    // No alto, só o menu, a marca e o tema: a pesquisa fica no Início.
+    const header = screen.getByRole('banner')
+    await expect.element(header.getByRole('button', { name: 'Mudar para o tema claro' })).toBeVisible()
+    expect(header.getByRole('button', { name: 'Pesquisar' }).elements()).toHaveLength(0)
     expect(linkNames(nav)).toEqual(['Todas as ferramentas', ...ALL_TABS.slice(1)])
     // Os nomes não aparecem: ficam para o leitor de tela.
     expect(nav.element().textContent).toBe('')

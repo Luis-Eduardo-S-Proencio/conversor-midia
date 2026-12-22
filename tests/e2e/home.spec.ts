@@ -258,6 +258,33 @@ test.describe('Início: ferramentas', () => {
     expect(beside).toBe(true)
   })
 
+  test('celular: dois dedos não ampliam a tela, e um dedo continua rolando; no tablet, ampliam', async ({ page, isMobile }) => {
+    test.skip(!isMobile, 'é do toque')
+    await page.goto('/documentos')
+    await expect(page.getByRole('heading', { level: 1 })).toBeVisible()
+    const phone = await isPhone(page)
+    const { x, y } = await page.evaluate(() => ({ x: innerWidth / 2, y: innerHeight / 2 }))
+    const cdp = await page.context().newCDPSession(page)
+    const touch = (type: 'touchStart' | 'touchMove' | 'touchEnd', points: readonly (readonly [number, number])[]) =>
+      cdp.send('Input.dispatchTouchEvent', { type, touchPoints: points.map(([px, py], id) => ({ x: px, y: py, id })) })
+
+    await touch('touchStart', [[x, y + 60]])
+    for (let step = 1; step <= 8; step++) await touch('touchMove', [[x, y + 60 - step * 15]])
+    await touch('touchEnd', [])
+    await expect.poll(() => page.evaluate(() => scrollY)).toBeGreaterThan(40)
+
+    await touch('touchStart', [[x - 20, y], [x + 20, y]])
+    for (let step = 1; step <= 8; step++) await touch('touchMove', [[x - 20 - step * 9, y], [x + 20 + step * 9, y]])
+    await touch('touchEnd', [])
+    const scale = () => page.evaluate(() => visualViewport?.scale ?? 0)
+    if (phone) {
+      await page.waitForTimeout(300)
+      expect(await scale()).toBe(1)
+    } else {
+      await expect.poll(scale).toBeGreaterThan(1.5)
+    }
+  })
+
   test('celular: os nomes das ferramentas não encostam nos vizinhos, no Início e em PDF e documentos', async ({ page }) => {
     await page.goto('/')
     test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')

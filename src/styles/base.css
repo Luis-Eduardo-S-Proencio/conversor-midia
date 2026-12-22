@@ -24,6 +24,16 @@
     -webkit-tap-highlight-color: transparent;
   }
 
+  /*
+   * No celular (a regra de PHONE_HOME), os dedos rolam a tela, mas não a ampliam (22/12/2026, a pedido), no navegador e
+   * no app instalado. A pinça própria dos editores continua, e quem liga "forçar zoom" no navegador ainda amplia.
+   */
+  @media (pointer: coarse) and (width < 48rem), (pointer: coarse) and (height < 48rem) {
+    html {
+      touch-action: pan-x pan-y;
+    }
+  }
+
   /* Títulos sem palavra sozinha na última linha; parágrafos sem viúvas. */
   h1,
   h2,

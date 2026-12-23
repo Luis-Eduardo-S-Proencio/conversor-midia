@@ -172,8 +172,20 @@ function termScore(term: string, { title, rest, typedTitle, typedRest }: Indexed
   return 0
 }
 
+/** Uma letra só: os nomes que começam com ela e, depois, os que têm outra palavra começando com ela. */
+function searchLetter(letter: string, limit: number): SearchHit[] {
+  const at = ({ typedTitle }: IndexedHit) => typedTitle.findIndex((word) => word.startsWith(letter) && !STOP_WORDS.has(word))
+  return index
+    .filter((entry) => at(entry) >= 0)
+    .toSorted((a, b) => Number(at(a) > 0) - Number(at(b) > 0))
+    .slice(0, limit)
+    .map((entry) => entry.hit)
+}
+
 /** Ferramentas e funções que atendem à busca, as melhores primeiro; todas as palavras importantes contam. */
 export function searchTools(query: string, limit = 12): SearchHit[] {
+  const letter = normalizeText(query)
+  if (/^[a-z]$/.test(letter)) return searchLetter(letter, limit)
   const terms = [...new Set(searchTerms(query))]
   if (terms.length === 0) return []
   // Os nomes dizem "Converter": "conversão" conta como ele também na comparação com o nome inteiro.

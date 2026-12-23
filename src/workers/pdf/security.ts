@@ -36,9 +36,14 @@ export async function protect(input: ProtectInput): Promise<{ blob: Blob; rebuil
   return { blob: toBlob(rebuilt.output), rebuilt: true }
 }
 
+/** Até 23/12/2026, os campos de senha do Proteger PDF cortavam em 120 caracteres sem avisar: esses arquivos ainda precisam abrir. */
+const OLD_PASSWORD_LENGTH = 120
+
 export async function unlock({ file, password }: { file: Blob; password: string }): Promise<{ blob: Blob; wasProtected: boolean }> {
   const bytes = await readBytes(file)
-  const result = await runQpdf(bytes, [...(password === '' ? [] : [`--password=${password}`]), '--decrypt'])
+  const decrypt = (value: string) => runQpdf(bytes, [...(value === '' ? [] : [`--password=${value}`]), '--decrypt'])
+  let result = await decrypt(password)
+  if (password.length > OLD_PASSWORD_LENGTH && isPasswordError(result)) result = await decrypt(password.slice(0, OLD_PASSWORD_LENGTH))
   if (!result.output) {
     if (isPasswordError(result)) throw new UserError(password === '' ? 'Este PDF está protegido por senha. Digite a senha.' : 'Senha incorreta para este PDF. Confira as letras maiúsculas e minúsculas.')
     throw new UserError(DAMAGED)
@@ -47,7 +52,10 @@ export async function unlock({ file, password }: { file: Blob; password: string 
   return { blob: toBlob(result.output), wasProtected: original?.isEncrypted ?? true }
 }
 
-export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pages: number; problems: number }> {
+/** Todo PDF termina com a marca `%%EOF` (às vezes com sobras depois): sem ela, o final do arquivo se perdeu. */
+const hasEnding = (bytes: Uint8Array) => new TextDecoder('latin1').decode(bytes.subarray(-2048)).includes('%%EOF')
+
+export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pages: number; damaged: boolean; cut: boolean }> {
   const bytes = await readBytes(file)
   const result = await runQpdf(bytes, ['--object-streams=generate'])
   let output = result.output
@@ -65,5 +73,7 @@ export async function repair({ file }: { file: Blob }): Promise<{ blob: Blob; pa
   const doc = await PDFDocument.load(output, { ignoreEncryption: true, updateMetadata: false, throwOnInvalidObject: false })
   const pages = doc.getPageCount()
   if (pages === 0) throw new UserError('Não foi possível recuperar nenhuma página deste PDF.')
-  return { blob: toBlob(output), pages, problems: result.messages.filter((message) => /warning|error|damaged/i.test(message)).length }
+  // Sem `result.output`, o arquivo só abriu pela segunda tentativa: tinha defeito, mesmo que o qpdf não o descreva.
+  const damaged = !result.output || result.code !== 0 || result.messages.some((message) => /warning|error|damaged/i.test(message))
+  return { blob: toBlob(output), pages, damaged, cut: damaged && !hasEnding(bytes) }
 }

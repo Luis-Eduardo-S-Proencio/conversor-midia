@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
-import { groupHits, searchTools } from './tool-search'
+import { groupHits, normalizeText, searchTools } from './tool-search'
 
 const first = (query: string) => searchTools(query)[0]?.id
+const letter = (query: string) => searchTools(query).map((tool) => normalizeText(tool.title))
 const top = (query: string, count = 3) => searchTools(query).slice(0, count).map((tool) => tool.id)
 
 describe('pesquisa de ferramentas', () => {
@@ -84,6 +85,16 @@ describe('pesquisa de ferramentas', () => {
     expect(searchTools('recort').map((hit) => hit.id)).toContain('image-crop')
     expect(searchTools('transfo').length).toBeGreaterThan(0)
     expect(searchTools('junt').length).toBeGreaterThan(0)
+  })
+
+  it('uma letra só já traz ferramentas: primeiro os nomes que começam com ela (antes, "a" dizia "Nada encontrado")', () => {
+    for (const query of ['a', 'v', 'e', 'o', 'Á']) expect(searchTools(query).length, query).toBeGreaterThan(0)
+    const plain = letter('a')
+    expect(plain[0]).toMatch(/^a/)
+    for (const title of plain) expect(title.split(/[^a-z0-9]+/).some((word) => word.startsWith('a') && word !== 'a'), title).toBe(true)
+    // Os nomes que começam com a letra vêm todos antes dos outros.
+    const starts = plain.map((title) => title.startsWith('a'))
+    expect(starts).toEqual(starts.toSorted((a, b) => Number(b) - Number(a)))
   })
 
   it('vazio ou sem sentido não traz nada', () => {

@@ -254,8 +254,13 @@ describe('AppShell e a pesquisa (Ctrl+Espaço)', () => {
     await expect.element(dialog.getByRole('group', { name: 'Categorias' })).toBeVisible()
 
     await userEvent.keyboard('converter imagem')
-    // A primeira do grupo Imagens já vem escolhida: Enter a abre.
-    await expect.element(dialog.getByRole('group', { name: 'Imagens' }).getByRole('option', { name: /^Converter imagem/ })).toHaveAttribute('aria-selected', 'true')
+    // Nenhuma vem escolhida (↓ vai à primeira, e não à segunda): Enter abre a primeira.
+    const converter = dialog.getByRole('group', { name: 'Imagens' }).getByRole('option', { name: /^Converter imagem/ })
+    await expect.element(converter).toHaveAttribute('aria-selected', 'false')
+    await userEvent.keyboard('{ArrowDown}')
+    await expect.element(converter).toHaveAttribute('aria-selected', 'true')
+    await userEvent.keyboard('{ArrowUp}{ArrowDown}')
+    await expect.element(converter).toHaveAttribute('aria-selected', 'true')
     await userEvent.keyboard('{Enter}')
 
     await expect.element(screen.getByRole('heading', { name: 'Converter imagem' })).toBeVisible()

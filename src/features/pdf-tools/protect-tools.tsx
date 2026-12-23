@@ -57,6 +57,12 @@ function ProtectWorkspace(props: WorkspaceProps<ProtectOptions, ProtectInfo>) {
 const protecting = (o: ProtectOptions) => o.mode === 'proteger'
 const restricting = (o: ProtectOptions) => o.mode === 'proteger' && o.restrict
 
+/** O PDF guarda até 127 bytes da senha (letra com acento ocupa 2): com mais, o arquivo não abriria nem com a senha certa. */
+const MAX_PASSWORD_BYTES = 127
+const tooLong = (password: string) => new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
+const lengthError = (password: string) => (tooLong(password) ? 'O PDF aceita senhas de até 127 caracteres, e letras com acento contam como dois.' : null)
+
+// Senha sem `maxLength`: ele corta o que foi colado sem avisar, e o arquivo sairia com uma senha que a pessoa não conhece.
 const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
   {
     type: 'segmented',
@@ -67,8 +73,8 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
       { value: 'desbloquear', label: 'Desbloquear' },
     ],
   },
-  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, maxLength: 120, when: protecting },
-  { type: 'text', key: 'confirm', label: 'Repita a senha', password: true, maxLength: 120, when: (o) => protecting(o) && o.password !== '' },
+  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, when: protecting, error: ({ password }) => lengthError(password) },
+  { type: 'text', key: 'confirm', label: 'Repita a senha', password: true, when: (o) => protecting(o) && o.password !== '' },
   { type: 'toggle', key: 'restrict', label: 'Limitar impressão e edição', when: protecting },
   {
     type: 'select',
@@ -94,8 +100,8 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
     ],
   },
   { type: 'toggle', key: 'extract', label: 'Permitir copiar texto e imagens', when: restricting },
-  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, maxLength: 120, when: restricting, hint: 'Permite remover as restrições depois. Se não for informada, uma senha aleatória é usada.' },
-  { type: 'text', key: 'current', label: 'Senha do PDF', password: true, maxLength: 120, when: (o) => o.mode === 'desbloquear', hint: 'Deixe em branco se o PDF abre sem senha e tem apenas restrições de impressão ou edição.' },
+  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, when: restricting, error: ({ owner }) => lengthError(owner), hint: 'Permite remover as restrições depois. Se não for informada, uma senha aleatória é usada.' },
+  { type: 'text', key: 'current', label: 'Senha do PDF', password: true, when: (o) => o.mode === 'desbloquear', hint: 'Deixe em branco se o PDF abre sem senha e tem apenas restrições de impressão ou edição.' },
   { type: 'toggle', key: 'authorized', label: 'Tenho autorização para remover a proteção deste arquivo', when: (o) => o.mode === 'desbloquear' },
 ]
 
@@ -115,10 +121,6 @@ const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string;
     done: 'PDF desbloqueado',
   },
 }
-
-/** O PDF guarda até 127 bytes da senha (letra com acento ocupa 2): com mais, o arquivo não abriria nem com a senha certa. */
-const MAX_PASSWORD_BYTES = 127
-const tooLong = (password: string) => new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
 
 function validate(options: ProtectOptions, [item]: ReadonlyArray<{ info?: ProtectInfo }>): string | null {
   if (options.mode === 'desbloquear') return options.authorized ? null : 'Confirme que você tem autorização.'

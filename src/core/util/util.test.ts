@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { safeZipPath } from '../zip-path'
 import { checkDigit, makeBarcode } from './barcode'
 import { entropyBits, makePassword, type PasswordOptions } from './password'
-import { convertUnit, formatUnit, parseNumber } from './units'
+import { convertUnit, formatExact, formatUnit, parseNumber } from './units'
 
 describe('código de barras', () => {
   it('EAN-13: calcula o dígito e monta 95 módulos', () => {
@@ -68,6 +68,31 @@ describe('unidades', () => {
     expect(parseNumber('1.234')).toBe(1234)
     expect(parseNumber('abc')).toBeNull()
     expect(formatUnit(0.1 + 0.2)).toBe('0,3')
+  })
+
+  it.each([
+    // Dízima: 6 algarismos bastam.
+    ['length', 1, 'm', 'ft', '3,28084'],
+    ['length', 1, 'mm', 'mi', '0,000000621371'],
+    ['mass', 1, 'kg', 'lb', '2,20462'],
+    // Conta exata: inteira.
+    ['length', 1, 'mi', 'm', '1.609,344'],
+    ['length', 2.5, 'in', 'cm', '6,35'],
+    ['mass', 1, 'lb', 'kg', '0,45359237'],
+    ['length', 12345.678, 'm', 'km', '12,345678'],
+    // A parte inteira nunca é cortada.
+    ['length', 123456789, 'm', 'ft', '405.041.959'],
+    ['data', 1, 'gib', 'b', '1.073.741.824'],
+    ['data', 1, 'tib', 'b', '1.099.511.627.776'],
+    ['length', -1, 'm', 'ft', '-3,28084'],
+    ['length', 0, 'm', 'ft', '0'],
+  ])('%s: %d %s em %s aparece como %s', (quantity, value, from, to, shown) => {
+    expect(formatUnit(convertUnit(quantity, value, from, to))).toBe(shown)
+  })
+
+  it('o valor digitado aparece inteiro na tabela', () => {
+    expect(formatExact(3.280839895)).toBe('3,280839895')
+    expect(formatExact(123456789012)).toBe('123.456.789.012')
   })
 })
 

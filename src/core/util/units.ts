@@ -39,13 +39,27 @@ export function convertUnit(quantityId: string, value: number, from: string, to:
   return source && target ? (value * source.factor) / target.factor : Number.NaN
 }
 
-/** Até 8 algarismos que importam, sem a sobra das contas com decimais. */
-export function formatUnit(value: number): string {
+/** Algarismos da parte inteira, que nunca são cortados (1 GiB tem 1.073.741.824 bytes). */
+const wholeDigits = (value: number) => Math.trunc(Math.abs(value)).toString().length
+
+/** Só com os algarismos pedidos, ou mais, se a parte inteira tiver mais. */
+function withDigits(value: number, digits: number): string {
   if (!Number.isFinite(value)) return ''
-  const rounded = Number(value.toPrecision(10))
-  const size = Math.abs(rounded)
-  if (size !== 0 && (size >= 1e15 || size < 1e-7)) return rounded.toExponential(5).replace('.', ',')
-  return rounded.toLocaleString('pt-BR', { maximumSignificantDigits: 10, maximumFractionDigits: 10 })
+  const size = Math.abs(value)
+  if (size !== 0 && (size >= 1e15 || size < 1e-7)) return value.toExponential(5).replace('.', ',')
+  return value.toLocaleString('pt-BR', { maximumSignificantDigits: Math.max(digits, wholeDigits(value)) })
+}
+
+/** O valor digitado, sem a sobra das contas com decimais. */
+export const formatExact = (value: number): string => withDigits(value, 10)
+
+/**
+ * O resultado de uma conversão: o que é exato aparece inteiro (1 milha = 1.609,344 m), e a dízima, com 6 algarismos
+ * (1 m = 3,28084 pés).
+ */
+export function formatUnit(value: number): string {
+  const digits = value.toPrecision(10).replace(/e.*$/, '').replace(/\D/g, '').replace(/^0+|0+$/g, '').length
+  return withDigits(value, digits <= 8 ? 10 : 6)
 }
 
 /** "1.234,5" e "1234.5" valem o mesmo número. */

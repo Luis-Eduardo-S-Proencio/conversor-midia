@@ -9,7 +9,7 @@ import { Select } from '../../components/ui/Select'
 import { FILE_KINDS, detectFileKind, type FileKind } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { mediaKindOf } from '../../core/media-kind'
-import { QUANTITIES, convertUnit, formatUnit, parseNumber } from '../../core/util/units'
+import { QUANTITIES, convertUnit, formatExact, formatUnit, parseNumber } from '../../core/util/units'
 import { UserError, isAbort } from '../../core/user-error'
 import { formatTime } from '../../core/video/time'
 import { runImageTool } from '../../workers/image-tools-client'
@@ -367,7 +367,7 @@ export const units: ToolDefinition<UnitOptions, unknown> = {
     const quantity = QUANTITIES.find((item) => item.id === options.quantity)
     const value = parseNumber(options.value) ?? 0
     const source = quantity?.units.find((unit) => unit.id === options.from)
-    const text = (quantity?.units ?? []).map((unit) => `${formatUnit(value)} ${source?.label ?? ''} = ${formatUnit(convertUnit(options.quantity, value, options.from, unit.id))} ${unit.label}`).join('\r\n')
+    const text = (quantity?.units ?? []).map((unit) => `${formatExact(value)} ${source?.label ?? ''} = ${formatUnit(convertUnit(options.quantity, value, options.from, unit.id))} ${unit.label}`).join('\r\n')
     return { files: [{ name: 'conversao.txt', blob: new Blob([text], { type: 'text/plain;charset=utf-8' }) }], text }
   },
 }

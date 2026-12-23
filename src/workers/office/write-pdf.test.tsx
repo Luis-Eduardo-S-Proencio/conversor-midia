@@ -1,10 +1,10 @@
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { afterEach, describe, expect, it } from 'vitest'
 import type { Op } from '../../core/office/ops'
-import { openPdfSession } from '../pdf-reader-client'
+import { openPdfSession, runPdfReader } from '../pdf-reader-client'
 import type { PdfReaderTasks } from '../pdf-reader.worker'
 import type { TaskSession } from '../rpc-client'
-import { OfficeFonts } from './fonts'
+import { OfficeFonts, allKeys } from './fonts'
 import { OfficeImages, writePages } from './write-pdf'
 
 // Figura recortada no Word e no PowerPoint (srcRect), gravada no PDF no Chromium: aparece só a parte escolhida, no
@@ -89,5 +89,24 @@ describe('Office para PDF: figura recortada', () => {
     const at = await colorsOf(pdf)
     expect(at(70, 57)).toBe('verde')
     expect(at(250, 237)).toBe('amarelo')
+  })
+})
+
+describe('Office para PDF: fontes', () => {
+  it('só com as letras usadas: o arquivo fica pequeno, e o texto continua selecionável em todas as aparências e alfabetos', async () => {
+    const doc = await PDFDocument.create({ updateMetadata: false })
+    const fonts = new OfficeFonts(doc)
+    const keys = allKeys(['carlito', 'arimo', 'tinos', 'cousine'])
+    const words = ['Ação', 'fluído', 'R$ 1.234,56', 'Žluťoučký', 'Привет', 'Αθήνα']
+    await fonts.prepare(keys, words.join(''))
+    const ops: Op[] = keys.flatMap((font, row) => words.map((text, column): Op => ({ op: 'text', x: 10 + column * 95, y: 20 + row * 20, text, font, size: 11, color: '#000000' })))
+    await writePages(doc, [{ width: 600, height: 400, ops }], fonts, new OfficeImages(doc, () => null), () => {})
+    const bytes = await doc.save()
+    expect(fonts.missing).toBe(0)
+    // Inteiras, só estas fontes passavam de 700 KB.
+    expect(bytes.length).toBeLessThan(150_000)
+    const overview = await runPdfReader('text', { file: new Blob([bytes as Uint8Array<ArrayBuffer>], { type: 'application/pdf' }) })
+    const text = JSON.stringify(overview).normalize('NFC')
+    for (const word of words) expect(text.split(word).length - 1, word).toBe(keys.length)
   })
 })

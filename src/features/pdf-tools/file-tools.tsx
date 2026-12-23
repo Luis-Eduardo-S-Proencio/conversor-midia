@@ -1,4 +1,7 @@
+import { positionsText } from '../../core/pdf/page-ranges'
+import { isAbort } from '../../core/user-error'
 import { runPdf } from '../../workers/pdf-client'
+import { runPdfReader } from '../../workers/pdf-reader-client'
 import { PdfWorkspace } from '../kit/PdfWorkspace'
 import type { RunResult, ToolDefinition } from '../kit/types'
 import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './common'
@@ -59,6 +62,28 @@ export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
 
 /* Reparar */
 
+const CUT = 'O final deste arquivo se perdeu (por exemplo, em um download incompleto). Textos, imagens ou páginas podem estar faltando.'
+const DAMAGED = 'O arquivo tinha erros, que foram corrigidos. Confira as páginas: alguma pode estar incompleta.'
+const SOUND = 'Nenhum erro de estrutura foi encontrado neste PDF. O arquivo foi salvo novamente mesmo assim.'
+
+/** A página pode ter voltado sem nada dentro: a estrutura foi recuperada, o conteúdo não. */
+function blankNote(blank: readonly number[], pages: number): string[] {
+  if (blank.length === 0) return []
+  if (blank.length === pages) return ['O conteúdo não foi recuperado: o PDF abre, mas todas as páginas estão em branco. Se tiver outra cópia do arquivo, tente com ela.']
+  return [`${blank.length === 1 ? 'A' : 'As'} ${positionsText(blank)} ${blank.length === 1 ? 'está' : 'estão'} em branco: se havia conteúdo no original, ele não foi recuperado.`]
+}
+
+/** As páginas em branco, lidas por outro leitor; `null` quando ele não abre o arquivo, que é entregue assim mesmo. */
+async function findBlankPages(file: Blob, signal: AbortSignal): Promise<number[] | null> {
+  try {
+    return await runPdfReader('blankPages', { file }, { signal })
+  } catch (error) {
+    if (isAbort(error)) throw error
+    if (import.meta.env.DEV) console.warn('Páginas não conferidas:', error)
+    return null
+  }
+}
+
 export const repair: ToolDefinition<object, unknown> = {
   id: 'pdf-repair',
   lead: 'Reconstrua a estrutura de um PDF que não abre ou abre com erros.',
@@ -71,11 +96,12 @@ export const repair: ToolDefinition<object, unknown> = {
   downloadLabel: 'Baixar PDF',
   async run({ files, signal, onProgress }): Promise<RunResult> {
     const { file } = firstFile(files)
-    const { blob, pages, problems } = await runPdf('repair', { file }, { signal, onProgress })
+    const { blob, pages, damaged, cut } = await runPdf('repair', { file }, { signal, onProgress })
+    const blank = damaged ? await findBlankPages(blob, signal) : []
     return {
       files: [{ name: `${baseName(file)}-reparado.pdf`, blob }],
       details: [{ label: 'Páginas', value: pagesLabel(pages) }],
-      notes: problems > 0 ? ['O arquivo tinha erros, que foram corrigidos. Confira as páginas: alguma pode estar incompleta.'] : ['Nenhum erro de estrutura foi encontrado neste PDF. O arquivo foi salvo novamente mesmo assim.'],
+      notes: damaged ? [...blankNote(blank ?? [], pages), cut ? CUT : DAMAGED] : [SOUND],
     }
   },
 }

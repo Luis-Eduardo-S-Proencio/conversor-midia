@@ -445,6 +445,31 @@ test.describe('Início: ferramentas', () => {
     expect(await page.evaluate(() => JSON.parse(localStorage.getItem('media-tools:ferramentas') ?? ''))).toEqual([{ id: 'image-compress', uses: 1 }])
   })
 
+  test('a pesquisa pelo teclado: ↓ escolhe a primeira, ↓ de novo a segunda, e Enter sem escolher abre a primeira', async ({ page }) => {
+    const search = page.getByRole('main').getByRole('combobox')
+    const options = page.getByRole('option')
+    for (const [keys, url] of [
+      [['ArrowDown', 'Enter'], /\/imagens\/converter$/],
+      [['Enter'], /\/imagens\/converter$/],
+      [['ArrowDown', 'ArrowDown', 'ArrowUp', 'Enter'], /\/imagens\/converter$/],
+      [['ArrowDown', 'ArrowDown', 'Enter'], /\/imagens\/editar\?painel=recorte$/],
+    ] as const) {
+      await page.goto('/')
+      await search.fill('converter imagem')
+      await expect(options.first()).toContainText('Converter imagem')
+      await expect(page.getByRole('option', { selected: true })).toHaveCount(0)
+      for (const key of keys) await search.press(key)
+      await expect(page, keys.join('+')).toHaveURL(url)
+    }
+  })
+
+  test('a pesquisa com uma letra só já mostra ferramentas', async ({ page }) => {
+    await page.goto('/')
+    await page.getByRole('main').getByRole('combobox').fill('a')
+    await expect(page.getByRole('option').first()).toBeVisible()
+    await expect(page.getByText(/Nada encontrado/)).toHaveCount(0)
+  })
+
   test('a pesquisa entende pedidos comuns e abre a ferramenta pelo teclado', async ({ page }) => {
     await page.goto('/')
     const search = page.getByRole('combobox')

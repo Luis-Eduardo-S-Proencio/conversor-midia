@@ -141,6 +141,8 @@ test.describe('Comprimir vídeo: Nível e Até X MB', () => {
     await loadCompressible(page, 'ja-comprimido.mp4')
     await page.getByRole('radio', { name: 'Leve' }).click()
     await expect(page.getByText(/Neste nível, o tamanho quase não diminui/)).toBeVisible()
+    // O original é o pior caso: a estimativa não promete um arquivo maior que ele (era "+124%").
+    await expect(page.getByText('Tamanho estimado').locator('..')).toContainText('sem redução')
     await button(page, 'Comprimir').click()
 
     await expect(page.getByRole('heading', { name: 'Vídeo comprimido' })).toBeFocused({ timeout: PROCESS_TIMEOUT })

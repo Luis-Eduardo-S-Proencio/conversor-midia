@@ -73,6 +73,15 @@ test('unidades: converte e inverte', async ({ page }) => {
   await expect(page.getByLabel('Resultado')).toHaveValue('97,7')
 })
 
+test('unidades: 1 metro em pés, sem casas demais, na tela e na tabela baixada', async ({ page }) => {
+  await openTool(page, '/utilitarios/unidades', 'Conversor de unidades')
+  await expect(page.getByLabel('Resultado')).toHaveValue('3,28084')
+  const { bytes } = await process(page, 'Baixar tabela')
+  const table = Buffer.from(bytes).toString('utf8')
+  expect(table).toContain('1 Metro (m) = 3,28084 Pé (ft)')
+  expect(table).not.toMatch(/,\d*[1-9]\d{8,}/)
+})
+
 test('informações: tipo verdadeiro, medidas e soma de verificação', async ({ page }) => {
   const bytes = await readFile(fixture('foto.jpg'))
   await openTool(page, '/utilitarios/informacoes', 'Informações do arquivo')

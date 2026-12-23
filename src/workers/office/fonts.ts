@@ -41,6 +41,40 @@ function loadBytes(face: string): Promise<Uint8Array | null> {
   return task
 }
 
+type Font = ReturnType<typeof fontkit.create>
+interface Subset {
+  encode: (stream?: unknown) => unknown
+  encodeStream: () => { on: (event: string, listener: (value: Uint8Array) => void) => unknown }
+}
+
+/**
+ * O fontkit, com o `encode()` da parte usada de uma fonte no jeito que o pdf-lib chama: sem nada, devolvendo os bytes. O
+ * desta versão só grava num fluxo, e o pdf-lib falharia ao incorporar só as letras usadas.
+ */
+const subsettingFontkit = {
+  create(data: Uint8Array, name?: string): Font {
+    const font = fontkit.create(data, name)
+    const createSubset = font.createSubset.bind(font) as unknown as () => Subset
+    const adapted = (): Subset => {
+      const subset = createSubset()
+      const write = subset.encode.bind(subset)
+      subset.encode = (stream) =>
+        stream
+          ? write(stream)
+          : new Promise<Uint8Array>((resolve, reject) => {
+              const parts: Uint8Array[] = []
+              const output = subset.encodeStream()
+              output.on('data', (bytes) => parts.push(bytes))
+              output.on('end', () => void new Blob(parts as Array<Uint8Array<ArrayBuffer>>).arrayBuffer().then((buffer) => resolve(new Uint8Array(buffer)), reject))
+              output.on('error', reject)
+            })
+      return subset
+    }
+    font.createSubset = adapted as unknown as Font['createSubset']
+    return font
+  },
+}
+
 export interface TextRunPart {
   font: PDFFont
   text: string
@@ -66,14 +100,15 @@ export class OfficeFonts {
 
   constructor(doc: PDFDocument) {
     this.doc = doc
-    doc.registerFontkit(fontkit)
+    doc.registerFontkit(subsettingFontkit)
   }
 
   private async load(face: string): Promise<void> {
     if (this.fonts.has(face)) return
     const bytes = await loadBytes(face)
     if (!bytes) return
-    const font = await this.doc.embedFont(bytes, { subset: false, features: { liga: false } })
+    // Só as letras usadas: inteiras, as fontes pesavam mais que o documento (100 a 250 KB em uma página de texto).
+    const font = await this.doc.embedFont(bytes, { subset: true, features: { liga: false } })
     const codes = new Set(font.getCharacterSet())
     this.fonts.set(face, { font, has: (code) => codes.has(code) })
   }

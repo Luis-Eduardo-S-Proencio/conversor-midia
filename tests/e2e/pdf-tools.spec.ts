@@ -487,6 +487,40 @@ test.describe('Proteger e otimizar', () => {
     await expect(action(page, 'Proteger PDF')).toBeDisabled()
   })
 
+  test('proteger: a senha nunca é cortada em silêncio; com 127 letras abre fora do site, com mais a tela recusa', async ({ page }) => {
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [await makePdf(['Segredo'])])
+    // Antes, o campo guardava só as 120 primeiras, e o arquivo não abria com a senha digitada.
+    for (const long of ['a'.repeat(200), 'a'.repeat(128)]) {
+      await page.getByLabel('Senha para abrir').fill(long)
+      await page.getByLabel('Repita a senha').fill(long)
+      await expect(page.getByLabel('Senha para abrir')).toHaveValue(long)
+      await expect(page.getByText(/^O PDF aceita senhas de até 127 caracteres/)).toBeVisible()
+      await expect(page.getByLabel('Senha para abrir')).toHaveAttribute('aria-invalid', 'true')
+      await expect(action(page, 'Proteger PDF')).toBeDisabled()
+    }
+    const password = 'b'.repeat(127)
+    await page.getByLabel('Senha para abrir').fill(password)
+    await page.getByLabel('Repita a senha').fill(password)
+    const { bytes } = await process(page, 'Proteger PDF')
+    expect((await pdfText(bytes, password))[0]).toContain('Segredo')
+    await expect(pdfText(bytes, password.slice(0, 120))).rejects.toThrow(/password/i)
+  })
+
+  test('desbloquear: o arquivo protegido quando o campo cortava a senha em 120 letras ainda abre com a senha digitada', async ({ page }) => {
+    const source = await PDFDocument.create()
+    source.addPage([300, 300]).drawText('Antigo', { x: 40, y: 150, size: 18 })
+    source.encrypt({ userPassword: 'a'.repeat(120), ownerPassword: 'dono' })
+    await openTool(page, '/documentos/proteger?modo=desbloquear', 'Proteger PDF')
+    await chooseFiles(page, [{ name: 'antigo.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
+    await page.getByRole('switch', { name: /Tenho autorização/ }).check()
+    await page.getByLabel('Senha do PDF').fill('b'.repeat(200))
+    await action(page, 'Desbloquear PDF').click()
+    await expect(page.getByRole('alert')).toContainText('Senha incorreta para este PDF', { timeout: 30_000 })
+    await page.getByLabel('Senha do PDF').fill('a'.repeat(200))
+    expect((await pdfText((await process(page, 'Desbloquear PDF')).bytes))[0]).toContain('Antigo')
+  })
+
   test('Converter PDF: trocar o destino muda o endereço sem perder o arquivo, e recarregar abre no mesmo', async ({ page }) => {
     await openTool(page, '/documentos/converter?para=excel', 'PDF para Excel')
     await chooseFiles(page, [await makePdf(['Texto'])])
@@ -631,6 +665,58 @@ test.describe('Proteger e otimizar', () => {
     await chooseFiles(page, [{ name: 'quebrado.pdf', mimeType: 'application/pdf', buffer: broken }])
     const { bytes } = await process(page, 'Reparar PDF')
     expect((await pdfText(bytes))[0]).toContain('Vendas')
+    await expect(page.getByText(/em branco/)).toHaveCount(0)
+  })
+
+  /** PDF com as páginas no começo e os conteúdos no fim, como muitos programas gravam. */
+  function pagesFirst(texts: readonly string[]): { bytes: Buffer; contentAt: number[] } {
+    const first = 4 + texts.length
+    const objects = ['<< /Type /Catalog /Pages 2 0 R >>', `<< /Type /Pages /Kids [${texts.map((_, index) => `${index + 4} 0 R`).join(' ')}] /Count ${texts.length} >>`, '<< /Type /Font /Subtype /Type1 /BaseFont /Helvetica >>']
+    for (const index of texts.keys()) objects.push(`<< /Type /Page /Parent 2 0 R /MediaBox [0 0 400 400] /Resources << /Font << /F1 3 0 R >> >> /Contents ${first + index} 0 R >>`)
+    for (const text of texts) {
+      const content = `BT /F1 24 Tf 40 200 Td (${text}) Tj ET`
+      objects.push(`<< /Length ${content.length} >>\nstream\n${content}\nendstream`)
+    }
+    let file = '%PDF-1.4\n'
+    const offsets = objects.map((body, index) => {
+      const at = file.length
+      file += `${index + 1} 0 obj\n${body}\nendobj\n`
+      return at
+    })
+    const table = file.length
+    file += `xref\n0 ${objects.length + 1}\n0000000000 65535 f \n${offsets.map((at) => `${String(at).padStart(10, '0')} 00000 n \n`).join('')}trailer\n<< /Size ${objects.length + 1} /Root 1 0 R >>\nstartxref\n${table}\n%%EOF\n`
+    return { bytes: Buffer.from(file, 'latin1'), contentAt: offsets.slice(first - 1) }
+  }
+
+  test('reparar: PDF cortado antes do conteúdo avisa que as páginas voltaram em branco', async ({ page }) => {
+    const { bytes: whole, contentAt } = pagesFirst(['Um', 'Dois', 'Tres'])
+    await openTool(page, '/documentos/reparar', 'Reparar PDF')
+    const upload = (buffer: Buffer) => chooseFiles(page, [{ name: 'cortado.pdf', mimeType: 'application/pdf', buffer }])
+    const note = (text: string | RegExp) => page.getByRole('listitem').filter({ hasText: text })
+
+    await upload(whole.subarray(0, contentAt[0]))
+    expect((await pdfText((await process(page, 'Reparar PDF')).bytes)).join('').trim()).toBe('')
+    await expect(note('O conteúdo não foi recuperado: o PDF abre, mas todas as páginas estão em branco.')).toBeVisible()
+    await expect(note('O final deste arquivo se perdeu')).toBeVisible()
+
+    await action(page, 'Escolher outro PDF').click()
+    await upload(whole.subarray(0, contentAt[1]))
+    expect((await pdfText((await process(page, 'Reparar PDF')).bytes)).map((text) => text.trim())).toEqual(['Um', '', ''])
+    await expect(note('As páginas 2 a 3 estão em branco: se havia conteúdo no original, ele não foi recuperado.')).toBeVisible()
+
+    // Só o índice se perdeu: tudo volta, e o aviso não fala em página em branco nem em arquivo cortado.
+    await action(page, 'Escolher outro PDF').click()
+    await upload(Buffer.from(whole.toString('latin1').replace(/startxref\n\d+/, 'startxref\n7'), 'latin1'))
+    expect((await pdfText((await process(page, 'Reparar PDF')).bytes)).map((text) => text.trim())).toEqual(['Um', 'Dois', 'Tres'])
+    await expect(note('O arquivo tinha erros, que foram corrigidos.')).toBeVisible()
+    await expect(page.getByText(/em branco|se perdeu/)).toHaveCount(0)
+
+    // Inteiro, com uma página vazia de propósito: nada a avisar.
+    await action(page, 'Escolher outro PDF').click()
+    await upload(pagesFirst(['Um', '']).bytes)
+    await process(page, 'Reparar PDF')
+    await expect(note('Nenhum erro de estrutura foi encontrado')).toBeVisible()
+    await expect(page.getByText(/em branco/)).toHaveCount(0)
   })
 
   test('arquivo que não é PDF é recusado pelo conteúdo', async ({ page }) => {
@@ -661,6 +747,8 @@ test.describe('Office para PDF', () => {
     expect(pages[1]).toContain('Empresa Exemplo')
     const doc = await loadPdf(file.bytes)
     expect(doc.getPage(0).node.Resources()?.lookup(PDFName.of('XObject'), PDFDict).keys()).toHaveLength(1)
+    // Só as letras usadas entram no PDF: com as fontes inteiras, eram 253 KB.
+    expect(file.bytes.length).toBeLessThan(60_000)
   })
 
   test('Excel: formatos de moeda, data e porcentagem como no Excel', async ({ page }) => {

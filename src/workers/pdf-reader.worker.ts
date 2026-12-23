@@ -13,7 +13,7 @@ import { pptxParts, slideMedia } from '../core/office/pptx-write'
 import { xlsxParts } from '../core/office/xlsx-write'
 import { inkBand, type InkBand } from '../core/pdf/free-spot'
 import { UserError } from '../core/user-error'
-import { checkPdf, type CheckResult, type ExpectedPage } from './pdf-check'
+import { checkPdf, isBlank, type CheckResult, type ExpectedPage } from './pdf-check'
 import { readContent, type ReadOptions } from './pdf-content'
 import { MediaStore } from './pdf-images'
 import { drawPage, openPdf } from './pdf-source'
@@ -350,6 +350,14 @@ const tasks = {
         // A marca no começo faz o Excel ler os acentos.
         blob: new Blob(['﻿', toCsv(sheet, input.separator)], { type: 'text/csv' }),
       }))
+    }),
+
+  /** As páginas (a partir de 1) sem nada desenhado. */
+  blankPages: (input: FileInput) =>
+    withPdf(input, async (doc) => {
+      const blank: number[] = []
+      for (let number = 1; number <= doc.numPages; number += 1) if (await isBlank(doc, number)) blank.push(number)
+      return blank
     }),
 
   /** PDF → PowerPoint: uma página por slide, com texto, tabelas e figuras editáveis. */

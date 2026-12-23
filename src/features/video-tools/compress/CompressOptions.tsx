@@ -4,7 +4,7 @@ import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { describeSizeChange, formatBytes, formatDimensions } from '../../../core/format'
-import { COMPRESSION_LEVELS, LEVEL_SETTINGS, type CompressionLevel } from '../../../core/video/compress'
+import { COMPRESSION_LEVELS, LEVEL_SETTINGS, keepsOriginal, type CompressionLevel } from '../../../core/video/compress'
 import { Note } from '../shared/Note'
 import { MODE_HINTS, COMPRESS_MODES, type CompressMode, type SizeChoice } from './settings'
 import type { CompressChoices, CompressionPlan } from './plan'
@@ -39,7 +39,9 @@ interface EstimateProps {
 
 /** O que o modo dá antes de começar: resolução final, tamanho estimado e o limite. */
 function Estimate({ plan, originalBytes }: EstimateProps) {
-  const { size, estimate, target } = plan
+  const { size, estimate, target, keepSmaller } = plan
+  // Se não diminuir, sai o original: o resultado nunca é maior que ele, e a estimativa também não.
+  const unchanged = estimate !== undefined && keepSmaller && keepsOriginal(estimate.bytes, originalBytes)
   return (
     <dl className="grid gap-2 border-t border-border pt-4 text-sm">
       <div className="flex items-baseline justify-between gap-3">
@@ -49,7 +51,7 @@ function Estimate({ plan, originalBytes }: EstimateProps) {
       {estimate && (
         <div className="flex items-baseline justify-between gap-3">
           <dt className="text-fg-muted">Tamanho estimado</dt>
-          <dd className="whitespace-nowrap tabular-nums text-fg">{`${formatBytes(estimate.bytes)} · ${describeSizeChange(originalBytes, estimate.bytes).value}`}</dd>
+          <dd className="whitespace-nowrap tabular-nums text-fg">{unchanged ? `${formatBytes(originalBytes)} · sem redução` : `${formatBytes(estimate.bytes)} · ${describeSizeChange(originalBytes, estimate.bytes).value}`}</dd>
         </div>
       )}
       {target && (

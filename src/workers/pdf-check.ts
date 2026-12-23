@@ -2,7 +2,7 @@
  * Conferir um PDF pronto antes de entregar, com um leitor que não é o que o escreveu (pdf.js): a quantidade de
  * páginas, o tamanho de cada uma e, em uma amostra, se o que a página desenha é o mesmo que a original desenhava.
  */
-import type { PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
+import { OPS, type PDFDocumentProxy } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export interface ExpectedPage {
   /** Como a página aparece (com o giro), em pontos; sem isto, o tamanho não é conferido. */
@@ -37,6 +37,27 @@ async function operations(doc: PDFDocumentProxy, page: number): Promise<number> 
     return list.fnArray.length
   } finally {
     proxy.cleanup()
+  }
+}
+
+/** As instruções que põem tinta na página. O traçado (`constructPath`) diz à parte se é pintado ou só recorta. */
+const PAINTS = new Set<number>([
+  OPS.showText, OPS.showSpacedText, OPS.nextLineShowText, OPS.nextLineSetSpacingShowText,
+  OPS.stroke, OPS.closeStroke, OPS.fill, OPS.eoFill, OPS.fillStroke, OPS.eoFillStroke, OPS.closeFillStroke, OPS.closeEOFillStroke, OPS.rawFillPath, OPS.shadingFill,
+  OPS.paintImageXObject, OPS.paintInlineImageXObject, OPS.paintInlineImageXObjectGroup, OPS.paintImageXObjectRepeat,
+  OPS.paintImageMaskXObject, OPS.paintImageMaskXObjectGroup, OPS.paintImageMaskXObjectRepeat, OPS.paintSolidColorImageMask,
+])
+
+/** A página (a partir de 1) não mostra nada: nem texto, nem figura, nem traço. O texto vem antes por ser rápido de ler. */
+export async function isBlank(doc: PDFDocumentProxy, number: number): Promise<boolean> {
+  const page = await doc.getPage(number)
+  try {
+    const { items } = await page.getTextContent()
+    if (items.some((item) => 'str' in item && item.str.trim() !== '')) return false
+    const { fnArray, argsArray } = await page.getOperatorList()
+    return !fnArray.some((fn, index) => PAINTS.has(fn === OPS.constructPath ? (argsArray[index] as [number])[0] : fn))
+  } finally {
+    page.cleanup()
   }
 }
 

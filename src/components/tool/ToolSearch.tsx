@@ -35,7 +35,8 @@ const MAX_RESULTS = { inline: 8, palette: 12 } as const
  */
 export function ToolSearch({ className, shortcut = false, variant = 'inline', suggestions = [], replace = false }: ToolSearchProps) {
   const [query, setQuery] = useState('')
-  const [active, setActive] = useState(0)
+  /** A opção escolhida pelas setas ou pelo ponteiro; antes disso, nenhuma, e Enter abre a primeira. */
+  const [active, setActive] = useState<number | null>(null)
   const deferred = useDeferredValue(query)
   const palette = variant === 'palette'
   const searching = deferred.trim().length > 0
@@ -45,10 +46,10 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
   const navigate = useNavigate()
   const input = useRef<HTMLInputElement>(null)
   const listId = useId()
-  const current = Math.min(active, Math.max(0, results.length - 1))
+  const current = active === null ? null : Math.min(active, Math.max(0, results.length - 1))
   const listShown = searching || (palette && results.length > 0)
   const optionId = (hit: SearchHit, group: SearchGroup) => `${listId}-${group.id}-${hit.id}`
-  const currentHit = results[current]
+  const currentHit = current === null ? undefined : results[current]
   const currentGroup = groups.find((group) => currentHit && group.hits.includes(currentHit))
   const activeId = listShown && currentHit && currentGroup ? optionId(currentHit, currentGroup) : undefined
 
@@ -80,15 +81,18 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
       if (results.length === 0) return
       event.preventDefault()
-      setActive((current + (event.key === 'ArrowDown' ? 1 : -1) + results.length) % results.length)
+      const down = event.key === 'ArrowDown'
+      // Sem nenhuma escolhida, ↓ vai à primeira e ↑ à última.
+      setActive(current === null ? (down ? 0 : results.length - 1) : (current + (down ? 1 : -1) + results.length) % results.length)
     } else if (event.key === 'Enter') {
-      if (currentHit && listShown) open(currentHit)
+      const hit = currentHit ?? results[0]
+      if (hit && listShown) open(hit)
     } else if (event.key === 'Escape' && query !== '') {
       event.preventDefault()
       // No painel, Esc com texto só limpa; o seguinte fecha o painel.
       event.stopPropagation()
       setQuery('')
-      setActive(0)
+      setActive(null)
     }
   }
 
@@ -117,7 +121,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
           value={query}
           onChange={(event) => {
             setQuery(event.currentTarget.value)
-            setActive(0)
+            setActive(null)
           }}
           onKeyDown={handleKeyDown}
           className={cx(
@@ -135,6 +139,7 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
               tooltipAlign="end"
               onClick={() => {
                 setQuery('')
+                setActive(null)
                 input.current?.focus()
               }}
             />

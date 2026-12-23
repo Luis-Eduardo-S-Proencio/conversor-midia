@@ -332,13 +332,6 @@
   --ambient-text-3: #c2c2ca;
   /* A marca da pílula de vidro (o tema, no menu do celular) */
   --pill-thumb: var(--color-surface-hover);
-  /* As miniaturas do tema no menu do computador (ThemeWireframe): as mesmas cores nos dois temas. */
-  --wire-dark-base: #0b0b0d;
-  --wire-dark-line: #5b5b64;
-  --wire-dark-block: #26262c;
-  --wire-light-base: #f5f5f7;
-  --wire-light-line: #a9a9b3;
-  --wire-light-block: #dedee4;
 
   --s-1: 4px;
   --s-2: 8px;

@@ -1,5 +1,5 @@
-import { ChevronRight, Download, Moon, RefreshCw, Share2, Sun, X, type LucideIcon } from 'lucide-react'
-import type { CSSProperties, ReactNode, RefObject } from 'react'
+import { ChevronRight, Download, RefreshCw, Share2, X, type LucideIcon } from 'lucide-react'
+import type { CSSProperties, RefObject } from 'react'
 import type { Theme } from '../../app/theme'
 import { Logo } from '../brand/Logo'
 import { Button, IconButton } from '../ui/Button'
@@ -7,12 +7,8 @@ import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { MENU_LINKS } from './menu-links'
+import { THEME_OPTIONS } from './theme-options'
 import { TransitionLink } from './TransitionLink'
-
-const THEMES: ReadonlyArray<{ value: Theme; label: ReactNode }> = [
-  { value: 'dark', label: <span className="flex items-center justify-center gap-2"><Icon icon={Moon} />Escuro</span> },
-  { value: 'light', label: <span className="flex items-center justify-center gap-2"><Icon icon={Sun} />Claro</span> },
-]
 
 interface ActionProps {
   icon: LucideIcon
@@ -95,7 +91,7 @@ export function MenuContent({ titleId, installable, installButton, updating, the
         </li>
       </ul>
       <div ref={themeRow} className="shrink-0">
-        <SegmentedControl glass label="Tema" options={THEMES} value={theme} onChange={onTheme} />
+        <SegmentedControl pill="glass" label="Tema" options={THEME_OPTIONS} value={theme} onChange={onTheme} />
       </div>
       <nav aria-label="Sobre e documentos" className="mt-auto shrink-0">
         <ul className="tone-panel flex rounded-full! px-1 py-1.5">

@@ -42,7 +42,7 @@ describe('O menu na gaveta do computador', () => {
     localStorage.clear()
   })
 
-  it('é um cartão solto das bordas, com o tema em esqueleto e sem nome cortado', async () => {
+  it('é um cartão solto das bordas, com o tema em uma pílula e sem nome cortado', async () => {
     await page.viewport(1280, 800)
     const { menu } = await openMenu(12)
     await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().left).toBe(12)
@@ -56,10 +56,11 @@ describe('O menu na gaveta do computador', () => {
     expect(new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size).toBe(1)
 
     const light = menu.getByRole('radiogroup', { name: 'Tema' }).getByRole('radio', { name: 'Claro' })
-    expect(light.element().querySelector('svg text, image')).toBeNull()
     await light.click()
     await expect.element(light).toHaveAttribute('aria-checked', 'true')
     expect(currentTheme()).toBe('light')
+    const thumb = menu.getByRole('radiogroup', { name: 'Tema' }).element().firstElementChild as HTMLElement
+    await expect.poll(() => Math.abs(thumb.getBoundingClientRect().left - light.element().getBoundingClientRect().left)).toBeLessThan(1)
   })
 
   it('em janela baixa, o conteúdo rola dentro do cartão', async () => {

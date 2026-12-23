@@ -13,8 +13,6 @@ interface ChoiceGridProps<T extends string> {
   value: T | undefined
   onChange: (value: T) => void
   columns: number
-  /** Rótulo só para o leitor de tela (quando as opções já dizem o que são). */
-  hideLabel?: boolean
   /** Classes de cada opção; a marcada tem `aria-checked`, para estilizar por ele. */
   optionClassName?: string
   /** Item extra no fim da grade, fora do grupo de rádio (ex.: escolher outra cor). */
@@ -32,7 +30,6 @@ export function ChoiceGrid<T extends string>({
   value,
   onChange,
   columns,
-  hideLabel = false,
   optionClassName,
   trailing,
   className,
@@ -62,7 +59,7 @@ export function ChoiceGrid<T extends string>({
 
   return (
     <div className={className ? `grid gap-2.5 ${className}` : 'grid gap-2.5'}>
-      <span id={labelId} className={hideLabel ? 'sr-only' : 'text-sm font-medium text-fg'}>
+      <span id={labelId} className="text-sm font-medium text-fg">
         {label}
       </span>
       <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>

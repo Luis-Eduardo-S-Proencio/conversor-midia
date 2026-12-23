@@ -1,32 +1,14 @@
 import { Download, RefreshCw, Share2, X, type LucideIcon } from 'lucide-react'
 import type { ReactNode, Ref } from 'react'
-import type { Theme } from '../../app/theme'
 import { Logo } from '../brand/Logo'
 import { IconButton } from '../ui/Button'
-import { ChoiceGrid, type Choice } from '../ui/ChoiceGrid'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
+import { SegmentedControl } from '../ui/SegmentedControl'
 import type { MenuContentProps } from './MenuContent'
 import { MENU_LINKS } from './menu-links'
-import { ThemeWireframe } from './ThemeWireframe'
+import { THEME_OPTIONS } from './theme-options'
 import { TransitionLink } from './TransitionLink'
-
-function themeChoice(value: Theme, name: string): Choice<Theme> {
-  return {
-    value,
-    name,
-    content: () => (
-      <>
-        <span className="block overflow-hidden rounded-md border border-border-strong outline-2 outline-offset-2 outline-transparent transition-[outline-color] duration-(--dur-2) group-hover:pointer-fine:outline-border-strong group-aria-checked:outline-fg">
-          <ThemeWireframe theme={value} />
-        </span>
-        <span className="mt-2.5 block text-sm font-medium text-fg-muted group-aria-checked:font-semibold group-aria-checked:text-fg forced-colors:group-aria-checked:underline">{name}</span>
-      </>
-    ),
-  }
-}
-
-const THEMES = [themeChoice('dark', 'Escuro'), themeChoice('light', 'Claro')]
 
 interface RowProps {
   icon: LucideIcon
@@ -55,7 +37,7 @@ function Row({ icon, busy = false, onClick, ref, children }: RowProps) {
 
 /**
  * O conteúdo do menu (☰) no computador e no tablet: um cartão solto das bordas, neutro (23/12/2026, escolhido pelo
- * usuário em duas rodadas, porque o do celular, na gaveta, tinha "cara de mobile"). As ações são as mesmas do `MenuContent`.
+ * usuário em rodadas, porque o do celular, na gaveta, tinha "cara de mobile"). As ações são as mesmas do `MenuContent`.
  */
 export function DrawerContent({ titleId, installable, installButton, updating, theme, themeRow, onInstall, onUpdate, onShare, onTheme, onClose }: MenuContentProps) {
   return (
@@ -80,8 +62,8 @@ export function DrawerContent({ titleId, installable, installButton, updating, t
           Compartilhar app
         </Row>
       </ul>
-      <div ref={themeRow} className="mt-6 shrink-0 px-1">
-        <ChoiceGrid label="Tema" hideLabel columns={2} options={THEMES} value={theme} onChange={onTheme} optionClassName="group rounded-md text-center first:mr-0.5 last:ml-0.5 focus-visible:outline-offset-6" />
+      <div ref={themeRow} className="mt-4 shrink-0">
+        <SegmentedControl pill="solid" label="Tema" hideLabel options={THEME_OPTIONS} value={theme} onChange={onTheme} />
       </div>
       <nav aria-label="Sobre e documentos" className="mt-auto shrink-0 pt-6">
         <ul className="flex justify-between">

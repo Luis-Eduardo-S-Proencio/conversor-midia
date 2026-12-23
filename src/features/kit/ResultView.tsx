@@ -6,6 +6,7 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { Icon } from '../../components/ui/Icon'
 import { useToast } from '../../components/ui/toast-context'
 import { formatBytes } from '../../core/format'
+import { canPreview } from './can-preview'
 import { PdfPreview } from './PdfPreview'
 import type { DoneResult } from './useRun'
 
@@ -55,8 +56,6 @@ function FilePreview({ file, short }: { file: ResultFile; short: boolean }) {
     </div>
   )
 }
-
-const canPreview = (file: ResultFile) => /^(image|video|audio)\//.test(file.blob.type) || file.blob.type === 'application/pdf'
 
 /** O resultado: a prévia do arquivo e, com vários, a lista para escolher qual ver e baixar um a um. */
 /** `short`: prévias mais baixas, no painel de exportar dos editores. */

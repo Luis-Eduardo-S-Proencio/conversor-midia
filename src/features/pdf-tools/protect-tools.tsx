@@ -116,24 +116,29 @@ const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string;
   },
 }
 
+/** O PDF guarda até 127 bytes da senha (letra com acento ocupa 2): com mais, o arquivo não abriria nem com a senha certa. */
+const MAX_PASSWORD_BYTES = 127
+const tooLong = (password: string) => new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
+
 function validate(options: ProtectOptions, [item]: ReadonlyArray<{ info?: ProtectInfo }>): string | null {
   if (options.mode === 'desbloquear') return options.authorized ? null : 'Confirme que você tem autorização.'
   if (item?.info?.unreadable) return item.info.unreadable
   if (item?.info?.locked) return 'Este PDF já está protegido por senha. Para protegê-lo novamente, remova a senha antes, em Desbloquear.'
   if (options.password === '' && !options.restrict) return 'Escolha uma senha ou limite o que pode ser feito.'
   if (options.password !== '' && options.password.length < 4) return 'Use uma senha com pelo menos 4 caracteres.'
+  if (tooLong(options.password) || (options.restrict && tooLong(options.owner))) return 'Use uma senha mais curta.'
   if (options.password !== options.confirm && options.password !== '') return 'As duas senhas precisam ser iguais.'
   return null
 }
 
 async function protectFile(file: File, options: ProtectOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {
   const free = !options.restrict
-  const blob = await runPdf(
+  const { blob, rebuilt } = await runPdf(
     'protect',
     { file, password: options.password, owner: options.restrict ? options.owner : '', print: free ? 'full' : options.print, modify: free ? 'all' : options.modify, extract: free || options.extract },
     { signal, onProgress },
   )
-  return { files: [{ name: `${baseName(file)}-protegido.pdf`, blob }], message: options.password === '' ? undefined : 'O PDF foi protegido com a senha escolhida. Por isso, não há prévia: ele só pode ser aberto com essa senha.' }
+  return { files: [{ name: `${baseName(file)}-protegido.pdf`, blob }], notes: rebuilt ? ['A estrutura deste PDF tinha defeitos e foi reconstruída antes da proteção. Abra o arquivo e confira as páginas.'] : [], message: options.password === '' ? undefined : 'O PDF foi protegido com a senha escolhida. Por isso, não há prévia: ele só pode ser aberto com essa senha.' }
 }
 
 async function unlockFile(file: File, options: ProtectOptions, signal: AbortSignal, onProgress: (value: number) => void): Promise<RunResult> {

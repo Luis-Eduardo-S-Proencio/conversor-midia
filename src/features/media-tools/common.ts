@@ -4,7 +4,8 @@ import { formatTime } from '../../core/video/time'
 import { runMedia } from '../../workers/media-tools-client'
 import type { AudioInfo, AudioOutputOptions } from '../../workers/media/audio-tasks'
 import type { AudioTarget } from '../../workers/media/pcm'
-import type { FieldSpec, Inspected, InputSpec } from '../kit/types'
+import type { Choice, FieldSpec, Inspected, InputSpec } from '../kit/types'
+import { canSaveAudio, missingAudioNote } from './audio-support'
 
 export type { AudioInfo }
 
@@ -35,6 +36,15 @@ export const TARGET_CHOICES = [
   { value: 'ogg', label: 'OGG' },
 ]
 
+/** Os formatos, com os que este navegador não gera desligados (`audio-support.ts`). */
+export const availableTargets = (choices: readonly Choice[] = TARGET_CHOICES): Choice[] => choices.map((choice) => ({ ...choice, disabled: !canSaveAudio(choice.value) }))
+
+/** A explicação dos formatos desligados, logo abaixo deles. */
+export function missingTargetFields<O>(): FieldSpec<O>[] {
+  const text = missingAudioNote()
+  return text ? [{ type: 'note', text }] : []
+}
+
 export const TARGET_NOTES: Record<AudioTarget, string> = {
   mp3: 'Compatível com qualquer aparelho.',
   m4a: 'Boa qualidade com arquivo menor. Não disponível no Firefox.',
@@ -54,7 +64,8 @@ export const BITRATE_CHOICES = [
 export function audioFields<O extends AudioOptions>(): FieldSpec<O>[] {
   const key = (name: keyof AudioOptions) => name as Extract<keyof O, string>
   return [
-    { type: 'segmented', key: key('target'), label: 'Salvar em', columns: 4, options: TARGET_CHOICES, hint: ({ target }) => TARGET_NOTES[target] },
+    { type: 'segmented', key: key('target'), label: 'Salvar em', columns: 4, options: availableTargets(), hint: ({ target }) => TARGET_NOTES[target] },
+    ...missingTargetFields<O>(),
     { type: 'select', key: key('bitrate'), label: 'Qualidade', options: BITRATE_CHOICES, when: ({ target }) => target !== 'wav' },
   ]
 }

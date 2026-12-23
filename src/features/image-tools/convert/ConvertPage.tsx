@@ -1,18 +1,13 @@
 import { ArrowLeftRight } from 'lucide-react'
 import { ToolShortcuts } from '../../../components/tool/ToolShortcuts'
-import type { OutputFormat } from '../../../core/image/formats'
+import { OUTPUT_FORMATS, OUTPUT_FORMAT_INFO } from '../../../core/image/formats'
 import { ImageToolPage } from '../shared/ImageToolPage'
 import { ConvertOptions } from './ConvertOptions'
 import { CONVERT_LABELS, CONVERT_ZIP_NAME } from './settings'
 import { useConvertTool } from './useConvertTool'
 
-/** Os destinos mais pedidos, já escolhidos antes de abrir as imagens. */
-const QUICK_FORMATS: ReadonlyArray<{ value: OutputFormat; label: string }> = [
-  { value: 'jpeg', label: 'JPG' },
-  { value: 'png', label: 'PNG' },
-  { value: 'webp', label: 'WEBP' },
-  { value: 'pdf', label: 'PDF' },
-]
+/** Todos os destinos, já escolhidos antes de abrir as imagens. */
+const QUICK_FORMATS = OUTPUT_FORMATS.map((value) => ({ value, label: OUTPUT_FORMAT_INFO[value].label }))
 
 export function ConvertPage() {
   const tool = useConvertTool()
@@ -32,7 +27,7 @@ export function ConvertPage() {
         <ToolShortcuts
           label="Converter para"
           options={QUICK_FORMATS}
-          value={tool.chosenTarget && QUICK_FORMATS.some((format) => format.value === tool.chosenTarget) ? tool.chosenTarget : undefined}
+          value={tool.chosenTarget}
           onChange={(target) => tool.updateSettings({ target })}
         />
       }

@@ -6,7 +6,7 @@ import { IconButton } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { useToast } from '../../../components/ui/toast-context'
-import type { PaletteColor } from '../../../core/image/filters'
+import { wholePercents, type PaletteColor } from '../../../core/image/filters'
 import { runImageTool } from '../../../workers/image-tools-client'
 import type { ResultPreviewProps, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
 import { imageBase, imageInput, inspectImage, type ImageInfo } from './common'
@@ -46,6 +46,9 @@ function Swatch({ hex, detail }: { hex: string; detail?: string }) {
     </li>
   )
 }
+
+/** "73%", "Menos de 1%": juntas, as porcentagens da paleta somam 100. */
+const shareLabels = (colors: readonly PaletteColor[]) => wholePercents(colors.map((color) => color.share)).map((percent) => (percent === 0 ? 'Menos de 1%' : `${percent}%`))
 
 /** Conta-gotas: a cor do ponto tocado na imagem. */
 function Picker({ url, alt }: { url: string; alt: string }) {
@@ -97,6 +100,7 @@ function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOption
     })
     return () => controller.abort()
   }, [file, options.count])
+  const shares = shareLabels(colors)
   return (
     <div className="grid gap-5">
       {url && <Picker url={url} alt={item?.file.name ?? ''} />}
@@ -107,8 +111,8 @@ function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOption
           ))}
         </div>
         <ul aria-label="Cores principais" className="grid gap-2 sm:grid-cols-2">
-          {colors.map((color) => (
-            <Swatch key={color.hex} hex={color.hex} detail={`${Math.max(1, Math.round(color.share * 100))}% da imagem`} />
+          {colors.map((color, index) => (
+            <Swatch key={color.hex} hex={color.hex} detail={`${shares[index]} da imagem`} />
           ))}
         </ul>
       </section>
@@ -134,7 +138,8 @@ export const colors: ToolDefinition<ColorsOptions, ImageInfo> = {
     const found = await runImageTool('palette', { file: item.file, count: options.count }, { signal })
     const base = imageBase(item.file)
     const css = `:root {\n${found.map((color, index) => `  --cor-${index + 1}: ${color.hex};`).join('\n')}\n}\n`
-    const list = found.map((color) => `${color.hex.toUpperCase()}\trgb(${rgbOf(color.hex)})\t${Math.round(color.share * 100)}%`).join('\n')
+    const shares = shareLabels(found)
+    const list = found.map((color, index) => `${color.hex.toUpperCase()}\trgb(${rgbOf(color.hex)})\t${shares[index]}`).join('\n')
     const canvas = document.createElement('canvas')
     canvas.width = found.length * 160
     canvas.height = 200

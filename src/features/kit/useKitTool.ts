@@ -7,11 +7,18 @@ import { labelOf, type KitFile, type ToolDefinition } from './types'
 import { useKitFiles } from './useKitFiles'
 import { useRun } from './useRun'
 
+/** Troca só o que vem depois do "?", sem o roteador: por ele, a tela recomeçaria (`KitRoute`) e perderia o arquivo aberto. */
+function replaceSearch(search: string) {
+  const { pathname, hash } = window.location
+  window.history.replaceState(window.history.state, '', `${pathname}${search && `?${search}`}${hash}`)
+}
+
 /** Estado de uma ferramenta do kit: arquivos, opções, processamento e resultado. */
 export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const [params] = useSearchParams()
   // O endereço vale só ao abrir: "Processar outro arquivo" volta a ele, não ao padrão da ferramenta.
   const [initial] = useState<O>(() => ({ ...tool.defaults, ...tool.fromAddress?.(params) }))
+  const [initialSearch] = useState(() => params.toString())
   const [options, setOptions] = useState<O>(initial)
   const [announcement, setAnnouncement] = useState('')
   const optionsRef = useRef(initial)
@@ -43,10 +50,12 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     (changes: Partial<O>) => {
       optionsRef.current = { ...optionsRef.current, ...changes }
       setOptions(optionsRef.current)
+      const address = tool.toAddress?.(changes)
+      if (address) replaceSearch(address)
       // O resultado sempre reflete as opções atuais; o erro era das de antes.
       if (!isRunning()) dropResult()
     },
-    [dropResult, isRunning],
+    [dropResult, isRunning, tool],
   )
 
   const reset = useCallback(() => {
@@ -55,8 +64,10 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
     clearFiles()
     optionsRef.current = initial
     setOptions(initial)
+    // As opções voltam às do começo: o endereço, também.
+    if (tool.toAddress) replaceSearch(initialSearch)
     setAnnouncement('')
-  }, [clearFiles, dropResult, stop, initial])
+  }, [clearFiles, dropResult, stop, initial, initialSearch, tool])
 
   const opened = files.some((item) => item.status === 'opening')
   const min = tool.input ? (tool.input.min ?? 1) : 0

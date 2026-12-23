@@ -1,7 +1,7 @@
 /** Senha, permissões e reparo. */
 import { PDFDocument } from '@cantoo/pdf-lib'
 import { UserError } from '../../core/user-error'
-import { PDF_TYPE, readBytes } from './load'
+import { PDF_TYPE, loadPdf, readBytes, savePdf } from './load'
 import { isPasswordError, runQpdf } from './qpdf'
 
 export interface ProtectInput {
@@ -18,13 +18,22 @@ const toBlob = (bytes: Uint8Array<ArrayBuffer>) => new Blob([bytes], { type: PDF
 
 const DAMAGED = 'Não foi possível ler o PDF: o arquivo está danificado ou incompleto.'
 
-export async function protect(input: ProtectInput): Promise<Blob> {
+/**
+ * O qpdf desta compilação não abre um PDF de índice quebrado (lista de objetos fora do lugar, final cortado), que os
+ * leitores e as outras ferramentas abrem: aí o arquivo é regravado antes, com um índice novo (`rebuilt`).
+ */
+export async function protect(input: ProtectInput): Promise<{ blob: Blob; rebuilt: boolean }> {
   const bytes = await readBytes(input.file)
   // Senha de dono aleatória quando a pessoa não escolheu uma: a de abrir não dá direito a tirar as restrições.
   const owner = input.owner || Array.from(crypto.getRandomValues(new Uint8Array(24)), (byte) => byte.toString(16).padStart(2, '0')).join('')
-  const result = await runQpdf(bytes, ['--encrypt', input.password, owner, '256', `--print=${input.print}`, `--modify=${input.modify}`, `--extract=${input.extract ? 'y' : 'n'}`, '--'])
-  if (!result.output) throw new UserError(isPasswordError(result) ? 'Este PDF já está protegido por senha. Remova a senha antes, em Desbloquear.' : DAMAGED)
-  return toBlob(result.output)
+  // Com nome (`--user-password=`), a senha que começa com "-" ou "@" não passa por opção nem por arquivo de argumentos.
+  const args = ['--encrypt', `--user-password=${input.password}`, `--owner-password=${owner}`, '--bits=256', `--print=${input.print}`, `--modify=${input.modify}`, `--extract=${input.extract ? 'y' : 'n'}`, '--']
+  const result = await runQpdf(bytes, args)
+  if (result.output) return { blob: toBlob(result.output), rebuilt: false }
+  if (isPasswordError(result)) throw new UserError('Este PDF já está protegido por senha. Remova a senha antes, em Desbloquear.')
+  const rebuilt = await runQpdf(await readBytes(await savePdf(await loadPdf(input.file))), args)
+  if (!rebuilt.output) throw new UserError(DAMAGED)
+  return { blob: toBlob(rebuilt.output), rebuilt: true }
 }
 
 export async function unlock({ file, password }: { file: Blob; password: string }): Promise<{ blob: Blob; wasProtected: boolean }> {

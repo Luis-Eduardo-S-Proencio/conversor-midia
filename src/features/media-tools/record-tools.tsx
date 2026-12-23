@@ -192,7 +192,7 @@ export const record: ToolDefinition<RecordOptions, unknown> = {
   stageTitle: 'Gravação',
   Workspace: RecordWorkspace,
   defaults: { ...AUDIO_DEFAULTS, recording: null, seconds: 0 },
-  fields: audioFields<RecordOptions>(),
+  fields: () => audioFields<RecordOptions>(),
   caveat: 'A gravação não é enviada a nenhum servidor e será perdida se você sair da página sem salvar.',
   validate: (options) => (options.recording ? null : 'Faça uma gravação primeiro.'),
   // Antes de gravar, o rosa é do "Gravar", no palco; depois, do "Salvar gravação".

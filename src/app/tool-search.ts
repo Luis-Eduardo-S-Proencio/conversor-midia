@@ -48,7 +48,7 @@ const STOP_WORDS = new Set('a o as os um uma uns umas de do da dos das em no na 
 const SYNONYMS: Record<string, string> = Object.fromEntries(
   Object.entries({
     juntar: 'unir juntar combinar mesclar emendar agrupar unificar fundir merge',
-    converter: 'converter transformar mudar trocar passar virar convert conversor',
+    converter: 'converter conversao conversoes transformar mudar trocar passar virar convert conversor',
     diminuir: 'diminuir reduzir comprimir encolher compactar otimizar minimizar compress menor leve enxugar',
     remover: 'remover tirar apagar excluir deletar eliminar retirar limpar',
     dividir: 'dividir separar partir fatiar split',
@@ -176,7 +176,8 @@ function termScore(term: string, { title, rest, typedTitle, typedRest }: Indexed
 export function searchTools(query: string, limit = 12): SearchHit[] {
   const terms = [...new Set(searchTerms(query))]
   if (terms.length === 0) return []
-  const phrase = normalizeText(query)
+  // Os nomes dizem "Converter": "conversão" conta como ele também na comparação com o nome inteiro.
+  const phrase = normalizeText(query).replace(/\bconvers(ao|oes)\b/g, 'converter')
   const scored = index.flatMap((entry, order) => {
     let score = 0
     let matched = 0

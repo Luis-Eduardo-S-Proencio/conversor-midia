@@ -62,6 +62,13 @@ describe('pesquisa de ferramentas', () => {
     expect(searchTools('mudar proporção')[0]).toMatchObject({ to: '/videos/editar?painel=enquadramento&aba=proporcao', place: 'Editar vídeo' })
   })
 
+  it('"conversão", com ou sem acento, acha as mesmas ferramentas que "converter"', () => {
+    const converters = searchTools('converter').map((hit) => hit.id)
+    expect(converters).toEqual(expect.arrayContaining(['pdf-convert', 'image-convert', 'video-convert', 'audio-convert']))
+    for (const query of ['conversão', 'conversao', 'CONVERSÃO', 'conversões']) expect(searchTools(query).map((hit) => hit.id), query).toEqual(converters)
+    expect(first('conversão de vídeo')).toBe('video-convert')
+  })
+
   it('acentos, maiúsculas e plural não importam', () => {
     expect(first('VIDEOS UNIR')).toBe('video-join')
     expect(top('página número')).toContain('pdf-numbers')

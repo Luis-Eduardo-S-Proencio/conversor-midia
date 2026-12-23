@@ -30,6 +30,15 @@ test.describe('Converter imagem', () => {
     await expect(page.locator('input[type="file"]')).toHaveCount(0)
   })
 
+  test('antes de abrir, todos os formatos da descrição já aparecem, e o escolhido continua depois', async ({ page }) => {
+    await openTool(page)
+    const shortcuts = page.getByRole('group', { name: 'Converter para' })
+    await expect(shortcuts.getByRole('button')).toHaveText(['JPG', 'PNG', 'WEBP', 'AVIF', 'BMP', 'TIFF', 'ICO', 'PDF'])
+    await shortcuts.getByRole('button', { name: 'BMP' }).click()
+    await fileInput(page).setInputFiles(fixture('quadrantes.png'))
+    await expect(page.getByRole('radio', { name: 'BMP' })).toBeChecked()
+  })
+
   test('um arquivo: PNG transparente vira JPG com o fundo escolhido, conferido pixel a pixel', async ({ page }) => {
     await openTool(page)
     await fileInput(page).setInputFiles(fixture('quadrantes.png'))

@@ -349,6 +349,7 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
     const source = parseSource(params.get('de'))
     return { ...(target && { target, expected: 'pdf' as const }), ...(source && { expected: source }) }
   },
+  toAddress: ({ target }) => (target ? ADDRESS[target] : null),
   fields,
   validate,
   async run(context) {

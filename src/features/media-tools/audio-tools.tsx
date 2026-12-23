@@ -1,7 +1,7 @@
-import { describeSizeChange } from '../../core/format'
+import { describeSizeChange, formatBytes } from '../../core/format'
 import { runMedia } from '../../workers/media-tools-client'
 import { MANY, type RunResult, type ToolDefinition } from '../kit/types'
-import { AUDIO_DEFAULTS, BITRATE_CHOICES, audioFields, audioInput, audioOutput, inspectAudio, mediaBase, type AudioInfo, type AudioOptions } from './common'
+import { AUDIO_DEFAULTS, BITRATE_CHOICES, audioFields, audioInput, audioOutput, availableTargets, inspectAudio, mediaBase, missingTargetFields, type AudioInfo, type AudioOptions } from './common'
 
 /* Converter e Comprimir áudio. Abrem som e também o som de vídeos. O resto está no Editar áudio (audio-edit/). */
 
@@ -19,7 +19,7 @@ export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
   input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { ...AUDIO_DEFAULTS, channels: 'same' },
-  fields: [
+  fields: () => [
     ...audioFields<ConvertOptions>(),
     {
       type: 'segmented',
@@ -68,13 +68,14 @@ export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
         key: 'target',
         label: 'Salvar em',
         columns: 3,
-        options: [
+        options: availableTargets([
           { value: 'mp3', label: 'MP3' },
           { value: 'm4a', label: 'M4A' },
           { value: 'ogg', label: 'OGG' },
-        ],
+        ]),
       },
-      { type: 'select', key: 'bitrate', label: 'Qualidade', options: BITRATE_CHOICES.slice(1), hint: change ? `Cerca de ${(after / 1024 / 1024).toLocaleString('pt-BR', { maximumFractionDigits: 1 })} MB (${change.value}).` : undefined },
+      ...missingTargetFields<CompressOptions>(),
+      { type: 'select', key: 'bitrate', label: 'Qualidade', options: BITRATE_CHOICES.slice(1), hint: change ? `Cerca de ${formatBytes(after)} (${change.value}).` : undefined },
       { type: 'toggle', key: 'mono', label: 'Converter para mono', hint: 'Indicado para voz.' },
     ]
   },

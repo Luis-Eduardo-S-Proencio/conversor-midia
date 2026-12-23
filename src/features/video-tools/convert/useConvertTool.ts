@@ -124,6 +124,12 @@ export function useConvertTool() {
     setOutput(next ? 'audio' : 'video')
   }, [])
 
+  /** O mesmo para o vídeo ("Converter para"): escolher o formato antes de abrir. */
+  const pickVideoShortcut = useCallback((next: VideoFormat | undefined) => {
+    setPickedTarget(next)
+    setOutput('video')
+  }, [])
+
   const canStart = output === 'audio' ? Boolean(info?.hasAudio && audioChoice?.available) : plan?.blocked === null
 
   const apply = useCallback(() => {
@@ -155,12 +161,14 @@ export function useConvertTool() {
     audioOptions,
     audioChoice,
     pickedAudio,
+    pickedTarget,
     canStart,
     changeOutput,
     changeTarget,
     changeMode,
     changeAudioFormat,
     pickAudioShortcut,
+    pickVideoShortcut,
     apply,
   }
 }

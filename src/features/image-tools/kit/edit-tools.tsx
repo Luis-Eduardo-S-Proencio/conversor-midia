@@ -79,7 +79,7 @@ const colorTool = editTool<BackgroundOptions>({
 
 function caveat(options: BackgroundOptions): string {
   if (byColor(options)) return 'Funciona com fundo liso (produto, logotipo, documento, parede uniforme): fundos com paisagem, móveis ou pessoas não são separados. Nesses casos, use Inteligência artificial.'
-  return `Na primeira vez, o modelo de inteligência artificial (${formatBytes(AI_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo separa o objeto principal: cabelo, pelos e partes finas podem ficar menos precisos. Cada foto leva alguns segundos (no celular, mais).`
+  return `Na primeira vez, o modelo de inteligência artificial (até ${formatBytes(AI_BYTES)}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo separa o objeto principal: cabelo, pelos e partes finas podem ficar menos precisos. Cada foto leva alguns segundos (no celular, mais).`
 }
 
 /** Antes do primeiro uso, diz o tamanho do que vai ser baixado e pede confirmação. */

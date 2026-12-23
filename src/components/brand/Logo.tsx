@@ -30,6 +30,8 @@ export function LogoName() {
 const SIZES = {
   sm: { mark: 'size-6', text: 'text-sm' },
   md: { mark: 'size-8', text: 'text-lg' },
+  /** Do tamanho da grande do Início do celular (`PaintedLogo`): no menu dele. */
+  lg: { mark: 'size-11.5', text: 'gap-3! text-[2rem] leading-none' },
 } as const
 
 interface LogoProps {

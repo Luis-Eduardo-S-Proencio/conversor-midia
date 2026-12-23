@@ -743,6 +743,7 @@
   .sheet-dialog,
   .modal-dialog,
   .drawer-dialog,
+  .menu-dialog,
   .operation-dialog {
     max-width: 100%;
     max-height: 100%;
@@ -945,6 +946,49 @@
   @starting-style {
     .drawer-dialog[open] .drawer-panel {
       translate: -100% 0;
+    }
+  }
+
+  /* O menu do celular: tela inteira, sobre a luz do Início nas cores do logo. O fundo fica parado enquanto o conteúdo rola. */
+  .menu-dialog {
+    inset: 0;
+    width: 100%;
+    height: 100%;
+    margin: 0;
+  }
+
+  .menu-screen {
+    --color-fg-muted: var(--ambient-text-2);
+    --color-fg-subtle: var(--ambient-text-3);
+    --color-surface-2: var(--ambient-field);
+    height: 100%;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    background:
+      radial-gradient(120% 45% at 0 0, color-mix(in oklab, var(--bar-all-start) var(--ambient-start-mix), var(--ambient-into)), transparent),
+      radial-gradient(120% 45% at 100% 100%, color-mix(in oklab, var(--bar-all-end) var(--ambient-end-mix), var(--ambient-into)), transparent),
+      var(--ambient-bg);
+    transition:
+      translate var(--dur-3) var(--ease-emph),
+      opacity var(--dur-2) var(--ease-out);
+  }
+
+  .menu-dialog[data-closing] .menu-screen {
+    translate: 0 24px;
+    opacity: 0;
+    transition-duration: var(--dur-2);
+  }
+
+  @starting-style {
+    .menu-dialog[open] .menu-screen {
+      translate: 0 24px;
+      opacity: 0;
+    }
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    .menu-screen {
+      background: var(--ambient-bg);
     }
   }
 }

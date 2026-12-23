@@ -40,8 +40,7 @@ test('o tema guardado vale antes do app montar', async ({ page }) => {
   await expect(html(page)).toHaveAttribute('data-theme', 'light')
 })
 
-test('no menu, Escuro e Claro', async ({ page, isMobile }) => {
-  test.skip(isMobile, 'o menu é o mesmo; basta conferir numa largura')
+test('no menu, Escuro e Claro', async ({ page }) => {
   await page.goto('/')
   await page.getByRole('button', { name: 'Menu' }).click()
   const menu = page.getByRole('dialog', { name: 'Menu' })

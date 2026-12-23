@@ -2,15 +2,18 @@ import { ChevronLeft, ChevronRight, Download, Moon, RefreshCw, Share2, Sun, X, t
 import { useEffect, useId, useRef, useState, type ReactNode } from 'react'
 import { prepareUpdate, reloadApp } from '../../app/app-update'
 import { useTheme, type Theme } from '../../app/theme'
+import { PHONE_HOME } from '../../pages/home/home-layout'
 import { Logo } from '../brand/Logo'
 import { Button, IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { SegmentedControl } from '../ui/SegmentedControl'
 import { useToast } from '../ui/toast-context'
+import { useMediaQuery } from '../ui/useMediaQuery'
 import { useModalDialog } from '../ui/useModalDialog'
 import { installPlatform, requestInstall, useInstallMode } from './install-app'
 import { InstallSteps } from './InstallSteps'
+import { PhoneMenu } from './PhoneMenu'
 import { appUrl, shareApp } from './share-app'
 import { TransitionLink } from './TransitionLink'
 
@@ -47,10 +50,10 @@ interface MenuDrawerProps {
 }
 
 /**
- * Menu (☰): gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado),
+ * Menu (☰). No celular, uma tela inteira (`PhoneMenu`), com as mesmas ações. No computador e no tablet, gaveta que entra pela esquerda com "Instalar app" (enquanto o app não está instalado),
  * "Atualizar app" (procura versão nova e recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
  * Sobre o Moldak, Termos de uso e Política de privacidade. Sem o pedido de instalação
- * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro da própria gaveta.
+ * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro do próprio menu.
  * Os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
  */
 export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
@@ -68,6 +71,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const [updating, setUpdating] = useState(false)
   const stillOpen = useRef(open)
   const themeRow = useRef<HTMLDivElement>(null)
+  const phone = useMediaQuery(PHONE_HOME)
 
   // Cada abertura começa pelo menu.
   if (open !== wasOpen) {
@@ -113,6 +117,11 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
     onClose()
   }
 
+  function changeTheme(next: Theme) {
+    // A opção ainda não marcada é a que a pessoa acabou de escolher: a troca sai dela.
+    setTheme(next, themeRow.current?.querySelector('[role="radio"][aria-checked="false"]') ?? themeRow.current)
+  }
+
   async function update() {
     if (updating) return
     setUpdating(true)
@@ -150,10 +159,29 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
       aria-labelledby={view === 'menu' ? menuTitleId : installTitleId}
       onCancel={onCancel}
       onClick={onClick}
-      className="drawer-dialog"
+      className={phone ? 'menu-dialog' : 'drawer-dialog'}
     >
-      <div className="drawer-panel flex h-full flex-col border-r border-border bg-surface-1 pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg shadow-2">
-        {view === 'menu' ? (
+      <div
+        className={cx(
+          'flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg',
+          phone ? 'menu-screen pr-[env(safe-area-inset-right)]' : 'drawer-panel border-r border-border bg-surface-1 shadow-2',
+        )}
+      >
+        {view === 'menu' && phone ? (
+          <PhoneMenu
+            titleId={menuTitleId}
+            installable={installMode !== 'installed'}
+            installButton={installRow}
+            updating={updating}
+            theme={theme}
+            onInstall={install}
+            onUpdate={() => void update()}
+            onShare={share}
+            themeRow={themeRow}
+            onTheme={changeTheme}
+            onClose={onClose}
+          />
+        ) : view === 'menu' ? (
           <>
             <div className="flex h-(--header-h) shrink-0 items-center justify-between gap-2 pr-2 pl-5">
               <h2 id={menuTitleId} className="sr-only">
@@ -190,8 +218,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
                   label="Tema"
                   options={THEMES}
                   value={theme}
-                  // A opção ainda não marcada é a que a pessoa acabou de escolher: a tinta sai dela.
-                  onChange={(next) => setTheme(next, themeRow.current?.querySelector('[role="radio"][aria-checked="false"]') ?? themeRow.current)}
+                  onChange={changeTheme}
                 />
               </div>
             </div>

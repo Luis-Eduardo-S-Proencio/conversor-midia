@@ -23,7 +23,8 @@ import { useStamp } from '../../editor/useStamp'
 import type { InputSpec } from '../../kit/types'
 import { acceptFor } from '../../kit/useKitFiles'
 import type { RunTask } from '../../kit/useRun'
-import { BITRATE_CHOICES, TARGET_CHOICES, TARGET_NOTES } from '../common'
+import { missingAudioNote } from '../audio-support'
+import { BITRATE_CHOICES, TARGET_NOTES, availableTargets } from '../common'
 import { CleanPanel, CutsPanel, SpeedPanel, VolumePanel } from './AudioPanels'
 import { EXPORT_CHECKS, EXPORT_DEFAULTS, exportAudio, type SoundFile } from './export-audio'
 import { SoundStage } from './SoundStage'
@@ -355,8 +356,9 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
       exportOptions={
         <div className="grid gap-5">
           <div className="grid gap-2">
-            <SegmentedControl label="Salvar em" columns={4} options={TARGET_CHOICES} value={options.target} onChange={(target) => setOptions({ target: target as AudioTarget })} />
+            <SegmentedControl label="Salvar em" columns={4} options={availableTargets()} value={options.target} onChange={(target) => setOptions({ target: target as AudioTarget })} />
             <p className="text-xs text-fg-subtle">{TARGET_NOTES[options.target]}</p>
+            {missingAudioNote() && <p className="text-xs text-fg-subtle">{missingAudioNote()}</p>}
           </div>
           {options.target !== 'wav' && <Field label="Qualidade">{(control) => <Select {...control} options={BITRATE_CHOICES} value={options.bitrate} onChange={(bitrate) => setOptions({ bitrate })} />}</Field>}
         </div>

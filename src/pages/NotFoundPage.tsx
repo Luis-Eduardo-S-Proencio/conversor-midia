@@ -11,6 +11,8 @@ export function NotFoundPage() {
   return (
     <>
       <title>Página não encontrada · Moldak</title>
+      {/* O servidor responde 200 a qualquer endereço (página única): isto tira o que não existe dos buscadores. */}
+      <meta name="robots" content="noindex" />
       <TopAppBar title="Página não encontrada" backTo="/" />
       <Container className="pt-6 pb-16 md:pt-14">
         <div className="mx-auto grid max-w-md gap-4">

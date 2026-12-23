@@ -97,6 +97,7 @@ test('remover fundo com IA: pergunta antes de baixar, separa o objeto de um fund
   await expect(download).toBeVisible({ timeout: 120_000 })
   const [file] = await Promise.all([page.waitForEvent('download'), download.click()])
   expect(file.suggestedFilename()).toBe('cena-sem-fundo.png')
+  await expect(page.getByRole('listitem').filter({ hasText: /^Tamanho: \d+ KB$/ })).toBeVisible()
   const bytes = new Uint8Array(await readFile(await file.path()))
   const center = await pixelAt(page, bytes, 300, 200)
   expect(center[3]).toBe(255)
@@ -133,6 +134,10 @@ test('cores: a paleta traz as da imagem', async ({ page }) => {
   const list = page.getByRole('list', { name: 'Cores principais' })
   await expect(list).toContainText('#ffffff', { timeout: 30_000 })
   await expect(list).toContainText('#d02020')
+  // As porcentagens somam 100; a cor com quase nada diz isso.
+  const shares = await list.getByText(/ da imagem$/).allInnerTexts()
+  expect(shares.length).toBeGreaterThan(1)
+  expect(shares.reduce((sum, text) => sum + (Number(/^(\d+)%/.exec(text)?.[1]) || 0), 0)).toBe(100)
   expect(Object.keys(unzip((await process(page, 'Exportar paleta')).bytes))).toContain('alvo-paleta.css')
 })
 

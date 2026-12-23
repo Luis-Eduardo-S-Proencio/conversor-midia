@@ -279,6 +279,21 @@ describe('cabeçalho e rodapé', () => {
     expect(pages.map((item) => item.runs.length)).toEqual([1, 1])
   })
 
+  it('título em letra grande que muda só no número fica em cada página, e não no cabeçalho', () => {
+    const titled = (number: number) => page({ runs: [run(`Pagina ${number} do documento`, LEFT, 60, { size: 18, bold: true }), run(`Este é o texto normal da página ${number}.`, LEFT, 100), ...body(140)] })
+    const doc = build(titled(1), titled(2), titled(3))
+    expect(doc.header).toEqual([])
+    const titles = paragraphsOf(doc).filter((block) => inlineText(block.children).includes('do documento'))
+    expect(titles.map((block) => [inlineText(block.children).trim(), block.heading])).toEqual([1, 2, 3].map((number) => [`Pagina ${number} do documento`, 1]))
+  })
+
+  it('continuam no cabeçalho: o número da página em letra grande, a linha pequena numerada e o título igual em todas', () => {
+    for (const top of [(number: number) => run(`Página ${number}`, LEFT, 40, { size: 18 }), (number: number) => run(`Contrato 15, folha ${number}`, LEFT, 40), () => run('Escritório Modelo', LEFT, 40, { size: 18 })]) {
+      const { header } = extractFurniture([1, 2, 3].map((number) => page({ runs: [top(number), ...body(140)] })))
+      expect(header?.runs).toHaveLength(1)
+    }
+  })
+
   it('fotos de página inteira, diferentes, no mesmo lugar (escaneado) não são papel timbrado', () => {
     const { header, pages } = extractFurniture([page({ images: [image(0, 0, 595, 842, 'um')] }), page({ images: [image(0, 0, 595, 842, 'dois')] })])
     expect(header).toBeNull()

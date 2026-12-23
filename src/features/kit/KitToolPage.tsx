@@ -28,6 +28,7 @@ import { FILE_KINDS } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { subjectOf } from '../../core/operation'
 import { runUtil } from '../../workers/util-client'
+import { canPreview } from './can-preview'
 import { OptionFields } from './OptionFields'
 import { ResultView } from './ResultView'
 import { labelOf, type ConfirmRequest, type InputSpec, type KitFile, type Label, type ToolDefinition } from './types'
@@ -229,6 +230,10 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     </ul>
   )
 
+  // A prévia do arquivo não diz o tamanho dele (o cartão sem prévia e a lista de vários, sim).
+  const [onlyFile] = result?.files.length === 1 ? result.files : []
+  const sizeItem = onlyFile && canPreview(onlyFile) && result?.beforeBytes === undefined ? [{ label: 'Tamanho', value: formatBytes(onlyFile.blob.size) }] : []
+  const details = [...(result?.details ?? []), ...sizeItem]
   const beforeBytes = result?.beforeBytes
   const afterBytes = result?.files.reduce((sum, file) => sum + file.blob.size, 0) ?? 0
 
@@ -304,7 +309,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 <div className="grid animate-enter gap-4">
                   <ResultHeading headingRef={resultHeading} title={label(tool.doneLabel)} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
                   {beforeBytes !== undefined && beforeBytes > 0 && <ResultSummary beforeBytes={beforeBytes} afterBytes={afterBytes} />}
-                  {result.details && <MetaChips items={result.details} />}
+                  {details.length > 0 && <MetaChips items={details} />}
                   {result.notes && result.notes.length > 0 && (
                     <Alert variant="warning" title="Confira o resultado" live={false}>
                       <ul className="grid gap-1.5">

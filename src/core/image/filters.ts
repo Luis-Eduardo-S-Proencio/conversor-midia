@@ -395,6 +395,21 @@ export interface PaletteColor {
   share: number
 }
 
+/**
+ * As partes em porcentagens inteiras que somam 100: arredondadas para baixo, e o que falta vai para as que perderam mais.
+ * A cor com menos de 1% fica com 0, para quem mostra dizer isso.
+ */
+export function wholePercents(shares: readonly number[]): number[] {
+  const total = shares.reduce((sum, share) => sum + share, 0)
+  if (total === 0) return shares.map(() => 0)
+  const exact = shares.map((share) => (share / total) * 100)
+  const percents = exact.map(Math.floor)
+  const missing = 100 - percents.reduce((sum, percent) => sum + percent, 0)
+  const lost = (index: number) => (exact[index] ?? 0) - (percents[index] ?? 0)
+  for (const index of exact.map((_, position) => position).toSorted((a, b) => lost(b) - lost(a)).slice(0, missing)) percents[index] = (percents[index] ?? 0) + 1
+  return percents
+}
+
 /** As cores principais, por corte mediano num histograma reduzido, da mais presente à menos. */
 export function palette({ data }: Pixels, count: number): PaletteColor[] {
   const bins = new Map<number, { n: number; r: number; g: number; b: number }>()

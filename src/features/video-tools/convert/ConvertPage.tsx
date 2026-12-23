@@ -5,7 +5,7 @@ import { Alert } from '../../../components/ui/Alert'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { formatBytes } from '../../../core/format'
 import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE } from '../../../core/video/audio'
-import { VIDEO_FORMATS } from '../../../core/video/formats'
+import { VIDEO_FORMATS, type VideoFormat } from '../../../core/video/formats'
 import { SourcePlayer } from '../shared/SourcePlayer'
 import { VideoToolPage } from '../shared/VideoToolPage'
 import { AudioOptions } from './AudioOptions'
@@ -17,6 +17,8 @@ const AUDIO_SHORTCUTS = [
   { value: 'mp3', label: 'MP3' },
   { value: 'm4a', label: 'M4A' },
 ] as const
+
+const VIDEO_SHORTCUTS = (Object.keys(VIDEO_FORMATS) as VideoFormat[]).map((value) => ({ value, label: VIDEO_FORMATS[value].label }))
 
 function Detail({ term, children }: { term: string; children: ReactNode }) {
   return (
@@ -126,12 +128,15 @@ export function ConvertPage() {
       canStart={convert.canStart && !blocker}
       onStart={convert.apply}
       shortcuts={
-        <ToolShortcuts
-          label="Extrair o áudio em"
-          options={AUDIO_SHORTCUTS}
-          value={audioOutput && (convert.pickedAudio === 'mp3' || convert.pickedAudio === 'm4a') ? convert.pickedAudio : undefined}
-          onChange={convert.pickAudioShortcut}
-        />
+        <div className="grid gap-4">
+          <ToolShortcuts label="Converter para" options={VIDEO_SHORTCUTS} value={audioOutput ? undefined : convert.pickedTarget} onChange={convert.pickVideoShortcut} />
+          <ToolShortcuts
+            label="Extrair o áudio em"
+            options={AUDIO_SHORTCUTS}
+            value={audioOutput && (convert.pickedAudio === 'mp3' || convert.pickedAudio === 'm4a') ? convert.pickedAudio : undefined}
+            onChange={convert.pickAudioShortcut}
+          />
+        </div>
       }
       preview={state.sourceUrl && <SourcePlayer key={state.fileId} src={state.sourceUrl} name={state.file?.name ?? ''} />}
       options={

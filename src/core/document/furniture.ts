@@ -49,10 +49,25 @@ function zoneRows(page: PageContent, zone: Zone): RowInfo[] {
 const samePlace = (a: RowInfo, b: RowInfo, pageA: PageContent, pageB: PageContent) =>
   a.key === b.key && Math.abs(a.y - b.y) <= POSITION_TOLERANCE && Math.abs(pageA.height - pageB.height) < 1
 
+/** A partir de quantas vezes a letra do texto corrido uma linha é um título, e não um cabeçalho. */
+const TITLE_SCALE = 1.2
+/** Só o número da página ("12", "Página 3 de 10"), com os números já trocados por "#". */
+const PAGE_NUMBER = /^(p[aá]g(ina|\.)?|page)?\s*#(\s*(de|of|\/)\s*#)?$/
+
+/** Tamanho da letra em que está a maior parte do texto do documento. */
+function bodySize(pages: readonly PageContent[]): number {
+  const letters = new Map<number, number>()
+  for (const { style, text } of pages.flatMap((page) => page.runs)) letters.set(style.size, (letters.get(style.size) ?? 0) + text.length)
+  return [...letters].toSorted((a, b) => b[1] - a[1])[0]?.[0] ?? 0
+}
+
 /** Linhas da ponta que se repetem em páginas suficientes (ou que o PDF já marca como enfeite). */
 function repeatedRows(pages: readonly PageContent[], zone: Zone): RowInfo[][] {
   const all = pages.map((page) => zoneRows(page, zone))
   const needed = Math.max(2, Math.ceil(pages.length * SHARE))
+  const titleSize = bodySize(pages) * TITLE_SCALE
+  // "Capítulo 1", "Capítulo 2"... em letra grande no alto da página: o título de cada uma, que muda, e não o cabeçalho.
+  const isTitle = (row: RowInfo) => zone === 'header' && row.runs.every((run) => run.style.size >= titleSize) && !PAGE_NUMBER.test(row.key) && all.some((rows) => rows.some((other) => other.key === row.key && other.text !== row.text))
   return all.map((rows, index) => {
     const page = pages[index]
     const kept: RowInfo[] = []
@@ -60,7 +75,7 @@ function repeatedRows(pages: readonly PageContent[], zone: Zone): RowInfo[][] {
       const tagged = row.runs.every((run) => run.artifact)
       const matches = page ? all.filter((others, other) => others.some((candidate) => samePlace(row, candidate, page, pages[other] ?? page))).length : 0
       // Só as linhas mais de fora: depois da primeira que não se repete, começa o texto.
-      if (!tagged && matches < needed) break
+      if (!tagged && (matches < needed || isTitle(row))) break
       kept.push(row)
     }
     return kept

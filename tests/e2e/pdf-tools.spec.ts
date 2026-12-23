@@ -456,6 +456,53 @@ test.describe('Proteger e otimizar', () => {
     expect((await pdfText(open.bytes))[0]).toContain('Segredo')
   })
 
+  test('proteger: PDF de índice quebrado, que os leitores abrem, é reconstruído e sai protegido', async ({ page }) => {
+    const source = await makePdf(['Primeira', 'Segunda'])
+    const text = source.buffer.toString('latin1')
+    const broken = Buffer.from(text.slice(0, text.lastIndexOf('startxref')), 'latin1')
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [{ ...source, buffer: broken }])
+    await page.getByLabel('Senha para abrir').fill('senha123')
+    await page.getByLabel('Repita a senha').fill('senha123')
+    const { bytes } = await process(page, 'Proteger PDF')
+    await expect(pdfText(bytes)).rejects.toThrow(/password/i)
+    expect((await pdfText(bytes, 'senha123')).map((item) => item.trim())).toEqual(['Primeira', 'Segunda'])
+    await expect(page.getByText(/foi reconstruída antes da proteção/)).toBeVisible()
+  })
+
+  test('proteger: senha que começa com "-" ou "@" vale; longa demais para o PDF guardar, a tela avisa antes', async ({ page }) => {
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [await makePdf(['Segredo'])])
+    for (const password of ['-abc123', '@abc123']) {
+      await page.getByLabel('Senha para abrir').fill(password)
+      await page.getByLabel('Repita a senha').fill(password)
+      const { bytes } = await process(page, 'Proteger PDF')
+      await expect(pdfText(bytes)).rejects.toThrow(/password/i)
+      expect((await pdfText(bytes, password))[0]).toContain('Segredo')
+      await action(page, 'Alterar opções').click()
+    }
+    await page.getByLabel('Senha para abrir').fill('ã'.repeat(64))
+    await page.getByLabel('Repita a senha').fill('ã'.repeat(64))
+    await expect(page.getByText('Use uma senha mais curta.').filter({ visible: true }).first()).toBeVisible()
+    await expect(action(page, 'Proteger PDF')).toBeDisabled()
+  })
+
+  test('Converter PDF: trocar o destino muda o endereço sem perder o arquivo, e recarregar abre no mesmo', async ({ page }) => {
+    await openTool(page, '/documentos/converter?para=excel', 'PDF para Excel')
+    await chooseFiles(page, [await makePdf(['Texto'])])
+    await page.getByRole('radio', { name: 'Word' }).click()
+    await expect(page).toHaveURL(/\/documentos\/converter\?para=word$/)
+    await expect(action(page, 'Converter para Word')).toBeEnabled()
+    // Recomeçar volta ao que o endereço pedia.
+    await action(page, 'Limpar').click()
+    await expect(page).toHaveURL(/\?para=excel$/)
+    await chooseFiles(page, [await makePdf(['Texto'])])
+    await page.getByRole('radio', { name: 'PowerPoint' }).click()
+    await expect(page).toHaveURL(/\?para=powerpoint$/)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'PDF para PowerPoint' })).toBeVisible()
+  })
+
   test('o endereço do Desbloquear abre o Proteger PDF no Desbloquear; PDF sem proteção avisa', async ({ page }) => {
     await openTool(page, '/documentos/desbloquear', 'Proteger PDF')
     await expect(page).toHaveURL(/\/documentos\/proteger\?modo=desbloquear$/)

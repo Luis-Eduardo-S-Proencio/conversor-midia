@@ -7,14 +7,14 @@ import type { RenderSource } from '../../../workers/media/render-audio'
 import type { OptionChecks } from '../../editor/session-options'
 import type { KitFile, RunResult } from '../../kit/types'
 import type { RunTask } from '../../kit/useRun'
-import { AUDIO_DEFAULTS, BITRATE_CHOICES, TARGET_CHOICES, audioOutput, durationLabel, mediaBase, type AudioInfo, type AudioOptions } from '../common'
+import { AUDIO_DEFAULTS, BITRATE_CHOICES, audioOutput, availableTargets, durationLabel, mediaBase, type AudioInfo, type AudioOptions } from '../common'
 
 export type SoundFile = KitFile<AudioInfo>
 
 export const EXPORT_DEFAULTS: AudioOptions = AUDIO_DEFAULTS
 
 export const EXPORT_CHECKS: OptionChecks<AudioOptions> = {
-  target: (value) => TARGET_CHOICES.some((choice) => choice.value === value),
+  target: (value) => availableTargets().some((choice) => choice.value === value && !choice.disabled),
   bitrate: (value) => BITRATE_CHOICES.some((choice) => choice.value === value),
 }
 

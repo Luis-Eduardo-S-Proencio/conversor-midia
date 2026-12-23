@@ -45,6 +45,31 @@ test('converter: WAV para MP3, OGG e M4A, e de volta', async ({ page, browserNam
   expect(Math.abs(pitch(back, 0.5, 1.5) - 440)).toBeLessThan(4)
 })
 
+test('formato que o navegador não gera (M4A no Firefox) já vem desligado, com o motivo', async ({ page, browserName }) => {
+  const missing = browserName === 'firefox'
+  for (const [path, heading] of [['/audio/converter', 'Converter áudio'], ['/audio/comprimir', 'Comprimir áudio']] as const) {
+    await openTool(page, path, heading)
+    await chooseFiles(page, [makeWav([[440, 1]])])
+    const m4a = page.getByRole('radio', { name: 'M4A' })
+    await expect(m4a).toBeVisible()
+    const note = page.getByText(/^M4A indisponível: este navegador não gera esse formato/)
+    if (missing) {
+      await expect(m4a).toBeDisabled()
+      await expect(note).toBeVisible()
+    } else {
+      await expect(m4a).toBeEnabled()
+      await expect(note).toHaveCount(0)
+    }
+    await expect(page.getByRole('radio', { name: 'MP3' })).toBeEnabled()
+  }
+})
+
+test('comprimir: a estimativa de um arquivo pequeno sai em KB, e não "0 MB"', async ({ page }) => {
+  await openTool(page, '/audio/comprimir', 'Comprimir áudio')
+  await chooseFiles(page, [makeWav([[440, 2]])])
+  await expect(page.getByText(/^Cerca de \d+ KB \(−\d+%\)\.$/)).toBeVisible()
+})
+
 test('converter vários: um ZIP', async ({ page }) => {
   await openTool(page, '/audio/converter', 'Converter áudio')
   await chooseFiles(page, [makeWav([[440, 1]], 'a.wav'), makeWav([[220, 1]], 'b.wav')])

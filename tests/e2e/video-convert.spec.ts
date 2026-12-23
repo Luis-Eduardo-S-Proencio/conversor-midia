@@ -258,7 +258,7 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
   async function openAudio(page: Page) {
     await openTool(page, '/videos/extrair-audio')
     await expect(page).toHaveURL(/\/videos\/converter\?saida=som$/)
-    await expect(page.getByText('Extraia o áudio do vídeo em M4A, MP3 ou WEBM.')).toBeVisible()
+    await expect(page.getByText('Extraia o áudio do vídeo em M4A ou MP3.')).toBeVisible()
   }
 
   /** Abre o vídeo: aparecem os formatos do áudio ou, sem som, o aviso. */
@@ -469,7 +469,7 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     await button(page, 'Alterar opções').click()
     await radio(page, 'Apenas áudio').click()
     await expect(formats(page)).toBeVisible()
-    await expect(page.getByText('Extraia o áudio do vídeo em M4A, MP3 ou WEBM.')).toBeVisible()
+    await expect(page.getByText('Extraia o áudio do vídeo em M4A ou MP3.')).toBeVisible()
     await extract(page)
     const result = await download(page, button(page, 'Baixar áudio'))
     expect(result.name).toBe('segundos-audio.m4a')
@@ -483,6 +483,18 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     test.skip(await mp3.isDisabled(), 'este navegador não gera MP3')
     await expect(mp3).toBeChecked()
+  })
+
+  test('o atalho "Converter para", antes de abrir o vídeo, mostra todos os formatos e já deixa um escolhido', async ({ page }) => {
+    await openTool(page)
+    const shortcuts = page.getByRole('group', { name: 'Converter para' })
+    await expect(shortcuts.getByRole('button')).toHaveText(['MP4', 'MOV', 'WEBM', 'MKV'])
+    await page.getByRole('group', { name: 'Extrair o áudio em' }).getByRole('button', { name: 'MP3' }).click()
+    await shortcuts.getByRole('button', { name: 'MKV' }).click()
+    await expect(page.getByRole('group', { name: 'Extrair o áudio em' }).getByRole('button', { name: 'MP3' })).toHaveAttribute('aria-pressed', 'false')
+    await load(page, 'segundos.mp4')
+    await expect(radio(page, 'Vídeo')).toBeChecked()
+    await expect(radio(page, 'MKV')).toBeChecked()
   })
 
   test('teclado: as setas escolhem o formato e Enter extrai', async ({ page }, testInfo) => {

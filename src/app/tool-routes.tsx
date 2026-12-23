@@ -31,6 +31,14 @@ const kit =
 /** Várias ferramentas do kit no mesmo módulo. */
 const kitNamed = <K extends string>(load: () => Promise<Record<K, AnyTool>>, name: K): LoadPage => kit(async () => ({ tool: (await load())[name] }))
 
+/** Ferramenta que salva áudio: antes de aparecer, já sabe quais formatos este navegador gera. */
+const savesAudio =
+  (load: LoadPage): LoadPage =>
+  async () => {
+    const [loaded] = await Promise.all([load(), import('../features/media-tools/audio-support').then(({ detectAudioSupport }) => detectAudioSupport())])
+    return loaded
+  }
+
 /**
  * Como cada ferramenta carrega, sob demanda: o código e o Worker dela não pesam na página inicial.
  * A chave é o identificador no catálogo, que dá o endereço.
@@ -61,10 +69,10 @@ const LOADERS: Record<string, LoadPage> = {
   'image-colors': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'colors'),
   'image-favicon': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'favicon'),
   'image-compare': kitNamed(() => import('../features/image-tools/kit/info-tools'), 'compare'),
-  'audio-edit': page(() => import('../features/media-tools/audio-edit/AudioEditPage'), 'AudioEditPage'),
-  'audio-convert': kitNamed(() => import('../features/media-tools/audio-tools'), 'convert'),
-  'audio-compress': kitNamed(() => import('../features/media-tools/audio-tools'), 'compress'),
-  'audio-record': kitNamed(() => import('../features/media-tools/record-tools'), 'record'),
+  'audio-edit': savesAudio(page(() => import('../features/media-tools/audio-edit/AudioEditPage'), 'AudioEditPage')),
+  'audio-convert': savesAudio(kitNamed(() => import('../features/media-tools/audio-tools'), 'convert')),
+  'audio-compress': savesAudio(kitNamed(() => import('../features/media-tools/audio-tools'), 'compress')),
+  'audio-record': savesAudio(kitNamed(() => import('../features/media-tools/record-tools'), 'record')),
   'audio-transcribe': kitNamed(() => import('../features/media-tools/transcribe-tools'), 'transcribe'),
   'util-qr': kitNamed(() => import('../features/utility-tools/generate-tools'), 'qr'),
   'util-barcode': kitNamed(() => import('../features/utility-tools/generate-tools'), 'barcode'),

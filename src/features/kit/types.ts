@@ -172,6 +172,11 @@ export interface ToolDefinition<O extends object, I = unknown> {
   defaults: O
   /** Opções pedidas no endereço ("?modo=unir", de uma ferramenta que entrou nesta), lidas uma vez ao abrir. */
   fromAddress?: (params: URLSearchParams) => Partial<O>
+  /**
+   * O endereço que passa a valer quando estas opções mudam ("para=word"), para recarregar e compartilhar abrirem na mesma
+   * escolha; `null`, nada muda.
+   */
+  toAddress?: (changes: Partial<O>) => string | null
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>

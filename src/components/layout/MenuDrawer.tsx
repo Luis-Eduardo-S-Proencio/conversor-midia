@@ -44,6 +44,9 @@ const FOOTER_LINKS = [
   { to: '/privacidade', label: 'Política de privacidade' },
 ] as const
 
+/** O nome do passo do menu no histórico: com ele, voltar de uma página aberta pelo menu do celular o reabre. */
+export const MENU_STEP = 'menu'
+
 interface MenuDrawerProps {
   open: boolean
   onClose: () => void
@@ -54,7 +57,8 @@ interface MenuDrawerProps {
  * "Atualizar app" (procura versão nova e recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link) e o tema (escuro ou claro); no rodapé,
  * Sobre o Moldak, Termos de uso e Política de privacidade. Sem o pedido de instalação
  * do navegador, "Instalar app" mostra o passo a passo do aparelho dentro do próprio menu.
- * Os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
+ * Na gaveta, os links substituem a entrada do menu no histórico: voltar da página aberta leva de volta à tela de antes.
+ * No celular, a entrada fica: voltar da página reabre o menu, de onde a pessoa parou (23/12/2026, a pedido).
  */
 export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const menuTitleId = useId()
@@ -64,7 +68,7 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const installMode = useInstallMode()
   const [theme, setTheme] = useTheme()
   const toast = useToast()
-  const { ref, onCancel, onClick } = useModalDialog(open, onClose)
+  const { ref, onCancel, onClick } = useModalDialog(open, onClose, { historyId: MENU_STEP })
   const installRow = useRef<HTMLButtonElement>(null)
   const installHeading = useRef<HTMLHeadingElement>(null)
   const switched = useRef(false)

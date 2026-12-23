@@ -7,8 +7,9 @@ import { controlLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
+import { overlaysOf } from '../ui/useBackDismiss'
 import { useMediaQuery } from '../ui/useMediaQuery'
-import { MenuDrawer } from './MenuDrawer'
+import { MENU_STEP, MenuDrawer } from './MenuDrawer'
 import { ThemeToggle } from './ThemeToggle'
 import { TAB_ITEMS } from './nav-items'
 import { useOpenSearch } from './search-palette-context'
@@ -25,12 +26,13 @@ import { useScrolled } from './useScrolled'
  */
 export function AppHeader() {
   const scrolled = useScrolled()
-  const [menuOpen, setMenuOpen] = useState(false)
   const openSearch = useOpenSearch()
   const phone = useMediaQuery(PHONE_HOME)
   const upright = useMediaQuery(PHONE_UPRIGHT)
   const brandPassed = useScrolled(BRAND_PASSED)
-  const { pathname } = useLocation()
+  const { pathname, state } = useLocation()
+  // Começa aberto quando a pessoa volta de uma página que abriu pelo menu.
+  const [menuOpen, setMenuOpen] = useState(() => overlaysOf(state).includes(MENU_STEP))
   const brandHidden = upright && pathname === '/' && !brandPassed
 
   return (

@@ -54,7 +54,7 @@ test.describe('navegação', () => {
     }
   })
 
-  test('o menu (☰) fica no canto superior esquerdo e leva ao Sobre', async ({ page }) => {
+  test('o menu (☰) fica no canto superior esquerdo e leva ao Sobre', async ({ page }, testInfo) => {
     await page.goto('/')
     const button = await page.getByRole('banner').getByRole('button', { name: 'Menu' }).boundingBox()
     if (!button) throw new Error('botão do menu ausente')
@@ -68,8 +68,12 @@ test.describe('navegação', () => {
     await expect(page).toHaveURL(/\/sobre$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Sobre' })).toBeVisible()
 
-    // O Sobre tomou o lugar do menu no histórico: voltar leva ao início, com o menu fechado.
     await page.getByRole('button', { name: 'Voltar' }).click()
+    // No celular, o menu volta aberto, e fechar deixa no início. Na gaveta, o Sobre tomou o lugar do menu no histórico.
+    if (testInfo.project.name === 'mobile') {
+      await expect(menu).toBeVisible()
+      await menu.getByRole('button', { name: 'Fechar menu' }).click()
+    }
     await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -83,17 +87,17 @@ test.describe('navegação', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Vídeos' })).toBeVisible()
   })
 
-  test('Termos de uso e Política de privacidade ficam no rodapé do menu', async ({ page }) => {
+  test('Termos de uso e Política de privacidade ficam no rodapé do menu', async ({ page }, testInfo) => {
     await page.goto('/imagens')
     let menu = await openMenu(page)
     await menu.getByRole('link', { name: 'Política de privacidade' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Política de privacidade' })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    // Tomou o lugar do menu no histórico: voltar leva à tela de antes.
+    // No celular, voltar reabre o menu, de onde a pessoa parou; na gaveta, leva à tela de antes.
     await page.goBack()
-    await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
-
-    menu = await openMenu(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Imagens', includeHidden: true })).toBeVisible()
+    if (testInfo.project.name !== 'mobile') menu = await openMenu(page)
+    await expect(menu).toBeVisible()
     await menu.getByRole('link', { name: 'Termos de uso' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Termos de uso' })).toBeVisible()
   })

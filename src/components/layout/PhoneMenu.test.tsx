@@ -33,7 +33,7 @@ async function openMenu() {
   await expect.element(menu).toBeVisible()
   // A entrada desliza 24 px: as medidas esperam ela terminar.
   await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().top).toBe(0)
-  return { screen, menu }
+  return { screen, menu, router }
 }
 
 describe('O menu no celular', () => {
@@ -76,6 +76,22 @@ describe('O menu no celular', () => {
     expect(currentTheme()).toBe('light')
     const thumb = menu.getByRole('radiogroup', { name: 'Tema' }).element().firstElementChild as HTMLElement
     await expect.poll(() => Math.abs(thumb.getBoundingClientRect().left - light.element().getBoundingClientRect().left)).toBeLessThan(1)
+  })
+
+  it('voltar de uma página aberta pelo menu reabre o menu; depois, o ✕ leva ao Início sem passo sobrando', async () => {
+    await page.viewport(412, 860)
+    const { screen, menu, router } = await openMenu()
+    await menu.getByRole('link', { name: 'Termos de uso' }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Termos' })).toBeVisible()
+
+    await router.navigate(-1)
+    const again = screen.getByRole('dialog', { name: 'Menu' })
+    await expect.element(again).toBeVisible()
+    expect(router.state.location.pathname).toBe('/')
+
+    await again.getByRole('button', { name: 'Fechar menu' }).click()
+    await expect.element(again).not.toBeInTheDocument()
+    await expect.poll(() => (router.state.location.state as { overlays?: string[] } | null)?.overlays).toBeUndefined()
   })
 
   it('fecha pelo ✕', async () => {

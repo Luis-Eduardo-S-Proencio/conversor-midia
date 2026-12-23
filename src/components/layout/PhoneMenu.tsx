@@ -108,7 +108,6 @@ export function PhoneMenu({ titleId, installable, installButton, updating, theme
             <li key={link.to} className="flex-1 border-border-strong not-first:border-l">
               <TransitionLink
                 to={link.to}
-                replace
                 aria-label={link.name}
                 className="flex min-h-11.5 items-center justify-center rounded-full text-sm font-medium text-fg transition-colors duration-(--dur-1) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
               >

@@ -2,7 +2,7 @@ import { useEffect, useId, useRef } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 
 /** Os painéis abertos, de baixo para cima, guardados no passo do histórico. */
-function overlaysOf(state: unknown): string[] {
+export function overlaysOf(state: unknown): string[] {
   const list = typeof state === 'object' && state !== null ? (state as { overlays?: unknown }).overlays : undefined
   return Array.isArray(list) ? list.filter((item): item is string => typeof item === 'string') : []
 }
@@ -16,9 +16,13 @@ type Phase = 'none' | 'pending' | 'active'
  * painel primeiro, em vez de sair da tela. Fechar pelo próprio painel (✕, Esc, arrastar) desfaz
  * esse passo, para o histórico não acumular entradas mortas. Um painel pode abrir sobre outro (uma
  * confirmação sobre a folha de um grupo): o passo guarda a pilha, e cada um só fecha quando sai dela.
+ *
+ * Com `historyId` fixo, o painel pode voltar aberto: quem sai da tela por um link dele, sem substituir o passo,
+ * encontra o painel de novo ao voltar (o menu do celular).
  */
-export function useBackDismiss(open: boolean, onDismiss: () => void): void {
-  const id = useId()
+export function useBackDismiss(open: boolean, onDismiss: () => void, historyId?: string): void {
+  const generated = useId()
+  const id = historyId ?? generated
   const navigate = useNavigate()
   const location = useLocation()
   const phase = useRef<Phase>('none')
@@ -34,8 +38,13 @@ export function useBackDismiss(open: boolean, onDismiss: () => void): void {
   // Abriu: empilha o passo.
   useEffect(() => {
     if (!open || phase.current !== 'none') return
-    phase.current = 'pending'
     const { pathname, search, hash, state } = current.current
+    // Voltou a uma tela que já tinha o painel aberto: o passo é o que está no topo, sem empilhar outro.
+    if (overlaysOf(state).includes(id)) {
+      phase.current = 'active'
+      return
+    }
+    phase.current = 'pending'
     const base = typeof state === 'object' && state !== null ? state : {}
     void navigate({ pathname, search, hash }, { state: { ...base, overlays: [...overlaysOf(state), id] }, preventScrollReset: true })
   }, [open, id, navigate])

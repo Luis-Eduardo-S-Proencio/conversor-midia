@@ -69,7 +69,7 @@ describe('Atualizar app, no menu', () => {
     vi.mocked(prepareUpdate).mockReturnValue(answer)
     const screen = await renderApp()
     await screen.getByRole('button', { name: 'Menu' }).click()
-    await screen.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Atualizar app' }).click()
+    await screen.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^Atualizar app/ }).click()
     return screen
   }
 
@@ -88,7 +88,7 @@ describe('Atualizar app, no menu', () => {
   it('com versão nova: mostra que está verificando e recarrega quando fica pronta', async () => {
     const answer = deferredResult()
     const screen = await askUpdate(answer.promise)
-    await expect.element(screen.getByRole('button', { name: 'Verificando atualização...' })).toHaveAttribute('aria-busy', 'true')
+    await expect.element(screen.getByRole('button', { name: /Verificando atualização\.\.\./ })).toHaveAttribute('aria-busy', 'true')
     expect(reloadApp).not.toHaveBeenCalled()
     answer.resolve('ready')
     await vi.waitFor(() => expect(reloadApp).toHaveBeenCalledOnce())

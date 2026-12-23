@@ -37,7 +37,7 @@ function Action({ icon: Glyph, paint, title, detail, busy = false, onClick }: Ac
       type="button"
       onClick={onClick}
       aria-busy={busy || undefined}
-      className="flex min-h-17 w-full items-center gap-3.5 rounded-[26px] py-2 pr-4 pl-3 text-left transition-colors duration-(--dur-1) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
+      className="flex min-h-17 w-full items-center gap-3.5 rounded-[26px] py-2 pr-4 pl-3 text-left transition-colors duration-(--dur-1) hover:pointer-fine:bg-(--ambient-tile) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
     >
       <span aria-hidden="true" className="grid size-9.5 shrink-0 place-items-center rounded-md bg-(--ambient-emblem) shadow-icon">
         <svg width="0" height="0" focusable="false" className="absolute" style={{ '--bar-start': `var(--bar-${paint}-start)`, '--bar-end': `var(--bar-${paint}-end)` } as CSSProperties}>
@@ -57,7 +57,7 @@ function Action({ icon: Glyph, paint, title, detail, busy = false, onClick }: Ac
   )
 }
 
-interface PhoneMenuProps {
+interface MenuContentProps {
   titleId: string
   /** Falso com o app já instalado: o botão some. */
   installable: boolean
@@ -73,10 +73,11 @@ interface PhoneMenuProps {
 }
 
 /**
- * O menu (☰) no celular: tela inteira, no fundo e nos painéis do Início (23/12/2026, escolhido pelo usuário em quatro
- * rodadas): a marca no meio, as ações, o tema em uma pílula e, no fim da tela, Sobre, Termos e Privacidade em uma linha.
+ * O conteúdo do menu (☰), nos painéis do Início do celular (23/12/2026, escolhido pelo usuário em quatro rodadas; no
+ * mesmo dia, a pedido, também na gaveta do computador e do tablet): a marca no meio, as ações, o tema em uma pílula e,
+ * no fim, Sobre, Termos e Privacidade em uma linha. Os links deixam o passo do menu no histórico: voltar o reabre.
  */
-export function PhoneMenu({ titleId, installable, installButton, updating, theme, themeRow, onInstall, onUpdate, onShare, onTheme, onClose }: PhoneMenuProps) {
+export function MenuContent({ titleId, installable, installButton, updating, theme, themeRow, onInstall, onUpdate, onShare, onTheme, onClose }: MenuContentProps) {
   return (
     <div className="mx-auto flex min-h-full w-full max-w-md flex-col gap-5.5 px-4 pt-1.5 pb-6">
       <h2 id={titleId} className="sr-only">
@@ -108,9 +109,8 @@ export function PhoneMenu({ titleId, installable, installButton, updating, theme
             <li key={link.to} className="flex-1 border-border-strong not-first:border-l">
               <TransitionLink
                 to={link.to}
-                replace
                 aria-label={link.name}
-                className="flex min-h-11.5 items-center justify-center rounded-full text-sm font-medium text-fg transition-colors duration-(--dur-1) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
+                className="flex min-h-11.5 items-center justify-center rounded-full text-sm font-medium text-fg transition-colors duration-(--dur-1) hover:pointer-fine:bg-(--ambient-tile) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
               >
                 {link.label}
               </TransitionLink>

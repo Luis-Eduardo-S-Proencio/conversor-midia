@@ -68,8 +68,10 @@ test.describe('navegação', () => {
     await expect(page).toHaveURL(/\/sobre$/)
     await expect(page.getByRole('heading', { level: 1, name: 'Sobre' })).toBeVisible()
 
-    // O Sobre tomou o lugar do menu no histórico: voltar leva ao início, com o menu fechado.
     await page.getByRole('button', { name: 'Voltar' }).click()
+    // O menu volta aberto, de onde a pessoa parou, e fechar deixa no início.
+    await expect(menu).toBeVisible()
+    await menu.getByRole('button', { name: 'Fechar menu' }).click()
     await expect(page.getByRole('heading', { level: 1, name: HOME_TITLE })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
   })
@@ -83,17 +85,25 @@ test.describe('navegação', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Vídeos' })).toBeVisible()
   })
 
+  test('recarregar com o menu aberto o fecha', async ({ page }) => {
+    await page.goto('/videos')
+    await openMenu(page)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Vídeos' })).toBeVisible()
+    await expect(page.getByRole('dialog')).toHaveCount(0)
+    await openMenu(page)
+  })
+
   test('Termos de uso e Política de privacidade ficam no rodapé do menu', async ({ page }) => {
     await page.goto('/imagens')
-    let menu = await openMenu(page)
+    const menu = await openMenu(page)
     await menu.getByRole('link', { name: 'Política de privacidade' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Política de privacidade' })).toBeVisible()
     await expect(page.getByRole('dialog')).toHaveCount(0)
-    // Tomou o lugar do menu no histórico: voltar leva à tela de antes.
+    // Voltar reabre o menu, de onde a pessoa parou.
     await page.goBack()
-    await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
-
-    menu = await openMenu(page)
+    await expect(page.getByRole('heading', { level: 1, name: 'Imagens', includeHidden: true })).toBeVisible()
+    await expect(menu).toBeVisible()
     await menu.getByRole('link', { name: 'Termos de uso' }).click()
     await expect(page.getByRole('heading', { level: 1, name: 'Termos de uso' })).toBeVisible()
   })

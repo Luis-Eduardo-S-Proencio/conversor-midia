@@ -1,6 +1,7 @@
 import './styles/index.css'
 // Antes do roteador: registra o popstate primeiro, para a direção da animação estar certa ao voltar.
 import { rememberHistoryIndex } from './app/nav-direction'
+import './app/close-overlays-on-load'
 import { StrictMode } from 'react'
 import { createRoot } from 'react-dom/client'
 import { RouterProvider } from 'react-router/dom'

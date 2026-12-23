@@ -6,19 +6,13 @@ import { Button, IconButton } from '../ui/Button'
 import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { SegmentedControl } from '../ui/SegmentedControl'
+import { MENU_LINKS } from './menu-links'
 import { TransitionLink } from './TransitionLink'
 
 const THEMES: ReadonlyArray<{ value: Theme; label: ReactNode }> = [
   { value: 'dark', label: <span className="flex items-center justify-center gap-2"><Icon icon={Moon} />Escuro</span> },
   { value: 'light', label: <span className="flex items-center justify-center gap-2"><Icon icon={Sun} />Claro</span> },
 ]
-
-/** Na linha cabe só a palavra principal; o nome inteiro, que a contém, vai para o leitor de tela. */
-const LINKS = [
-  { to: '/sobre', label: 'Sobre', name: 'Sobre o Moldak' },
-  { to: '/termos', label: 'Termos', name: 'Termos de uso' },
-  { to: '/privacidade', label: 'Privacidade', name: 'Política de privacidade' },
-] as const
 
 interface ActionProps {
   icon: LucideIcon
@@ -37,7 +31,7 @@ function Action({ icon: Glyph, paint, title, detail, busy = false, onClick }: Ac
       type="button"
       onClick={onClick}
       aria-busy={busy || undefined}
-      className="flex min-h-17 w-full items-center gap-3.5 rounded-[26px] py-2 pr-4 pl-3 text-left transition-colors duration-(--dur-1) hover:pointer-fine:bg-(--ambient-tile) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
+      className="flex min-h-17 w-full items-center gap-3.5 rounded-[26px] py-2 pr-4 pl-3 text-left transition-colors duration-(--dur-1) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
     >
       <span aria-hidden="true" className="grid size-9.5 shrink-0 place-items-center rounded-md bg-(--ambient-emblem) shadow-icon">
         <svg width="0" height="0" focusable="false" className="absolute" style={{ '--bar-start': `var(--bar-${paint}-start)`, '--bar-end': `var(--bar-${paint}-end)` } as CSSProperties}>
@@ -57,7 +51,7 @@ function Action({ icon: Glyph, paint, title, detail, busy = false, onClick }: Ac
   )
 }
 
-interface MenuContentProps {
+export interface MenuContentProps {
   titleId: string
   /** Falso com o app já instalado: o botão some. */
   installable: boolean
@@ -73,9 +67,9 @@ interface MenuContentProps {
 }
 
 /**
- * O conteúdo do menu (☰), nos painéis do Início do celular (23/12/2026, escolhido pelo usuário em quatro rodadas; no
- * mesmo dia, a pedido, também na gaveta do computador e do tablet): a marca no meio, as ações, o tema em uma pílula e,
- * no fim, Sobre, Termos e Privacidade em uma linha. Os links deixam o passo do menu no histórico: voltar o reabre.
+ * O conteúdo do menu (☰) no celular, nos painéis do Início dele (23/12/2026, escolhido pelo usuário em quatro rodadas): a
+ * marca no meio, as ações, o tema em uma pílula e, no fim, Sobre, Termos e Privacidade em uma linha. Os links deixam o
+ * passo do menu no histórico: voltar o reabre. No computador e no tablet, o conteúdo é o `DrawerContent`.
  */
 export function MenuContent({ titleId, installable, installButton, updating, theme, themeRow, onInstall, onUpdate, onShare, onTheme, onClose }: MenuContentProps) {
   return (
@@ -105,12 +99,12 @@ export function MenuContent({ titleId, installable, installButton, updating, the
       </div>
       <nav aria-label="Sobre e documentos" className="mt-auto shrink-0">
         <ul className="tone-panel flex rounded-full! px-1 py-1.5">
-          {LINKS.map((link) => (
+          {MENU_LINKS.map((link) => (
             <li key={link.to} className="flex-1 border-border-strong not-first:border-l">
               <TransitionLink
                 to={link.to}
                 aria-label={link.name}
-                className="flex min-h-11.5 items-center justify-center rounded-full text-sm font-medium text-fg transition-colors duration-(--dur-1) hover:pointer-fine:bg-(--ambient-tile) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
+                className="flex min-h-11.5 items-center justify-center rounded-full text-sm font-medium text-fg transition-colors duration-(--dur-1) focus-visible:-outline-offset-2 active:bg-(--ambient-tile)"
               >
                 {link.label}
               </TransitionLink>

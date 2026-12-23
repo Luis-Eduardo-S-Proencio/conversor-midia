@@ -9,6 +9,7 @@ import { useToast } from '../ui/toast-context'
 import { useMediaQuery } from '../ui/useMediaQuery'
 import { useModalDialog } from '../ui/useModalDialog'
 import { installPlatform, requestInstall, useInstallMode } from './install-app'
+import { DrawerContent } from './DrawerContent'
 import { InstallSteps } from './InstallSteps'
 import { MenuContent } from './MenuContent'
 import { appUrl, shareApp } from './share-app'
@@ -22,9 +23,10 @@ interface MenuDrawerProps {
 }
 
 /**
- * Menu (☰): tela inteira no celular e, no computador e no tablet, gaveta que entra pela esquerda, com o mesmo conteúdo
- * (`MenuContent`): "Instalar app" (enquanto o app não está instalado), "Atualizar app" (procura versão nova e
- * recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link), o tema e Sobre, Termos e Privacidade.
+ * Menu (☰): tela inteira no celular (`MenuContent`) e, no computador e no tablet, um cartão que entra pela esquerda
+ * (`DrawerContent`), com as mesmas ações: "Instalar app" (enquanto o app não está instalado), "Atualizar app"
+ * (procura versão nova e recarrega), "Compartilhar app" (folha do sistema; sem ela, copia o link), o tema e Sobre,
+ * Termos e Privacidade.
  * Sem o pedido de instalação do navegador, "Instalar app" mostra o passo a passo do aparelho dentro do próprio menu.
  * A entrada do menu fica no histórico: voltar de uma página aberta por ele o reabre, de onde a pessoa parou.
  */
@@ -44,6 +46,8 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
   const stillOpen = useRef(open)
   const themeRow = useRef<HTMLDivElement>(null)
   const phone = useMediaQuery(PHONE_HOME)
+
+  const Content = phone ? MenuContent : DrawerContent
 
   // Cada abertura começa pelo menu.
   if (open !== wasOpen) {
@@ -136,12 +140,11 @@ export function MenuDrawer({ open, onClose }: MenuDrawerProps) {
       <div
         className={cx(
           'flex h-full flex-col pt-[env(safe-area-inset-top)] pb-[env(safe-area-inset-bottom)] pl-[env(safe-area-inset-left)] text-fg',
-          'menu-screen',
-          phone ? 'pr-[env(safe-area-inset-right)]' : 'drawer-panel border-r border-border shadow-2',
+          phone ? 'menu-screen pr-[env(safe-area-inset-right)]' : 'drawer-panel overflow-y-auto overscroll-contain rounded-xl border border-border-strong bg-surface-1 shadow-3',
         )}
       >
         {view === 'menu' ? (
-          <MenuContent
+          <Content
             titleId={menuTitleId}
             installable={installMode !== 'installed'}
             installButton={installRow}

@@ -925,12 +925,12 @@
     }
   }
 
-  /* Menu (☰): gaveta que entra pela esquerda, na altura toda da tela. */
+  /* Menu (☰) no computador e no tablet: um cartão solto das bordas, que entra pela esquerda. */
   .drawer-dialog {
-    inset: 0 auto 0 0;
-    width: min(23rem, 100% - 3.5rem);
-    height: 100%;
-    max-height: 100%;
+    inset: var(--s-3) auto var(--s-3) var(--s-3);
+    width: min(20.5rem, 100% - 3.5rem);
+    height: auto;
+    max-height: none;
     margin: 0;
   }
 
@@ -939,17 +939,17 @@
   }
 
   .drawer-dialog[data-closing] .drawer-panel {
-    translate: -100% 0;
+    translate: calc(-100% - var(--s-6)) 0;
     transition: translate var(--dur-2) var(--ease-in);
   }
 
   @starting-style {
     .drawer-dialog[open] .drawer-panel {
-      translate: -100% 0;
+      translate: calc(-100% - var(--s-6)) 0;
     }
   }
 
-  /* O menu no celular: tela inteira. */
+  /* O menu do celular: tela inteira, sobre a luz do Início nas cores do logo. O fundo fica parado enquanto o conteúdo rola. */
   .menu-dialog {
     inset: 0;
     width: 100%;
@@ -957,7 +957,6 @@
     margin: 0;
   }
 
-  /* O fundo do menu, na tela inteira e na gaveta: a luz do Início nas cores do logo, parada enquanto o conteúdo rola. */
   .menu-screen {
     --color-fg-muted: var(--ambient-text-2);
     --color-fg-subtle: var(--ambient-text-3);
@@ -969,11 +968,6 @@
       radial-gradient(120% 45% at 0 0, color-mix(in oklab, var(--bar-all-start) var(--ambient-start-mix), var(--ambient-into)), transparent),
       radial-gradient(120% 45% at 100% 100%, color-mix(in oklab, var(--bar-all-end) var(--ambient-end-mix), var(--ambient-into)), transparent),
       var(--ambient-bg);
-    /* Sem isso, o degradê recomeça embaixo da borda da gaveta, e ela sai com um fio roxo. */
-    background-origin: border-box;
-  }
-
-  .menu-dialog .menu-screen {
     transition:
       translate var(--dur-3) var(--ease-emph),
       opacity var(--dur-2) var(--ease-out);

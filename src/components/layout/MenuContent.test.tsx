@@ -16,7 +16,7 @@ function pretendPhone() {
   })
 }
 
-async function openMenu() {
+async function openMenu(top = 0) {
   const router = createMemoryRouter([
     {
       path: '/',
@@ -32,30 +32,47 @@ async function openMenu() {
   const menu = screen.getByRole('dialog', { name: 'Menu' })
   await expect.element(menu).toBeVisible()
   // A entrada desliza 24 px: as medidas esperam ela terminar.
-  await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().top).toBe(0)
+  await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().top).toBe(top)
   return { screen, menu, router }
 }
 
 describe('O menu na gaveta do computador', () => {
-  afterEach(() => localStorage.clear())
+  afterEach(() => {
+    setTheme('dark')
+    localStorage.clear()
+  })
 
-  it('tem o mesmo conteúdo do celular, encostado à esquerda e na altura toda, sem nome cortado', async () => {
+  it('é um cartão solto das bordas, com o tema em esqueleto e sem nome cortado', async () => {
     await page.viewport(1280, 800)
-    const { menu } = await openMenu()
-    await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().left).toBe(0)
+    const { menu } = await openMenu(12)
+    await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().left).toBe(12)
     const box = menu.element().getBoundingClientRect()
-    expect([box.left, box.top, box.height]).toEqual([0, 0, 800])
-    expect(box.width).toBeLessThan(400)
+    expect([box.left, box.top, box.bottom, box.width]).toEqual([12, 12, 788, 328])
+    const panel = menu.element().firstElementChild as HTMLElement
+    expect(panel.scrollHeight).toBe(panel.clientHeight)
+
     const links = menu.getByRole('link').elements()
     expect(links.map((link) => link.textContent)).toEqual(['Sobre', 'Termos', 'Privacidade'])
     expect(new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size).toBe(1)
-    for (const link of links) expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth)
-    await expect.element(menu.getByText('Buscar nova versão')).toBeVisible()
+
+    const light = menu.getByRole('radiogroup', { name: 'Tema' }).getByRole('radio', { name: 'Claro' })
+    expect(light.element().querySelector('svg text, image')).toBeNull()
+    await light.click()
+    await expect.element(light).toHaveAttribute('aria-checked', 'true')
+    expect(currentTheme()).toBe('light')
+  })
+
+  it('em janela baixa, o conteúdo rola dentro do cartão', async () => {
+    await page.viewport(1280, 360)
+    const { menu } = await openMenu(12)
+    const panel = menu.element().firstElementChild as HTMLElement
+    expect(panel.scrollHeight).toBeGreaterThan(panel.clientHeight)
+    expect(panel.scrollWidth).toBe(panel.clientWidth)
   })
 
   it('voltar de uma página aberta por ele o reabre', async () => {
     await page.viewport(1280, 800)
-    const { screen, menu, router } = await openMenu()
+    const { screen, menu, router } = await openMenu(12)
     await menu.getByRole('link', { name: 'Termos de uso' }).click()
     await expect.element(screen.getByRole('heading', { name: 'Termos' })).toBeVisible()
     await router.navigate(-1)

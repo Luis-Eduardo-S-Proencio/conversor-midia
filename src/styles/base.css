@@ -181,7 +181,7 @@
   display: grid;
   place-items: center;
   color: var(--color-tone);
-  background: var(--color-surface-3);
+  background: var(--app-icon, var(--color-surface-3));
   box-shadow: var(--shadow-icon);
   transition:
     translate var(--dur-2) var(--ease-out),
@@ -213,10 +213,103 @@
   }
 }
 
-/* Painel de uma categoria no Início: a superfície dos cartões, sem brilho da cor. */
+/*
+ * Painel de ferramentas no celular (Início e categorias): vidro com um fio de luz no contorno, como a barra de baixo. Sem
+ * desfoque de propósito: o fundo (PhoneStage) já é liso, e um desfoque por painel travaria a rolagem no celular.
+ */
 @utility tone-panel {
-  background: var(--color-surface-1);
-  border: 1px solid var(--color-border);
+  position: relative;
+  background: var(--ambient-panel);
+  border: 1px solid transparent;
+  border-radius: 30px;
+  box-shadow: var(--ambient-shadow);
+
+  &::after {
+    content: "";
+    position: absolute;
+    inset: -1px;
+    padding: 1.5px;
+    border-radius: inherit;
+    background: var(--ambient-rim);
+    -webkit-mask:
+      linear-gradient(#000 0 0) content-box,
+      linear-gradient(#000 0 0);
+    -webkit-mask-composite: xor;
+    mask:
+      linear-gradient(#000 0 0) content-box exclude,
+      linear-gradient(#000 0 0);
+    pointer-events: none;
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background: var(--color-surface-1);
+  }
+
+  @media (forced-colors: active) {
+    border-color: CanvasText;
+  }
+}
+
+/*
+ * As telas raiz do celular (PhoneStage), sobre a luz da categoria: os textos secundários sobem de tom, e os ladrilhos, a
+ * pesquisa e o contorno deixam o fundo passar.
+ */
+@utility phone-stage {
+  position: relative;
+  isolation: isolate;
+  --color-fg-muted: var(--ambient-text-2);
+  --color-fg-subtle: var(--ambient-text-3);
+  --app-icon: var(--ambient-tile);
+
+  & .app-icon {
+    border-radius: 18px;
+  }
+
+  /* O emblema ao lado do título fica direto sobre a luz da mesma cor: sem um ladrilho mais fechado, o desenho sumiria. */
+  & .app-icon:not(.tone-panel *) {
+    background: var(--ambient-emblem);
+  }
+
+  & .search-field {
+    border-radius: 999px;
+    background: var(--ambient-field);
+
+    &:not(:focus-visible) {
+      border-color: var(--ambient-stroke);
+    }
+  }
+}
+
+/* O fundo fica parado, na altura da tela sem a barra de endereço: ela some e volta sem mexer nele. */
+@utility ambient {
+  position: fixed;
+  inset: 0 0 auto;
+  z-index: -1;
+  height: 100lvh;
+  background: var(--ambient-bg);
+  pointer-events: none;
+
+  @media (prefers-reduced-transparency: reduce) {
+    display: none;
+  }
+
+  @media (forced-colors: active) {
+    display: none;
+  }
+}
+
+@utility ambient-light {
+  position: absolute;
+  inset: 0;
+  opacity: 0;
+  background:
+    radial-gradient(110% 55% at 0 8%, color-mix(in oklab, var(--ambient-start) var(--ambient-start-mix), var(--ambient-into)), transparent),
+    radial-gradient(110% 55% at 100% 92%, color-mix(in oklab, var(--ambient-end) var(--ambient-end-mix), var(--ambient-into)), transparent);
+  transition: opacity 700ms var(--ease-out);
+
+  &[data-lit] {
+    opacity: 1;
+  }
 }
 
 /* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
@@ -402,7 +495,7 @@
 
 /* Cabeçalho que ganha fundo translúcido ao rolar (o componente liga com data-scrolled). */
 @utility glass-header {
-  background: color-mix(in srgb, var(--color-bg) 88%, transparent);
+  background: var(--header-glass, color-mix(in srgb, var(--color-bg) 88%, transparent));
   -webkit-backdrop-filter: blur(20px) saturate(160%);
   backdrop-filter: blur(20px) saturate(160%);
 }

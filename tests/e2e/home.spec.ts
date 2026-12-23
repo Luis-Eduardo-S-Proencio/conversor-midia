@@ -240,6 +240,36 @@ test.describe('Início: ferramentas', () => {
     }
   })
 
+  test('celular: o fundo tem a cor da categoria, acompanha a rolagem no Início e não aparece no computador', async ({ page }) => {
+    await page.goto('/')
+    const lit = page.locator('.ambient [data-lit]')
+    if (!(await isPhone(page))) {
+      await expect(page.locator('.ambient')).toHaveCount(0)
+      return
+    }
+    await expect(lit).toHaveAttribute('data-ambient', 'image')
+    for (const [name, tone] of [
+      ['Vídeos', 'video'],
+      ['PDF e documentos', 'document'],
+      ['Áudio', 'audio'],
+      ['Utilitários', 'utility'],
+      ['Imagens', 'image'],
+    ] as const) {
+      await page.getByRole('region', { name, exact: true }).evaluate((panel) => panel.scrollIntoView({ block: 'center' }))
+      await expect(lit, name).toHaveAttribute('data-ambient', tone)
+      await expect(lit).toHaveCSS('opacity', '1')
+    }
+    // Na página da categoria, a cor é a dela, e o fundo cobre a tela sem receber o toque.
+    await page.getByRole('navigation', { name: 'Principal' }).getByRole('link', { name: 'Áudio' }).click()
+    await expect(page.getByRole('heading', { level: 1, name: 'Áudio' })).toBeVisible()
+    await expect(lit).toHaveAttribute('data-ambient', 'audio')
+    const box = await page.locator('.ambient').boundingBox()
+    const size = page.viewportSize()
+    expect(box).toMatchObject({ x: 0, y: 0, width: size?.width })
+    expect(box?.height).toBeGreaterThanOrEqual(size?.height ?? 0)
+    expect(await horizontalOverflow(page)).toBe(0)
+  })
+
   test('celular: o fim da página aparece inteiro acima da barra, e o toque ao lado dela é do conteúdo', async ({ page }) => {
     await page.goto('/')
     test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')

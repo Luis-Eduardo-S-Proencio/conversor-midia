@@ -1,4 +1,5 @@
 import { useUsedTools } from '../app/recent-tools'
+import { PhoneStage } from '../components/layout/PhoneStage'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { usePageFileDrop } from '../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../components/tool/usePasteFiles'
@@ -33,10 +34,16 @@ export function HomePage() {
   return (
     <>
       <title>Moldak · Ferramentas para imagens, vídeos, PDF e áudio</title>
-      <div className="relative isolate">
-        <div aria-hidden="true" className="stage-light" />
-        {phone ? <PhoneHome alert={alert} onFiles={open} /> : <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />}
-      </div>
+      {phone ? (
+        <PhoneStage>
+          <PhoneHome alert={alert} onFiles={open} />
+        </PhoneStage>
+      ) : (
+        <div className="relative isolate">
+          <div aria-hidden="true" className="stage-light" />
+          <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />
+        </div>
+      )}
 
       <FileActionSheet opened={opened} onClose={close} onChooseAnother={open} />
       <PageDropOverlay active={dragging} />

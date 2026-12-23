@@ -204,12 +204,19 @@ test.describe('navegação', () => {
   })
 
   test('endereço inexistente mostra página própria, com caminho de volta', async ({ page }) => {
-    await page.goto('/endereco-que-nao-existe')
+    const response = await page.goto('/endereco-que-nao-existe')
+    expect(response?.status()).toBe(404)
     await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible()
 
     await page.getByRole('link', { name: 'Ir para o início' }).click()
     await expect(page).toHaveURL(/\/$/)
+  })
+
+  test('o servidor responde 404 só ao que não existe; ferramentas, endereços antigos e "?" continuam com 200', async ({ request }) => {
+    const status = async (path: string) => (await request.get(path)).status()
+    for (const path of ['/', '/imagens', '/imagens/', '/imagens/converter?formato=pdf', '/imagens/recortar', '/documentos/converter?para=word', '/sobre/licencas', '/_design', '/_design/editor', '/licencas/lame-lgpl.txt']) expect(await status(path), path).toBe(200)
+    for (const path of ['/nao-existe', '/imagens/nao-existe', '/imagens/converter/x', '/utilitarios/metadados', '/assets/nao-existe.js']) expect(await status(path), path).toBe(404)
   })
 
   test('a vitrine fica em /_design, fora da navegação', async ({ page }) => {

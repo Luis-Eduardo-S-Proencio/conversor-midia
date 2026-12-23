@@ -2,7 +2,17 @@
   "$schema": "https://openapi.vercel.sh/vercel.json",
   "installCommand": "ONNXRUNTIME_NODE_INSTALL=skip npm install",
   "ignoreCommand": "[ \"$VERCEL_GIT_COMMIT_REF\" != \"main\" ]",
-  "rewrites": [{ "source": "/((?!modelos/|assets/).*)", "destination": "/index.html" }],
+  "rewrites": [
+    { "source": "/(imagens(?:/(?:editar|converter|comprimir|melhorar|colagem|remover-fundo|cores|favicon|comparar|recortar|redimensionar|girar|redes-sociais|ajustar|texto|marca-dagua|bordas|ocultar|otimizar-web|ampliar|nitidez))?/?)", "destination": "/index.html" },
+    { "source": "/(videos(?:/(?:editar|comprimir|converter|gif|cortar|dividir|unir|ao-contrario|congelar|velocidade|remover-audio|trocar-audio|silenciar|marca-dagua|legendas|recortar|proporcao|girar|quadros|miniatura|extrair-audio|resolucao|fps))?/?)", "destination": "/index.html" },
+    { "source": "/(documentos(?:/(?:juntar-planilhas|remover-linhas-duplicadas|converter|organizar|editar|assinar|comprimir|reparar|proteger|ocr|formulario|numerar|cabecalho-rodape|marca-dagua|pdf-para-word|pdf-para-excel|pdf-para-powerpoint|pdf-para-imagem|word-para-pdf|excel-para-pdf|powerpoint-para-pdf|imagens-para-pdf|unir|dividir|extrair-paginas|excluir-paginas|girar|desbloquear|escaneado-para-word|extrair-texto|extrair-imagens|extrair-tabelas))?/?)", "destination": "/index.html" },
+    { "source": "/(audio(?:/(?:editar|converter|comprimir|gravar|transcrever|cortar|juntar|dividir|volume|velocidade|remover-silencio|reduzir-ruido))?/?)", "destination": "/index.html" },
+    { "source": "/(utilitarios(?:/(?:qr-code|codigo-de-barras|senhas|unidades|informacoes|compactar|extrair))?/?)", "destination": "/index.html" },
+    { "source": "/(sobre(?:/(?:licencas))?/?)", "destination": "/index.html" },
+    { "source": "/(termos/?)", "destination": "/index.html" },
+    { "source": "/(privacidade/?)", "destination": "/index.html" },
+    { "source": "/(_design(?:/(?:editor))?/?)", "destination": "/index.html" }
+  ],
   "headers": [
     {
       "source": "/(.*)",

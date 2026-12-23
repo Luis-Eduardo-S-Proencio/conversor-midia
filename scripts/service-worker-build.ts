@@ -3,6 +3,7 @@ import { readdir, readFile, writeFile } from 'node:fs/promises'
 import { join, relative, resolve, sep } from 'node:path'
 import { fileURLToPath } from 'node:url'
 import { transformWithOxc, type Plugin } from 'vite'
+import { NOT_FOUND_FILE } from './not-found-build.ts'
 
 /** Na raiz do site: o escopo do service worker é a pasta dele, e ele precisa cobrir o app inteiro. */
 export const SW_FILE = 'sw.js'
@@ -33,9 +34,9 @@ const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|
 /** Os modelos do Transcrever áudio e do Remover fundo: só com a confirmação da pessoa, num cache próprio (`model-build.ts`). */
 const MODELS = /^modelos\//
 
-/** Fora do cache: o próprio service worker, mapas de código, os modelos e arquivos internos de ferramentas (ex.: `.vite/`). */
+/** Fora do cache: o próprio service worker, o 404.html (cópia do index.html, que só o servidor usa), mapas de código, os modelos e arquivos internos de ferramentas (ex.: `.vite/`). */
 function isPrecached(path: string): boolean {
-  return path !== SW_FILE && !ON_DEMAND.test(path) && !MODELS.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
+  return path !== SW_FILE && path !== NOT_FOUND_FILE && !ON_DEMAND.test(path) && !MODELS.test(path) && !path.endsWith('.map') && !path.split('/').some((part) => part.startsWith('.'))
 }
 
 /** Código em que um pedaço do build cita outro pelo nome (`import("./x-hash.js")`, `new URL("x-hash.wasm", ...)`). */

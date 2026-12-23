@@ -3,6 +3,7 @@ import { injectManifest, precacheManifest, type PrecacheFile } from './service-w
 
 const build: PrecacheFile[] = [
   { path: 'index.html', content: '<!doctype html>' },
+  { path: '404.html', content: '<!doctype html>' },
   { path: 'assets/index-abc123.js', content: 'console.log(1)' },
   { path: 'icons/icon-192.png', content: new Uint8Array([1, 2, 3]) },
   { path: 'sw.js', content: 'service worker' },

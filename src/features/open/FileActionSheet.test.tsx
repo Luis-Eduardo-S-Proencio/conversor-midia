@@ -109,12 +109,21 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(names.map((name) => /^\p{L}+ áudio/u.exec(name)?.[0])).toEqual(['Editar áudio', 'Converter áudio', 'Comprimir áudio'])
   })
 
-  it('um PDF: Editar, Converter e Organizar PDF primeiro, e não as ferramentas que entraram neles', async () => {
+  it('um PDF: as principais primeiro, e as do grupo PDF com o próprio nome', async () => {
     const screen = await renderSheet({ kind: 'document', files: [contract], formatLabel: 'PDF', fileKind: 'pdf' }).screenPromise
     const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
-    expect(names.slice(0, 3).map((name) => /^\p{L}+ PDF/u.exec(name)?.[0])).toEqual(['Editar PDF', 'Converter PDF', 'Organizar PDF'])
-    const gone = ['Unir PDF', 'Numerar páginas', 'PDF para Word', 'Desbloquear PDF', 'Extrair texto']
-    expect(names.some((name) => gone.some((title) => name.startsWith(title)))).toBe(false)
+    expect(names.slice(0, 3).map((name) => /^\p{L}+ PDF/u.exec(name)?.[0])).toEqual(['Editar PDF', 'Converter PDF', 'Comprimir PDF'])
+    for (const title of ['Dividir PDF', 'Girar PDF', 'Organizar páginas', 'Extrair páginas', 'Adicionar marca-d’água', 'Numerar páginas']) expect(names.filter((name) => name.startsWith(title)), title).toHaveLength(1)
+    // Juntar pede dois; as outras funções ficam dentro da ferramenta delas.
+    const inside = ['Juntar PDF', 'Excluir páginas', 'PDF para Word', 'Desbloquear PDF', 'Extrair texto']
+    expect(names.some((name) => inside.some((title) => name.startsWith(title)))).toBe(false)
+  })
+
+  it('dois PDFs: Juntar PDF, e não o que trabalha com um só', async () => {
+    const screen = await renderSheet({ kind: 'document', files: [contract, contract], formatLabel: 'PDF', fileKind: 'pdf' }).screenPromise
+    const names = screen.getByRole('dialog').getByRole('link').elements().map((link) => link.textContent ?? '')
+    expect(names.some((name) => name.startsWith('Juntar PDF'))).toBe(true)
+    expect(names.some((name) => /^(Dividir|Girar|Editar) PDF/.test(name))).toBe(false)
   })
 
   it('um documento do Word: só o Converter PDF', async () => {
@@ -132,13 +141,6 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(router.state.location.pathname).toBe('/documentos/converter')
     expect(router.state.location.search).toBe('?de=imagens')
     expect(peekHandOff('image')?.map((file) => file.name)).toEqual(['praia.jpg', 'logo.png'])
-  })
-
-  it('dois PDFs: o Organizar PDF, que os une, e não o editor de um só', async () => {
-    const screen = await renderSheet({ kind: 'document', files: [contract, contract], formatLabel: 'PDF', fileKind: 'pdf' }).screenPromise
-    const links = screen.getByRole('dialog').getByRole('link')
-    await expect.element(links.filter({ hasText: /^Organizar PDF/ })).toBeVisible()
-    expect(links.elements().some((link) => (link.textContent ?? '').startsWith('Editar PDF'))).toBe(false)
   })
 
   it('a ferramenta escolhida recebe os arquivos e toma o lugar do painel no histórico', async () => {

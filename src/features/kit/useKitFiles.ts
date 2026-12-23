@@ -7,7 +7,7 @@ import type { InputSpec, Inspected, KitFile } from './types'
 let lastId = 0
 
 /** Filtro do seletor do sistema (o conteúdo é conferido depois). */
-export const acceptFor = (input: InputSpec): string => (input.anyFile ? '' : acceptOf(input.kinds))
+export const acceptFor = (input: InputSpec): string => (input.anyFile ? '' : [acceptOf(input.kinds), ...(input.alsoAccept ? [input.alsoAccept] : [])].join(','))
 
 /** Frase com ponto final; a dica, quando há, vira outra frase. */
 const sentence = (text: string) => (/[.!?]$/.test(text) ? text : `${text}.`)
@@ -36,6 +36,8 @@ const whatItShouldBe = (noun: InputSpec['noun']): string => (noun.one === 'arqui
 function rejection(file: File, kind: FileKind, input: InputSpec): string | null {
   if (file.size === 0) return 'O arquivo está vazio.'
   if (input.kinds.includes(kind)) return null
+  const refusal = input.refusals?.[kind]
+  if (refusal) return refusal
   const expected = `Escolha ${kindList(input.kinds)}.`
   if (kind === 'locked-office') return LOCKED
   if (kind === 'legacy-office') return `Este arquivo é de um formato antigo que esta ferramenta não abre. ${expected}`

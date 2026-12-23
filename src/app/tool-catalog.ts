@@ -3,6 +3,7 @@ import type { MediaKind } from '../core/media-kind'
 import { AUDIO_TOOLS } from './catalog/audio-tools'
 import { DOCUMENT_TOOLS } from './catalog/document-tools'
 import { IMAGE_TOOLS } from './catalog/image-tools'
+import { PAGE_SECTIONS } from './catalog/homes'
 import type { Category, CategoryInfo, ToolEntry, ToolFeature } from './catalog/types'
 import { UTILITY_TOOLS } from './catalog/utility-tools'
 import { VIDEO_TOOLS } from './catalog/video-tools'
@@ -87,8 +88,8 @@ export const RECOMMENDED_TOOL: Partial<Record<MediaKind, string>> = { image: 'im
 
 /** Uma função como item de lista: o nome dela e o link que abre a ferramenta já nela. */
 export function featureEntry(tool: ToolEntry, feature: ToolFeature): ToolEntry {
-  const { id, title, description, query, keywords, icon = tool.icon, receives, single, tone, opens, group } = feature
-  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(tone && { tone }), ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }), ...(opens && { opens }), ...(group && { group }) }
+  const { id, title, description, query, keywords, icon = tool.icon, receives, single, minFiles, tone, opens, group } = feature
+  return { id, title, description, icon, to: `${tool.to}?${query}`, media: tool.media, ...(tone && { tone }), ...(keywords && { keywords }), ...(receives && { receives }), ...(single !== undefined && { single }), ...(minFiles !== undefined && { minFiles }), ...(opens && { opens }), ...(group && { group }) }
 }
 
 /** A cor do ícone: a da categoria, ou a própria quando a ferramenta tem outra. */
@@ -126,6 +127,8 @@ const isSingle = (tool: ToolEntry) => tool.single ?? (tool.media === 'video' && 
  */
 export function toolsForOpened(kind: MediaKind, count: number, fileKind?: FileKind): readonly ToolEntry[] {
   const uncommon = fileKind !== undefined && (fileKind === 'mkv' || OFFICE_KINDS.includes(fileKind))
-  const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind), ...featureEntries((feature) => feature.receives === kind)]
+  // As funções com lugar próprio na página (Juntar PDF, Numerar páginas) também são oferecidas pelo nome.
+  const named = new Set(PAGE_SECTIONS[kind]?.flatMap((section) => section.tools))
+  const tools = [...TOOLS_BY_CATEGORY[kind].filter((tool) => openedKind(tool) === kind), ...ALL_TOOLS.filter((tool) => tool.receives === kind), ...featureEntries((feature) => feature.receives === kind || named.has(feature.id))]
   return tools.filter((tool) => !tool.standalone && (tool.opens ? fileKind !== undefined && tool.opens.includes(fileKind) : !uncommon) && count >= (tool.minFiles ?? 1) && (count === 1 || !isSingle(tool)))
 }

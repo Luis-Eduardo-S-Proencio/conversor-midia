@@ -1,4 +1,4 @@
-import { Check, ClipboardList, FileStack, Highlighter, Layers, Plus, Signature as SignatureIcon, SlidersHorizontal, type LucideIcon } from 'lucide-react'
+import { Check, ClipboardList, FileStack, Hash, Highlighter, Layers, Plus, Signature as SignatureIcon, SlidersHorizontal, Stamp, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HOMES } from '../../../app/catalog/homes'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
@@ -6,7 +6,7 @@ import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { addElement, duplicatePage, findElement, insertBlank, moveElement, movePage, newEditId, pageSize, projectChanged, projectProblem, removeElement, removePage, startPages, turnPage, updateElement, type EditPage, type PageElement, type PdfProject } from '../../../core/pdf/edit'
 import { safeBaseName } from '../../../core/file-name'
-import { NO_STAMPS, resolveStamps, type Size } from '../../../core/pdf/stamps'
+import { NO_STAMPS, resolveStamps, type Size, type StampChoices } from '../../../core/pdf/stamps'
 import { isAbort } from '../../../core/user-error'
 import { runPdf } from '../../../workers/pdf-client'
 import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
@@ -24,6 +24,7 @@ import { MARK_COLOR, panelOf } from './page-items'
 import { PageStrip } from './PageStrip'
 import { PdfStage, type Pen, type StageMode } from './PdfStage'
 import { StampLayer } from './StampLayer'
+import { NO_MARGINS, useFreeMargins, type MarginPage } from './useFreeMargins'
 
 const PANEL_ICONS: Record<string, LucideIcon> = { inserir: Plus, marcar: Highlighter, assinar: SignatureIcon, formulario: ClipboardList, paginas: FileStack, 'todas-as-paginas': Layers }
 
@@ -33,6 +34,20 @@ const THUMBNAIL_SIDE = 160
 
 const NO_FORM = { values: {}, flatten: false }
 
+/** Numerar páginas e Adicionar marca-d'água: o editor só com aquela marca, já ligada. O grupo tem o nome que vai no endereço. */
+export type EditorFocus = 'numerar' | 'marca-dagua'
+
+const FOCUS: Record<EditorFocus, { stamp: 'numbers' | 'watermark'; title: string; icon: LucideIcon }> = {
+  numerar: { stamp: 'numbers', title: 'Numeração', icon: Hash },
+  'marca-dagua': { stamp: 'watermark', title: 'Marca-d’água', icon: Stamp },
+}
+
+const startStamps = (focus?: EditorFocus): StampChoices => {
+  if (!focus) return NO_STAMPS
+  const { stamp } = FOCUS[focus]
+  return { ...NO_STAMPS, [stamp]: { ...NO_STAMPS[stamp], on: true } }
+}
+
 export interface PdfEditorProps {
   /** "Editar PDF" ou "Assinar PDF": o mesmo editor, aberto num grupo ou noutro. */
   title: string
@@ -40,6 +55,8 @@ export interface PdfEditorProps {
   item: KitFile<PdfInfo>
   /** O grupo aberto ao entrar. */
   startPanel?: string
+  /** Só uma das marcas repetidas, no lugar de todos os grupos. */
+  focus?: EditorFocus
   /** Assinar PDF: o aviso de exportar sem nada pede a assinatura. */
   signing?: boolean
   accept: string
@@ -92,12 +109,12 @@ function useFormFields(file: File, hasForm: boolean): FormState {
 }
 
 /** O editor com o PDF aberto: as páginas, o que se pôs nelas, o formulário e as marcas repetidas, com um histórico só. */
-export function PdfEditor({ title, backTo, item, startPanel, signing = false, accept, onReplace, onBusy }: PdfEditorProps) {
+export function PdfEditor({ title, backTo, item, startPanel, focus, signing = false, accept, onReplace, onBusy }: PdfEditorProps) {
   const { file } = item
   const info = item.info as PdfInfo
   const sources = useMemo((): Size[] => info.pages.map(({ width, height }) => ({ width, height })), [info])
   const count = sources.length
-  const [project, setProject] = useState<PdfProject>(() => ({ pages: startPages(count), form: NO_FORM, stamps: NO_STAMPS }))
+  const [project, setProject] = useState<PdfProject>(() => ({ pages: startPages(count), form: NO_FORM, stamps: startStamps(focus) }))
   const history = useEditHistory(project, setProject)
   const { change, endGroup } = history
   const [shown, setShown] = useState(() => ({ id: project.pages[0]?.id ?? '', index: 0 }))
@@ -140,7 +157,11 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
   const images = useMemo(() => pages.flatMap((each) => each.elements.flatMap((element) => (element.kind === 'image' ? [element.blob] : []))), [pages])
   const imageUrls = useImageUrls(images)
   const [date] = useState(() => new Date().toLocaleDateString('pt-BR'))
-  const stamps = useMemo(() => resolveStamps(project.stamps, pages.length, { fileName: safeBaseName(file.name, ''), date }), [project.stamps, pages.length, file.name, date])
+  // A numeração como foi pedida; a busca acha as páginas em que ela cairia sobre o conteúdo.
+  const plainNumbers = useMemo(() => (project.stamps.numbers.avoid ? resolveStamps(project.stamps, pages.length, { fileName: '', date: '' }).numbers : null), [project.stamps, pages.length])
+  const marginPages = useMemo(() => pages.map((each): MarginPage => ({ source: each.source, rotation: each.rotation, size: pageSize(each, sources) })), [pages, sources])
+  const { found: free, settle } = useFreeMargins(file, plainNumbers, marginPages, index + 1)
+  const stamps = useMemo(() => resolveStamps(project.stamps, pages.length, { fileName: safeBaseName(file.name, ''), date, margins: free.margins }), [project.stamps, pages.length, file.name, date, free])
 
   /* Mudanças: todas passam pelo histórico */
 
@@ -205,7 +226,14 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
   /* Exportação */
 
   const stamp = useStamp(project, initialForm)
-  const run = useCallback((task: RunTask) => exportPdf({ file, project, count, initialForm }, task), [file, project, count, initialForm])
+  const run = useCallback(
+    async (task: RunTask) => {
+      if (plainNumbers) task.onStep('Procurando espaço livre para os números')
+      const margins = plainNumbers ? await settle(task.signal) : NO_MARGINS
+      return exportPdf({ file, project, count, initialForm, boxes: info.pages, free: margins }, task)
+    },
+    [file, project, count, initialForm, info, plainNumbers, settle],
+  )
   const exporter = useExport({ stamp, run, busyLabel: 'Exportando', doneLabel: 'PDF pronto', subject: item.file.name })
   const busy = exporter.phase === 'processing'
   useEffect(() => onBusy(busy), [busy, onBusy])
@@ -233,9 +261,11 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
         onRemove={removeShown}
       />
     ),
-    'todas-as-paginas': <StampsPanel stamps={project.stamps} busy={busy} onChange={(next, group) => change((present) => ({ ...present, stamps: next }), group)} />,
+    'todas-as-paginas': <StampsPanel stamps={project.stamps} total={pages.length} free={free} only={focus && FOCUS[focus].stamp} busy={busy} onChange={(next, group) => change((present) => ({ ...present, stamps: next }), group)} />,
   }
-  const panels = (HOMES.find((home) => home.id === 'pdf-edit')?.panels ?? []).map(({ id, title: name }): ShellPanel => ({ id, title: name, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+  const panels = focus
+    ? [{ id: focus as string, title: FOCUS[focus].title, icon: FOCUS[focus].icon, content: contents['todas-as-paginas'] }]
+    : (HOMES.find((home) => home.id === 'pdf-edit')?.panels ?? []).map(({ id, title: name }): ShellPanel => ({ id, title: name, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
 
   function handlePanel(id: string | null) {
     setPanelOpen(id !== null)
@@ -257,6 +287,7 @@ export function PdfEditor({ title, backTo, item, startPanel, signing = false, ac
     <>
       <EditorShell
         title={title}
+        icon={focus && FOCUS[focus].icon}
         fileName={file.name}
         backTo={backTo}
         history={history}

@@ -3,7 +3,7 @@
  * marcas repetidas) e o que vai para o Worker, que abre o arquivo uma vez e grava uma vez.
  */
 import type { PdfElement } from './elements'
-import { resolveStamps, stampsProblem, type Size, type StampChoices, type Stamps } from './stamps'
+import { resolveStamps, stampsProblem, type Size, type StampChoices, type StampContext, type Stamps } from './stamps'
 
 type WithoutPage<T> = T extends unknown ? Omit<T, 'page'> : never
 
@@ -237,7 +237,7 @@ export const projectChanged = (project: PdfProject, count: number, initialForm: 
 /** O que impede de exportar (as marcas mal preenchidas); `null` quando está tudo certo. */
 export const projectProblem = (project: PdfProject): string | null => stampsProblem(project.stamps, project.pages.length)
 
-export function editInput(file: Blob, project: PdfProject, count: number, initialForm: Readonly<Record<string, string>>, context: { fileName: string; date: string }): EditInput {
+export function editInput(file: Blob, project: PdfProject, count: number, initialForm: Readonly<Record<string, string>>, context: StampContext): EditInput {
   const { pages } = project
   return {
     file,

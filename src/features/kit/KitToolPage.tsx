@@ -131,6 +131,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const caveat = tool.caveat ? label(tool.caveat) : ''
   const { ResultPreview } = tool
   const title = tool.title ? label(tool.title) : entry.title
+  const icon = tool.icon?.(kit.options) ?? entry.icon
   const showWorkspace = Workspace !== undefined && (input === undefined || kit.ready.length >= min)
   const missing = input !== undefined && kit.ready.length < min ? (min > 1 ? `Escolha pelo menos ${min} ${noun.many}.` : null) : kit.problem
 
@@ -170,7 +171,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       <OperationSlot operation={operation} onCancel={kit.cancel} size={size}>
         {(starting) => (
           <div className="grid gap-2">
-            <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? entry.icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
+            <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
               {label(tool.action)}
             </Button>
             {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
@@ -180,13 +181,61 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     )
   }
 
+  const workspace =
+    showWorkspace &&
+      Workspace &&
+      // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
+      ((typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
+        <StickyStage key="trabalho" className={done ? 'hidden' : undefined}>
+          <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+        </StickyStage>
+      ) : (
+        <div key="trabalho" className={cx('min-w-0', done && 'hidden')}>
+          <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+        </div>
+      ))
+
+  const fileList = files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
+    <ul key="arquivos" aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
+      {files.map((item, index) => {
+        const problem = item.status === 'ready' ? (tool.fileProblem?.(item, kit.options) ?? null) : null
+        return (
+          <FileListItem
+            key={item.id}
+            name={item.file.name}
+            meta={metaOf(item)}
+            thumbnailUrl={item.thumbnailUrl}
+            showThumbnail={item.thumbnailUrl !== undefined}
+            state={problem ? 'error' : ITEM_STATES[item.status]}
+            statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
+            message={problem ?? item.message}
+            actions={
+              // Mais de um na lista (mesmo onde agora cabe um só): cada um pode sair.
+              (max > 1 || files.length > 1 || item.status === 'rejected') && (
+                <>
+                  {input?.ordered && files.length > 1 && (
+                    <>
+                      <IconButton icon={ArrowUp} label={`Subir ${item.file.name}`} tooltipAlign="end" disabled={busy || index === 0} onClick={() => kit.moveFile(item.id, -1)} />
+                      <IconButton icon={ArrowDown} label={`Descer ${item.file.name}`} tooltipAlign="end" disabled={busy || index === files.length - 1} onClick={() => kit.moveFile(item.id, 1)} />
+                    </>
+                  )}
+                  <IconButton icon={Trash2} label={`Remover ${item.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => kit.removeFile(item.id)} />
+                </>
+              )
+            }
+          />
+        )
+      })}
+    </ul>
+  )
+
   const beforeBytes = result?.beforeBytes
   const afterBytes = result?.files.reduce((sum, file) => sum + file.blob.size, 0) ?? 0
 
   return (
     <>
       <title>{`${title} · Moldak`}</title>
-      <TopAppBar title={title} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
+      <TopAppBar title={title} icon={icon} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
       {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
       <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{label(tool.lead)}</p>
@@ -236,52 +285,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                 )}
 
                 {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
-                {showWorkspace &&
-                  Workspace &&
-                  // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
-                  ((typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
-                    <StickyStage className={done ? 'hidden' : undefined}>
-                      <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
-                    </StickyStage>
-                  ) : (
-                    <div className={cx('min-w-0', done && 'hidden')}>
-                      <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
-                    </div>
-                  ))}
-
-                {files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
-                  <ul aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
-                    {files.map((item, index) => {
-                      const problem = item.status === 'ready' ? (tool.fileProblem?.(item, kit.options) ?? null) : null
-                      return (
-                        <FileListItem
-                          key={item.id}
-                          name={item.file.name}
-                          meta={metaOf(item)}
-                          thumbnailUrl={item.thumbnailUrl}
-                          showThumbnail={item.thumbnailUrl !== undefined}
-                          state={problem ? 'error' : ITEM_STATES[item.status]}
-                          statusLabel={item.status === 'opening' ? 'Abrindo…' : undefined}
-                          message={problem ?? item.message}
-                          actions={
-                            // Mais de um na lista (mesmo onde agora cabe um só): cada um pode sair.
-                            (max > 1 || files.length > 1 || item.status === 'rejected') && (
-                              <>
-                                {input?.ordered && files.length > 1 && (
-                                  <>
-                                    <IconButton icon={ArrowUp} label={`Subir ${item.file.name}`} tooltipAlign="end" disabled={busy || index === 0} onClick={() => kit.moveFile(item.id, -1)} />
-                                    <IconButton icon={ArrowDown} label={`Descer ${item.file.name}`} tooltipAlign="end" disabled={busy || index === files.length - 1} onClick={() => kit.moveFile(item.id, 1)} />
-                                  </>
-                                )}
-                                <IconButton icon={Trash2} label={`Remover ${item.file.name}`} tooltipAlign="end" disabled={busy} onClick={() => kit.removeFile(item.id)} />
-                              </>
-                            )
-                          }
-                        />
-                      )
-                    })}
-                  </ul>
-                )}
+                {/* Com chave, trocar a ordem não desmonta a área de trabalho (as miniaturas seriam desenhadas de novo). */}
+                {tool.fileListFirst ? [fileList, workspace] : [workspace, fileList]}
               </div>
             </div>
 

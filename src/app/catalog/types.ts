@@ -63,6 +63,8 @@ export interface ToolFeature {
   group?: string
   /** Trabalha com um arquivo por vez, como `single` da ferramenta (Transcrever vídeo, oferecido para um vídeo só). */
   single?: boolean
+  /** Só faz sentido a partir de tantos arquivos, como `minFiles` da ferramenta (Juntar PDF: 2). */
+  minFiles?: number
 }
 
 export interface CategoryInfo {

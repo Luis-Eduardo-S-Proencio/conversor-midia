@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { NO_STAMPS, markCorner, markPlaces, resolveStamps, stampPages, stampsProblem, textMarkSize, textRuns, type StampChoices, type TextStamp } from './stamps'
+import { NO_STAMPS, markCorner, markPlaces, numberedPages, numbersHint, resolveStamps, stampPages, stampsProblem, textMarkSize, textRuns, type StampChoices, type TextStamp } from './stamps'
 
 const page = { width: 600, height: 800 }
 /** Cada letra mede metade do tamanho: as contas ficam fáceis de conferir. */
@@ -38,9 +38,36 @@ describe('marcas repetidas nas páginas', () => {
     expect(stampsProblem(withStamps({ numbers: { on: true, pages: '7' } }), 3)).toMatch(/^Números nas páginas: Este PDF tem páginas de 1 a 3/)
     expect(stampsProblem(withStamps({ header: { on: true } }), 3)).toBe('Cabeçalho e rodapé: digite pelo menos um texto.')
     expect(stampsProblem(withStamps({ header: { on: true, topLeft: 'Oi', pages: 'x' } }), 3)).toMatch(/^Cabeçalho e rodapé: "x"/)
-    expect(stampsProblem(withStamps({ watermark: { on: true, text: '  ' } }), 3)).toBe('Marca d’água: digite o texto da marca.')
-    expect(stampsProblem(withStamps({ watermark: { on: true, kind: 'image' } }), 3)).toBe('Marca d’água: escolha a imagem da marca.')
+    expect(stampsProblem(withStamps({ watermark: { on: true, text: '  ' } }), 3)).toBe('Marca-d’água: digite o texto da marca.')
+    expect(stampsProblem(withStamps({ watermark: { on: true, kind: 'image' } }), 3)).toBe('Marca-d’água: escolha a imagem da marca.')
     expect(stampsProblem(withStamps({ watermark: { on: true } }), 3)).toBeNull()
+  })
+
+  it('numeração: a capa fica de fora, começa na página pedida e com o número pedido', () => {
+    const { numbers } = withStamps({ numbers: { on: true, skipFirst: true, start: 5 } })
+    expect(numberedPages(numbers, 4)).toEqual([2, 3, 4])
+    expect(numbersHint(numbers, 4)).toBe('A página 2 recebe o número 5.')
+    expect(numberedPages({ ...numbers, skipFirst: false, from: 3 }, 4)).toEqual([3, 4])
+    expect(numbersHint({ ...numbers, from: 9 }, 4)).toBe('Nenhuma página recebe número com essas opções.')
+    expect(stampsProblem(withStamps({ numbers: { on: true, from: 9 } }), 4)).toMatch(/nenhuma página recebe número/)
+  })
+
+  it('formato escrito pela pessoa: precisa ter o número', () => {
+    const custom = withStamps({ numbers: { on: true, style: 'custom', format: 'Folha {pagina} de {total}', start: 3 } })
+    expect(stampsProblem(custom, 2)).toBeNull()
+    const { numbers } = resolveStamps(custom, 2, { fileName: '', date: '' })
+    expect(numbers && textRuns(numbers, 1, page, measure).map(({ text }) => text)).toEqual(['Folha 4 de 4'])
+    expect(stampsProblem(withStamps({ numbers: { on: true, style: 'custom', format: 'Folha' } }), 2)).toMatch(/inclua \{pagina\}/)
+  })
+
+  it('a distância da borda que muda para não cobrir o conteúdo vale só naquela página', () => {
+    const choices = withStamps({ numbers: { on: true } })
+    const { numbers } = resolveStamps(choices, 2, { fileName: '', date: '', margins: { 2: 12 } })
+    if (!numbers) throw new Error('sem numeração')
+    const [first] = textRuns(numbers, 0, page, measure)
+    const [second] = textRuns(numbers, 1, page, measure)
+    expect((first?.y ?? 0) - (second?.y ?? 0)).toBe(16)
+    expect(resolveStamps(withStamps({ numbers: { on: true, avoid: false } }), 2, { fileName: '', date: '', margins: { 2: 12 } }).numbers).not.toHaveProperty('margins')
   })
 
   it('para o Worker: só as ligadas, com as páginas do resultado', () => {

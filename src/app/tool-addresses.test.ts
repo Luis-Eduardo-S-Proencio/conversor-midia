@@ -5,7 +5,7 @@ import type { ToolEntry } from './catalog/types'
 import { ALL_TOOLS, toolById } from './tool-catalog'
 import { currentTool, featurePath, legacyRedirects, redirectTarget } from './tool-addresses'
 
-/** Quantas ferramentas de antes cada uma reúne (docs/plano-reestruturacao.md, seção 2). O Transcrever áudio é novo. */
+/** Quantas ferramentas de antes cada uma reúne (docs/plano-reestruturacao.md, seção 2). O Transcrever áudio e as duas de planilhas são novas. */
 const PLANNED: Record<string, number> = {
   'image-edit': 9,
   'image-convert': 1,
@@ -39,6 +39,8 @@ const PLANNED: Record<string, number> = {
   'image-favicon': 1,
   'image-compare': 1,
   'pdf-repair': 1,
+  'sheet-merge': 0,
+  'sheet-dedupe': 0,
 }
 
 /** Os Metadados de fotos e de PDF: a ferramenta que os reuniu saiu do site a pedido do usuário (15/12/2026). */
@@ -47,7 +49,7 @@ const REMOVED = new Set(['image-metadata', 'pdf-metadata'])
 /** Sem o Cortar trecho, que já era o Editar vídeo antes da reestruturação. */
 const BEFORE = LEGACY_TOOLS.filter((tool) => tool.id !== 'video-cut')
 
-/** O catálogo como fica no fim: só as 32. */
+/** O catálogo como fica no fim: só as 34. */
 const FINAL: readonly ToolEntry[] = HOMES.map((home) => {
   const today = ALL_TOOLS.find((tool) => tool.id === home.id)
   return today ?? { ...toolById('video-edit'), id: home.id, title: home.title, to: `/nova/${home.id}` }
@@ -60,8 +62,8 @@ describe('as 89 ferramentas de antes', () => {
     expect(new Set(LEGACY_TOOLS.map((tool) => tool.path)).size).toBe(90)
   })
 
-  it('ficam em 31, com a conta do plano, mais o Transcrever áudio, que é novo (o Metadados saiu a pedido, em 15/12/2026)', () => {
-    expect(HOMES).toHaveLength(32)
+  it('continuam em uma lista só, com a conta do plano, mais o Transcrever áudio, que é novo (o Metadados saiu a pedido, em 15/12/2026)', () => {
+    expect(HOMES).toHaveLength(34)
     expect(Object.fromEntries(HOMES.map((home) => [home.id, BEFORE.filter((tool) => tool.home === home.id).length]))).toEqual(PLANNED)
   })
 
@@ -82,7 +84,8 @@ describe('as 89 ferramentas de antes', () => {
       const panel = new URLSearchParams(query).get('painel')
       const panels = HOMES.find((item) => item.id === home)?.panels?.map((item) => item.id) ?? []
       if (panel === null) expect(panels.length === 0 || home === id, id).toBe(true)
-      else expect([...panels, EXPORT_PANEL], id).toContain(panel)
+      // Numerar e Marca-d’água abrem o Editar PDF só com o painel delas.
+      else expect([...panels, EXPORT_PANEL, ...(home === 'pdf-edit' ? ['numerar', 'marca-dagua'] : [])], id).toContain(panel)
     }
   })
 
@@ -136,9 +139,9 @@ describe('endereços antigos', () => {
       '/audio/remover-silencio': '/audio/editar?painel=limpeza',
       '/audio/reduzir-ruido': '/audio/editar?painel=limpeza',
       '/documentos/formulario': '/documentos/editar?painel=formulario',
-      '/documentos/numerar': '/documentos/editar?painel=todas-as-paginas',
+      '/documentos/numerar': '/documentos/editar?painel=numerar',
       '/documentos/cabecalho-rodape': '/documentos/editar?painel=todas-as-paginas',
-      '/documentos/marca-dagua': '/documentos/editar?painel=todas-as-paginas',
+      '/documentos/marca-dagua': '/documentos/editar?painel=marca-dagua',
       '/documentos/unir': '/documentos/organizar?modo=unir',
       '/documentos/dividir': '/documentos/organizar?modo=dividir',
       '/documentos/extrair-paginas': '/documentos/organizar?modo=extrair',

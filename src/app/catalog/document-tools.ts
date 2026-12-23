@@ -10,9 +10,11 @@ import {
   FileStack,
   FileText,
   FileX,
+  Files,
   Hash,
   ImageDown,
   Images,
+  ListX,
   Lock,
   LockOpen,
   Minimize2,
@@ -35,6 +37,28 @@ import type { ToolEntry } from './types'
 const at = (path: string) => `/documentos/${path}`
 
 export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
+  {
+    id: 'sheet-merge',
+    title: 'Juntar planilhas',
+    description: 'Vários arquivos em uma planilha',
+    icon: Files,
+    media: 'document',
+    to: at('juntar-planilhas'),
+    opens: EXCEL_KINDS,
+    keywords: 'unir combinar consolidar mesclar excel xlsx xls abas tabelas em uma so merge',
+  },
+  {
+    id: 'sheet-dedupe',
+    title: 'Remover linhas duplicadas',
+    description: 'Exclua as linhas repetidas',
+    icon: ListX,
+    media: 'document',
+    to: at('remover-linhas-duplicadas'),
+    single: true,
+    // O XLS guarda as fórmulas de outro jeito: a tela explica como salvar em XLSX.
+    opens: ['xlsx'],
+    keywords: 'excluir apagar tirar repetidas duplicatas duplicados repetidos excel xlsx xls planilha limpar',
+  },
   {
     id: 'pdf-convert',
     title: 'Converter PDF',
@@ -70,18 +94,18 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
 
   {
     id: 'pdf-organize',
-    title: 'Organizar PDF',
-    description: 'Unir, dividir e girar páginas',
+    title: 'Organizar páginas',
+    description: 'Mude a ordem, duplique e exclua',
     icon: FileStack,
     media: 'document',
     to: at('organizar'),
-    keywords: 'reorganizar reordenar mudar ordem mover duplicar paginas arrastar organizar paginas',
+    keywords: 'reorganizar reordenar mudar ordem mover duplicar paginas arrastar organizar pdf',
     features: [
-      { id: 'pdf-merge', title: 'Unir PDF', description: 'Vários PDFs em um só', query: 'modo=unir', icon: Combine, keywords: 'juntar combinar mesclar pdfs merge um unico arquivo' },
-      { id: 'pdf-split', title: 'Dividir PDF', description: 'Um PDF em vários arquivos', query: 'modo=dividir', icon: SquareSplitHorizontal, keywords: 'separar partir cortar split paginas' },
-      { id: 'pdf-extract-pages', title: 'Extrair páginas', description: 'Apenas as páginas escolhidas', query: 'modo=extrair', icon: FileOutput, keywords: 'separar tirar paginas especificas selecionar' },
+      { id: 'pdf-merge', title: 'Juntar PDF', description: 'Vários PDFs em um só', query: 'modo=unir', icon: Combine, keywords: 'unir combinar mesclar pdfs merge um unico arquivo', alsoIn: ['document'], minFiles: 2 },
+      { id: 'pdf-split', title: 'Dividir PDF', description: 'Um PDF em vários arquivos', query: 'modo=dividir', icon: SquareSplitHorizontal, keywords: 'separar partir cortar split paginas', alsoIn: ['document'], single: true },
+      { id: 'pdf-extract-pages', title: 'Extrair páginas', description: 'Apenas as páginas escolhidas', query: 'modo=extrair', icon: FileOutput, keywords: 'separar tirar paginas especificas selecionar', alsoIn: ['document'], single: true },
       { id: 'pdf-delete-pages', title: 'Excluir páginas', description: 'Remova páginas do PDF', query: 'modo=excluir', icon: FileX, keywords: 'remover apagar deletar eliminar paginas' },
-      { id: 'pdf-rotate', title: 'Girar PDF', description: 'Páginas na posição certa', query: 'modo=girar', icon: RotateCw, keywords: 'rotacionar virar deitado de cabeca para baixo paginas' },
+      { id: 'pdf-rotate', title: 'Girar PDF', description: 'Páginas na posição certa', query: 'modo=girar', icon: RotateCw, keywords: 'rotacionar virar deitado de cabeca para baixo paginas', alsoIn: ['document'], single: true },
     ],
   },
 
@@ -96,9 +120,9 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
     keywords: 'escrever adicionar texto imagem forma destacar grifar marca texto comentario anotar desenhar',
     features: [
       { id: 'pdf-form', title: 'Preencher formulário', description: 'Complete campos do PDF', query: 'painel=formulario', icon: ClipboardList, keywords: 'preencher campos ficha formulario pdf' },
-      { id: 'pdf-numbers', title: 'Numerar páginas', description: 'Número em cada página', query: 'painel=todas-as-paginas', icon: Hash, keywords: 'numero de pagina paginacao numeracao' },
+      { id: 'pdf-numbers', title: 'Numerar páginas', description: 'Número em cada página', query: 'painel=numerar', icon: Hash, keywords: 'numero de pagina paginacao numeracao adicionar numeros', alsoIn: ['document'], single: true },
       { id: 'pdf-header', title: 'Cabeçalho e rodapé', description: 'Texto no topo e no rodapé', query: 'painel=todas-as-paginas', icon: PanelTop, keywords: 'cabecalho rodape topo pe da pagina' },
-      { id: 'pdf-watermark', title: 'Marca d’água no PDF', description: 'Texto ou imagem nas páginas', query: 'painel=todas-as-paginas', icon: Stamp, keywords: 'marca dagua marca de agua carimbo logo confidencial rascunho pdf' },
+      { id: 'pdf-watermark', title: 'Adicionar marca-d’água', description: 'Texto ou imagem nas páginas', query: 'painel=marca-dagua', icon: Stamp, keywords: 'marca dagua marca de agua no pdf carimbo logo confidencial rascunho', alsoIn: ['document'], single: true },
     ],
   },
   { id: 'pdf-sign', title: 'Assinar PDF', description: 'Desenhe, digite ou use imagem', icon: Signature, media: 'document', to: at('assinar'), single: true, keywords: 'assinatura rubrica assinar documento contrato' },

@@ -44,8 +44,8 @@ function PhoneCategory({ category, alert, openButton }: { category: Category; al
   const info = categoryInfo(category)
   const open = OPEN[category]
   const sections = pageSections(category)
-  // Com título próprio: os grupos dos Utilitários e as seções em pares (Converter PDF). O resto, em um painel só.
-  const titled = category === 'utility' ? sections : sections.filter((section) => section.groups)
+  // Com título próprio: os grupos dos Utilitários, os com nome (Planilhas, PDF) e as seções em pares (Converter PDF). O resto, em um painel só.
+  const titled = category === 'utility' ? sections : sections.filter((section) => section.groups || section.named)
   const together = sections.filter((section) => !titled.includes(section)).flatMap((section) => section.tools)
   const baseId = useId()
   const titleId = `${baseId}-titulo`

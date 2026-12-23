@@ -11,8 +11,15 @@ const pages = new Map<string, string | RegExp>(PUBLIC_ROUTES.map(({ path, headin
 const removed = new Set(['image-metadata', 'pdf-metadata'])
 const retired = LEGACY_TOOLS.filter(({ id, path }) => !pages.has(path) && !removed.has(id))
 
-/** No Converter PDF, cada conversão abre com o próprio nome, o que a ferramenta tinha. */
-const CONVERSIONS = new Map([
+/** Cada conversão do Converter PDF e cada função de Organizar páginas e do Editar PDF com lugar próprio abre com o nome dela. */
+const OWN_NAMES = new Map([
+  ['/documentos/unir', 'Juntar PDF'],
+  ['/documentos/dividir', 'Dividir PDF'],
+  ['/documentos/extrair-paginas', 'Extrair páginas'],
+  ['/documentos/excluir-paginas', 'Excluir páginas'],
+  ['/documentos/girar', 'Girar PDF'],
+  ['/documentos/numerar', 'Numerar páginas'],
+  ['/documentos/marca-dagua', 'Adicionar marca-d’água'],
   ['/documentos/pdf-para-word', 'PDF para Word'],
   ['/documentos/word-para-pdf', 'Word para PDF'],
   ['/documentos/pdf-para-excel', 'PDF para Excel'],
@@ -33,7 +40,7 @@ for (const { path, query = '' } of retired) {
     await page.goto(`${path}?origem=favorito`)
     await expect(page).not.toHaveURL(new RegExp(`${path}\\b`))
     const url = new URL(page.url())
-    const heading = CONVERSIONS.get(path) ?? pages.get(url.pathname)
+    const heading = OWN_NAMES.get(path) ?? pages.get(url.pathname)
     expect(heading, url.pathname).toBeDefined()
     await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
     for (const [key, value] of new URLSearchParams(query)) expect(url.searchParams.get(key)).toBe(value)

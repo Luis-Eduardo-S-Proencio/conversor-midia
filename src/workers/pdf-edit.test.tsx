@@ -49,7 +49,7 @@ describe('Editar PDF: uma tarefa com tudo', () => {
     pages = insertBlank(pages, pages[3]?.id ?? '', SOURCES)
     const edit = project(pages, { form: { values: { nome: 'Ana' }, flatten: false }, stamps: { ...NO_STAMPS, numbers: { ...NO_STAMPS.numbers, on: true, style: 'n-total' } } })
 
-    const { doc, flattened, failed, replaced } = await run(source, edit)
+    const { doc, lost, failed, replaced } = await run(source, edit)
     expect(doc.getPageCount()).toBe(5)
     expect(doc.getPages().map((page) => page.getRotation().angle)).toEqual([0, 90, 0, 0, 0])
     const texts = doc.getPages().map(pageText)
@@ -58,9 +58,11 @@ describe('Editar PDF: uma tarefa com tudo', () => {
     expect(texts[2]).toContain('Olá')
     expect(texts[1]).not.toContain('Olá')
     expect(texts.map((value) => /\d de 5/.exec(value)?.[0])).toEqual(['1 de 5', '2 de 5', '3 de 5', '4 de 5', '5 de 5'])
-    // Com as páginas alteradas, o formulário vira texto fixo, já com a resposta.
-    expect(flattened).toBe(true)
-    expect(doc.getForm().getFields()).toHaveLength(0)
+    // Com as páginas alteradas, o formulário continua formulário, já com a resposta; a página repetida tem o campo dela.
+    expect(lost).toEqual([])
+    expect(doc.getForm().getFields().map((field) => field.getName())).toEqual(['nome', 'nome (2)'])
+    expect(doc.getForm().getTextField('nome').getText()).toBe('Ana')
+    expect(doc.getForm().getTextField('nome (2)').getText()).toBe('Ana')
     expect({ failed, replaced }).toEqual({ failed: 0, replaced: 0 })
   })
 
@@ -73,8 +75,8 @@ describe('Editar PDF: uma tarefa com tudo', () => {
   })
 
   it('só o formulário: o campo continua campo, com a resposta', async () => {
-    const { doc, flattened } = await run(await makeSource(), project(startPages(3), { form: { values: { nome: 'Ana' }, flatten: false } }))
-    expect(flattened).toBe(false)
+    const { doc, lost } = await run(await makeSource(), project(startPages(3), { form: { values: { nome: 'Ana' }, flatten: false } }))
+    expect(lost).toEqual([])
     expect(doc.getForm().getTextField('nome').getText()).toBe('Ana')
   })
 
@@ -85,8 +87,8 @@ describe('Editar PDF: uma tarefa com tudo', () => {
 
   it('só giro: o próprio arquivo muda, e o formulário fica', async () => {
     const pages = startPages(3).map((page, index) => (index === 0 ? turnPage(page, -90, SOURCES) : page))
-    const { doc, flattened } = await run(await makeSource(), project(pages))
-    expect(flattened).toBe(false)
+    const { doc, lost } = await run(await makeSource(), project(pages))
+    expect(lost).toEqual([])
     expect(doc.getPage(0).getRotation().angle).toBe(270)
     expect(doc.getForm().getFields()).toHaveLength(1)
   })

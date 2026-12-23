@@ -65,14 +65,14 @@ for (const { path, heading } of [
   })
 }
 
-for (const { path, mode } of [
-  { path: '/documentos/organizar', mode: 'organizar' },
-  { path: '/documentos/organizar?modo=girar', mode: 'girar' },
-  { path: '/documentos/organizar?modo=extrair', mode: 'extrair' },
-  { path: '/documentos/organizar?modo=excluir', mode: 'excluir' },
+for (const { path, title } of [
+  { path: '/documentos/organizar', title: 'Organizar páginas' },
+  { path: '/documentos/organizar?modo=girar', title: 'Girar PDF' },
+  { path: '/documentos/organizar?modo=extrair', title: 'Extrair páginas' },
+  { path: '/documentos/organizar?modo=excluir', title: 'Excluir páginas' },
 ]) {
-  test(`Organizar PDF (${mode}): as miniaturas aparecem`, async ({ page }) => {
-    await openTool(page, path, 'Organizar PDF')
+  test(`${title}: as miniaturas aparecem`, async ({ page }) => {
+    await openTool(page, path, title)
     await chooseFiles(page, [await makePdf(['Página número um', 'Página número dois', 'Página número três'])])
     const cards = page.getByRole('list', { name: 'Páginas' }).getByRole('listitem')
     await expect(cards).toHaveCount(3)

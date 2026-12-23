@@ -9,6 +9,8 @@ export type FileKind =
   | 'pdf'
   | 'docx'
   | 'xlsx'
+  /** A planilha binária do Excel: um pacote sem XML, que ninguém abre aqui. */
+  | 'xlsb'
   | 'pptx'
   | 'doc'
   | 'xls'
@@ -54,6 +56,7 @@ export const FILE_KINDS: Record<FileKind, KindInfo> = {
   pdf: { label: 'PDF', accept: 'application/pdf,.pdf' },
   docx: { label: 'DOCX', accept: `.docx,${OFFICE_TYPE}.wordprocessingml.document` },
   xlsx: { label: 'XLSX', accept: `.xlsx,${OFFICE_TYPE}.spreadsheetml.sheet` },
+  xlsb: { label: 'XLSB', accept: '' },
   pptx: { label: 'PPTX', accept: `.pptx,${OFFICE_TYPE}.presentationml.presentation` },
   doc: { label: 'DOC', accept: '.doc,application/msword' },
   xls: { label: 'XLS', accept: '.xls,application/vnd.ms-excel' },
@@ -93,6 +96,7 @@ const TAIL_BYTES = 256 * 1024
 function zipKind(names: string): FileKind {
   if (names.includes('word/document.xml')) return 'docx'
   if (names.includes('xl/workbook.xml')) return 'xlsx'
+  if (names.includes('xl/workbook.bin')) return 'xlsb'
   if (names.includes('ppt/presentation.xml')) return 'pptx'
   return 'zip'
 }

@@ -3,7 +3,7 @@ import { expect, test, type Page } from '@playwright/test'
 import { zipSync, strToU8 } from 'fflate'
 import { makeWav } from './audio.ts'
 import { expectNoAxeViolations, fixture } from './image-tool.ts'
-import { RUN_TIMEOUT, action, chooseFiles, errorsOf, makePdf, openTool, type Payload } from './kit-tool.ts'
+import { RUN_TIMEOUT, action, chooseFiles, documentPayload, errorsOf, makePdf, openTool, type Payload } from './kit-tool.ts'
 import { horizontalOverflow, smallTouchTargets } from './video-tool.ts'
 
 // As ferramentas do kit com arquivo aberto e com o resultado na tela, e não só vazias (essas são conferidas em
@@ -53,7 +53,9 @@ const CASES: readonly Case[] = [
   { path: '/imagens/favicon', heading: 'Criar favicon', action: 'Criar ícones', files: async (page) => [await makeImage(page, 'icone.png', 512)] },
   { path: '/imagens/comparar', heading: 'Comparar imagens', action: 'Salvar diferenças', files: async (page) => [await makeImage(page, 'a.png'), await makeImage(page, 'b.png', 200)] },
   { path: '/documentos/converter', heading: 'Converter PDF', action: 'Converter para Word', files: async () => [await makePdf(['Relatório de teste', 'Segunda página'])] },
-  { path: '/documentos/organizar?modo=dividir', heading: 'Organizar PDF', action: 'Dividir PDF', files: async () => [await makePdf(['P1', 'P2', 'P3'])] },
+  { path: '/documentos/organizar?modo=dividir', heading: 'Dividir PDF', action: 'Dividir PDF', files: async () => [await makePdf(['P1', 'P2', 'P3'])] },
+  { path: '/documentos/juntar-planilhas', heading: 'Juntar planilhas', action: 'Juntar planilhas', files: async () => [await documentPayload('vendas.xlsx'), await documentPayload('tabela-do-excel.xlsx')] },
+  { path: '/documentos/remover-linhas-duplicadas', heading: 'Remover linhas duplicadas', action: 'Remover 2 linhas', files: async () => [await documentPayload('tabela-do-excel.xlsx')] },
   { path: '/documentos/comprimir', heading: 'Comprimir PDF', action: 'Comprimir PDF', files: async () => [await makePdf(['Texto'])] },
   { path: '/documentos/reparar', heading: 'Reparar PDF', action: 'Reparar PDF', files: async () => [await makePdf(['Texto'])] },
   {

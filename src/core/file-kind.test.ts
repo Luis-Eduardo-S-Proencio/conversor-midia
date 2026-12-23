@@ -28,6 +28,7 @@ describe('o que um arquivo é, pelo conteúdo', () => {
     const zip = (name: string) => new Blob([bytes('PK', 3, 4), new Uint8Array(8192), bytes(name)])
     expect(await detectFileKind(zip('word/document.xml'))).toBe('docx')
     expect(await detectFileKind(zip('xl/workbook.xml'))).toBe('xlsx')
+    expect(await detectFileKind(zip('xl/workbook.bin'))).toBe('xlsb')
     expect(await detectFileKind(zip('ppt/presentation.xml'))).toBe('pptx')
     expect(await detectFileKind(zip('foto.jpg'))).toBe('zip')
   })

@@ -86,12 +86,12 @@ for (const { path, heading, source } of TOOLS) {
 test.describe('arquivos grandes', () => {
   test('501 páginas: unir e abrir, sem limite de páginas', async ({ page }) => {
     const pages = Array.from({ length: 500 }, (_, index) => `P${index + 1}`)
-    await openTool(page, '/documentos/organizar?modo=unir', 'Organizar PDF')
+    await openTool(page, '/documentos/organizar?modo=unir', 'Juntar PDF')
     await page.locator('input[type="file"]').first().setInputFiles([await makePdf(pages, 'a.pdf'), await makePdf(['X'], 'b.pdf')])
-    const merged = await process(page, 'Unir PDFs')
+    const merged = await process(page, 'Juntar PDFs')
     expect((await loadPdf(merged.bytes)).getPageCount()).toBe(501)
 
-    await openTool(page, '/documentos/organizar?modo=girar', 'Organizar PDF')
+    await openTool(page, '/documentos/organizar?modo=girar', 'Girar PDF')
     await page.locator('input[type="file"]').first().setInputFiles(await makePdf([...pages, 'X'], 'grande.pdf'))
     // Abre inteiro: a última página está no quadro.
     await expect(page.getByRole('button', { name: 'Girar a página 501 para a direita' })).toBeVisible({ timeout: 60_000 })

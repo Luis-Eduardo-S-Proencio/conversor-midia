@@ -1,15 +1,27 @@
-import { expect, test, vi } from 'vitest'
+import { PDFDocument } from '@cantoo/pdf-lib'
+import { expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { LazyPage } from './PdfPreview'
+import { PdfPreview } from './PdfPreview'
 
-test('página que não pôde ser desenhada: avisa, em vez de ficar em branco', async () => {
-  const screen = await render(<LazyPage ratio={0.7} url={undefined} alt="Página 1 de 2" broken onVisible={vi.fn()} className="w-60" />)
-  await expect.element(screen.getByText('Não foi possível exibir esta página.')).toBeVisible()
-})
+async function pdfOf(sizes: ReadonlyArray<[number, number]>): Promise<Blob> {
+  const doc = await PDFDocument.create()
+  for (const size of sizes) doc.addPage(size)
+  return new Blob([new Uint8Array(await doc.save())], { type: 'application/pdf' })
+}
 
-test('página ainda por desenhar: pede o desenho e não avisa erro', async () => {
-  const onVisible = vi.fn()
-  const screen = await render(<LazyPage ratio={0.7} url={undefined} alt="Página 1 de 2" onVisible={onVisible} className="w-60" />)
-  await vi.waitFor(() => expect(onVisible).toHaveBeenCalled())
-  expect(screen.getByText('Não foi possível exibir esta página.').query()).toBeNull()
+// O Baixar fica logo abaixo: se a prévia crescesse ao abrir as páginas, ele desceria debaixo do cursor.
+it.each([
+  ['páginas altas', [[595, 842], [595, 842]]],
+  ['uma página larga e baixa', [[900, 200]]],
+] as Array<[string, Array<[number, number]>]>)('no painel de exportar, a altura não muda quando as páginas chegam: %s', async (_, sizes) => {
+  const screen = await render(
+    <div style={{ width: 440 }}>
+      <PdfPreview file={await pdfOf(sizes)} name="teste.pdf" short />
+    </div>,
+  )
+  const section = screen.getByRole('region', { name: 'Páginas de teste.pdf' })
+  await expect.element(section).toBeVisible()
+  const before = section.element().getBoundingClientRect().height
+  await expect.element(screen.getByRole('img', { name: `Página 1 de ${sizes.length}` })).toBeVisible()
+  expect(section.element().getBoundingClientRect().height).toBe(before)
 })

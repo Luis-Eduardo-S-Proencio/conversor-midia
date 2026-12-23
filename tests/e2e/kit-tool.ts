@@ -8,6 +8,9 @@ import { getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 
 export const documentFixture = (name: string) => fileURLToPath(new URL(`../fixtures/documents/${name}`, import.meta.url))
 
+/** O mesmo arquivo, para ir junto com outros montados na hora. */
+export const documentPayload = async (name: string): Promise<Payload> => ({ name, mimeType: '', buffer: await readFile(documentFixture(name)) })
+
 /** Processar documentos, OCR e vídeo leva mais que o padrão dos testes de tela. */
 export const RUN_TIMEOUT = 90_000
 

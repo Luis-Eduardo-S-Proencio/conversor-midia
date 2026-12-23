@@ -53,8 +53,8 @@ describe('catálogo de ferramentas', () => {
     expect(new Set(FEATURED_TOOLS.map((tool) => tool.media))).toEqual(new Set(['image', 'video', 'document', 'audio']))
   })
 
-  it('são 32 (eram 89): as da reestruturação, sem o Metadados (que saiu a pedido), e o Transcrever áudio, da fase 7', () => {
-    expect(ALL_TOOLS).toHaveLength(32)
+  it('são 34 (eram 89): as da reestruturação, sem o Metadados (que saiu a pedido), o Transcrever áudio, da fase 7, e as duas de planilhas', () => {
+    expect(ALL_TOOLS).toHaveLength(34)
     expect(ids(ALL_TOOLS).toSorted()).toEqual(HOMES.map((home) => home.id).toSorted())
   })
 
@@ -107,13 +107,21 @@ describe('"O que fazer com este arquivo?"', () => {
     expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('images-to-pdf')
   })
 
-  it('PDF: as ferramentas de PDF; documento do Office: só o Converter PDF', () => {
+  it('PDF: as ferramentas de PDF; documento do Office: o Converter PDF e, nas planilhas, as ferramentas delas', () => {
     expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['pdf-convert', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr']))
     expect(ids(toolsForOpened('document', 1, 'docx'))).toEqual(['pdf-convert'])
-    expect(ids(toolsForOpened('document', 1, 'xlsx'))).toEqual(['pdf-convert'])
+    expect(ids(toolsForOpened('document', 1, 'xlsx')).toSorted()).toEqual(['pdf-convert', 'sheet-dedupe', 'sheet-merge'])
+    // O XLS não vai ao Remover linhas duplicadas: ela muda o próprio arquivo, e só o XLSX guarda tudo.
+    expect(ids(toolsForOpened('document', 1, 'xls')).toSorted()).toEqual(['pdf-convert', 'sheet-merge'])
+    expect(ids(toolsForOpened('document', 3, 'xlsx'))).toContain('sheet-merge')
     expect(ids(toolsForOpened('document', 1, 'pptx'))).toEqual(['pdf-convert'])
-    for (const kind of ['doc', 'xls', 'ppt'] as const) expect(ids(toolsForOpened('document', 1, kind)), kind).toEqual(['pdf-convert'])
+    for (const kind of ['doc', 'ppt'] as const) expect(ids(toolsForOpened('document', 1, kind)), kind).toEqual(['pdf-convert'])
     expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-organize')
+    // Juntar precisa de dois; as outras trabalham com um por vez.
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).toContain('pdf-merge')
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).not.toContain('pdf-merge')
+    expect(ids(toolsForOpened('document', 1, 'pdf'))).toEqual(expect.arrayContaining(['pdf-split', 'pdf-rotate', 'pdf-extract-pages', 'pdf-watermark', 'pdf-numbers']))
+    expect(ids(toolsForOpened('document', 2, 'pdf'))).not.toContain('pdf-split')
   })
 
   it('Metadados não é mais oferecido: saiu do site a pedido (15/12/2026)', () => {

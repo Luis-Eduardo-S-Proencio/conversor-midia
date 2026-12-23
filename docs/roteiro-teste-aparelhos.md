@@ -186,7 +186,7 @@ Separe no aparelho: um PDF de várias páginas (um contrato), um PDF com campos 
 96. Toque em Exportar e anote o tempo. Baixe e abra no leitor de PDF do aparelho: o texto, a seta, o desenho, a assinatura, o giro, os números e a marca d'água estão lá, nas páginas certas.
 97. Abra a ficha: o grupo Formulário mostra os campos. Preencha, exporte e abra no leitor do aparelho: as respostas aparecem e os campos continuam editáveis. Ligue "Travar as respostas" e exporte de novo: os campos viram texto fixo.
 98. Com um PDF de 100 páginas ou mais, ligue a marca d'água, exporte e toque em Cancelar no meio: para sem travar. Exporte até o fim e anote o tempo e se a página recarregou sozinha.
-99. **Organizar PDF** (`/documentos/organizar`; os endereços antigos de Unir, Dividir, Extrair, Excluir e Girar abrem o modo certo): em "O que fazer", escolha "Unir PDFs num só", abra os dois PDFs e arraste uma página pela alça, com o dedo, para outro lugar. Baixe e abra: as páginas estão na ordem do quadro.
+99. **Juntar PDF** (`/documentos/organizar?modo=unir`; os endereços antigos de Unir, Dividir, Extrair, Excluir e Girar abrem o modo certo): abra os dois PDFs e arraste uma página pela alça, com o dedo, para outro lugar. Baixe e abra: as páginas estão na ordem do quadro.
 100. Escolha "Dividir em vários PDFs" e "Ao meio": sai um ZIP com duas partes. Em "Extrair páginas", toque em duas miniaturas e baixe: sai um PDF só com elas.
 
 ### Converter, Proteger, OCR e Comprimir PDF (fase 4 da reestruturação, parte 2, 03/12/2026)
@@ -254,8 +254,8 @@ Compactar ZIP e Extrair ZIP viraram **Compactar e extrair ZIP**; Metadados da fo
 139. Toque em "Processar outro arquivo" e escolha só o ZIP que você baixou: "O que fazer" passa sozinho para "Extrair", e a lista mostra o que há dentro. Baixe uma foto pela lista e depois toque em "Extrair tudo".
 140. (Saiu: o Metadados não existe mais desde 15/12/2026. Pule este item.)
 141. (Saiu, com o item 140. Pule este item.)
-142. Opcional, com um teclado Bluetooth ligado ao celular: em Organizar PDF, abra um PDF de várias páginas e avance com Tab pelos botões das miniaturas. O botão com o foco nunca fica escondido atrás da barra de baixo (a do botão principal): a página rola o bastante para ele aparecer.
-143. Opcional, com o VoiceOver ou o TalkBack ligado: em Organizar PDF, no modo "Extrair páginas", toque numa miniatura: ouve-se "Página 1" e se ela está marcada. No modo "Dividir", a miniatura é só a imagem e não é anunciada como botão.
+142. Opcional, com um teclado Bluetooth ligado ao celular: em Organizar páginas, abra um PDF de várias páginas e avance com Tab pelos botões das miniaturas. O botão com o foco nunca fica escondido atrás da barra de baixo (a do botão principal): a página rola o bastante para ele aparecer.
+143. Opcional, com o VoiceOver ou o TalkBack ligado: em Extrair páginas, toque numa miniatura: ouve-se "Página 1" e se ela está marcada. No modo "Dividir", a miniatura é só a imagem e não é anunciada como botão.
 
 ### Transcrever áudio (fase 7 da reestruturação, 05/12/2026; melhorias de 07/12/2026)
 
@@ -308,6 +308,16 @@ O app não limita mais o tamanho nem a quantidade dos arquivos: quem decide é a
 172. **Word para PDF longo** (opcional, se tiver um documento com mais de 100 páginas): no Converter PDF, converta. Todas as páginas saem, sem parar no meio.
 173. **Internet lenta**: no celular, abra uma ferramenta que você ainda não usou. Enquanto ela carrega, uma linha fina corre no alto da tela.
 
+### Planilhas e o grupo PDF (22/12/2026)
+
+Separe no aparelho: duas planilhas do Excel (XLSX) com colunas parecidas, uma delas com linhas repetidas, e um PDF com rodapé.
+
+174. **PDF e documentos**: a página mostra os grupos Planilhas (Juntar planilhas, Remover linhas duplicadas) e PDF (Juntar PDF, Dividir PDF, Girar PDF, Organizar páginas, Extrair páginas, Adicionar marca-d’água, Numerar páginas). Cada um abre com o próprio nome no alto.
+175. **Juntar planilhas**: abra as duas. A tela mostra as abas, o cabeçalho encontrado e as colunas que não estão nas duas. Junte duas colunas de nomes diferentes, veja a prévia, baixe e abra no Excel do aparelho: cada valor está na coluna certa e as fórmulas da linha continuam fórmulas.
+176. **Remover linhas duplicadas**: abra a que tem repetidas. Os grupos aparecem com a linha que fica marcada; em um deles, escolha outra. Baixe e abra: só as repetidas saíram, e as cores, os filtros e os totais continuam.
+177. **Numerar páginas**: abra o PDF com rodapé. O número não cobre o que já estava lá, e a tela avisa que mudou de lugar. Em Formato, escolha Personalizado, escreva "Folha {pagina} de {total}" e exporte.
+178. **Dividir PDF**, por intervalos: escreva "1-2, 4-". A tela separa as páginas por arquivo e mostra à parte a que ficou de fora.
+
 ## 4. Comportamentos já conhecidos
 
 Confirme se acontecem; não precisam ser tratados como erro.
@@ -357,7 +367,9 @@ Criar GIF (3 s, 480 px, Normal): ___ s · ___ MB
 PDF para Word: ___ páginas · ___ MB · ___ s
 Editar áudio: som de ___ min · ___ s para exportar em MP3 com ruído, pausas e 1,5× · ___ s em WAV (som longo)
 Editar PDF: ___ páginas · ___ MB · ___ s para exportar com marca d'água em todas
-Organizar PDF (Unir): ___ PDFs · ___ páginas · ___ s
+Juntar PDF: ___ PDFs · ___ páginas · ___ s
+Juntar planilhas: ___ arquivos · ___ linhas · ___ s
+Remover linhas duplicadas: ___ linhas · ___ s
 Converter PDF: PDF para Excel ___ s · Word para PDF ___ s · Imagens para PDF (___ fotos) ___ s
 OCR (PDF pesquisável): ___ páginas · ___ s · primeira vez ___ s
 Comprimir PDF (Forte): ___ MB → ___ MB · ___ s até o antes e depois

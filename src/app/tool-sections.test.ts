@@ -33,10 +33,18 @@ describe('seções das páginas de categoria', () => {
     expect(inSection('video', 'Principais')).toEqual(['video-edit', 'video-convert', 'video-compress', 'video-gif'])
     // Todas as outras de vídeo já entraram no Editar vídeo, no Comprimir e no Converter: não há mais outros grupos.
     expect(titles(pageSections('video'))).toEqual(['Principais'])
-    expect(titles(pageSections('document'))).toEqual(['Principais', 'Converter PDF'])
-    expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-convert', 'pdf-organize', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr', 'pdf-repair'])
+    expect(titles(pageSections('document'))).toEqual(['Principais', 'Planilhas', 'PDF', 'Converter PDF'])
+    expect(inSection('document', 'Principais')).toEqual(['pdf-edit', 'pdf-convert', 'pdf-compress', 'pdf-sign', 'pdf-protect', 'pdf-ocr', 'pdf-repair'])
     expect(titles(pageSections('audio'))).toEqual(['Principais', 'Mais ferramentas'])
     expect(inSection('audio', 'Principais')).toEqual(['audio-edit', 'audio-convert', 'audio-compress', 'audio-record', 'audio-transcribe'])
+  })
+
+  it('PDF e documentos tem os grupos Planilhas e PDF, na ordem pedida (pedido do usuário, 22/12/2026)', () => {
+    const named = pageSections('document').filter((item) => item.named)
+    expect(named.map((item) => [item.title, item.tools.map((tool) => tool.title)])).toEqual([
+      ['Planilhas', ['Juntar planilhas', 'Remover linhas duplicadas']],
+      ['PDF', ['Juntar PDF', 'Dividir PDF', 'Girar PDF', 'Organizar páginas', 'Extrair páginas', 'Adicionar marca-d’água', 'Numerar páginas']],
+    ])
   })
 
   it('uma seção com título próprio tem mais de uma ferramenta: as sozinhas ficam juntas', () => {
@@ -69,7 +77,7 @@ describe('seções das páginas de categoria', () => {
       ['Imagens', ['pdf-to-image', 'images-to-pdf']],
     ])
     // No Início do celular, quatro por linha: os pares não se separam.
-    const onPhone = ids(toolsOnPage('document'))
+    const onPhone = ids(section?.tools ?? [])
     for (const { tools } of section?.groups ?? []) expect(onPhone.indexOf(tools[0]?.id ?? '') % 2).toBe(0)
     // As outras seções não têm subgrupos.
     for (const category of CATEGORIES) for (const item of pageSections(category.id)) if (item !== section && item.title !== 'Converter PDF') expect(item.groups, item.id).toBeUndefined()

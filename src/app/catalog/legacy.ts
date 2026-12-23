@@ -66,9 +66,9 @@ export const LEGACY_TOOLS: readonly LegacyTool[] = [
 
   stays('pdf-edit', '/documentos/editar'),
   moves('pdf-form', '/documentos/formulario', 'pdf-edit', 'painel=formulario'),
-  moves('pdf-numbers', '/documentos/numerar', 'pdf-edit', 'painel=todas-as-paginas'),
+  moves('pdf-numbers', '/documentos/numerar', 'pdf-edit', 'painel=numerar'),
   moves('pdf-header', '/documentos/cabecalho-rodape', 'pdf-edit', 'painel=todas-as-paginas'),
-  moves('pdf-watermark', '/documentos/marca-dagua', 'pdf-edit', 'painel=todas-as-paginas'),
+  moves('pdf-watermark', '/documentos/marca-dagua', 'pdf-edit', 'painel=marca-dagua'),
   moves('document-pdf-to-word', '/documentos/pdf-para-word', 'pdf-convert', 'para=word'),
   moves('pdf-to-excel', '/documentos/pdf-para-excel', 'pdf-convert', 'para=excel'),
   moves('pdf-to-powerpoint', '/documentos/pdf-para-powerpoint', 'pdf-convert', 'para=powerpoint'),

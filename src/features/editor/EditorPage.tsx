@@ -1,3 +1,4 @@
+import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { Category } from '../../app/tool-catalog'
 import { TopAppBar } from '../../components/layout/TopAppBar'
@@ -15,6 +16,7 @@ interface EditorPageProps {
   /** Com algum arquivo aberto, o editor; senão, a tela de escolher. */
   editor: ReactNode | null
   title: string
+  icon?: LucideIcon
   backTo: string
   media: Category
   /** O que o editor faz, numa frase. */
@@ -35,7 +37,7 @@ interface EditorPageProps {
 }
 
 /** A página de um editor: escolher os arquivos e, com o primeiro aberto, o editor em tela cheia. */
-export function EditorPage({ editor, title, backTo, media, lead, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
+export function EditorPage({ editor, title, icon, backTo, media, lead, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
   const opening = editor === null && opened.length > 0
   const expanded = useDelayedFlag(opening, PANEL_DELAY)
   const wasExpanded = useRef(false)
@@ -54,7 +56,7 @@ export function EditorPage({ editor, title, backTo, media, lead, input, supporte
       {editor ?? (
         <>
           <title>{`${title} · Moldak`}</title>
-          <TopAppBar title={title} backTo={backTo} actions={<ToolMenuButton media={media} />} />
+          <TopAppBar title={title} icon={icon} backTo={backTo} actions={<ToolMenuButton media={media} />} />
           <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6">
             <p className="max-w-text text-secondary text-fg-muted">{lead}</p>
             {!supported ? (

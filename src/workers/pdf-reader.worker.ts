@@ -11,7 +11,9 @@ import { forLayout, slideFromPage, type Slide } from '../core/document/slides'
 import { safeBaseName } from '../core/file-name'
 import { pptxParts, slideMedia } from '../core/office/pptx-write'
 import { xlsxParts } from '../core/office/xlsx-write'
+import { inkBand, type InkBand } from '../core/pdf/free-spot'
 import { UserError } from '../core/user-error'
+import { checkPdf, type CheckResult, type ExpectedPage } from './pdf-check'
 import { readContent, type ReadOptions } from './pdf-content'
 import { MediaStore } from './pdf-images'
 import { drawPage, openPdf } from './pdf-source'
@@ -186,6 +188,34 @@ const tasks = {
     return overview(await doc, 0)
   },
 
+  /** Confere PDFs prontos antes de entregar: um resultado por arquivo (ver pdf-check.ts). */
+  async check({ outputs, sources, adds }: { outputs: Array<{ file: Blob; pages: ExpectedPage[] }>; sources: Blob[]; adds: boolean }, context: TaskContext): Promise<CheckResult[]> {
+    const originals = new Map<number, Promise<PDFDocumentProxy>>()
+    const source = (file: number) => {
+      const known = originals.get(file)
+      if (known) return known
+      const blob = sources[file]
+      const doc = blob ? load(blob) : Promise.reject(new Error('Arquivo de origem ausente'))
+      originals.set(file, doc)
+      return doc
+    }
+    const results: CheckResult[] = []
+    try {
+      for (const { file, pages } of outputs) {
+        const doc = await load(file).catch((error: unknown) => {
+          if (import.meta.env.DEV) console.error('O PDF gerado não abre:', error)
+          return null
+        })
+        results.push(doc ? await checkPdf(doc, pages, source, adds) : { broken: true, changed: [] })
+        await doc?.loadingTask.destroy()
+        context.progress(results.length / outputs.length)
+      }
+    } finally {
+      for (const doc of originals.values()) await doc.then((open) => open.loadingTask.destroy()).catch(() => undefined)
+    }
+    return results
+  },
+
   /** Fecha um dos PDFs abertos. */
   async close({ key = '' }: SessionKey): Promise<void> {
     const doc = sessions.get(key)
@@ -216,6 +246,30 @@ const tasks = {
       const blob = await canvas.convertToBlob({ type: 'image/png' })
       canvas.width = canvas.height = 0
       return blob
+    } finally {
+      proxy.cleanup()
+    }
+  },
+
+  /**
+   * A faixa junto a uma borda da página, em uma grade de quadradinhos com e sem tinta: onde há lugar para o número
+   * (ver core/pdf/free-spot.ts). `rotation` é o giro a mais; `depth`, a altura da faixa, em pontos.
+   */
+  async band({ page, rotation, edge, depth, key = '' }: { page: number; rotation: number; edge: 'top' | 'bottom'; depth: number } & SessionKey): Promise<InkBand> {
+    const proxy = await (await opened(key)).getPage(page)
+    try {
+      const turn = proxy.rotate + rotation
+      const { width, height } = proxy.getViewport({ scale: 1, rotation: turn })
+      const tall = Math.min(depth, height)
+      const area = edge === 'top' ? { x0: 0, y0: 0, x1: width, y1: tall } : { x0: 0, y0: height - tall, x1: width, y1: height }
+      // Uma página enorme (planta, cartaz) não pede um canvas enorme: o que importa é haver tinta ou não.
+      const scale = Math.min(1.5, 2400 / width)
+      const canvas = await drawPage(proxy, turn, area, scale)
+      const pixels = canvas?.getContext('2d')?.getImageData(0, 0, canvas.width, canvas.height)
+      if (!canvas || !pixels) throw new UserError(NO_CANVAS)
+      const band = inkBand(pixels.data, pixels.width, pixels.height, scale, edge)
+      canvas.width = canvas.height = 0
+      return band
     } finally {
       proxy.cleanup()
     }

@@ -20,6 +20,10 @@ export interface InputSpec {
   noun: { one: string; many: string; female?: boolean }
   /** A ordem dos arquivos importa (unir): mostra os botões de mudar a ordem. */
   ordered?: boolean
+  /** Por que um formato parecido não serve, no lugar da recusa comum (o XLS antigo em Remover linhas duplicadas). */
+  refusals?: Partial<Record<FileKind, string>>
+  /** Outras extensões do mesmo formato no filtro do seletor (".xlsm"). */
+  alsoAccept?: string
   /** Aceita qualquer arquivo: sem filtro no seletor nem lista de formatos. */
   anyFile?: boolean
   /** Complemento da dica de formatos. */
@@ -156,6 +160,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
   id: string
   /** Título da tela, quando o endereço pede uma função com nome próprio ("Word para PDF"). Sem ele, o nome no catálogo. */
   title?: Label<O, I>
+  /** O ícone da função aberta; sem ele, o da ferramenta. */
+  icon?: (options: O) => LucideIcon
   lead: Label<O, I>
   input?: InputSpec
   /**
@@ -185,6 +191,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
    * Nas outras, sair com um resultado que não foi baixado nem compartilhado pede confirmação (`useUnsavedResult`).
    */
   disposableResult?: boolean
+  /** A lista de arquivos vem antes da área de trabalho: a ordem deles muda o que ela mostra (Juntar PDF). */
+  fileListFirst?: boolean
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */
   hideFileList?: boolean | ((files: ReadonlyArray<KitFile<I>>) => boolean)
   /**

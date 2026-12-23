@@ -1,20 +1,18 @@
 /** Worker de documentos do Office: Word, Excel e PowerPoint (atuais e de 97 a 2003) para PDF, com texto de verdade. */
 import { PDFDocument } from '@cantoo/pdf-lib'
-import { inflateSync, strFromU8, unzipSync, unzlibSync } from 'fflate'
+import { strFromU8 } from 'fflate'
 import { layoutDocx } from '../core/office/docx-layout'
 import { DocxReader, type PartReader } from '../core/office/docx-read'
-import { isCompound, legacyParts } from '../core/office/legacy'
 import type { FontName, Measure, OpsPage } from '../core/office/ops'
 import { familyOf } from '../core/office/ops'
 import { layoutPptx } from '../core/office/pptx-layout'
 import { layoutXlsx, type XlsxOptions } from '../core/office/xlsx-layout'
 import { UserError } from '../core/user-error'
-import { ZIP_MAX_ENTRIES, maxExtractedBytes } from '../core/zip-path'
 import { OfficeFonts, allKeys } from './office/fonts'
 import { OfficeImages, writePages } from './office/write-pdf'
+import { openPackage, outOfMemory } from './office/unpack'
 import { savePdf } from './pdf/load'
 import { serveTasks, type TaskContext } from './rpc-host'
-
 
 export interface OfficeOutput {
   blob: Blob
@@ -25,46 +23,6 @@ export interface OfficeOutput {
 type Input = { kind: 'docx'; file: Blob } | { kind: 'pptx'; file: Blob } | { kind: 'xlsx'; file: Blob; options: XlsxOptions }
 
 const DAMAGED = 'Não foi possível abrir o documento: ele está danificado ou não é um arquivo do Word, Excel ou PowerPoint.'
-const BOMB = 'Este documento parece ter sido criado para sobrecarregar o aparelho: o conteúdo se expande muito mais do que o de um arquivo comum. Ele não foi aberto.'
-
-/**
- * Falta de memória não é arquivo danificado: o erro segue como está, e a mensagem de memória (de user-error.ts, com
- * o mesmo teste) chega à pessoa.
- */
-const outOfMemory = (error: unknown) => error instanceof Error && (error instanceof RangeError || error.name === 'InternalError') && /alloc|memory|array length|buffer length/i.test(error.message)
-
-/**
- * As partes do pacote. Sem limite de tamanho: só a regra contra bomba de ZIP (a mesma do ZIP comum). O fflate reserva
- * para cada parte o tamanho que o pacote declara e não passa dele, então somar o declarado basta.
- */
-function unpackZip(bytes: Uint8Array): Record<string, Uint8Array> {
-  const limit = maxExtractedBytes(bytes.length)
-  let total = 0
-  let entries = 0
-  return unzipSync(bytes, {
-    filter: (entry) => {
-      entries += 1
-      total += entry.originalSize
-      if (entries > ZIP_MAX_ENTRIES || total > limit) throw new UserError(BOMB)
-      return true
-    },
-  })
-}
-
-/** Os documentos antigos comprimem com o cabeçalho do zlib; alguns programas o deixam de fora. */
-const inflate = (bytes: Uint8Array): Uint8Array => ((bytes[0] ?? 0) % 16 === 8 ? unzlibSync(bytes) : inflateSync(bytes))
-
-/** O pacote do documento; o de 97 a 2003 (DOC, XLS, PPT) é reescrito nas mesmas partes do atual. */
-async function open(file: Blob): Promise<Record<string, Uint8Array>> {
-  const bytes = new Uint8Array(await file.arrayBuffer())
-  try {
-    return isCompound(bytes) ? legacyParts(bytes, { inflate, unzip: unpackZip }) : unpackZip(bytes)
-  } catch (error) {
-    if (error instanceof UserError || outOfMemory(error)) throw error
-    if (import.meta.env.DEV) console.warn(error)
-    throw new UserError(DAMAGED)
-  }
-}
 
 /** Famílias citadas em qualquer parte do documento: só as fontes delas são baixadas. */
 function familiesIn(parts: Record<string, Uint8Array>): Set<FontName> {
@@ -92,7 +50,7 @@ const count = (value: number, one: string, many: string) => (value === 1 ? `1 ${
 
 async function toPdf(input: Input, context: TaskContext): Promise<OfficeOutput> {
   context.step('Abrindo o documento')
-  const parts = await open(input.file)
+  const { parts } = await openPackage(input.file, DAMAGED)
   const decoded = new Map<string, string>()
   const read: PartReader = (path) => {
     const known = decoded.get(path)

@@ -11,6 +11,11 @@ describe('pesquisa de ferramentas', () => {
     ['tirar fundo', 'image-background'],
     ['juntar dois vídeos', 'video-join'],
     ['juntar pdf', 'pdf-merge'],
+    ['unir pdf', 'pdf-merge'],
+    ['juntar planilhas', 'sheet-merge'],
+    ['unir excel', 'sheet-merge'],
+    ['linhas repetidas', 'sheet-dedupe'],
+    ['remover duplicados', 'sheet-dedupe'],
     ['PDF para Excel', 'pdf-to-excel'],
     ['colocar senha no pdf', 'pdf-protect'],
     ['tirar senha do pdf', 'pdf-unlock'],
@@ -51,7 +56,7 @@ describe('pesquisa de ferramentas', () => {
     expect(hit).toMatchObject({ title: 'Cortar vídeo', to: '/videos/editar?painel=edicao', place: 'Editar vídeo' })
     expect(searchTools('redimensionar imagem')[0]).toMatchObject({ to: '/imagens/editar?painel=recorte', place: 'Editar imagem' })
     expect(searchTools('otimizar para sites')[0]).toMatchObject({ to: '/imagens/comprimir?modo=sites', place: 'Comprimir imagem' })
-    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/organizar?modo=unir', place: 'Organizar PDF' })
+    expect(searchTools('unir pdf')[0]).toMatchObject({ to: '/documentos/organizar?modo=unir', place: 'Organizar páginas' })
     expect(searchTools('preencher formulário')[0]).toMatchObject({ to: '/documentos/editar?painel=formulario', place: 'Editar PDF' })
     expect(searchTools('extrair quadros')[0]).toMatchObject({ to: '/videos/editar?painel=exportar&saida=quadros', place: 'Editar vídeo' })
     expect(searchTools('mudar proporção')[0]).toMatchObject({ to: '/videos/editar?painel=enquadramento&aba=proporcao', place: 'Editar vídeo' })

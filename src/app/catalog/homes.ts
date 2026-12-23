@@ -75,12 +75,14 @@ export const HOMES: readonly ToolHome[] = [
 
   { id: 'pdf-edit', title: 'Editar PDF', category: 'document', panels: PDF_PANELS },
   { id: 'pdf-convert', title: 'Converter PDF', category: 'document' },
-  { id: 'pdf-organize', title: 'Organizar PDF', category: 'document' },
+  { id: 'pdf-organize', title: 'Organizar páginas', category: 'document' },
   { id: 'pdf-compress', title: 'Comprimir PDF', category: 'document' },
   { id: 'pdf-sign', title: 'Assinar PDF', category: 'document' },
   { id: 'pdf-protect', title: 'Proteger PDF', category: 'document' },
   { id: 'pdf-ocr', title: 'OCR e extrair conteúdo', category: 'document' },
   { id: 'pdf-repair', title: 'Reparar PDF', category: 'document' },
+  { id: 'sheet-merge', title: 'Juntar planilhas', category: 'document' },
+  { id: 'sheet-dedupe', title: 'Remover linhas duplicadas', category: 'document' },
 
   { id: 'audio-edit', title: 'Editar áudio', category: 'audio', panels: AUDIO_PANELS },
   { id: 'audio-convert', title: 'Converter áudio', category: 'audio' },
@@ -95,3 +97,18 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'util-file-info', title: 'Informações do arquivo', category: 'utility', group: 'Arquivos' },
   { id: 'util-zip', title: 'ZIP', category: 'utility', group: 'Arquivos' },
 ]
+
+export interface PageSection {
+  id: string
+  title: string
+  /** Ferramentas e funções, pelo identificador, na ordem em que aparecem. */
+  tools: readonly string[]
+}
+
+/** Grupos com nome próprio na página de uma categoria, com a ordem escolhida pelo usuário (22/12/2026), logo depois das principais. */
+export const PAGE_SECTIONS: Partial<Record<Category, readonly PageSection[]>> = {
+  document: [
+    { id: 'planilhas', title: 'Planilhas', tools: ['sheet-merge', 'sheet-dedupe'] },
+    { id: 'pdf', title: 'PDF', tools: ['pdf-merge', 'pdf-split', 'pdf-rotate', 'pdf-organize', 'pdf-extract-pages', 'pdf-watermark', 'pdf-numbers'] },
+  ],
+}

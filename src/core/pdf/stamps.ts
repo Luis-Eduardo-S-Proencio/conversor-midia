@@ -16,9 +16,9 @@ export interface Size {
 
 /* O que a pessoa escolhe */
 
-export type NumberStyle = 'n' | 'n-total' | 'page-n' | 'page-n-total' | 'dash'
+export type NumberStyle = 'n' | 'n-total' | 'page-n' | 'page-n-total' | 'dash' | 'custom'
 
-export const NUMBER_TEXT: Record<NumberStyle, string> = { n: '{pagina}', 'n-total': '{pagina} de {total}', 'page-n': 'Página {pagina}', 'page-n-total': 'Página {pagina} de {total}', dash: '– {pagina} –' }
+export const NUMBER_TEXT: Record<Exclude<NumberStyle, 'custom'>, string> = { n: '{pagina}', 'n-total': '{pagina} de {total}', 'page-n': 'Página {pagina}', 'page-n-total': 'Página {pagina} de {total}', dash: '– {pagina} –' }
 
 interface TextLook {
   family: FontFamily
@@ -35,7 +35,17 @@ export interface NumbersChoice extends TextLook {
   style: NumberStyle
   vertical: 'top' | 'bottom'
   horizontal: Horizontal
+  /** O formato escrito pela pessoa ("Folha {pagina}"), quando o estilo é o personalizado. */
+  format: string
+  /** O número da primeira página numerada. */
   start: number
+  /** A capa fica sem número. */
+  skipFirst: boolean
+  /** A primeira página que recebe número. */
+  from: number
+  /** Aproximar ou afastar o número da borda nas páginas em que ele cairia sobre o conteúdo. */
+  avoid: boolean
+  bold: boolean
 }
 
 export interface HeaderChoice extends TextLook {
@@ -78,7 +88,7 @@ export interface StampChoices {
 const LOOK: TextLook = { size: 11, color: '#333333', family: 'sans', margin: 28, pages: '' }
 
 export const NO_STAMPS: StampChoices = {
-  numbers: { ...LOOK, on: false, style: 'n', vertical: 'bottom', horizontal: 'center', start: 1 },
+  numbers: { ...LOOK, on: false, style: 'n', vertical: 'bottom', horizontal: 'center', format: 'Folha {pagina} de {total}', start: 1, skipFirst: false, from: 1, avoid: true, bold: false },
   header: { ...LOOK, on: false, topLeft: '', topCenter: '', topRight: '', bottomLeft: '', bottomCenter: '', bottomRight: '', bold: false },
   watermark: { on: false, kind: 'text', text: 'CONFIDENCIAL', image: null, family: 'sans', bold: true, color: '#d62466', opacity: 25, scale: 60, rotation: 45, layout: 'single', place: 'middle-center', behind: false, pages: '' },
 }
@@ -105,6 +115,8 @@ export interface TextStamp {
   family: FontFamily
   bold: boolean
   margin: number
+  /** Páginas (a partir de 1) em que a distância da borda é outra, para não cobrir o conteúdo. */
+  margins?: Readonly<Record<number, number>>
   /** Primeiro número da contagem: "{pagina}" conta só as páginas marcadas, a partir dele. */
   start: number
   fileName: string
@@ -136,7 +148,13 @@ export function stampPages(text: string, total: number): number[] | { problem: s
   return result.ok ? result.pages.toSorted((a, b) => a - b) : { problem: result.message }
 }
 
-const NAMES = { numbers: 'Números nas páginas', header: 'Cabeçalho e rodapé', watermark: 'Marca d’água' } as const
+/** As páginas que recebem número: as escritas, menos a capa e as de antes do começo da numeração. */
+export function numberedPages({ pages, skipFirst, from }: Pick<NumbersChoice, 'pages' | 'skipFirst' | 'from'>, total: number): number[] | { problem: string } {
+  const result = stampPages(pages, total)
+  return 'problem' in result ? result : result.filter((page) => page >= from && !(skipFirst && page === 1))
+}
+
+const NAMES = { numbers: 'Números nas páginas', header: 'Cabeçalho e rodapé', watermark: 'Marca-d’água' } as const
 
 /** O que impede de exportar as marcas ligadas; `null` quando está tudo certo. */
 export function stampsProblem(choices: StampChoices, total: number): string | null {
@@ -146,8 +164,10 @@ export function stampsProblem(choices: StampChoices, total: number): string | nu
     return 'problem' in pages ? `${NAMES[name]}: ${pages.problem}` : null
   }
   if (numbers.on) {
-    const problem = pagesProblem('numbers', numbers.pages)
-    if (problem) return problem
+    const pages = numberedPages(numbers, total)
+    if ('problem' in pages) return `${NAMES.numbers}: ${pages.problem}`
+    if (pages.length === 0) return `${NAMES.numbers}: nenhuma página recebe número com essas opções.`
+    if (numbers.style === 'custom' && !numbers.format.includes('{pagina}')) return `${NAMES.numbers}: inclua {pagina} no formato personalizado.`
   }
   if (header.on) {
     if (HEADER_PLACES.every(([key]) => header[key].trim() === '')) return `${NAMES.header}: digite pelo menos um texto.`
@@ -167,14 +187,41 @@ const pagesOf = (text: string, total: number) => {
   return 'problem' in pages ? [] : pages
 }
 
+/** O começo da numeração, dito com as páginas de verdade: "A página 2 recebe o número 1." */
+export function numbersHint(choice: NumbersChoice, total: number): string {
+  const pages = numberedPages(choice, total)
+  const [first] = 'problem' in pages ? [] : pages
+  return first === undefined ? 'Nenhuma página recebe número com essas opções.' : `A página ${first} recebe o número ${choice.start}.`
+}
+
+export interface StampContext {
+  fileName: string
+  date: string
+  /** Onde a numeração precisou mudar de distância (ver free-spot.ts). */
+  margins?: Readonly<Record<number, number>>
+}
+
 /** As marcas ligadas, prontas para o Worker. `total`: páginas do resultado. */
-export function resolveStamps(choices: StampChoices, total: number, context: { fileName: string; date: string }): Stamps {
+export function resolveStamps(choices: StampChoices, total: number, { margins, ...context }: StampContext): Stamps {
   const { numbers, header, watermark } = choices
   const [vertical, horizontal] = watermark.place.split('-') as [Vertical, Horizontal]
   const image = watermark.kind === 'image' ? watermark.image : null
+  const numbered = numberedPages(numbers, total)
   return {
     numbers: numbers.on
-      ? { pages: pagesOf(numbers.pages, total), items: [{ text: NUMBER_TEXT[numbers.style], horizontal: numbers.horizontal, vertical: numbers.vertical }], size: numbers.size, color: numbers.color, family: numbers.family, bold: false, margin: numbers.margin, start: numbers.start, fileName: '', date: '' }
+      ? {
+          pages: 'problem' in numbered ? [] : numbered,
+          items: [{ text: numbers.style === 'custom' ? numbers.format : NUMBER_TEXT[numbers.style], horizontal: numbers.horizontal, vertical: numbers.vertical }],
+          size: numbers.size,
+          color: numbers.color,
+          family: numbers.family,
+          bold: numbers.bold,
+          margin: numbers.margin,
+          ...(numbers.avoid && margins && { margins }),
+          start: numbers.start,
+          fileName: '',
+          date: '',
+        }
       : null,
     header: header.on
       ? {
@@ -224,6 +271,7 @@ const xOf = (horizontal: Horizontal, width: number, content: number, margin: num
 
 /** As linhas de um texto repetido numa página: a `index`-ésima entre as marcadas (a partir de 0). */
 export function textRuns(stamp: TextStamp, index: number, page: Size, measure: Measure): TextRun[] {
+  const margin = stamp.margins?.[stamp.pages[index] ?? 0] ?? stamp.margin
   const total = stamp.start + stamp.pages.length - 1
   return stamp.items.flatMap((item) => {
     const filled = item.text
@@ -234,7 +282,7 @@ export function textRuns(stamp: TextStamp, index: number, page: Size, measure: M
     const lines = filled.split('\n')
     return lines.map((raw, line) => {
       const safe = toWinAnsi(raw)
-      const y = item.vertical === 'top' ? page.height - stamp.margin - stamp.size * (0.75 + line * 1.25) : stamp.margin + stamp.size * (0.2 + (lines.length - 1 - line) * 1.25)
+      const y = item.vertical === 'top' ? page.height - margin - stamp.size * (0.75 + line * 1.25) : margin + stamp.size * (0.2 + (lines.length - 1 - line) * 1.25)
       return { text: safe.text, x: xOf(item.horizontal, page.width, measure(safe.text, stamp.size), stamp.margin), y, replaced: safe.replaced }
     })
   })

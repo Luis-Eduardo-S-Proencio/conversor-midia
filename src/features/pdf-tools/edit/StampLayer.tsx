@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { cx } from '../../../components/ui/cx'
 import { toWinAnsi } from '../../../core/pdf/elements'
 import { MARK_ASCENT, MARK_UNIT, markCorner, markPlaces, textMarkSize, textRuns, type MarkStamp, type Size, type Stamps, type TextStamp } from '../../../core/pdf/stamps'
 import { CSS_FONTS, measureText } from './page-items'
@@ -71,11 +72,22 @@ function MarkRuns({ stamp, position, size }: { stamp: MarkStamp; position: numbe
 export function StampLayer({ stamps, position, size }: { stamps: Stamps; position: number; size: Size }) {
   const { numbers, header, watermark } = stamps
   if (!numbers && !header && !watermark) return null
+  const viewBox = `0 0 ${size.width} ${size.height}`
+  // Atrás do conteúdo, a marca só aparece onde a página é mais clara do que ela: fica a cor mais escura das duas.
+  const behind = watermark?.behind ?? false
   return (
-    <svg aria-hidden="true" viewBox={`0 0 ${size.width} ${size.height}`} className="pointer-events-none absolute inset-0 size-full">
-      {watermark && <MarkRuns stamp={watermark} position={position} size={size} />}
-      {numbers && <TextStampRuns stamp={numbers} position={position} size={size} />}
-      {header && <TextStampRuns stamp={header} position={position} size={size} />}
-    </svg>
+    <>
+      {watermark && (
+        <svg aria-hidden="true" viewBox={viewBox} className={cx('pointer-events-none absolute inset-0 size-full', behind && 'mix-blend-darken')}>
+          <MarkRuns stamp={watermark} position={position} size={size} />
+        </svg>
+      )}
+      {(numbers || header) && (
+        <svg aria-hidden="true" viewBox={viewBox} className="pointer-events-none absolute inset-0 size-full">
+          {numbers && <TextStampRuns stamp={numbers} position={position} size={size} />}
+          {header && <TextStampRuns stamp={header} position={position} size={size} />}
+        </svg>
+      )}
+    </>
   )
 }

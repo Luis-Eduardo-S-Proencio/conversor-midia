@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { EMPTY_BOARD, appendBlank, boardProblem, duplicateItem, moveItem, parseOrganizeMode, rotateItems, selectPositions, selectedPositions, splitGroups, syncBoard, toRef, type BoardItem } from './organize'
+import { EMPTY_BOARD, appendBlank, boardProblem, duplicateItems, moveItem, moveItems, parseOrganizeMode, removeItems, rotateItems, selectPositions, selectedPositions, sendItems, splitGroups, splitSections, syncBoard, toRef, type BoardItem } from './organize'
 
 const ids = (items: readonly BoardItem[]) => items.map((item) => item.id)
 const SPLIT = { split: 'every' as const, every: 1, ranges: '' }
@@ -52,12 +52,34 @@ describe('o quadro do Organizar PDF', () => {
     const { items } = syncBoard(EMPTY_BOARD, [{ id: 'a', pages: 3 }])
     expect(rotateItems(items, new Set(['a:1']), -90).map((item) => item.rotation)).toEqual([0, 270, 0])
     expect(rotateItems(rotateItems(items, new Set(['a:0']), 270), new Set(['a:0']), 180)[0]?.rotation).toBe(90)
-    const copied = duplicateItem(items, 'a:0')
+    const copied = duplicateItems(items, new Set(['a:0']))
     expect(copied.map((item) => item.page)).toEqual([0, 0, 1, 2])
     expect(copied[1]?.id).not.toBe('a:0')
     const marked = selectPositions(items, new Set([1, 3]))
     expect(selectedPositions(marked)).toEqual([1, 3])
     expect(appendBlank(items).at(-1)).toMatchObject({ page: -1, fileId: '' })
+  })
+
+  it('várias páginas de uma vez: mover juntas, para o começo, para o fim, duplicar e excluir', () => {
+    const { items } = syncBoard(EMPTY_BOARD, [{ id: 'a', pages: 6 }])
+    const pages = (list: readonly BoardItem[]) => list.map((item) => item.page)
+    const some = new Set(['a:1', 'a:4'])
+    // Para a frente, depois da página de destino; para trás, antes dela. A ordem entre elas não muda.
+    expect(pages(moveItems(items, some, 'a:5'))).toEqual([0, 2, 3, 5, 1, 4])
+    expect(pages(moveItems(items, some, 'a:0'))).toEqual([1, 4, 0, 2, 3, 5])
+    expect(pages(moveItems(items, some, 'a:4'))).toEqual([0, 1, 2, 3, 4, 5])
+    // Uma só: como mover pelos botões.
+    expect(pages(moveItems(items, new Set(['a:1']), 'a:3'))).toEqual(pages(moveItem(items, 'a:1', 3)))
+    expect(pages(sendItems(items, some, 'start'))).toEqual([1, 4, 0, 2, 3, 5])
+    expect(pages(sendItems(items, some, 'end'))).toEqual([0, 2, 3, 5, 1, 4])
+    expect(pages(duplicateItems(items, some))).toEqual([0, 1, 1, 2, 3, 4, 4, 5])
+    expect(pages(removeItems(items, some))).toEqual([0, 2, 3, 5])
+  })
+
+  it('a prévia da divisão: cada arquivo com as páginas dele e as que ficam de fora', () => {
+    expect(splitSections({ ...SPLIT, split: 'ranges', ranges: '1-2, 5' }, 6)).toEqual([{ positions: [1, 2], file: 1 }, { positions: [5], file: 2 }, { positions: [3, 4, 6] }])
+    expect(splitSections({ ...SPLIT, split: 'each' }, 3)).toEqual([{ positions: [1], file: 1 }, { positions: [2], file: 2 }, { positions: [3], file: 3 }])
+    expect(splitSections({ ...SPLIT, split: 'ranges', ranges: 'x' }, 3)).toHaveProperty('problem')
   })
 
   it('dividir: a cada tantas, ao meio ou nos intervalos escritos', () => {

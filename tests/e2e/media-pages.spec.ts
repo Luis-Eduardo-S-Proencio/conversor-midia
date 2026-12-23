@@ -16,7 +16,7 @@ const toolLinks = (page: Page) => page.getByRole('main').getByRole('listitem').g
 for (const page_ of [
   { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
-  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Converter PDF'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
+  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Planilhas', 'PDF', 'Converter PDF'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
   { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
   { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {
@@ -54,8 +54,8 @@ for (const page_ of [
       await page.goto(page_.path)
       test.skip(!(await isPhone(page)), 'no computador e no tablet, os cartões')
       await expect(page.getByRole('heading', { level: 1, name: page_.heading })).toBeVisible()
-      // Com título, os grupos dos Utilitários e os pares do Converter PDF; o resto, em um painel só.
-      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(page_.path === '/utilitarios' ? [...page_.groups] : page_.path === '/documentos' ? ['Converter PDF'] : [])
+      // Com título, os grupos dos Utilitários e os de PDF e documentos; o resto, em um painel só.
+      await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText(page_.path === '/utilitarios' ? [...page_.groups] : page_.path === '/documentos' ? ['Planilhas', 'PDF', 'Converter PDF'] : [])
       if (open) {
         const button = await page.getByRole('button', { name: open }).boundingBox()
         expect(button?.width).toBeGreaterThanOrEqual((page.viewportSize()?.width ?? 0) - 34)
@@ -84,6 +84,16 @@ for (const page_ of [
     })
   })
 }
+
+test('PDF e documentos: Planilhas e PDF, cada ferramenta com nome próprio, na ordem pedida', async ({ page }) => {
+  await page.goto('/documentos')
+  const names = async (group: string) => (await page.getByRole('region', { name: group, exact: true }).getByRole('link').allInnerTexts()).map((text) => text.replace(/\s+/g, ' ').trim())
+  await expect(page.getByRole('region', { name: 'Planilhas', exact: true })).toBeVisible()
+  expect(await names('Planilhas')).toEqual(['Juntar planilhas', 'Remover linhas duplicadas'])
+  expect(await names('PDF')).toEqual(['Juntar PDF', 'Dividir PDF', 'Girar PDF', 'Organizar páginas', 'Extrair páginas', 'Adicionar marca-d’água', 'Numerar páginas'])
+  await page.getByRole('link', { name: /^Dividir PDF/ }).click()
+  await expect(page.getByRole('heading', { level: 1, name: 'Dividir PDF', exact: true })).toBeVisible()
+})
 
 /** Conversões entre PDF e Office, em pares com o nome do programa, sempre lado a lado. */
 test('PDF e documentos: as conversões do Office em pares, lado a lado em qualquer largura', async ({ page }) => {

@@ -31,15 +31,17 @@ function spreadsheet(name: string, sheet: string) {
 
 const inlineCell = (ref: string, text: string) => `<c r="${ref}" t="inlineStr"><is><t>${text}</t></is></c>`
 
-/** O Organizar PDF já no modo pedido (os endereços de Unir, Dividir, Extrair, Excluir e Girar levam a eles). */
-const openOrganize = (page: Page, mode?: string) => openTool(page, mode ? `/documentos/organizar?modo=${mode}` : '/documentos/organizar', 'Organizar PDF')
+const ORGANIZE = { organizar: 'Organizar páginas', unir: 'Juntar PDF', dividir: 'Dividir PDF', extrair: 'Extrair páginas', excluir: 'Excluir páginas', girar: 'Girar PDF' } as const
 
-test.describe('Organizar PDF', () => {
+/** Organizar páginas já no modo pedido: cada um é uma função com nome próprio. */
+const openOrganize = (page: Page, mode: keyof typeof ORGANIZE = 'organizar') => openTool(page, mode === 'organizar' ? '/documentos/organizar' : `/documentos/organizar?modo=${mode}`, ORGANIZE[mode])
+
+test.describe('Organizar páginas', () => {
   test('unir: junta na ordem da lista, e a ordem muda pelos botões', async ({ page }) => {
     await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
     await page.getByRole('button', { name: 'Subir b.pdf' }).click()
-    const file = await process(page, 'Unir PDFs')
+    const file = await process(page, 'Juntar PDFs')
     expectPdf(file)
     expect(file.name).toBe('b-unido.pdf')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A1', 'A2'])
@@ -49,7 +51,7 @@ test.describe('Organizar PDF', () => {
     await openOrganize(page, 'unir')
     await chooseFiles(page, [await makePdf(['A'], 'a.pdf')])
     await expect(page.getByText('Escolha pelo menos 2 PDFs.').filter({ visible: true })).toBeVisible()
-    await expect(action(page, 'Unir PDFs')).toBeDisabled()
+    await expect(action(page, 'Juntar PDFs')).toBeDisabled()
   })
 
   test('unir: no quadro, as páginas dos dois mudam de lugar entre si', async ({ page }) => {
@@ -57,7 +59,7 @@ test.describe('Organizar PDF', () => {
     await chooseFiles(page, [await makePdf(['A1', 'A2'], 'a.pdf'), await makePdf(['B1'], 'b.pdf')])
     await page.getByRole('button', { name: 'Mover a página 1 de b.pdf para trás' }).click()
     await page.getByRole('button', { name: 'Excluir a página 1 de a.pdf' }).click()
-    const file = await process(page, 'Unir PDFs')
+    const file = await process(page, 'Juntar PDFs')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B1', 'A2'])
   })
 
@@ -180,22 +182,24 @@ test.describe('Organizar PDF', () => {
     await openOrganize(page)
     await chooseFiles(page, [await makePdf(['A1'], 'a.pdf'), await makePdf(['B1', 'B2'], 'b.pdf')])
     await page.getByLabel('O que fazer').selectOption('unir')
-    await expect(action(page, 'Unir PDFs')).toBeEnabled()
+    await expect(action(page, 'Juntar PDFs')).toBeEnabled()
     await page.getByLabel('O que fazer').selectOption('extrair')
     await page.getByRole('button', { name: 'Página 2 de b.pdf', exact: true }).click()
     const file = await process(page, 'Extrair páginas')
     expect((await pdfText(file.bytes)).map((text) => text.trim())).toEqual(['B2'])
   })
 
-  test('PDF com formulário: o resultado avisa que os campos viraram texto fixo', async ({ page }) => {
+  test('PDF com formulário: os campos da página extraída continuam preenchíveis', async ({ page }) => {
     const source = await PDFDocument.create()
     source.getForm().createTextField('nome').addToPage(source.addPage([300, 300]), { x: 40, y: 200, width: 200, height: 24 })
     source.addPage([300, 300])
     await openOrganize(page, 'extrair')
     await chooseFiles(page, [{ name: 'ficha.pdf', mimeType: 'application/pdf', buffer: Buffer.from(await source.save()) }])
     await page.getByRole('button', { name: 'Página 1', exact: true }).click()
-    await process(page, 'Extrair páginas')
-    await expect(page.getByText('Os campos de formulário foram convertidos em texto fixo').filter({ visible: true })).toBeVisible()
+    const { bytes } = await process(page, 'Extrair páginas')
+    const doc = await loadPdf(bytes)
+    expect(doc.getPageCount()).toBe(1)
+    expect(doc.getForm().getFields().map((field) => field.getName())).toEqual(['nome'])
   })
 })
 

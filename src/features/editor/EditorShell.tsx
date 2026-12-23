@@ -1,4 +1,4 @@
-import { Download, Eye, Redo2, Undo2 } from 'lucide-react'
+import { Download, Eye, Redo2, Undo2, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useLayoutEffect, useRef, useState, type ReactNode } from 'react'
 import { useLocation, useSearchParams } from 'react-router'
 import { EXPORT_PANEL } from '../../app/catalog/homes'
@@ -26,6 +26,8 @@ export interface ShellPanel extends EditorTab {
 interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'> {
   /** "Editar imagem": o h1 da tela. */
   title: string
+  /** O da função aberta (Numerar páginas); sem ele, o da ferramenta. */
+  icon?: LucideIcon
   fileName: string
   /** Para onde o voltar leva quem abriu a tela por um link direto. */
   backTo: string
@@ -71,7 +73,7 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
+export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
   const back = useBack(backTo)
   const baseId = useId()
@@ -129,7 +131,7 @@ export function EditorShell({ title, fileName, backTo, panels, startPanel, histo
       <title>{`${title} · Moldak`}</title>
       <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
         <BackButton onClick={back} className="mr-2 ml-1" />
-        {tool && <ToolIcon icon={tool.icon} tone={tool.media} size="sm" appOnPhone className="mr-1.5 max-sm:hidden" />}
+        {tool && <ToolIcon icon={icon ?? tool.icon} tone={tool.media} size="sm" appOnPhone className="mr-1.5 max-sm:hidden" />}
         <div className="grid min-w-0 flex-1 max-sm:sr-only">
           <h1 className="truncate text-label font-semibold text-fg">{title}</h1>
           <p className="truncate text-caption font-normal text-fg-subtle">{fileName}</p>

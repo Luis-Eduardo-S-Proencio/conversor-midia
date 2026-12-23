@@ -1,6 +1,6 @@
 /**
- * Organizar PDF: as páginas de um ou mais PDFs num quadro só (ordem, giro, cópias, marcadas) e, conforme o modo,
- * os PDFs que saem dele. Reúne Unir, Dividir, Organizar, Extrair, Excluir e Girar páginas.
+ * Organizar páginas: as páginas de um ou mais PDFs num quadro só (ordem, giro, cópias, marcadas) e, conforme o modo,
+ * os PDFs que saem dele. Reúne Juntar, Dividir, Organizar, Extrair, Excluir e Girar páginas.
  */
 import type { PageRef } from './edit'
 import { parseRanges } from './page-ranges'
@@ -9,7 +9,7 @@ export type OrganizeMode = 'organizar' | 'unir' | 'dividir' | 'extrair' | 'exclu
 
 export const ORGANIZE_MODES: readonly OrganizeMode[] = ['organizar', 'unir', 'dividir', 'extrair', 'excluir', 'girar']
 
-/** O modo pedido no endereço ("?modo=unir", de Unir PDF); sem ele, organizar. */
+/** O modo pedido no endereço ("?modo=unir", de Juntar PDF); sem ele, organizar. */
 export const parseOrganizeMode = (value: string | null): OrganizeMode => ORGANIZE_MODES.find((mode) => mode === value) ?? 'organizar'
 
 export interface BoardItem {
@@ -71,10 +71,31 @@ export function moveItem(items: readonly BoardItem[], id: string, to: number): B
   return items.toSpliced(from, 1).toSpliced(to, 0, item)
 }
 
+/** Várias páginas de uma vez, na ordem em que estão, para o lugar da página `over`: depois dela indo para a frente, antes indo para trás. */
+export function moveItems(items: readonly BoardItem[], ids: ReadonlySet<string>, over: string): BoardItem[] {
+  if (ids.has(over)) return [...items]
+  const target = items.findIndex((item) => item.id === over)
+  const from = items.findIndex((item) => ids.has(item.id))
+  if (target < 0 || from < 0) return [...items]
+  const rest = items.filter((item) => !ids.has(item.id))
+  const at = rest.findIndex((item) => item.id === over)
+  return rest.toSpliced(from < target ? at + 1 : at, 0, ...items.filter((item) => ids.has(item.id)))
+}
+
+/** As páginas para o começo ou para o fim. */
+export function sendItems(items: readonly BoardItem[], ids: ReadonlySet<string>, to: 'start' | 'end'): BoardItem[] {
+  const moving = items.filter((item) => ids.has(item.id))
+  const rest = items.filter((item) => !ids.has(item.id))
+  return to === 'start' ? [...moving, ...rest] : [...rest, ...moving]
+}
+
+export const removeItems = (items: readonly BoardItem[], ids: ReadonlySet<string>): BoardItem[] => items.filter((item) => !ids.has(item.id))
+
 export const rotateItems = (items: readonly BoardItem[], ids: ReadonlySet<string>, degrees: number): BoardItem[] =>
   items.map((item) => (ids.has(item.id) ? { ...item, rotation: (((item.rotation + degrees) % 360) + 360) % 360 } : item))
 
-export const duplicateItem = (items: readonly BoardItem[], id: string): BoardItem[] => items.flatMap((item) => (item.id === id ? [item, { ...item, id: nextId(), selected: false }] : [item]))
+/** Uma cópia de cada página, logo depois dela. */
+export const duplicateItems = (items: readonly BoardItem[], ids: ReadonlySet<string>): BoardItem[] => items.flatMap((item) => (ids.has(item.id) ? [item, { ...item, id: nextId(), selected: false }] : [item]))
 
 /** Página em branco no fim. */
 export const appendBlank = (items: readonly BoardItem[]): BoardItem[] => [...items, { id: nextId(), fileId: '', page: -1, rotation: 0, selected: false }]
@@ -88,7 +109,7 @@ export const selectedPositions = (items: readonly BoardItem[]): number[] => item
 /* O que sai */
 
 export interface SplitChoice {
-  split: 'every' | 'ranges' | 'half'
+  split: 'each' | 'every' | 'ranges' | 'half'
   every: number
   ranges: string
 }
@@ -99,9 +120,24 @@ export function splitGroups(choice: SplitChoice, total: number): number[][] | { 
     const result = parseRanges(choice.ranges, total)
     return result.ok ? result.ranges : { problem: result.message }
   }
-  const step = choice.split === 'half' ? Math.ceil(total / 2) : choice.every
+  const step = choice.split === 'half' ? Math.ceil(total / 2) : choice.split === 'each' ? 1 : Math.max(1, choice.every)
   const all = Array.from({ length: total }, (_, index) => index + 1)
   return Array.from({ length: Math.ceil(total / step) }, (_, index) => all.slice(index * step, (index + 1) * step))
+}
+
+export interface SplitSection {
+  /** Posições (a partir de 1) deste arquivo; as que não vão para nenhum, sem `file`. */
+  positions: number[]
+  file?: number
+}
+
+/** A divisão como vai ficar: cada arquivo com as páginas dele e, no fim, as que não entram em nenhum. */
+export function splitSections(choice: SplitChoice, total: number): SplitSection[] | { problem: string } {
+  const groups = splitGroups(choice, total)
+  if ('problem' in groups) return groups
+  const used = new Set(groups.flat())
+  const left = Array.from({ length: total }, (_, index) => index + 1).filter((position) => !used.has(position))
+  return [...groups.map((positions, index) => ({ positions, file: index + 1 })), ...(left.length > 0 ? [{ positions: left }] : [])]
 }
 
 /** O que falta para começar, em cada modo; `null` quando está tudo certo. */

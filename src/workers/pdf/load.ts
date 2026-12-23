@@ -1,4 +1,4 @@
-import { PDFDocument, PDFName, PDFDict } from '@cantoo/pdf-lib'
+import { PDFDocument } from '@cantoo/pdf-lib'
 import { UserError } from '../../core/user-error'
 import { runQpdf } from './qpdf'
 
@@ -40,9 +40,4 @@ export async function loadPdf(file: Blob): Promise<PDFDocument> {
 export async function savePdf(doc: PDFDocument): Promise<Blob> {
   const bytes = await doc.save({ useObjectStreams: true, updateFieldAppearances: false })
   return new Blob([bytes as Uint8Array<ArrayBuffer>], { type: PDF_TYPE })
-}
-
-export const hasForm = (doc: PDFDocument): boolean => {
-  const form = doc.catalog.lookup(PDFName.of('AcroForm'))
-  return form instanceof PDFDict && doc.getForm().getFields().length > 0
 }

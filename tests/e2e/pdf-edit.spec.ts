@@ -3,11 +3,11 @@ import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStre
 import { expect, test, type Locator, type Page } from '@playwright/test'
 import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { expectNoAxeViolations, fixture } from './image-tool.ts'
-import { chooseFiles, documentFixture, errorsOf, loadPdf, makePdf, openTool, pdfText, watchErrors, type Downloaded, type Payload } from './kit-tool.ts'
+import { chooseFiles, documentFixture, documentPayload, errorsOf, loadPdf, makePdf, openTool, pdfText, watchErrors, type Downloaded, type Payload } from './kit-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 // Editar PDF: cada função que era uma ferramenta (editar, assinar, preencher formulário, numerar, cabeçalho e
-// rodapé, marca d'água), conferida no arquivo por leitores independentes (pdf.js e pdf-lib), e o que só o editor
+// rodapé, marca-d'água), conferida no arquivo por leitores independentes (pdf.js e pdf-lib), e o que só o editor
 // faz: as páginas na faixa e no grupo Páginas, várias mudanças numa exportação só, desfazer e refazer, cancelar.
 
 test.describe.configure({ timeout: 120_000 })
@@ -295,8 +295,8 @@ test.describe('em todas as páginas', () => {
   test('números, cabeçalho e marca d’água juntos, também na página girada', async ({ page }) => {
     const source = await PDFDocument.load((await makePdf(['A', 'B', 'C'])).buffer)
     source.getPage(1).setRotation(degrees(90))
-    // O endereço antigo do Numerar páginas abre o grupo.
-    await openTool(page, '/documentos/numerar', 'Editar PDF')
+    // O endereço antigo do Cabeçalho e rodapé abre o grupo.
+    await openTool(page, '/documentos/cabecalho-rodape', 'Editar PDF')
     await expect(page).toHaveURL(/\/documentos\/editar\?painel=todas-as-paginas$/)
     await chooseFiles(page, [await save(source, 'girada.pdf')])
     const all = panel(page, 'Em todas as páginas')
@@ -307,8 +307,8 @@ test.describe('em todas as páginas', () => {
     await header.getByRole('switch', { name: 'Adicionar cabeçalho e rodapé' }).check()
     await header.getByLabel('Superior, no centro').fill('Relatório {arquivo}')
     await header.getByLabel('Inferior, à direita').fill('{pagina}/{total}')
-    const watermark = all.getByRole('region', { name: 'Marca d’água' })
-    await watermark.getByRole('switch', { name: 'Adicionar marca d’água' }).check()
+    const watermark = all.getByRole('region', { name: 'Marca-d’água' })
+    await watermark.getByRole('switch', { name: 'Adicionar marca-d’água' }).check()
     await watermark.getByLabel('Texto da marca').fill('RASCUNHO ção')
 
     const { name, bytes } = await exportPdf(page)
@@ -328,10 +328,10 @@ test.describe('em todas as páginas', () => {
   })
 
   test('marca d’água de imagem, atrás do conteúdo', async ({ page }) => {
-    await openEditor(page, await makePdf(['A', 'B']), '/documentos/marca-dagua')
-    await expect(page).toHaveURL(/\/documentos\/editar\?painel=todas-as-paginas$/)
-    const watermark = panel(page, 'Em todas as páginas').getByRole('region', { name: 'Marca d’água' })
-    await watermark.getByRole('switch', { name: 'Adicionar marca d’água' }).check()
+    // Adicionar marca-d'água: o editor só com ela, já ligada; o endereço antigo leva para lá.
+    await openEditor(page, await makePdf(['A', 'B']), '/documentos/marca-dagua', 'Adicionar marca-d’água')
+    await expect(page).toHaveURL(/\/documentos\/editar\?painel=marca-dagua$/)
+    const watermark = panel(page, 'Marca-d’água')
     await watermark.getByRole('radio', { name: 'Imagem' }).click()
     const [chooser] = await Promise.all([page.waitForEvent('filechooser'), watermark.getByRole('button', { name: 'Escolher imagem' }).click()])
     await chooser.setFiles(fixture('quadrantes.png'))
@@ -341,6 +341,37 @@ test.describe('em todas as páginas', () => {
     expect(name).toBe('teste-marca.pdf')
     const doc = await loadPdf(bytes)
     expect(doc.getPages().map((sheet) => xObjects(sheet).length)).toEqual([1, 1])
+  })
+
+  test('marca-d’água de texto só nas páginas pedidas, sem mexer no texto do documento', async ({ page }) => {
+    await openEditor(page, await makePdf(['Cláusula 1', 'Cláusula 2', 'Cláusula 3']), '/documentos/editar?painel=marca-dagua', 'Adicionar marca-d’água')
+    const watermark = panel(page, 'Marca-d’água')
+    await watermark.getByLabel('Texto da marca').fill('RASCUNHO')
+    await watermark.getByLabel('Páginas').fill('2-')
+    const { name, bytes } = await exportPdf(page)
+    expect(name).toBe('teste-marca.pdf')
+    const pages = await pdfText(bytes)
+    expect(pages.map((text) => text.includes('RASCUNHO'))).toEqual([false, true, true])
+    expect(pages.map((text) => /Cláusula \d/.exec(text)?.[0])).toEqual(['Cláusula 1', 'Cláusula 2', 'Cláusula 3'])
+  })
+
+  test('numerar: formato escrito pela pessoa, sem a primeira página e a partir de outro número', async ({ page }) => {
+    await openEditor(page, await makePdf(['A', 'B', 'C']), '/documentos/numerar', 'Numerar páginas')
+    const numbers = panel(page, 'Numeração')
+    await numbers.getByLabel('Formato').selectOption('custom')
+    await numbers.getByLabel('Texto da numeração').fill('Folha {pagina} de {total}')
+    await numbers.getByRole('switch', { name: 'Não numerar a primeira página' }).check()
+    await numbers.getByLabel('Primeiro número').fill('5')
+    await numbers.getByLabel('Primeiro número').blur()
+    await expect(numbers.getByText('A página 2 recebe o número 5.')).toBeVisible()
+    const { name, bytes } = await exportPdf(page)
+    expect(name).toBe('teste-numerado.pdf')
+    expect((await pdfText(bytes)).map((text) => /Folha \d de \d/.exec(text)?.[0])).toEqual([undefined, 'Folha 5 de 6', 'Folha 6 de 6'])
+  })
+
+  test('numerar: onde o rodapé já tem algo, o número muda de lugar e a pessoa é avisada', async ({ page }) => {
+    await openEditor(page, await documentPayload('relatorio.pdf'), '/documentos/editar?painel=numerar', 'Numerar páginas')
+    await expect(panel(page, 'Numeração').getByText('a distância da borda mudou para não cobrir o conteúdo')).toBeVisible({ timeout: 30_000 })
   })
 })
 
@@ -393,7 +424,7 @@ test.describe('páginas', () => {
 })
 
 test.describe('o editor', () => {
-  test('tudo numa exportação só: texto, giro, formulário e números; com as páginas mudadas, o formulário vira texto', async ({ page }) => {
+  test('tudo numa exportação só: texto, giro, formulário e números; com as páginas mudadas, o formulário continua formulário', async ({ page }) => {
     await openEditor(page, await formPdf())
     const form = await openPanel(page, 'Formulário')
     await form.getByLabel('nome', { exact: true }).fill('Ana')
@@ -404,7 +435,6 @@ test.describe('o editor', () => {
     await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Girar à esquerda' }).click()
     await (await openPanel(page, 'Em todas as páginas')).getByRole('switch', { name: 'Numerar as páginas' }).check()
 
-    // Só giro não remonta o PDF: o formulário continua formulário.
     const kept = await exportPdf(page)
     expect(kept.name).toBe('ficha-editado.pdf')
     const keptDoc = await loadPdf(kept.bytes)
@@ -418,8 +448,9 @@ test.describe('o editor', () => {
     const remade = await exportPdf(page)
     const remadeDoc = await loadPdf(remade.bytes)
     expect(remadeDoc.getPageCount()).toBe(3)
-    expect(remadeDoc.getForm().getFields()).toHaveLength(0)
-    expect((await pdfText(remade.bytes))[0]).toContain('Ana')
+    expect(remadeDoc.getForm().getFields().map((field) => field.getName())).toEqual(['nome', 'aceito', 'estado'])
+    expect(remadeDoc.getForm().getTextField('nome').getText()).toBe('Ana')
+    expect((await pdfText(remade.bytes))[0]).toContain('Aprovado')
   })
 
   test('desfazer e refazer valem para tudo: item, página e marca', async ({ page }) => {
@@ -481,7 +512,7 @@ test.describe('o editor', () => {
     await openEditor(page, long, '/documentos/editar?painel=todas-as-paginas')
     const all = panel(page, 'Em todas as páginas')
     await all.getByRole('switch', { name: 'Numerar as páginas' }).check()
-    await all.getByRole('switch', { name: 'Adicionar marca d’água' }).check()
+    await all.getByRole('switch', { name: 'Adicionar marca-d’água' }).check()
     // A marca pequena, repetida na página toda: muitas por página, para a exportação demorar o bastante.
     await all.getByRole('radio', { name: 'Em toda a página' }).click()
     await all.getByRole('slider', { name: 'Tamanho da marca' }).fill('5')
@@ -570,7 +601,7 @@ test.describe('o editor', () => {
     await openPanel(page, 'Páginas')
     await check('Páginas')
     const all = await openPanel(page, 'Em todas as páginas')
-    for (const name of ['Numerar as páginas', 'Adicionar cabeçalho e rodapé', 'Adicionar marca d’água']) await all.getByRole('switch', { name }).check()
+    for (const name of ['Numerar as páginas', 'Adicionar cabeçalho e rodapé', 'Adicionar marca-d’água']) await all.getByRole('switch', { name }).check()
     await check('Em todas as páginas')
     await closePanel(page)
     await check('sem grupo aberto')

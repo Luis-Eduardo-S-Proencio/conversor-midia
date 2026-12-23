@@ -142,7 +142,7 @@ interface ZipOptions {
 type ZipContents = { files: ExtractedFile[]; skipped: number } | { problem: string }
 
 /** Os que dá para abrir: o ZIP e os documentos do Office, que são ZIPs por dentro. */
-const ZIP_KINDS: readonly FileKind[] = ['zip', 'docx', 'xlsx', 'pptx']
+const ZIP_KINDS: readonly FileKind[] = ['zip', 'docx', 'xlsx', 'xlsb', 'pptx']
 
 async function readZip(file: File, kind: FileKind, signal: AbortSignal): Promise<Inspected<ZipContents | null>> {
   if (!ZIP_KINDS.includes(kind)) return { info: null }

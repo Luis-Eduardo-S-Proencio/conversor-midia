@@ -2,6 +2,7 @@ import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, 
 import { useEffect, useId, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { PickList } from '../../../components/tool/PickList'
+import { Alert } from '../../../components/ui/Alert'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
@@ -16,22 +17,24 @@ import { Toggle } from '../../../components/ui/Toggle'
 import { acceptOf } from '../../../core/file-kind'
 import { lineDirection, newEditId, pointLine, type EditPage, type FormEdit, type LineDirection, type PageElement } from '../../../core/pdf/edit'
 import type { FontFamily } from '../../../core/pdf/elements'
-import { HEADER_PLACES, type HeaderChoice, type NumbersChoice, type Size, type StampChoices, type WatermarkChoice } from '../../../core/pdf/stamps'
+import { positionsText } from '../../../core/pdf/page-ranges'
+import { HEADER_PLACES, numbersHint, type HeaderChoice, type NumbersChoice, type Size, type StampChoices, type WatermarkChoice } from '../../../core/pdf/stamps'
 import type { FormField } from '../../../workers/pdf/forms'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
 import { fitText, fittedBox, itemName, keepsRatio, newItem, panelOf, type ItemPanel, type NewKind } from './page-items'
 import type { Pen } from './PdfStage'
 import { SignaturePad, type Signature } from './SignaturePad'
+import type { FreeMargins } from './useFreeMargins'
 
 const percent = (value: number) => `${value}%`
 const points = (value: number) => `${value.toLocaleString('pt-BR')} pt`
 const share = (value: number, total: number) => Math.round((value / total) * 100)
 
 const FAMILIES: ReadonlyArray<{ value: FontFamily; label: string }> = [
-  { value: 'sans', label: 'Sem serifa' },
-  { value: 'serif', label: 'Com serifa' },
-  { value: 'mono', label: 'Máquina' },
+  { value: 'sans', label: 'Helvetica (sem serifa)' },
+  { value: 'serif', label: 'Times (com serifa)' },
+  { value: 'mono', label: 'Courier (máquina)' },
 ]
 
 const way = (icon: LucideIcon, name: string, className?: string) => (
@@ -419,7 +422,7 @@ const PAGES_FIELD = { type: 'text', key: 'pages', label: 'Páginas', placeholder
 function lookFields<O extends NumbersChoice | HeaderChoice>(): FieldSpec<O>[] {
   const on = (options: O) => options.on
   return [
-    { type: 'select', key: 'family' as Extract<keyof O, string>, label: 'Letra', options: FAMILIES, when: on },
+    { type: 'select', key: 'family' as Extract<keyof O, string>, label: 'Fonte', options: FAMILIES, when: on },
     { type: 'number', key: 'size' as Extract<keyof O, string>, label: 'Tamanho', min: 6, max: 72, unit: 'pt', when: on },
     { type: 'number', key: 'margin' as Extract<keyof O, string>, label: 'Distância da borda', min: 0, max: 200, unit: 'pt', when: on },
     { type: 'color', key: 'color' as Extract<keyof O, string>, label: 'Cor', when: on },
@@ -427,7 +430,7 @@ function lookFields<O extends NumbersChoice | HeaderChoice>(): FieldSpec<O>[] {
   ]
 }
 
-const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
+const numberFields = (total: number): readonly FieldSpec<NumbersChoice>[] => [
   { type: 'toggle', key: 'on', label: 'Numerar as páginas' },
   {
     type: 'select',
@@ -439,8 +442,18 @@ const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
       { value: 'page-n', label: 'Página 1' },
       { value: 'page-n-total', label: 'Página 1 de 10' },
       { value: 'dash', label: '– 1 –' },
+      { value: 'custom', label: 'Personalizado' },
     ],
     when: ({ on }) => on,
+  },
+  {
+    type: 'text',
+    key: 'format',
+    label: 'Texto da numeração',
+    maxLength: 80,
+    hint: 'Use {pagina} no lugar do número e {total} no lugar do total.',
+    error: ({ format }) => (format.includes('{pagina}') ? null : 'Inclua {pagina} no texto, no lugar do número.'),
+    when: ({ on, style }) => on && style === 'custom',
   },
   {
     type: 'segmented',
@@ -464,8 +477,12 @@ const NUMBER_FIELDS: readonly FieldSpec<NumbersChoice>[] = [
     ],
     when: ({ on }) => on,
   },
-  { type: 'number', key: 'start', label: 'Começar em', min: 0, max: 9999, hint: 'Para não numerar a capa, informe 2- em Páginas.', when: ({ on }) => on },
+  { type: 'toggle', key: 'skipFirst', label: 'Não numerar a primeira página', when: ({ on }) => on && total > 1 },
+  { type: 'number', key: 'from', label: 'Numerar a partir da página', min: 1, max: Math.max(1, total), when: ({ on }) => on && total > 1 },
+  { type: 'number', key: 'start', label: 'Primeiro número', min: 0, max: 9999, hint: (options) => numbersHint(options, total), when: ({ on }) => on },
   ...lookFields<NumbersChoice>(),
+  { type: 'toggle', key: 'bold', label: 'Negrito', when: ({ on }) => on },
+  { type: 'toggle', key: 'avoid', label: 'Não cobrir o conteúdo', hint: 'Onde houver algo no lugar do número, ele fica mais perto ou mais longe da borda.', when: ({ on }) => on },
 ]
 
 const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
@@ -477,7 +494,7 @@ const HEADER_FIELDS: readonly FieldSpec<HeaderChoice>[] = [
 ]
 
 const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
-  { type: 'toggle', key: 'on', label: 'Adicionar marca d’água' },
+  { type: 'toggle', key: 'on', label: 'Adicionar marca-d’água' },
   {
     type: 'segmented',
     key: 'kind',
@@ -494,6 +511,7 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
   { type: 'color', key: 'color', label: 'Cor da marca', when: ({ on, kind }) => on && kind === 'text' },
   { type: 'file', key: 'image', label: 'Imagem da marca', kinds: ['png', 'jpeg', 'webp'], button: 'Escolher imagem', hint: 'Prefira PNG com fundo transparente.', when: ({ on, kind }) => on && kind === 'image' },
   { type: 'slider', key: 'opacity', label: 'Opacidade', min: 5, max: 100, format: percent, when: ({ on }) => on },
+  { type: 'note', text: 'Com esta opacidade, a marca pode dificultar a leitura. Reduza a opacidade ou coloque a marca atrás do conteúdo.', when: ({ on, opacity, behind }) => on && !behind && opacity > 60 },
   { type: 'slider', key: 'scale', label: 'Tamanho da marca', min: 5, max: 100, format: (value) => `${value}% da largura`, when: ({ on }) => on },
   { type: 'slider', key: 'rotation', label: 'Inclinação', min: -90, max: 90, step: 5, format: (value) => `${value}°`, when: ({ on }) => on },
   {
@@ -523,29 +541,58 @@ const WATERMARK_FIELDS: readonly FieldSpec<WatermarkChoice>[] = [
       { value: 'bottom-right', label: 'Inferior, à direita' },
     ],
   },
-  { type: 'toggle', key: 'behind', label: 'Atrás do conteúdo', hint: 'Em páginas escaneadas ou com fundo colorido, a marca pode ficar oculta. A prévia exibe a marca sobre o conteúdo.', when: ({ on }) => on },
+  { type: 'toggle', key: 'behind', label: 'Atrás do conteúdo', hint: 'Em páginas escaneadas ou com fundo colorido, a marca pode ficar oculta.', when: ({ on }) => on },
   { ...PAGES_FIELD, key: 'pages', when: ({ on }) => on },
 ]
 
 type StampKey = keyof StampChoices
 
+interface StampsPanelProps {
+  stamps: StampChoices
+  onChange: (stamps: StampChoices, group?: string) => void
+  busy: boolean
+  /** Páginas do resultado. */
+  total: number
+  /** O que a busca de lugar livre para o número achou. */
+  free: FreeMargins
+  /** Só uma das marcas (Numerar páginas, Adicionar marca-d'água): ela já está ligada, e o botão de ligar não aparece. */
+  only?: StampKey
+}
+
 const SECTIONS: ReadonlyArray<{ key: StampKey; title: string }> = [
   { key: 'numbers', title: 'Números nas páginas' },
   { key: 'header', title: 'Cabeçalho e rodapé' },
-  { key: 'watermark', title: 'Marca d’água' },
+  { key: 'watermark', title: 'Marca-d’água' },
 ]
 
+/** Sem o botão de ligar, quando a tela é só daquela marca. */
+const without = <O extends { on: boolean }>(fields: readonly FieldSpec<O>[], alone: boolean) => (alone ? fields.filter((field) => field.type === 'note' || field.key !== 'on') : fields)
+
+/** O que a numeração precisou mudar para não cobrir o conteúdo. */
+function FreeNote({ free: { margins, blocked } }: { free: FreeMargins }) {
+  const moved = Object.keys(margins).length
+  if (moved === 0 && blocked.length === 0) return null
+  return (
+    <Alert variant={blocked.length > 0 ? 'warning' : 'info'} title={blocked.length > 0 ? 'Falta espaço para o número' : 'Número ajustado'}>
+      {blocked.length > 0
+        ? `${blocked.length === 1 ? 'Na' : 'Nas'} ${positionsText(blocked)} não há espaço livre nesta posição, e o número fica sobre o conteúdo. Escolha outra posição ou um tamanho menor.`
+        : `${moved === 1 ? 'Em 1 página' : `Em ${moved} páginas`}, a distância da borda mudou para não cobrir o conteúdo.`}
+    </Alert>
+  )
+}
+
 /** Em todas as páginas: o que se repete em cada página, visto na prévia. */
-export function StampsPanel({ stamps, onChange, busy }: { stamps: StampChoices; onChange: (stamps: StampChoices, group?: string) => void; busy: boolean }) {
+export function StampsPanel({ stamps, onChange, busy, total, free, only }: StampsPanelProps) {
   const change = <K extends StampKey>(key: K, changes: Partial<StampChoices[K]>) => onChange({ ...stamps, [key]: { ...stamps[key], ...changes } }, `${key}-${Object.keys(changes).join()}`)
   return (
     <div className="grid gap-6">
-      {SECTIONS.map(({ key, title }) => (
+      {SECTIONS.filter(({ key }) => only === undefined || key === only).map(({ key, title }) => (
         <section key={key} aria-label={title} className="grid gap-4">
-          <h3 className="text-label font-semibold text-fg">{title}</h3>
-          {key === 'numbers' && <OptionFields fields={NUMBER_FIELDS} options={stamps.numbers} disabled={busy} onChange={(changes) => change('numbers', changes)} />}
+          {only === undefined && <h3 className="text-label font-semibold text-fg">{title}</h3>}
+          {key === 'numbers' && stamps.numbers.on && stamps.numbers.avoid && <FreeNote free={free} />}
+          {key === 'numbers' && <OptionFields fields={without(numberFields(total), only !== undefined)} options={stamps.numbers} disabled={busy} onChange={(changes) => change('numbers', changes)} />}
           {key === 'header' && <OptionFields fields={HEADER_FIELDS} options={stamps.header} disabled={busy} onChange={(changes) => change('header', changes)} />}
-          {key === 'watermark' && <OptionFields fields={WATERMARK_FIELDS} options={stamps.watermark} disabled={busy} onChange={(changes) => change('watermark', changes)} />}
+          {key === 'watermark' && <OptionFields fields={without(WATERMARK_FIELDS, only !== undefined)} options={stamps.watermark} disabled={busy} onChange={(changes) => change('watermark', changes)} />}
         </section>
       ))}
     </div>

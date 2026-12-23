@@ -44,3 +44,10 @@ export function formatPages(pages: readonly number[]): string {
   }
   return parts.join(', ')
 }
+
+/** "páginas 1 a 3", "página 5", "páginas 1, 3 e 4": as posições de um arquivo da divisão. */
+export function positionsText(positions: readonly number[]): string {
+  const parts = formatPages(positions).split(', ').map((part) => part.replace('-', ' a '))
+  const text = parts.length > 1 ? `${parts.slice(0, -1).join(', ')} e ${parts.at(-1)}` : (parts[0] ?? '')
+  return `${positions.length === 1 ? 'página' : 'páginas'} ${text}`
+}

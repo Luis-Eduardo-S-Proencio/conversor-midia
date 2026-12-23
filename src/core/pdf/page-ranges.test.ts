@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { formatPages, parsePages, parseRanges } from './page-ranges'
+import { formatPages, parsePages, parseRanges, positionsText } from './page-ranges'
 
 describe('páginas escritas pela pessoa', () => {
   it('intervalos, páginas soltas, até o fim e desde o começo', () => {
@@ -28,5 +28,12 @@ describe('páginas escritas pela pessoa', () => {
   it('formatPages junta o que é seguido', () => {
     expect(formatPages([5, 1, 2, 3, 3])).toBe('1-3, 5')
     expect(formatPages([])).toBe('')
+  })
+
+  it('positionsText diz as páginas de um arquivo da divisão', () => {
+    expect(positionsText([5])).toBe('página 5')
+    expect(positionsText([1, 2, 3])).toBe('páginas 1 a 3')
+    expect(positionsText([1, 3, 4])).toBe('páginas 1 e 3 a 4')
+    expect(positionsText([1, 3, 5])).toBe('páginas 1, 3 e 5')
   })
 })

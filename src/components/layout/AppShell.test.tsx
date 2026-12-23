@@ -133,7 +133,7 @@ describe('AppShell no celular', () => {
       const screen = await renderShell('/imagens').screenPromise
 
       await screen.getByRole('button', { name: 'Menu' }).click()
-      await screen.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: 'Compartilhar app' }).click()
+      await screen.getByRole('dialog', { name: 'Menu' }).getByRole('button', { name: /^Compartilhar app/ }).click()
 
       expect(share).toHaveBeenCalledWith(expect.objectContaining({ title: 'Moldak', url: `${window.location.origin}/` }))
       await expect.element(screen.getByRole('dialog', { name: 'Menu' })).not.toBeInTheDocument()
@@ -146,7 +146,7 @@ describe('AppShell no celular', () => {
       const screen = await renderShell('/').screenPromise
 
       await screen.getByRole('button', { name: 'Menu' }).click()
-      await screen.getByRole('button', { name: 'Compartilhar app' }).click()
+      await screen.getByRole('button', { name: /^Compartilhar app/ }).click()
 
       expect(write).toHaveBeenCalledWith(`${window.location.origin}/`)
       await expect.element(screen.getByText('Link copiado.')).toBeVisible()

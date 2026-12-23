@@ -36,6 +36,33 @@ async function openMenu() {
   return { screen, menu, router }
 }
 
+describe('O menu na gaveta do computador', () => {
+  afterEach(() => localStorage.clear())
+
+  it('tem o mesmo conteúdo do celular, encostado à esquerda e na altura toda, sem nome cortado', async () => {
+    await page.viewport(1280, 800)
+    const { menu } = await openMenu()
+    await expect.poll(() => menu.element().firstElementChild?.getBoundingClientRect().left).toBe(0)
+    const box = menu.element().getBoundingClientRect()
+    expect([box.left, box.top, box.height]).toEqual([0, 0, 800])
+    expect(box.width).toBeLessThan(400)
+    const links = menu.getByRole('link').elements()
+    expect(links.map((link) => link.textContent)).toEqual(['Sobre', 'Termos', 'Privacidade'])
+    expect(new Set(links.map((link) => Math.round(link.getBoundingClientRect().top))).size).toBe(1)
+    for (const link of links) expect(link.scrollWidth).toBeLessThanOrEqual(link.clientWidth)
+    await expect.element(menu.getByText('Buscar nova versão')).toBeVisible()
+  })
+
+  it('voltar de uma página aberta por ele o reabre', async () => {
+    await page.viewport(1280, 800)
+    const { screen, menu, router } = await openMenu()
+    await menu.getByRole('link', { name: 'Termos de uso' }).click()
+    await expect.element(screen.getByRole('heading', { name: 'Termos' })).toBeVisible()
+    await router.navigate(-1)
+    await expect.element(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible()
+  })
+})
+
 describe('O menu no celular', () => {
   beforeEach(pretendPhone)
   afterEach(() => {

@@ -1,6 +1,7 @@
 import { Menu, Search } from 'lucide-react'
 import { useState } from 'react'
-import { PHONE_HOME } from '../../pages/home/home-layout'
+import { useLocation } from 'react-router'
+import { BRAND_PASSED, PHONE_HOME, PHONE_UPRIGHT } from '../../pages/home/home-layout'
 import { PaintedLogo } from '../brand/PaintedLogo'
 import { controlLabel } from '../tool/shortcut-label'
 import { IconButton } from '../ui/Button'
@@ -18,7 +19,8 @@ import { useScrolled } from './useScrolled'
  * Cabeçalho das telas raiz (Início e categorias): o menu (☰) no canto esquerdo, a marca, a navegação principal
  * no meio (a partir de 768 px; no celular ela fica nas abas de baixo) e, à direita, o tema e a pesquisa, que abre o painel
  * de pesquisa (também pelo Ctrl+Espaço). No celular, sem a pesquisa (22/12/2026, a pedido): lá, ela é o campo do
- * Início. A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * Início. Com o celular em pé, a marca fica no meio; no Início dele, só aparece depois que a grande da página
+ * (`PhoneBrand`) passa por baixo do cabeçalho (23/12/2026, a pedido). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
  * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
@@ -26,6 +28,10 @@ export function AppHeader() {
   const [menuOpen, setMenuOpen] = useState(false)
   const openSearch = useOpenSearch()
   const phone = useMediaQuery(PHONE_HOME)
+  const upright = useMediaQuery(PHONE_UPRIGHT)
+  const brandPassed = useScrolled(BRAND_PASSED)
+  const { pathname } = useLocation()
+  const brandHidden = upright && pathname === '/' && !brandPassed
 
   return (
     <header
@@ -38,10 +44,12 @@ export function AppHeader() {
     >
       {/* Na largura do conteúdo (Container): o menu fica no canto superior esquerdo e o ícone, de 20 px num botão de 44,
           alinha com a margem das páginas. Em 1440 px ou mais, na largura toda, ele ficava 72 px para fora do conteúdo. */}
-      <div className="mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
+      <div className="relative mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
         <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className={cx('-ml-3', phone && 'text-fg!')} />
-        <TransitionLink to="/" direction="tab" className="pressable flex h-11 shrink-0 items-center rounded-md px-1">
-          <PaintedLogo />
+        <TransitionLink to="/" direction="tab" inert={brandHidden} className={cx('pressable flex h-11 shrink-0 items-center rounded-md px-1', upright && 'absolute left-1/2 -translate-x-1/2')}>
+          <span className={cx('flex transition-[opacity,translate] duration-(--dur-2) ease-out', brandHidden && 'translate-y-2 opacity-0')}>
+            <PaintedLogo hidden={brandHidden} />
+          </span>
         </TransitionLink>
         <nav aria-label="Principal" className="mx-auto hidden min-w-0 md:block">
           <ul className="flex items-center gap-0.5 rounded-full border border-border bg-bg-subtle/80 p-1">

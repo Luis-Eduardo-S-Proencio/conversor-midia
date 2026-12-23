@@ -4,3 +4,9 @@
  * usuário pediu em 15/12/2026. Os testes E2E usam a mesma regra.
  */
 export const PHONE_HOME = '(pointer: coarse) and (width < 48rem), (pointer: coarse) and (height < 48rem)'
+
+/** O celular em pé (menos de 768 px de largura): a marca fica no meio do cabeçalho, sem a navegação ao lado. */
+export const PHONE_UPRIGHT = '(pointer: coarse) and (width < 48rem)'
+
+/** Quanto o Início do celular rola até a marca grande (`PhoneBrand`) sumir por baixo do cabeçalho, em px. */
+export const BRAND_PASSED = 46

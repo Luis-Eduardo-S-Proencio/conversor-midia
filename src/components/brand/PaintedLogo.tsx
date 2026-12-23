@@ -1,15 +1,29 @@
 import { useLayoutEffect, useRef } from 'react'
+import { cx } from '../ui/cx'
 import { LogoMark, LogoName } from './Logo'
 import { LOGO_DROPS, paintLogo, tintName } from './logo-ink'
 
 /** Se o logo já foi pintado desde que o site abriu: ir de uma tela a outra não o pinta de novo. */
 let painted = false
 
+const SIZES = {
+  /** A do cabeçalho. */
+  md: { root: 'gap-2.5 text-lg tracking-tight', mark: 'size-8' },
+  /** A grande, do Início do celular: símbolo de 46 px e nome de 32. */
+  lg: { root: 'gap-3 text-[2rem] leading-none tracking-[-0.022em]', mark: 'size-11.5' },
+} as const
+
+interface PaintedLogoProps {
+  size?: keyof typeof SIZES
+  /** Se está escondida, com a grande na tela: a pintura de abertura fica para a outra. */
+  hidden?: boolean
+}
+
 /**
- * A assinatura do cabeçalho, pintada com tinta uma vez, ao abrir o site, e de novo ao clicar ou tocar nela. Com o mouse
+ * A assinatura do cabeçalho e do Início do celular, pintada com tinta uma vez, ao abrir o site, e de novo ao clicar ou tocar nela. Com o mouse
  * em cima, só o nome ganha as cores da marca, até ele sair. Com "reduzir movimento", fica parada.
  */
-export function PaintedLogo() {
+export function PaintedLogo({ size = 'md', hidden = false }: PaintedLogoProps) {
   const root = useRef<HTMLSpanElement>(null)
   const painting = useRef<Animation[]>([])
   const tint = useRef<Animation[]>([])
@@ -76,10 +90,10 @@ export function PaintedLogo() {
 
   // Antes da primeira pintura da tela: o logo pronto não pisca antes da tinta.
   useLayoutEffect(() => {
-    if (painted) return
+    if (painted || hidden) return
     painted = true
     paint()
-  }, [])
+  }, [hidden])
 
   return (
     <span
@@ -87,7 +101,7 @@ export function PaintedLogo() {
       onPointerEnter={(event) => event.pointerType === 'mouse' && enter()}
       onPointerLeave={(event) => event.pointerType === 'mouse' && leave()}
       onClick={paint}
-      className="inline-flex items-center gap-2.5 text-lg font-bold tracking-tight text-fg"
+      className={cx('inline-flex items-center font-bold text-fg', SIZES[size].root)}
     >
       <span className="relative inline-flex">
         <span data-logo="drops" aria-hidden="true" className="pointer-events-none absolute inset-0">
@@ -103,7 +117,7 @@ export function PaintedLogo() {
           ))}
         </span>
         <span data-logo="mark" className="relative inline-flex">
-          <LogoMark className="size-8" />
+          <LogoMark className={SIZES[size].mark} />
         </span>
       </span>
       <span className="relative">

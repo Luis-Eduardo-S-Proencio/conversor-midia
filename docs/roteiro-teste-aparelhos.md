@@ -282,7 +282,7 @@ Na primeira vez, a ferramenta baixa o modelo que acha o objeto principal da foto
 
 ### Início novo e o atalho da pesquisa (11/12/2026)
 
-157. Abra o Início no celular: no alto, só "Moldak", a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
+157. Abra o Início no celular: no alto, a marca grande no meio (o símbolo e "Moldak", uma vez só; ao rolar, ela passa, pequena, para o cabeçalho), a pesquisa e, embaixo dela, "Abrir arquivo" na largura toda; as categorias, uma embaixo da outra, cada uma com quantas ferramentas tem. Nada passa da largura da tela.
 158. No computador, abra o Início: a pesquisa e "Abrir arquivo" ficam na mesma linha. Aperte Ctrl+Espaço (no Mac, Control+Espaço): o cursor vai para a pesquisa. Abra uma categoria e aperte de novo: a pesquisa abre por cima. **Anote no Resultado** se, no Mac, o sistema trocou o idioma do teclado em vez de abrir a pesquisa (acontece com mais de um idioma instalado; lá a tecla "/" faz o mesmo).
 
 ### Sem limite de tamanho, Ampliar com IA, zoom e documentos legais (11/12/2026)

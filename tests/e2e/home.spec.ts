@@ -288,6 +288,43 @@ test.describe('Início: ferramentas', () => {
     expect(beside).toBe(true)
   })
 
+  test('celular: a marca grande no meio, longe da pesquisa; ao rolar, a pequena assume o cabeçalho', async ({ page }) => {
+    await page.goto('/')
+    test.skip(!(await isPhone(page)), 'no computador e no tablet, o Início do computador')
+    const big = page.getByRole('heading', { level: 1, name: HOME_TITLE })
+    const header = page.getByRole('banner')
+    const small = header.locator('a:has([data-logo])')
+    const opacity = () => small.locator('> span').evaluate((element) => getComputedStyle(element).opacity)
+    const offCenter = (box: { x: number; width: number } | null) => Math.abs((box ? box.x + box.width / 2 : 0) - (page.viewportSize()?.width ?? 0) / 2)
+
+    // O nome aparece uma vez só: a do cabeçalho espera escondida, fora do Tab e do leitor de tela.
+    await expect(big).toBeVisible()
+    await expect(small).toHaveAttribute('inert', '')
+    expect(await opacity()).toBe('0')
+    // A distância até a pesquisa escolhida pelo usuário (23/12/2026).
+    await expect
+      .poll(async () => {
+        const [brand, field] = [await big.boundingBox(), await page.getByRole('main').getByRole('combobox').boundingBox()]
+        return brand && field ? Math.round(field.y - brand.y - brand.height) : 0
+      })
+      .toBe(36)
+    expect(offCenter(await big.boundingBox())).toBeLessThan(1)
+
+    await page.evaluate(() => window.scrollTo(0, 200))
+    await expect(small).not.toHaveAttribute('inert')
+    await expect.poll(opacity).toBe('1')
+    expect(offCenter(await small.boundingBox())).toBeLessThan(1)
+    await expectNoAxeViolations(page)
+
+    await page.evaluate(() => window.scrollTo(0, 0))
+    await expect.poll(opacity).toBe('0')
+
+    // Nas categorias, a marca do cabeçalho está sempre lá, no mesmo lugar.
+    await page.goto('/imagens')
+    await expect(header.getByRole('link', { name: 'Moldak', exact: true })).toBeVisible()
+    expect(offCenter(await small.boundingBox())).toBeLessThan(1)
+  })
+
   test('celular: dois dedos não ampliam a tela, e um dedo continua rolando; no tablet, ampliam', async ({ page, isMobile }) => {
     test.skip(!isMobile, 'é do toque')
     await page.goto('/documentos')

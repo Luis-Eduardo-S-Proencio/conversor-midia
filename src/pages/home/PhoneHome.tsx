@@ -9,6 +9,7 @@ import { ToolApps } from '../../components/tool/ToolApps'
 import { ToolSearch } from '../../components/tool/ToolSearch'
 import { riseIndex } from '../../components/ui/rise-index'
 import { OPEN_ACCEPT } from '../../features/open/accept'
+import { PhoneBrand } from './PhoneBrand'
 
 /** Uma categoria num painel, com as ferramentas dela; onde a página tem grupos com nome (Planilhas, PDF), os mesmos grupos. */
 function CategoryPanel({ category, index }: { category: CategoryInfo; index: number }) {
@@ -52,15 +53,15 @@ interface PhoneHomeProps {
 }
 
 /**
- * Início no celular, em pé ou deitado (escolhido pelo usuário entre protótipos em 14/12/2026): o nome do site, a pesquisa e "Abrir
+ * Início no celular, em pé ou deitado (escolhido pelo usuário entre protótipos em 14/12/2026): a marca, a pesquisa e "Abrir
  * arquivo"; embaixo, um painel por categoria, com as ferramentas como aplicativos, cada uma uma vez só. Sem "Suas
  * ferramentas" nem destaques (22/12/2026, a pedido) e sem "Ver tudo": a barra de baixo (BottomNav) leva às categorias.
  */
 export function PhoneHome({ alert, onFiles }: PhoneHomeProps) {
   return (
-    <Container className="grid gap-8 pt-4 pb-16">
+    <Container className="grid gap-8 pt-1 pb-16 md:pt-4">
+      <PhoneBrand />
       <div className="rise-in grid gap-5">
-        <h1 className="text-title text-fg">Moldak</h1>
         {alert}
         <div className="grid gap-3">
           <ToolSearch shortcut />

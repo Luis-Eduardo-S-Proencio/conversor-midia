@@ -5,6 +5,7 @@ import { pageSections, toolsOnPage } from '../app/tool-sections'
 import { Container } from '../components/layout/Container'
 import { CategoryEmblem } from '../components/tool/CategoryEmblem'
 import { CATEGORY_ICONS } from '../components/layout/nav-items'
+import { PhoneStage } from '../components/layout/PhoneStage'
 import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { ToolApps } from '../components/tool/ToolApps'
@@ -49,7 +50,7 @@ function PhoneCategory({ category, alert, openButton }: { category: Category; al
   const together = sections.filter((section) => !titled.includes(section)).flatMap((section) => section.tools)
   const baseId = useId()
   const titleId = `${baseId}-titulo`
-  const panel = 'tone-panel rise-in grid gap-1 rounded-xl px-2.5 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5'
+  const panel = 'tone-panel rise-in grid gap-1 px-2.5 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5'
 
   return (
     <Container className="grid gap-5 pt-4 pb-12">
@@ -152,7 +153,13 @@ export function CategoryPage({ category }: { category: Category }) {
   return (
     <>
       <title>{`${info.title} · Moldak`}</title>
-      {phone ? <PhoneCategory category={category} alert={alert} openButton={openButton('w-full')} /> : desktop}
+      {phone ? (
+        <PhoneStage category={category}>
+          <PhoneCategory category={category} alert={alert} openButton={openButton('w-full rounded-full!')} />
+        </PhoneStage>
+      ) : (
+        desktop
+      )}
 
       <FileActionSheet opened={media.opened} onClose={media.close} onChooseAnother={media.open} />
       <PageDropOverlay active={dragging} />

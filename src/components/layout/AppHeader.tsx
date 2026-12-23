@@ -30,12 +30,16 @@ export function AppHeader() {
   return (
     <header
       data-scrolled={scrolled || undefined}
-      className="sticky top-0 z-20 border-b border-transparent pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-(--dur-2) [view-transition-name:app-header] data-scrolled:glass-header data-scrolled:border-border"
+      className={cx(
+        'sticky top-0 z-20 border-b border-transparent pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-(--dur-2) [view-transition-name:app-header] data-scrolled:glass-header',
+        // No celular, o vidro deixa passar a cor do fundo (PhoneStage), sem a borda; sobre ela, os ícones vão no texto principal.
+        phone ? '[--header-glass:var(--ambient-header)]' : 'data-scrolled:border-border',
+      )}
     >
       {/* Na largura do conteúdo (Container): o menu fica no canto superior esquerdo e o ícone, de 20 px num botão de 44,
           alinha com a margem das páginas. Em 1440 px ou mais, na largura toda, ele ficava 72 px para fora do conteúdo. */}
       <div className="mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
-        <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-3" />
+        <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className={cx('-ml-3', phone && 'text-fg!')} />
         <TransitionLink to="/" direction="tab" className="pressable flex h-11 shrink-0 items-center rounded-md px-1">
           <PaintedLogo />
         </TransitionLink>
@@ -66,7 +70,7 @@ export function AppHeader() {
             ))}
           </ul>
         </nav>
-        <ThemeToggle className={cx('ml-auto md:ml-0', phone ? '-mr-3' : 'lg:mr-1')} />
+        <ThemeToggle className={cx('ml-auto md:ml-0', phone ? '-mr-3 text-fg!' : 'lg:mr-1')} />
         {!phone && (
           <>
             <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="-mr-3 lg:hidden" />

@@ -17,7 +17,7 @@ function CategoryPanel({ category, index }: { category: CategoryInfo; index: num
   const sections = pageSections(category.id)
   const grouped = sections.some((section) => section.named)
   return (
-    <section aria-labelledby={id} data-tone={category.id} className="tone-panel rise-in grid content-start gap-1 rounded-xl px-2.5 pt-2 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5" style={riseIndex(index)}>
+    <section aria-labelledby={id} data-tone={category.id} className="tone-panel rise-in grid content-start gap-1 px-2.5 pt-2 pb-4 max-[22rem]:px-1 sm:px-5 sm:pb-5" style={riseIndex(index)}>
       <div className="flex min-h-12 items-center gap-3">
         <CategoryEmblem category={category.id} />
         <h2 id={id} className="text-section text-fg">
@@ -64,7 +64,7 @@ export function PhoneHome({ alert, onFiles }: PhoneHomeProps) {
         {alert}
         <div className="grid gap-3">
           <ToolSearch shortcut />
-          <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles} className="w-full">
+          <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles} className="w-full rounded-full!">
             Abrir arquivo
           </FilePickerButton>
         </div>

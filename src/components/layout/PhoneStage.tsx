@@ -38,7 +38,7 @@ export function PhoneStage({ category, children }: PhoneStageProps) {
   }, [category])
 
   return (
-    <div ref={stage} className="phone-stage">
+    <div ref={stage} className="ambient-stage">
       <div aria-hidden="true" className="ambient">
         {(category ? [category] : CATEGORY_IDS).map((id) => (
           <span

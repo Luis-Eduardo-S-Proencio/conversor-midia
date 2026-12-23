@@ -10,3 +10,6 @@ export const PHONE_UPRIGHT = '(pointer: coarse) and (width < 48rem)'
 
 /** Quanto o Início do celular rola até a marca grande (`PhoneBrand`) sumir por baixo do cabeçalho, em px. */
 export const BRAND_PASSED = 46
+
+/** Quanto o Início do computador rola até a pesquisa dele sumir por baixo do cabeçalho, que passa a mostrar a própria, em px. */
+export const HOME_SEARCH_PASSED = 330

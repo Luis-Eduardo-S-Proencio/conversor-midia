@@ -213,22 +213,15 @@
   }
 }
 
-/*
- * Painel de ferramentas no celular (Início e categorias): vidro com um fio de luz no contorno, como a barra de baixo. Sem
- * desfoque de propósito: o fundo (PhoneStage) já é liso, e um desfoque por painel travaria a rolagem no celular.
- */
-@utility tone-panel {
-  position: relative;
-  background: var(--ambient-panel);
+/* O fio de luz no contorno do vidro, em um elemento posicionado com borda transparente de 1 px. */
+@utility glass-rim {
   border: 1px solid transparent;
-  border-radius: 30px;
-  box-shadow: var(--ambient-shadow);
 
   &::after {
     content: "";
     position: absolute;
     inset: -1px;
-    padding: 1.5px;
+    padding: var(--rim, 1.5px);
     border-radius: inherit;
     background: var(--ambient-rim);
     -webkit-mask:
@@ -240,6 +233,18 @@
       linear-gradient(#000 0 0);
     pointer-events: none;
   }
+}
+
+/*
+ * Painel de vidro sobre a luz do fundo (Início e, no celular, categorias), com o fio de luz no contorno, como a barra de
+ * baixo. Sem desfoque de propósito: o fundo já é liso, e um desfoque por painel travaria a rolagem no celular.
+ */
+@utility tone-panel {
+  @apply glass-rim;
+  position: relative;
+  background: var(--ambient-panel);
+  border-radius: var(--panel-r, 30px);
+  box-shadow: var(--ambient-shadow);
 
   @media (prefers-reduced-transparency: reduce) {
     background: var(--color-surface-1);
@@ -251,10 +256,10 @@
 }
 
 /*
- * As telas raiz do celular (PhoneStage), sobre a luz da categoria: os textos secundários sobem de tom, e os ladrilhos, a
+ * As telas sobre a luz do fundo (as raiz do celular, no PhoneStage, e o Início do computador): os textos secundários sobem de tom, e os ladrilhos, a
  * pesquisa e o contorno deixam o fundo passar.
  */
-@utility phone-stage {
+@utility ambient-stage {
   position: relative;
   isolation: isolate;
   --color-fg-muted: var(--ambient-text-2);
@@ -277,6 +282,60 @@
     &:not(:focus-visible) {
       border-color: var(--ambient-stroke);
     }
+  }
+}
+
+/*
+ * O Início do computador (com `ambient-stage`): a luz roxa e azul das imagens, parada e mais contida que a do celular,
+ * porque a tela é larga; o fio de luz mais fino e os ladrilhos de vidro.
+ */
+@utility home-stage {
+  --rim: 1px;
+
+  & .ambient {
+    background:
+      radial-gradient(62% 78% at 0 0, color-mix(in oklab, var(--bar-image-start) var(--home-start-mix), var(--ambient-into)), transparent),
+      radial-gradient(62% 78% at 100% 100%, color-mix(in oklab, var(--bar-image-end) var(--home-end-mix), var(--ambient-into)), transparent),
+      var(--ambient-bg);
+  }
+
+  /* A lista da pesquisa é opaca: nela, os ladrilhos são os de sempre. */
+  & .tone-tile:not([role="listbox"] *) {
+    background-color: var(--ambient-tile);
+  }
+}
+
+/* Painel de vidro que é um link (categorias e editores no Início do computador): sob o ponteiro, sobe e a cor do tom entra pelo canto de baixo. */
+@utility panel-link {
+  isolation: isolate;
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    scale var(--dur-2) var(--ease-out);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(110% 80% at 100% 100%, color-mix(in oklab, var(--color-tone) 30%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity var(--dur-3) var(--ease-out);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      translate: 0 -3px;
+    }
+
+    &:hover::before {
+      opacity: 1;
+    }
+  }
+
+  &:active {
+    scale: 0.985;
   }
 }
 
@@ -428,10 +487,12 @@
 }
 
 /*
- * Cartão do leque de arquivos (área de soltar do Início no computador): cada um com o próprio deslocamento (--x) e
+ * Cartão do leque de arquivos (Início do computador): cada um com o próprio deslocamento (--x) e
  * giro (--r); sob o ponteiro, com o foco ou com um arquivo arrastado (data-dragover no grupo), o leque se abre e sobe.
  */
 @utility fan-card {
+  background: var(--ambient-sheet);
+  box-shadow: var(--ambient-sheet-shadow);
   translate: var(--x, 0) 0;
   rotate: var(--r, 0deg);
   transition:
@@ -462,19 +523,6 @@
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-
-/*
- * Luz de palco no alto do Início: um foco branco muito discreto, que dá profundidade sem pintar a página.
- * Fica atrás do conteúdo (o elemento pai precisa de `relative` e `isolate`).
- */
-@utility stage-light {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 36rem;
-  pointer-events: none;
-  background: radial-gradient(56% 64% at 50% 0%, var(--stage-light), transparent 72%);
 }
 
 /* Fundo quadriculado para pré-visualizar transparência */

@@ -1,5 +1,5 @@
 import { CornerDownLeft, Search, SearchX, X } from 'lucide-react'
-import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent } from 'react'
+import { useDeferredValue, useEffect, useId, useMemo, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { useNavigate } from 'react-router'
 import { setNavDirection } from '../../app/nav-direction'
 import { groupHits, searchTools, type SearchGroup, type SearchHit } from '../../app/tool-search'
@@ -25,6 +25,8 @@ interface ToolSearchProps {
    * trocá-la é o que o fecha (o voltar leva à tela de onde ele foi aberto).
    */
   replace?: boolean
+  /** Um botão de 176 px na ponta direita do campo, na mesma linha (o "Abrir arquivo" do Início do computador); em janela estreita, embaixo dele. */
+  action?: ReactNode
 }
 
 const MAX_RESULTS = { inline: 8, palette: 12 } as const
@@ -33,11 +35,12 @@ const MAX_RESULTS = { inline: 8, palette: 12 } as const
  * Pesquisa de ferramentas, pelo nome ou pelo que a pessoa quer fazer ("diminuir tamanho da foto"). Campo com
  * lista de sugestões (combobox) agrupadas pela categoria: setas escolhem, Enter abre, Esc limpa.
  */
-export function ToolSearch({ className, shortcut = false, variant = 'inline', suggestions = [], replace = false }: ToolSearchProps) {
+export function ToolSearch({ className, shortcut = false, variant = 'inline', suggestions = [], replace = false, action }: ToolSearchProps) {
   const [query, setQuery] = useState('')
   const [active, setActive] = useState(0)
   const deferred = useDeferredValue(query)
   const palette = variant === 'palette'
+  const hasAction = Boolean(action)
   const searching = deferred.trim().length > 0
   const groups = useMemo(() => (searching ? groupHits(searchTools(deferred, MAX_RESULTS[variant])) : palette ? suggestions : []), [deferred, searching, palette, suggestions, variant])
   // A ordem do teclado é a da tela: um grupo depois do outro.
@@ -94,58 +97,62 @@ export function ToolSearch({ className, shortcut = false, variant = 'inline', su
 
   return (
     <div role="search" className={cx(!palette && 'grid', palette ? 'flex min-h-0 flex-1 flex-col' : 'gap-2', className)}>
-      <div className={cx('relative', palette && 'shrink-0 border-b border-border')}>
-        <span className={cx('pointer-events-none absolute inset-y-0 grid place-items-center text-fg-subtle', palette ? 'left-5' : 'left-4')}>
-          <Icon icon={Search} />
-        </span>
-        <input
-          ref={input}
-          type="text"
-          role="combobox"
-          aria-label="Pesquisar ferramentas"
-          aria-expanded={listShown}
-          aria-controls={listId}
-          aria-autocomplete="list"
-          aria-activedescendant={activeId}
-          aria-keyshortcuts={shortcut ? '/ Control+Space' : undefined}
-          placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer?'}
-          autoComplete="off"
-          enterKeyHint="go"
-          data-autofocus={palette || undefined}
-          // A casca do app não abre o painel de pesquisa quando a página tem a própria (o atalho vem para cá).
-          data-search-shortcut={shortcut || undefined}
-          value={query}
-          onChange={(event) => {
-            setQuery(event.currentTarget.value)
-            setActive(0)
-          }}
-          onKeyDown={handleKeyDown}
-          className={cx(
-            'w-full text-base text-fg placeholder:text-fg-subtle',
-            palette
-              ? 'h-15 bg-transparent pr-14 pl-14 focus-visible:outline-none'
-              : 'search-field h-14 rounded-xl border border-stroke bg-surface-1 pr-14 pl-12 shadow-1 md:pr-32',
-          )}
-        />
-        <span className="absolute inset-y-0 right-2 flex items-center gap-1">
-          {query !== '' ? (
-            <IconButton
-              icon={X}
-              label="Limpar pesquisa"
-              tooltipAlign="end"
-              onClick={() => {
-                setQuery('')
-                input.current?.focus()
-              }}
-            />
-          ) : (
-            shortcut && (
-              <span aria-hidden="true" className="kbd mr-2 hidden pointer-fine:md:inline-flex">
-                {controlLabel()} Espaço
-              </span>
-            )
-          )}
-        </span>
+      <div className={cx('relative', palette && 'shrink-0 border-b border-border', hasAction && 'max-sm:grid max-sm:gap-3')}>
+        {/* Com o botão embaixo (janela estreita), a lupa e a tecla se guiam só pelo campo. */}
+        <div className={hasAction ? 'relative sm:contents' : 'contents'}>
+          <span className={cx('pointer-events-none absolute inset-y-0 grid place-items-center text-fg-subtle', palette ? 'left-5' : 'left-4')}>
+            <Icon icon={Search} />
+          </span>
+          <input
+            ref={input}
+            type="text"
+            role="combobox"
+            aria-label="Pesquisar ferramentas"
+            aria-expanded={listShown}
+            aria-controls={listId}
+            aria-autocomplete="list"
+            aria-activedescendant={activeId}
+            aria-keyshortcuts={shortcut ? '/ Control+Space' : undefined}
+            placeholder={palette ? 'Pesquisar ferramentas' : 'O que você quer fazer?'}
+            autoComplete="off"
+            enterKeyHint="go"
+            data-autofocus={palette || undefined}
+            // A casca do app não abre o painel de pesquisa quando a página tem a própria (o atalho vem para cá).
+            data-search-shortcut={shortcut || undefined}
+            value={query}
+            onChange={(event) => {
+              setQuery(event.currentTarget.value)
+              setActive(0)
+            }}
+            onKeyDown={handleKeyDown}
+            className={cx(
+              'w-full text-base text-fg placeholder:text-fg-subtle',
+              palette
+                ? 'h-15 bg-transparent pr-14 pl-14 focus-visible:outline-none'
+                : cx('search-field rounded-xl border border-stroke bg-surface-1 pr-14 pl-12 shadow-1', hasAction ? 'h-14 sm:h-16 sm:pr-60 md:pr-76' : 'h-14 md:pr-32'),
+            )}
+          />
+          <span className={cx('absolute inset-y-0 right-2 flex items-center gap-1', hasAction && 'sm:right-47')}>
+            {query !== '' ? (
+              <IconButton
+                icon={X}
+                label="Limpar pesquisa"
+                tooltipAlign="end"
+                onClick={() => {
+                  setQuery('')
+                  input.current?.focus()
+                }}
+              />
+            ) : (
+              shortcut && (
+                <span aria-hidden="true" className="kbd mr-2 hidden pointer-fine:md:inline-flex">
+                  {controlLabel()} Espaço
+                </span>
+              )
+            )}
+          </span>
+        </div>
+        {hasAction && <div className="sm:absolute sm:inset-y-0 sm:right-1.75 sm:grid sm:w-44 sm:place-items-center">{action}</div>}
       </div>
       <div
         id={listId}

@@ -267,7 +267,7 @@ describe('AppShell e a pesquisa (Ctrl+Espaço)', () => {
 
   it('o botão do cabeçalho abre a mesma pesquisa, e Esc fecha', async () => {
     await page.viewport(1280, 800)
-    const screen = await renderShell('/').screenPromise
+    const screen = await renderShell('/imagens').screenPromise
 
     await screen.getByRole('banner').getByRole('button', { name: 'Pesquisar' }).click()
     const dialog = screen.getByRole('dialog', { name: 'Pesquisar ferramentas' })

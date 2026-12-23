@@ -1,4 +1,4 @@
-import { ArrowRight, Plus } from 'lucide-react'
+import { Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { CATEGORIES, FEATURED_TOOLS, toneOf, type ToolEntry } from '../../app/tool-catalog'
 import { homeOf, toolsOnPage } from '../../app/tool-sections'
@@ -6,24 +6,25 @@ import { Container } from '../../components/layout/Container'
 import { CATEGORY_ICONS } from '../../components/layout/nav-items'
 import { TransitionLink } from '../../components/layout/TransitionLink'
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
-import { ToolGrid } from '../../components/tool/ToolGrid'
 import { ToolSearch } from '../../components/tool/ToolSearch'
-import { ToolTiles } from '../../components/tool/ToolTiles'
 import { pasteShortcut } from '../../components/tool/usePasteFiles'
-import { Icon } from '../../components/ui/Icon'
+import { cx } from '../../components/ui/cx'
 import { riseIndex } from '../../components/ui/rise-index'
 import { ToolIcon } from '../../components/ui/ToolIcon'
 import { OPEN_ACCEPT } from '../../features/open/accept'
-import { DropPanel } from './DropPanel'
+import { FileFan } from './FileFan'
 
 /** Quantas entram em "Suas ferramentas": uma linha no computador. */
 const PERSONAL = 6
 
-function Section({ title, index, children }: { title: string; index: number; children: (titleId: string) => ReactNode }) {
+/** Um item dentro de um painel de vidro: sem moldura, só o fundo sob o ponteiro. */
+const ROW = 'group flex h-full items-center gap-3 rounded-[20px] transition-colors duration-(--dur-2) hover:bg-(--ambient-tile)'
+
+function Section({ title, index, hiddenTitle = false, children }: { title: string; index: number; hiddenTitle?: boolean; children: (titleId: string) => ReactNode }) {
   const id = useId()
   return (
-    <section aria-labelledby={id} className="rise-in grid content-start gap-3" style={riseIndex(index)}>
-      <h2 id={id} className="text-section text-fg">
+    <section aria-labelledby={id} className={cx('rise-in grid content-start', !hiddenTitle && 'gap-3.5')} style={riseIndex(index)}>
+      <h2 id={id} className={hiddenTitle ? 'sr-only' : 'text-section text-fg'}>
         {title}
       </h2>
       {children(id)}
@@ -31,49 +32,50 @@ function Section({ title, index, children }: { title: string; index: number; chi
   )
 }
 
-/** Categorias: o ícone na cor dela, o nome, o que há nela, quantas ferramentas a página mostra e a seta. */
+/** Categorias, logo abaixo do painel: o ícone na cor dela, o nome e quantas ferramentas a página mostra. */
 function CategoryCards({ labelledBy }: { labelledBy: string }) {
   return (
-    <ul aria-labelledby={labelledBy} className="grid gap-2 sm:grid-cols-2 sm:gap-3 lg:grid-cols-5">
-      {CATEGORIES.map((category, index) => {
-        const count = toolsOnPage(category.id).length
-        return (
-          <li key={category.id} className="rise-in min-w-0 sm:max-lg:last:odd:col-span-2" style={riseIndex(index)}>
-            <TransitionLink
-              to={category.to}
-              direction="tab"
-              data-tone={category.id}
-              className="card-tone group flex h-full items-center gap-4 rounded-xl px-4 py-3.5 lg:flex-col lg:items-start lg:gap-6 lg:p-5"
-            >
-              <ToolIcon icon={CATEGORY_ICONS[category.id]} tone={category.id} size="xl" />
-              <span className="grid min-w-0 flex-1 content-start gap-0.5 lg:gap-1">
-                <span className="text-label font-semibold text-fg">{category.title}</span>
-                <span className="text-secondary text-fg-muted">{category.summary}</span>
-                {/* Estreito, a conta fica sob o resumo, que assim tem a linha toda; largo, no pé do cartão. */}
-                <span className="text-caption text-fg-subtle tabular-nums lg:hidden">{`${count} ferramentas`}</span>
-              </span>
-              <span className="flex shrink-0 items-center gap-2 text-caption text-fg-subtle lg:w-full lg:justify-between lg:border-t lg:border-border lg:pt-3">
-                <span className="tabular-nums max-lg:hidden">{`${count} ferramentas`}</span>
-                <Icon icon={ArrowRight} size="sm" className="nudge-arrow" />
-              </span>
-            </TransitionLink>
-          </li>
-        )
-      })}
+    <ul aria-labelledby={labelledBy} className="grid gap-3 sm:grid-cols-2 lg:grid-cols-5">
+      {CATEGORIES.map((category) => (
+        <li key={category.id} className="min-w-0 sm:max-lg:last:odd:col-span-2">
+          <TransitionLink to={category.to} direction="tab" data-tone={category.id} className="tone-panel panel-link group flex h-full items-center gap-3 p-3.5 [--panel-r:24px]">
+            <ToolIcon icon={CATEGORY_ICONS[category.id]} tone={category.id} size="lg" />
+            <span className="grid min-w-0 gap-0.5">
+              <span className="text-[0.9375rem] leading-tight font-semibold text-fg">{category.title}</span>
+              <span className="text-caption font-normal text-fg-muted tabular-nums">{`${toolsOnPage(category.id).length} ferramentas`}</span>
+            </span>
+          </TransitionLink>
+        </li>
+      ))}
     </ul>
   )
 }
 
-/** Um editor em destaque: cartão grande com os grupos dele (os mesmos das abas do editor). */
-function EditorSpotlight({ tool, index }: { tool: ToolEntry; index: number }) {
+/** As ferramentas da pessoa, em uma linha só a partir de 1024 px. */
+function PersonalTools({ tools, labelledBy }: { tools: readonly ToolEntry[]; labelledBy: string }) {
+  return (
+    <ul aria-labelledby={labelledBy} className="tone-panel grid grid-cols-2 p-2 sm:grid-cols-3 lg:grid-cols-6">
+      {tools.map((tool) => (
+        <li key={tool.id} className="min-w-0">
+          <TransitionLink to={tool.to} data-tone={toneOf(tool)} className={cx(ROW, 'min-h-15 px-2 py-2 text-caption leading-tight font-semibold text-fg lg:max-xl:gap-2 lg:max-xl:px-1.5 xl:text-sm xl:leading-tight xl:font-medium')}>
+            <ToolIcon icon={tool.icon} tone={toneOf(tool)} size="sm" />
+            <span className="min-w-0">{tool.title}</span>
+          </TransitionLink>
+        </li>
+      ))}
+    </ul>
+  )
+}
+
+/** Um editor em destaque: painel grande com os grupos dele (os mesmos das abas do editor). */
+function EditorSpotlight({ tool }: { tool: ToolEntry }) {
   const panels = homeOf(tool).panels ?? []
   return (
-    <li className="rise-in min-w-0" style={riseIndex(index)}>
-      <TransitionLink to={tool.to} data-tone={toneOf(tool)} className="card-tone group grid h-full content-between gap-6 overflow-hidden rounded-xl p-5 md:p-6">
-        <span aria-hidden="true" className="spotlight-glow" />
-        <span className="flex items-start gap-4">
+    <li className="min-w-0">
+      <TransitionLink to={tool.to} data-tone={toneOf(tool)} className="tone-panel panel-link group grid h-full content-between gap-6 p-5 md:min-h-48 md:p-6">
+        <span className="flex items-center gap-4">
           <ToolIcon icon={tool.icon} tone={toneOf(tool)} size="xl" />
-          <span className="grid min-w-0 flex-1 gap-1">
+          <span className="grid min-w-0 flex-1 gap-0.5">
             <span className="text-section text-fg md:text-xl md:leading-tight">{tool.title}</span>
             <span className="text-secondary text-fg-muted">{tool.description}</span>
           </span>
@@ -81,14 +83,10 @@ function EditorSpotlight({ tool, index }: { tool: ToolEntry; index: number }) {
         {/* Os grupos repetem o que o editor faz: decorativos para o leitor de tela, que já ouviu a descrição. */}
         <span aria-hidden="true" className="flex flex-wrap gap-1.5">
           {panels.map((panel) => (
-            <span key={panel.id} className="rounded-full border border-border bg-surface-2 px-2.5 py-1 text-caption text-fg-muted transition-colors duration-(--dur-2) group-hover:border-border-strong">
+            <span key={panel.id} className="rounded-full bg-(--ambient-tile) px-3 py-1.5 text-caption text-fg-muted">
               {panel.title}
             </span>
           ))}
-        </span>
-        <span className="flex items-center gap-1.5 text-secondary font-semibold text-tone">
-          Abrir o editor
-          <Icon icon={ArrowRight} size="sm" className="nudge-arrow" />
         </span>
       </TransitionLink>
     </li>
@@ -104,9 +102,9 @@ interface DesktopHomeProps {
 }
 
 /**
- * Início do computador e do tablet (o do redesenho v3, que o usuário pediu de volta em 14/12/2026), também com a
- * janela estreita: título, pesquisa e abrir um arquivo, com a área de soltar ao lado a partir de 1024 px; as
- * ferramentas da pessoa, as categorias e os destaques.
+ * Início do computador e do tablet, também com a janela estreita ("Palco central", escolhido pelo usuário entre cinco
+ * em 23/12/2026, com a luz e o vidro do celular): um painel no meio com o leque de arquivos, o título e a pesquisa com
+ * "Abrir arquivo" na mesma linha; embaixo, as categorias, as ferramentas da pessoa e os destaques.
  */
 export function DesktopHome({ personal, alert, onFiles, dragging }: DesktopHomeProps) {
   const mine = personal.slice(0, PERSONAL)
@@ -114,43 +112,59 @@ export function DesktopHome({ personal, alert, onFiles, dragging }: DesktopHomeP
   const spotlight = [editorA, editorB].filter((tool) => tool !== undefined)
 
   return (
-    <Container className="grid gap-10 pt-4 pb-16 md:pt-10 lg:gap-14 lg:pt-14">
-      <section aria-labelledby="home-title" className="grid gap-8 lg:grid-cols-[minmax(0,1.15fr)_minmax(0,0.85fr)] lg:items-center lg:gap-14">
-        <div className="grid content-center gap-6">
-          <h1 id="home-title" className="rise-in text-display text-fg">
-            Todas as ferramentas para seus arquivos
-          </h1>
-          {alert}
-          <div className="rise-in grid gap-4" style={riseIndex(1)}>
-            <ToolSearch shortcut />
-            <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
-              <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles} className="max-sm:w-full">
-                Abrir arquivo
-              </FilePickerButton>
-              <p className="text-secondary text-fg-subtle max-lg:hidden">{`ou cole com ${pasteShortcut()}`}</p>
-            </div>
-          </div>
-        </div>
-        <DropPanel onFiles={onFiles} dragging={dragging} className="rise-in max-lg:hidden" />
+    <Container className="grid gap-8 pt-3 pb-18 md:pt-5">
+      <section
+        aria-labelledby="home-title"
+        data-dragover={dragging || undefined}
+        className="tone-panel rise-in group grid grid-cols-1 justify-items-center gap-6 px-4 pt-7 pb-8 text-center [--panel-r:36px] sm:px-10 lg:px-24"
+      >
+        <FileFan />
+        <h1 id="home-title" className="text-hero text-balance text-fg">
+          Todas as ferramentas para seus arquivos
+        </h1>
+        {alert && <div className="w-full max-w-180 text-left">{alert}</div>}
+        <ToolSearch
+          shortcut
+          className="w-full max-w-180 text-left"
+          action={
+            <FilePickerButton variant="primary" size="lg" icon={Plus} accept={OPEN_ACCEPT} onFiles={onFiles} className="w-full rounded-full! sm:h-12.5!">
+              Abrir arquivo
+            </FilePickerButton>
+          }
+        />
+        {/* Arrastar e colar são do computador: na tela de toque, a frase não ajudaria. */}
+        <p className="text-secondary text-balance text-fg-muted pointer-coarse:hidden">{`Solte um arquivo em qualquer lugar da tela ou cole com ${pasteShortcut()}.`}</p>
       </section>
 
-      {mine.length > 0 && (
-        <Section title="Suas ferramentas" index={2}>
-          {(id) => <ToolTiles tools={mine} labelledBy={id} />}
-        </Section>
-      )}
-      <Section title="Categorias" index={3}>
+      <Section title="Categorias" index={1} hiddenTitle>
         {(id) => <CategoryCards labelledBy={id} />}
       </Section>
-      <Section title="Em destaque" index={4}>
+      {mine.length > 0 && (
+        <Section title="Suas ferramentas" index={2}>
+          {(id) => <PersonalTools tools={mine} labelledBy={id} />}
+        </Section>
+      )}
+      <Section title="Em destaque" index={3}>
         {(id) => (
           <div className="grid gap-3">
             <ul aria-labelledby={id} className="grid gap-3 md:grid-cols-2">
-              {spotlight.map((tool, index) => (
-                <EditorSpotlight key={tool.id} tool={tool} index={index} />
+              {spotlight.map((tool) => (
+                <EditorSpotlight key={tool.id} tool={tool} />
               ))}
             </ul>
-            <ToolGrid tools={featured} label="Mais ferramentas em destaque" />
+            <ul aria-label="Mais ferramentas em destaque" className="tone-panel grid p-2 sm:grid-cols-2 lg:grid-cols-3">
+              {featured.map((tool) => (
+                <li key={tool.id} className="min-w-0">
+                  <TransitionLink to={tool.to} data-tone={toneOf(tool)} className={cx(ROW, 'p-3')}>
+                    <ToolIcon icon={tool.icon} tone={toneOf(tool)} size="lg" />
+                    <span className="grid min-w-0 gap-0.5">
+                      <span className="text-[0.9375rem] leading-tight font-medium text-fg">{tool.title}</span>
+                      <span className="text-caption font-normal text-fg-muted">{tool.description}</span>
+                    </span>
+                  </TransitionLink>
+                </li>
+              ))}
+            </ul>
           </div>
         )}
       </Section>

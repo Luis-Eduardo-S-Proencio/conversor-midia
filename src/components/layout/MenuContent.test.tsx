@@ -78,6 +78,8 @@ describe('O menu na gaveta do computador', () => {
     await expect.element(screen.getByRole('heading', { name: 'Termos' })).toBeVisible()
     await router.navigate(-1)
     await expect.element(screen.getByRole('dialog', { name: 'Menu' })).toBeVisible()
+    // O teste seguinte muda o tamanho da janela, o que derruba a transição de página ainda em curso.
+    await expect.poll(() => document.documentElement.matches(':active-view-transition')).toBe(false)
   })
 })
 

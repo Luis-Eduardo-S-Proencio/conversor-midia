@@ -12,6 +12,7 @@ import { ResultImage } from '../../../components/tool/ResultMedia'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
+import { usePasteFiles } from '../../../components/tool/usePasteFiles'
 import { Alert } from '../../../components/ui/Alert'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button } from '../../../components/ui/Button'
@@ -114,6 +115,7 @@ export function CollagePage() {
   const items = batch.items
 
   const dragging = usePageFileDrop(collage.addFiles, supported && !busy)
+  usePasteFiles(collage.addFiles, supported && items.length === 0)
   useWakeLock(busy)
   // Indo para outra ferramenta de imagem, as fotos abertas vão junto.
   useOpenFilesSource('image', batch.getOriginalFiles)
@@ -158,6 +160,7 @@ export function CollagePage() {
           ) : items.length === 0 ? (
             <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
               <Dropzone
+                category="image"
                 buttonRef={pickerButton}
                 accept={ACCEPTED_TYPES}
                 onFiles={collage.addFiles}
@@ -165,7 +168,6 @@ export function CollagePage() {
                 buttonLabel="Selecionar fotos"
                 dragLabel="Arraste as fotos para cá"
                 hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
-                className="lg:min-h-80"
               />
               <ul className="grid gap-3 sm:grid-cols-2" aria-label="Dois jeitos de montar">
                 {MODES.map((mode) => (

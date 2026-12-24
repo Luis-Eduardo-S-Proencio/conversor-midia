@@ -1,6 +1,6 @@
 import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
-import { categoryInfo, toolById } from '../../app/tool-catalog'
+import { categoryInfo, toolById, type Category } from '../../app/tool-catalog'
 import { ActionBar } from '../../components/layout/ActionBar'
 import { ToolStage } from '../../components/layout/ToolStage'
 import { TopAppBar } from '../../components/layout/TopAppBar'
@@ -54,11 +54,12 @@ function metaOf(item: KitFile<unknown>) {
 const SUPPORTED = () => typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
 
 /** A área de abrir: botão, dica de formatos e onde soltar. */
-function InputZone({ input, buttonRef, onFiles }: { input: InputSpec; buttonRef: Ref<HTMLButtonElement>; onFiles: (files: File[]) => void }) {
+function InputZone({ category, input, buttonRef, onFiles }: { category: Category; input: InputSpec; buttonRef: Ref<HTMLButtonElement>; onFiles: (files: File[]) => void }) {
   const { noun, max = 1 } = input
   const several = max > 1
   return (
     <Dropzone
+      category={category}
       buttonRef={buttonRef}
       accept={acceptFor(input)}
       onFiles={onFiles}
@@ -66,7 +67,6 @@ function InputZone({ input, buttonRef, onFiles }: { input: InputSpec; buttonRef:
       buttonLabel={`Selecionar ${several ? noun.many : noun.one}`}
       dragLabel={several ? `Arraste ${noun.many} para cá` : `Arraste ${noun.female ? 'uma' : 'um'} ${noun.one} para cá`}
       hint={inputHint(input)}
-      className="lg:min-h-80"
     />
   )
 }
@@ -253,7 +253,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
             </div>
           ) : empty && input ? (
             <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-              <InputZone input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
+              <InputZone category={entry.media} input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
             </div>
           ) : (
             <>

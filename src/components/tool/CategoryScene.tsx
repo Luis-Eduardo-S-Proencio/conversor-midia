@@ -249,7 +249,8 @@ const SCENES = { image: ImageScene, video: VideoScene, document: DocumentScene, 
 
 /**
  * O desenho da categoria no computador (23/12/2026, "Cena própria", escolhida pelo usuário entre cinco), nas cores
- * dela. O painel em volta é o `group`: sob o ponteiro, o desenho se mexe. Decorativo.
+ * dela: na página da categoria e na área de abrir das ferramentas. O painel em volta é o `group`: sob o ponteiro, o
+ * desenho se mexe. Decorativo.
  */
 export function CategoryScene({ category, className }: { category: Category; className?: string }) {
   const Scene = SCENES[category]

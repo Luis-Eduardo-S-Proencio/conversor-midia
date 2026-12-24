@@ -1,12 +1,18 @@
 import { Plus, Upload } from 'lucide-react'
 import { useId, useRef, useState, type DragEvent, type ReactNode, type Ref } from 'react'
+import type { Category } from '../../app/tool-catalog'
 import { PHONE_HOME } from '../../pages/home/home-layout'
-import { cx } from '../ui/cx'
-import { Icon } from '../ui/Icon'
 import { useMediaQuery } from '../ui/useMediaQuery'
+import { CategoryScene } from './CategoryScene'
 import { FilePickerButton } from './FilePickerButton'
+import { pasteShortcut } from './usePasteFiles'
+
+/** Colar só abre fotos e vídeos (`usePasteFiles`): nas outras ferramentas, a dica prometeria o que não acontece. */
+const PASTEABLE = /\b(image|video)\//
 
 interface DropzoneProps {
+  /** A categoria da ferramenta: dá o desenho e as cores no computador. */
+  category: Category
   /** Filtro do seletor do sistema (ex.: "image/jpeg,image/png"). Não substitui a validação do conteúdo. */
   accept: string
   onFiles: (files: File[]) => void
@@ -15,11 +21,8 @@ interface DropzoneProps {
   dragLabel?: string
   hint?: ReactNode
   disabled?: boolean
-  className?: string
   /** Permite levar o foco ao botão (ex.: ao recomeçar, quando o botão anterior some). */
   buttonRef?: Ref<HTMLButtonElement>
-  /** Botão maior, como a entrada principal da página inicial. */
-  size?: 'md' | 'lg'
 }
 
 function carriesFiles(event: DragEvent): boolean {
@@ -29,10 +32,12 @@ function carriesFiles(event: DragEvent): boolean {
 /**
  * Seleção de arquivos. O botão abre o seletor do sistema (galeria ou arquivos no celular);
  * arrastar e soltar é um atalho para quem usa mouse, e o texto sobre ele só aparece nesse caso.
- * No celular, um painel de vidro (`open-panel`) sobre a luz da categoria (`ToolStage`): o ícone e os formatos no meio e
- * o botão na largura toda, embaixo (24/12/2026, escolhido pelo usuário).
+ * Um painel de vidro (`open-panel`) sobre a luz da categoria (`ToolStage`), escolhido pelo usuário em 24/12/2026. No
+ * celular ("Vidro inteiro"), o ícone e os formatos no meio e o botão na largura toda, embaixo. No computador e no tablet
+ * ("Cena da categoria"), a frase, os formatos e o botão à esquerda e o desenho da categoria à direita, como na página dela.
  */
 export function Dropzone({
+  category,
   accept,
   onFiles,
   multiple = true,
@@ -40,9 +45,7 @@ export function Dropzone({
   dragLabel = 'Arraste arquivos para cá',
   hint,
   disabled = false,
-  className,
   buttonRef,
-  size = 'md',
 }: DropzoneProps) {
   const dragDepth = useRef(0)
   const [dragging, setDragging] = useState(false)
@@ -90,10 +93,11 @@ export function Dropzone({
   }
   const picker = { ref: buttonRef, variant: 'primary', accept, multiple, disabled, onFiles: deliver } as const
 
+  // "Selecionar PDF" já diz o único formato aceito: "PDF." ao lado só repetiria.
+  const repeated = typeof hint === 'string' && buttonLabel.endsWith(` ${hint.replace(/\.$/, '')}`)
+  const shownHint = repeated ? undefined : hint
+
   if (phone) {
-    // "Selecionar PDF" já diz o único formato aceito: "PDF." embaixo do ícone só repetiria.
-    const repeated = typeof hint === 'string' && buttonLabel.endsWith(` ${hint.replace(/\.$/, '')}`)
-    const shownHint = repeated ? undefined : hint
     return (
       <div {...zone} className="open-panel group flex flex-col gap-4 p-4 text-center">
         <div className="grid flex-1 content-center justify-items-center gap-3.5 px-2">
@@ -113,32 +117,36 @@ export function Dropzone({
     )
   }
 
+  const paste = category !== 'audio' && PASTEABLE.test(accept)
   return (
     <div
       {...zone}
-      className={cx(
-        // Superfície plana com borda; com o arquivo por cima, o contorno fica no acento.
-        'drop-target group grid min-h-56 content-center justify-items-center gap-4 rounded-xl px-5 py-10 text-center',
-        className,
-      )}
+      data-tone={category}
+      className="open-panel group grid content-center items-center gap-x-6 gap-y-8 px-6 py-8 md:grid-cols-[minmax(0,1fr)_minmax(0,18rem)] md:px-9 lg:grid-cols-[minmax(0,1fr)_minmax(0,24rem)] lg:px-11 xl:grid-cols-[minmax(0,1fr)_minmax(0,33rem)] xl:px-16"
     >
-      {/* O desenho na cor da categoria (a mesma do ícone na barra da ferramenta: identidade); com um arquivo por cima,
-          sólido no roxo da marca (a ação de soltar). */}
-      <span
-        aria-hidden="true"
-        className="tone-tile grid size-14 place-items-center rounded-2xl transition-[background-color,color,box-shadow,scale] duration-(--dur-2) ease-out group-data-dragover:scale-105 group-data-dragover:bg-accent-solid group-data-dragover:text-on-accent"
-      >
-        <Icon icon={Upload} size="lg" />
-      </span>
-      <p className="hidden text-label text-fg pointer-fine:block">{dragging ? 'Solte para abrir' : dragLabel}</p>
-      <FilePickerButton {...picker} size={size} aria-describedby={hint ? hintId : undefined}>
-        {buttonLabel}
-      </FilePickerButton>
-      {hint && (
-        <p id={hintId} className="text-caption font-normal text-fg-subtle tabular-nums">
-          {hint}
+      <div className="grid justify-items-start gap-4">
+        <p className="text-hero text-balance text-fg">
+          {/* Na tela de toque não há o que arrastar. */}
+          <span className="pointer-coarse:hidden">{dragging ? 'Solte para abrir' : dragLabel}</span>
+          <span className="pointer-fine:hidden">{dragLabel.replace(/^Arraste (.+) para cá$/, 'Abra $1')}</span>
         </p>
-      )}
+        {shownHint && (
+          <p id={hintId} className="max-w-100 text-secondary text-balance text-fg-muted tabular-nums">
+            {shownHint}
+          </p>
+        )}
+        <div className="mt-2 flex flex-wrap items-center gap-x-4.5 gap-y-2.5">
+          <FilePickerButton {...picker} size="lg" icon={Plus} aria-describedby={shownHint ? hintId : undefined} className="rounded-full!">
+            {buttonLabel}
+          </FilePickerButton>
+          {paste && (
+            <p className="text-secondary text-fg-muted pointer-coarse:hidden">
+              ou cole com <kbd className="kbd">{pasteShortcut()}</kbd>
+            </p>
+          )}
+        </div>
+      </div>
+      <CategoryScene category={category} className="scene max-md:order-first max-md:max-w-76 max-md:justify-self-center" />
     </div>
   )
 }

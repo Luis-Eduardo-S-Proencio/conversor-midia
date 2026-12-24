@@ -607,7 +607,9 @@ export function DesignPage() {
               <OperationError onRetry={() => {}}>O processamento foi interrompido, possivelmente por falta de memória. Tente com um arquivo menor.</OperationError>
             </Card>
           </div>
-          <OpeningStage title="Abrindo o vídeo" subject="video-familia.mp4" step="Lendo a duração, as medidas e o áudio" className="mt-4" />
+          <div className="desk-stage mt-4">
+            <OpeningStage title="Abrindo o vídeo" subject="video-familia.mp4" step="Lendo a duração, as medidas e o áudio" />
+          </div>
         </Section>
 
         <Section title="Progresso e carregamento">
@@ -664,8 +666,9 @@ export function DesignPage() {
 
         <Section title="Componentes de ferramenta">
           <div className="grid gap-4 lg:grid-cols-2">
-            <div className="grid gap-2">
+            <div className="desk-stage grid gap-2 lg:col-span-2">
               <Dropzone
+                category="image"
                 accept="image/jpeg,image/png,image/webp"
                 buttonLabel="Selecionar imagens"
                 dragLabel="Arraste imagens para cá"

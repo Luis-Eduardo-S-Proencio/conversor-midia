@@ -455,7 +455,8 @@ test.describe('Início: ferramentas', () => {
     await page.goto('/imagens/converter')
     const app = (await isPhone(page)) ? /(^| )app-icon( |$)/ : /(^| )tone-tile( |$)/
     await expect(page.locator('header span[data-tone]').first()).toHaveClass(app)
-    await expect(page.locator('[data-open-area] span[aria-hidden="true"]').first()).toHaveClass(app)
+    // Na área de abrir, o ícone é só do celular: no computador e no tablet, o desenho da categoria.
+    await expect(page.locator('[data-open-area]').locator((await isPhone(page)) ? 'span.app-icon' : 'svg.scene')).toBeVisible()
     await page.goto('/')
     await page.getByRole('combobox', { name: 'Pesquisar ferramentas' }).fill('comprimir')
     await expect(page.getByRole('option').first().locator('span[data-tone]')).toHaveClass(app)

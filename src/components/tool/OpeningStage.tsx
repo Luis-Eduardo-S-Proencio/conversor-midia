@@ -1,8 +1,6 @@
-import { PHONE_HOME } from '../../pages/home/home-layout'
 import { cx } from '../ui/cx'
 import { ProgressTrack } from '../ui/ProgressTrack'
 import { Shutter } from '../ui/Shutter'
-import { useMediaQuery } from '../ui/useMediaQuery'
 
 interface OpeningStageProps {
   /** "Abrindo o vídeo". */
@@ -18,18 +16,16 @@ interface OpeningStageProps {
 
 /**
  * Um editor se preparando, no lugar (e na altura) da área de abrir. Sem porcentagem: ler um arquivo não diz quanto
- * falta. Com vários, a trilha conta os que já abriram. Some assim que o editor pode aparecer. No celular, no mesmo painel
- * de vidro da área de abrir.
+ * falta. Com vários, a trilha conta os que já abriram. Some assim que o editor pode aparecer. No mesmo painel de vidro da
+ * área de abrir.
  */
 export function OpeningStage({ title, subject, step, parts, className }: OpeningStageProps) {
   const counted = parts && parts.total > 1 ? parts : undefined
-  const phone = useMediaQuery(PHONE_HOME)
   return (
     <div
       data-opening=""
       className={cx(
-        'grid animate-enter content-center justify-items-center gap-5 px-5 text-center',
-        phone ? 'open-panel py-4' : 'min-h-56 rounded-xl border border-border bg-surface-1 py-10',
+        'open-panel grid animate-enter content-center justify-items-center gap-5 px-5 py-4 text-center',
         className,
       )}
     >

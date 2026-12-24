@@ -22,21 +22,35 @@ function fileInput(container: HTMLElement): HTMLInputElement {
 describe('Dropzone', () => {
   it('oferece um botão real para escolher arquivos, descrito pela dica', async () => {
     const screen = await render(
-      <Dropzone accept="image/png" onFiles={() => {}} buttonLabel="Selecionar imagens" hint="JPG, PNG ou WEBP" />,
+      <Dropzone category="image" accept="image/png" onFiles={() => {}} buttonLabel="Selecionar imagens" hint="JPG, PNG ou WEBP" />,
     )
     await expect
       .element(screen.getByRole('button', { name: 'Selecionar imagens' }))
       .toHaveAccessibleDescription('JPG, PNG ou WEBP')
   })
 
+  it('no computador, a dica de colar só aparece onde colar abre o arquivo', async () => {
+    const photos = await render(<Dropzone category="image" accept="image/png" onFiles={() => {}} />)
+    await expect.element(photos.getByText(/ou cole com/)).toBeInTheDocument()
+    await photos.unmount()
+    // O Editar áudio também abre vídeos, mas um áudio copiado não se cola.
+    const sounds = await render(<Dropzone category="audio" accept="audio/mpeg,video/mp4" onFiles={() => {}} />)
+    expect(sounds.getByText(/ou cole com/).elements()).toHaveLength(0)
+    await sounds.unmount()
+    const pdf = await render(<Dropzone category="document" accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDF" dragLabel="Arraste um PDF para cá" hint="PDF." />)
+    expect(pdf.getByText(/ou cole com/).elements()).toHaveLength(0)
+    // O botão já diz o único formato.
+    expect(pdf.getByText('PDF.', { exact: true }).elements()).toHaveLength(0)
+  })
+
   it('no celular, não repete o formato que o botão já diz', async () => {
     const matchMedia = window.matchMedia.bind(window)
     const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => matchMedia(query.includes('pointer: coarse') ? 'all' : query))
     try {
-      const only = await render(<Dropzone accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDF" hint="PDF." />)
+      const only = await render(<Dropzone category="document" accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDF" hint="PDF." />)
       await expect.element(only.getByRole('button', { name: 'Selecionar PDF' })).toBeVisible()
       expect(only.container.querySelector('p')).toBeNull()
-      const many = await render(<Dropzone accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDFs" hint="PDF, vários de uma vez." />)
+      const many = await render(<Dropzone category="document" accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDFs" hint="PDF, vários de uma vez." />)
       await expect.element(many.getByRole('button', { name: 'Selecionar PDFs' })).toHaveAccessibleDescription('PDF, vários de uma vez.')
     } finally {
       spy.mockRestore()
@@ -45,7 +59,7 @@ describe('Dropzone', () => {
 
   it('entrega os arquivos escolhidos', async () => {
     const onFiles = vi.fn()
-    const screen = await render(<Dropzone accept="image/png" onFiles={onFiles} />)
+    const screen = await render(<Dropzone category="image" accept="image/png" onFiles={onFiles} />)
 
     await userEvent.upload(fileInput(screen.container), [png('a.png'), png('b.png')])
 
@@ -55,12 +69,12 @@ describe('Dropzone', () => {
 
   it('com multiple={false} entrega só o primeiro, mesmo soltando vários', async () => {
     const onFiles = vi.fn()
-    const screen = await render(<Dropzone accept="image/png" multiple={false} onFiles={onFiles} />)
+    const screen = await render(<Dropzone category="image" accept="image/png" multiple={false} onFiles={onFiles} />)
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(png('a.png'))
     dataTransfer.items.add(png('b.png'))
 
-    const zone = screen.getByRole('button').element().parentElement
+    const zone = screen.getByRole('button').element().closest('[data-open-area]')
     zone?.dispatchEvent(new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }))
 
     expect(onFiles).toHaveBeenCalledOnce()
@@ -69,11 +83,11 @@ describe('Dropzone', () => {
 
   it('ignora arquivos soltos quando desativada', async () => {
     const onFiles = vi.fn()
-    const screen = await render(<Dropzone accept="image/png" disabled onFiles={onFiles} />)
+    const screen = await render(<Dropzone category="image" accept="image/png" disabled onFiles={onFiles} />)
     const dataTransfer = new DataTransfer()
     dataTransfer.items.add(png('a.png'))
 
-    screen.getByRole('button').element().parentElement?.dispatchEvent(
+    screen.getByRole('button').element().closest('[data-open-area]')?.dispatchEvent(
       new DragEvent('drop', { dataTransfer, bubbles: true, cancelable: true }),
     )
 
@@ -81,7 +95,7 @@ describe('Dropzone', () => {
   })
 
   it('limpa o campo para permitir escolher o mesmo arquivo de novo', async () => {
-    const screen = await render(<Dropzone accept="image/png" onFiles={() => {}} />)
+    const screen = await render(<Dropzone category="image" accept="image/png" onFiles={() => {}} />)
     const input = fileInput(screen.container)
     await userEvent.upload(input, png('a.png'))
     expect(input.value).toBe('')

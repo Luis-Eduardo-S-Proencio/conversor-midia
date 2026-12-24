@@ -254,9 +254,9 @@
       var(--ambient-bg);
   }
 
-  /* A lista da pesquisa é opaca: nela, os ladrilhos são os de sempre. */
-  & .tone-tile:not([role="listbox"] *) {
-    background-color: var(--ambient-tile);
+  /* A lista da pesquisa e os painéis que se abrem são opacos: neles, os ladrilhos são os de sempre. */
+  & .tone-tile:not(:is([role="listbox"], dialog) *) {
+    background-color: var(--desk-tile, var(--ambient-tile));
   }
 }
 
@@ -749,8 +749,8 @@
 }
 
 /*
- * A página de uma ferramenta sem arquivo aberto, no celular (ToolStage): a luz da categoria atrás de tudo, e o conteúdo no
- * meio da tela. Sobre a luz, a barra do alto, os ladrilhos e os cartões são de vidro, e os textos secundários sobem de tom,
+ * A página de uma ferramenta sem arquivo aberto (ToolStage; no computador e no tablet, com `desk-stage`): a luz da
+ * categoria atrás de tudo, e o conteúdo no meio da tela. Sobre a luz, a barra do alto, os ladrilhos e os cartões são de vidro, e os textos secundários sobem de tom,
  * como nas telas raiz. Os painéis que se abrem da barra (`dialog`) voltam às cores do tema: ficam sobre fundo próprio.
  */
 @utility tool-stage {
@@ -765,6 +765,11 @@
   --color-surface-2: var(--ambient-field);
   --app-icon: var(--ambient-emblem);
   --header-glass: var(--ambient-header);
+
+  /* O ícone ao lado do título fica direto sobre a luz da mesma cor (ver `ambient-stage`). */
+  & > header {
+    --desk-tile: var(--ambient-emblem);
+  }
 
   & > header + * {
     flex: 1;
@@ -788,13 +793,23 @@
 }
 
 /*
- * Área de abrir arquivo no celular: um painel de vidro com metade da altura da tela (menos com o celular deitado, para
- * caber embaixo da barra do alto).
+ * Área de abrir arquivo: um painel de vidro. No celular, com metade da altura da tela (menos com ele deitado, para caber
+ * embaixo da barra do alto). No computador e no tablet, ocupa a janela até 36 rem, e deixa lugar para os atalhos da
+ * ferramenta quando há algum embaixo.
  */
 @utility open-panel {
   @apply tone-panel;
   --app-icon: var(--ambient-tile);
   min-height: min(26.25rem, calc(100svh - var(--header-h) - 2.75rem - env(safe-area-inset-top)));
+
+  .desk-stage & {
+    --panel-r: 36px;
+    min-height: clamp(18rem, calc(100svh - var(--header-h) - 2.75rem - var(--open-below, 0rem)), 36rem);
+
+    &:not(:only-child) {
+      --open-below: 7.25rem;
+    }
+  }
 
   &[data-dragover] {
     box-shadow: 0 0 0 2px var(--color-accent);

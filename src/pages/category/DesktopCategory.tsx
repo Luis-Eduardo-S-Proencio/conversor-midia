@@ -1,13 +1,14 @@
-import { useId, type CSSProperties, type ReactNode } from 'react'
+import { useId, type ReactNode } from 'react'
 import { categoryInfo, type Category } from '../../app/tool-catalog'
 import { pageSections, type ToolSection } from '../../app/tool-sections'
 import { Container } from '../../components/layout/Container'
+import { stageColors } from '../../components/layout/stage-colors'
+import { CategoryScene } from '../../components/tool/CategoryScene'
 import { ToolGrid } from '../../components/tool/ToolGrid'
 import { ToolPairs } from '../../components/tool/ToolPairs'
 import { ToolTiles } from '../../components/tool/ToolTiles'
 import { cx } from '../../components/ui/cx'
 import { riseIndex } from '../../components/ui/rise-index'
-import { CategoryScene } from './CategoryScene'
 
 /** Um grupo de ferramentas num painel de vidro, só com o ícone e o nome de cada uma. */
 function PanelSection({ section, index, columns, className }: { section: ToolSection; index: number; columns?: string; className?: string }) {
@@ -95,11 +96,7 @@ export function DesktopCategory({ category, formats, alert, openButton }: Deskto
   const Sections = category === 'document' ? DocumentSections : category === 'utility' ? UtilitySections : CardSections
 
   return (
-    <div
-      data-tone={category}
-      className="ambient-stage desk-stage"
-      style={{ '--stage-start': `var(--bar-${category}-start)`, '--stage-end': `var(--bar-${category}-end)` } as CSSProperties}
-    >
+    <div data-tone={category} className="ambient-stage desk-stage" style={stageColors(category)}>
       <div aria-hidden="true" className="ambient" />
       <Container className="grid gap-7 pt-3 pb-18 md:pt-5">
         <header className="tone-panel rise-in group grid items-center gap-x-6 gap-y-5 px-5 py-6 [--panel-r:36px] md:grid-cols-[minmax(0,1fr)_minmax(0,17rem)] md:px-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,21.25rem)] lg:py-5.5 xl:grid-cols-[minmax(0,1fr)_minmax(0,25rem)] xl:gap-x-10 xl:px-10 xl:py-6">

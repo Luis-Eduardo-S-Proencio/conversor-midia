@@ -17,6 +17,7 @@ import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { OperationError } from '../../../components/tool/OperationError'
 import { useOperationTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
+import { usePasteFiles } from '../../../components/tool/usePasteFiles'
 import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
@@ -101,6 +102,7 @@ export function VideoToolPage({
   const opened = state.phase === 'ready' || state.phase === 'processing' || state.phase === 'done' || state.phase === 'failed'
 
   const dragging = usePageFileDrop(tool.selectFiles, supported && !busy)
+  usePasteFiles(tool.selectFiles, supported && state.phase === 'empty')
   // Processando: a tela fica acesa, o tempo que falta aparece e sair pede confirmação.
   useWakeLock(busy)
   const progress = state.progress > 0 ? state.progress : undefined
@@ -177,6 +179,7 @@ export function VideoToolPage({
             // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
             <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
               <Dropzone
+                category="video"
                 buttonRef={pickerButton}
                 accept={tool.input.accept}
                 onFiles={tool.selectFiles}
@@ -184,7 +187,6 @@ export function VideoToolPage({
                 buttonLabel="Selecionar vídeo"
                 dragLabel="Arraste um vídeo para cá"
                 hint={`${tool.input.labels}.`}
-                className="lg:min-h-80"
               />
               {shortcuts}
             </div>

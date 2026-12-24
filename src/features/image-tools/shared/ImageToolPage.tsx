@@ -11,6 +11,7 @@ import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { OperationError } from '../../../components/tool/OperationError'
 import { useOperationTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
+import { usePasteFiles } from '../../../components/tool/usePasteFiles'
 import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUnsavedResult'
 import { Alert } from '../../../components/ui/Alert'
 import { Button } from '../../../components/ui/Button'
@@ -76,6 +77,7 @@ export function ImageToolPage({
   const singleResult = items.length === 1 && onlyItem?.status === 'done' && Boolean(onlyItem.output?.url)
 
   const dragging = usePageFileDrop(batch.addFiles, supported && !summary.isProcessing)
+  usePasteFiles(batch.addFiles, supported && items.length === 0)
   // Processando: a tela fica acesa, o tempo que falta aparece e sair pede confirmação.
   const busy = summary.isProcessing
   useWakeLock(busy)
@@ -163,13 +165,13 @@ export function ImageToolPage({
             // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
             <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
               <Dropzone
+                category="image"
                 buttonRef={pickerButton}
                 accept={ACCEPTED_TYPES}
                 onFiles={batch.addFiles}
                 buttonLabel="Selecionar imagens"
                 dragLabel="Arraste imagens para cá"
                 hint={`${ACCEPTED_LABEL}, várias de uma vez.`}
-                className="lg:min-h-80"
               />
               {shortcuts}
             </div>

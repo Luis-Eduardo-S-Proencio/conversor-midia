@@ -80,10 +80,10 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                       subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
                       step={reading ? readingStep : 'Verificando o formato do arquivo'}
                       parts={{ total: opened.length, done }}
-                      className="lg:min-h-80"
                     />
                   ) : (
                     <Dropzone
+                      category={media}
                       buttonRef={pickerButton}
                       accept={acceptFor(input)}
                       onFiles={onFiles}
@@ -91,7 +91,6 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                       dragLabel={dragLabel}
                       disabled={opening}
                       hint={opening ? 'Abrindo…' : inputHint(input)}
-                      className="lg:min-h-80"
                     />
                   )}
                 </>

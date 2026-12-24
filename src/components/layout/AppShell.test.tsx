@@ -219,6 +219,82 @@ describe('AppShell a partir de 768 px', () => {
   })
 })
 
+describe('a pílula do cabeçalho', () => {
+  const edges = (element: Element) => {
+    const { left, right } = element.getBoundingClientRect()
+    return { left, right }
+  }
+
+  async function renderNav() {
+    await page.viewport(1440, 900)
+    const { router, screenPromise } = renderShell('/')
+    const screen = await screenPromise
+    const nav = screen.getByRole('banner').getByRole('navigation', { name: 'Principal' })
+    await expect.element(nav).toBeVisible()
+    const capsule = nav.element().firstElementChild as HTMLElement
+    const part = (name: string) => capsule.querySelector(`[data-pill="${name}"]`)!
+    const freeze = (time: number) => {
+      for (const name of ['right', 'left']) {
+        for (const animation of part(name).getAnimations()) {
+          animation.pause()
+          animation.currentTime = time
+        }
+      }
+      return { left: edges(part('left')).left, right: edges(part('right')).right }
+    }
+    const link = (name: string) => nav.getByRole('link', { name, exact: true }).element()
+    return { router, capsule, freeze, link, part }
+  }
+
+  it('ao abrir a página, já está no lugar; ao trocar de aba, estica até a nova, solta a antiga e devolve o fundo à aba', async () => {
+    const { router, capsule, freeze, link, part } = await renderNav()
+    expect(capsule.dataset.moving).toBeUndefined()
+
+    await router.navigate('/imagens')
+    await vi.waitFor(() => expect(capsule.dataset.moving).toBe(''))
+    const home = edges(link('Início'))
+    const images = edges(link('Imagens'))
+
+    const start = freeze(0)
+    expect(start.left).toBeCloseTo(home.left, 0)
+    expect(start.right).toBeCloseTo(home.right, 0)
+    const stretched = freeze(0.42 * 480)
+    expect(stretched.left).toBeCloseTo(home.left, 0)
+    expect(stretched.right).toBeCloseTo(images.right, 0)
+    const end = freeze(479.9)
+    expect(end.left).toBeCloseTo(images.left, 0)
+    expect(end.right).toBeCloseTo(images.right, 0)
+    // Uma marca só: durante o movimento, a aba fica sem o fundo dela.
+    expect(getComputedStyle(link('Imagens')).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+
+    for (const name of ['right', 'left']) for (const animation of part(name).getAnimations()) animation.play()
+    await vi.waitFor(() => expect(capsule.dataset.moving).toBeUndefined())
+    expect(getComputedStyle(link('Imagens')).backgroundColor).not.toBe('rgba(0, 0, 0, 0)')
+  })
+
+  it('uma troca no meio do movimento continua de onde a pílula está', async () => {
+    const { router, capsule, freeze, link } = await renderNav()
+    await router.navigate('/imagens')
+    await vi.waitFor(() => expect(capsule.dataset.moving).toBe(''))
+    const before = freeze(120)
+    await router.navigate('/')
+    await vi.waitFor(() => expect(link('Início').getAttribute('aria-current')).toBe('page'))
+    const after = freeze(0)
+    expect(after.left).toBeCloseTo(before.left, 0)
+    expect(after.right).toBeCloseTo(before.right, 0)
+  })
+
+  it('com "reduzir movimento", só troca', async () => {
+    const original = window.matchMedia.bind(window)
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => (query.includes('reduced-motion') ? ({ matches: true } as MediaQueryList) : original(query)))
+    const { router, capsule, link } = await renderNav()
+    await router.navigate('/imagens')
+    await vi.waitFor(() => expect(link('Imagens').getAttribute('aria-current')).toBe('page'))
+    expect(capsule.dataset.moving).toBeUndefined()
+    spy.mockRestore()
+  })
+})
+
 describe('AppShell e foco', () => {
   it('oferece link para pular ao conteúdo', async () => {
     const { screenPromise } = renderShell('/')

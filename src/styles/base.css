@@ -1110,6 +1110,24 @@
     animation: var(--dur-3) var(--ease-out) both fade-in;
   }
 
+  /* A navegação do cabeçalho também: a pílula se estica até a aba nova (useStretchingPill), sem a antiga por cima. */
+  ::view-transition-old(header-nav) {
+    display: none;
+  }
+
+  ::view-transition-new(header-nav) {
+    animation: none;
+  }
+
+  ::view-transition-old(header-nav):only-child {
+    display: block;
+    animation: var(--dur-2) var(--ease-in) both fade-out;
+  }
+
+  ::view-transition-new(header-nav):only-child {
+    animation: var(--dur-3) var(--ease-out) both fade-in;
+  }
+
   html[data-nav="forward"]::view-transition-group(phone-bar) {
     animation: var(--dur-2) var(--ease-in) both glass-out;
   }

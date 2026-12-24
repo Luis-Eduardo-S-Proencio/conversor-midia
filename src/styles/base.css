@@ -852,6 +852,14 @@
     }
   }
 
+  /* Celular deitado (a regra de `short`): o painel dos editores ao lado da prévia, e não por cima da metade de baixo. */
+  @media (height < 30rem) and (width >= 35rem) {
+    .sheet-dialog[data-clear] {
+      width: var(--sheet-side);
+      margin: 0 0 0 auto;
+    }
+  }
+
   .sheet-panel {
     transition: translate var(--dur-3) var(--ease-emph);
   }

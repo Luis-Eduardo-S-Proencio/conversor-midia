@@ -277,12 +277,12 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
                   label={`${original ? 'Original' : 'Edição'}: ${current.file.name}`}
                   info={
                     <div className="flex min-w-0 items-center gap-3">
-                      <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" disabled={busy || !shownInput} onClick={togglePlay} />
+                      <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" className="shrink-0" disabled={busy || !shownInput} onClick={togglePlay} />
                       <div className="grid min-w-0">
                         <p className="text-sm text-fg tabular-nums">
                           {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
                         </p>
-                        <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
+                        <p className="text-caption font-normal text-fg-subtle tabular-nums short:group-data-beside-sheet/preview:hidden">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
                       </div>
                     </div>
                   }
@@ -307,7 +307,8 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
                 </p>
               )}
             </div>
-            <div className="flex shrink-0 flex-wrap items-center gap-2 short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
+            {/* Com um grupo aberto ao lado, os botões (já fora de alcance) saem, e a largura fica para a onda. */}
+            <div className="flex shrink-0 flex-wrap items-center gap-2 short:group-data-beside-sheet/preview:hidden short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
               <Button icon={Headphones} disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)}>
                 Ouvir o trecho
               </Button>

@@ -71,7 +71,8 @@ export function AppHeader() {
                   aria-label={item.label}
                   data-tone={item.category}
                   className={cx(
-                    'group flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--dur-2) hover:text-fg aria-[current=page]:text-fg pointer-coarse:h-10 lg:px-3.5 forced-colors:aria-[current=page]:underline',
+                    // No toque, a área passa da cápsula (48 px), sem mudar o desenho.
+                    "group flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--dur-2) hover:text-fg aria-[current=page]:text-fg pointer-coarse:relative pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1 pointer-coarse:before:content-[''] lg:px-3.5 forced-colors:aria-[current=page]:underline",
                     desktopHome ? 'aria-[current=page]:bg-(--ambient-lens)' : 'aria-[current=page]:bg-surface-3 aria-[current=page]:shadow-1',
                   )}
                 >

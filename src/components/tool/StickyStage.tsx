@@ -9,7 +9,8 @@ interface StickyStageProps {
 /**
  * A prévia que as opções mudam. Até 1024 px (celular e tablet, onde as opções ficam embaixo dela), fica presa logo
  * abaixo da barra enquanto a pessoa rola até as opções: mexer numa opção e ver o efeito sem rolar de volta. A partir
- * de 1024 px, as opções ficam ao lado, e ela volta ao fluxo normal.
+ * de 1024 px, as opções ficam ao lado, e ela volta ao fluxo normal. Em tela baixa (o celular deitado) também: presa, ela
+ * e as barras tomavam a tela inteira, e não sobrava lugar para as opções.
  *
  * Só funciona se o elemento pai dela continuar até as opções (o `sticky` não sai do pai): nas telas das ferramentas,
  * as caixas entre ela e a grade da página usam `max-lg:contents`.
@@ -42,6 +43,7 @@ export function StickyStage({ className, children }: StickyStageProps) {
       data-sticky-stage=""
       className={cx(
         'min-w-0 max-lg:sticky max-lg:top-[calc(var(--header-h)+env(safe-area-inset-top))] max-lg:z-10 max-lg:-mx-(--gutter) max-lg:border-b max-lg:border-border max-lg:bg-bg max-lg:px-(--gutter) max-lg:pt-2 max-lg:pb-3 max-lg:[--preview-max-h:30dvh] max-lg:[--preview-min-h:7rem] max-lg:[--tile-h:8.5rem]',
+        'short:max-lg:static',
         className,
       )}
     >

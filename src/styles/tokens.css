@@ -393,6 +393,19 @@
   }
 }
 
+/* Celular deitado (a regra de `short`, no toque): cabeçalho mais baixo, e a largura do painel ao lado da prévia nos editores. */
+@media (height < 30rem) and (width >= 35rem) {
+  :root {
+    --sheet-side: min(24rem, 50vw);
+  }
+}
+
+@media (pointer: coarse) and (height < 30rem) and (width >= 35rem) {
+  :root {
+    --header-h: 52px;
+  }
+}
+
 /*
  * Tema claro: composição própria, não o escuro invertido. Superfícies brancas sobre um cinza-claro frio, bordas
  * de tinta escura a poucos por cento, roxo mais fundo (o claro do escuro não passaria 4,5:1 sobre o branco) e

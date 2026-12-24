@@ -127,10 +127,16 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
   const tabs = <EditorTabs tabs={panels} active={active?.id ?? null} onSelect={setOpenPanel} baseId={baseId} wide={wide} />
 
   return (
-    <div className="flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]">
+    <div
+      className={cx(
+        'flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]',
+        // Celular deitado: os grupos vão para uma coluna à esquerda, e a altura deles fica para a prévia.
+        !wide && 'short:grid short:grid-cols-[auto_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto]',
+      )}
+    >
       <title>{`${title} · Moldak`}</title>
-      <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 lg:px-3">
-        <BackButton onClick={back} className="mr-2 ml-1" />
+      <header className="flex h-(--header-h) shrink-0 items-center gap-1 border-b border-border bg-bg-subtle px-2 max-[22rem]:gap-0 lg:px-3 short:col-span-full">
+        <BackButton onClick={back} className="mr-2 ml-1 max-[22rem]:mx-0" />
         {tool && <ToolIcon icon={icon ?? tool.icon} tone={tool.media} size="sm" appOnPhone className="mr-1.5 max-sm:hidden" />}
         <div className="grid min-w-0 flex-1 max-sm:sr-only">
           <h1 className="truncate text-label font-semibold text-fg">{title}</h1>
@@ -147,11 +153,11 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
         </Button>
       </header>
 
-      <div className={cx('grid min-h-0 flex-1', wide ? 'grid-cols-[auto_minmax(0,1fr)_var(--panel-w)]' : 'grid-rows-[minmax(0,1fr)]')}>
+      <div className={cx('grid min-h-0 flex-1', wide ? 'grid-cols-[auto_minmax(0,1fr)_var(--panel-w)]' : 'grid-rows-[minmax(0,1fr)] short:col-start-2 short:row-start-2')}>
         {wide && tabs}
-        <section aria-label="Prévia" className="min-h-0 min-w-0 overflow-hidden bg-stage p-3 lg:p-6">
-          {/* Com a folha aberta no celular, a prévia fica na metade de cima, que continua à vista. */}
-          <div className={cx('size-full', sheetOpen && 'max-h-[calc(52dvh-var(--header-h)-1.5rem)]')}>{preview}</div>
+        <section aria-label="Prévia" className="min-h-0 min-w-0 overflow-hidden bg-stage p-3 lg:p-6 short:max-lg:p-2">
+          {/* Com a folha aberta no celular, a prévia fica na metade de cima, que continua à vista; deitado, à esquerda dela. */}
+          <div data-beside-sheet={sheetOpen || undefined} className={cx('group/preview size-full', sheetOpen && 'max-h-[calc(52dvh-var(--header-h)-1.5rem)] short:max-h-none short:max-w-[calc(100%-var(--sheet-side))]')}>{preview}</div>
         </section>
         {wide && active && (
           // Um painel novo para cada grupo: começa do alto, e não onde o anterior foi rolado.
@@ -164,7 +170,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
           </div>
         )}
       </div>
-      {footer && <div className="shrink-0 border-t border-border bg-surface-1">{footer}</div>}
+      {footer && <div className={cx('shrink-0 border-t border-border bg-surface-1', !wide && 'short:col-start-2 short:row-start-3 short:min-w-0 short:pointer-coarse:max-h-[55dvh] short:pointer-coarse:overflow-y-auto')}>{footer}</div>}
       {!wide && tabs}
 
       {!wide && <PanelSheet panel={active} onClose={() => setOpenPanel(null)} />}

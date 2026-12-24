@@ -15,7 +15,7 @@ export function BackButton({ onClick, className }: { onClick: () => void; classN
       tooltipAlign="start"
       onClick={onClick}
       className={cx(
-        'size-10 rounded-full border-border-strong bg-surface-2 shadow-none pointer-coarse:size-11 not-disabled:hover:border-stroke not-disabled:hover:bg-surface-3',
+        'size-10 shrink-0 rounded-full border-border-strong bg-surface-2 shadow-none pointer-coarse:size-11 not-disabled:hover:border-stroke not-disabled:hover:bg-surface-3',
         '[&>svg]:transition-transform [&>svg]:duration-(--dur-2) [&>svg]:ease-out pointer-fine:hover:[&>svg]:-translate-x-0.5',
         className,
       )}

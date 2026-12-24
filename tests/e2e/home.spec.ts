@@ -240,15 +240,18 @@ test.describe('Início: ferramentas', () => {
     }
   })
 
-  test('celular: o fundo tem a cor da categoria, acompanha a rolagem no Início; no computador, o do Início é um só e as categorias não têm', async ({ page }) => {
+  test('celular: o fundo tem a cor da categoria, acompanha a rolagem no Início; no computador, ele é um só, parado, na cor de cada página', async ({ page }) => {
     await page.goto('/')
     const lit = page.locator('.ambient [data-lit]')
     if (!(await isPhone(page))) {
       await expect(page.locator('.ambient')).toHaveCount(1)
       await expect(page.locator('.ambient > *')).toHaveCount(0)
-      await page.goto('/imagens')
-      await expect(page.getByRole('heading', { level: 1, name: 'Imagens' })).toBeVisible()
-      await expect(page.locator('.ambient')).toHaveCount(0)
+      const light = () => page.locator('.ambient').evaluate((element) => getComputedStyle(element).backgroundImage)
+      const home = await light()
+      await page.goto('/audio')
+      await expect(page.getByRole('heading', { level: 1, name: 'Áudio' })).toBeVisible()
+      await expect(page.locator('.ambient')).toHaveCount(1)
+      expect(await light()).not.toBe(home)
       return
     }
     await expect(lit).toHaveAttribute('data-ambient', 'image')

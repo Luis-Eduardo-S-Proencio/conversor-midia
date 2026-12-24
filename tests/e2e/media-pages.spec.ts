@@ -4,7 +4,7 @@ import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { horizontalOverflow, videoFixture } from './video-tool.ts'
 
 // Páginas das categorias: o botão de abrir leva a "O que fazer com este arquivo?", as ferramentas principais vêm
-// primeiro (em Utilitários, em dois grupos) e as que ainda são separadas, compactas, pelo editor em que vão entrar.
+// primeiro (em Utilitários, em dois grupos) e, em PDF e documentos, os outros grupos ficam em painéis ao lado.
 
 const document = (name: string) => `tests/fixtures/documents/${name}`
 
@@ -16,8 +16,8 @@ const toolLinks = (page: Page) => page.getByRole('main').getByRole('listitem').g
 for (const page_ of [
   { path: '/imagens', heading: 'Imagens', open: 'Abrir imagens', groups: ['Principais'], file: () => fixture('foto.jpg'), tool: 'Melhorar imagem' },
   { path: '/videos', heading: 'Vídeos', open: 'Abrir vídeo', groups: ['Principais'], file: () => videoFixture('segundos.mp4'), tool: 'Criar GIF' },
-  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'Planilhas', 'PDF', 'Converter PDF'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
-  { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais', 'Mais ferramentas'], file: undefined, tool: 'Editar áudio' },
+  { path: '/documentos', heading: 'PDF e documentos', open: 'Abrir PDF', groups: ['Principais', 'PDF', 'Converter PDF', 'Planilhas'], file: () => document('relatorio.pdf'), tool: 'Assinar PDF' },
+  { path: '/audio', heading: 'Áudio', open: 'Abrir áudio', groups: ['Principais'], file: undefined, tool: 'Editar áudio' },
   { path: '/utilitarios', heading: 'Utilitários', open: undefined, groups: ['Gerar e calcular', 'Arquivos'], file: undefined, tool: 'Gerador de senhas' },
 ] as const) {
   test.describe(page_.heading, () => {
@@ -35,17 +35,18 @@ for (const page_ of [
       })
     }
 
-    test('principais primeiro, as outras pelo editor em que vão entrar, sem rolagem lateral', async ({ page }) => {
+    test('computador: principais primeiro, cartões do mesmo tamanho, a luz da categoria no fundo e sem rolagem lateral', async ({ page }) => {
       await page.goto(page_.path)
       test.skip(await isPhone(page), 'no celular, as ferramentas como aplicativos')
       await expect(page.getByRole('main').getByRole('heading', { level: 2 })).toHaveText([...page_.groups])
       await expect(page.getByRole('main').getByRole('link', { name: new RegExp(`^${page_.tool}`) })).toBeVisible()
       expect(await horizontalOverflow(page)).toBe(0)
+      await expect(page.locator('.ambient')).toHaveCount(1)
 
-      const heightsIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('link').evaluateAll((links) => links.map((link) => link.getBoundingClientRect().height))
+      const heightsIn = (name: string) => page.getByRole('region', { name, exact: true }).getByRole('link').evaluateAll((links) => links.map((link) => Math.round(link.getBoundingClientRect().height)))
       for (const name of page_.groups) {
-        // As principais em cartões com a descrição (em Utilitários, os dois grupos); as outras, compactas.
-        const least = name === 'Principais' || page_.path === '/utilitarios' ? 72 : 52
+        // Em cartões com a descrição; em PDF e documentos, em painéis, só com o nome.
+        const least = page_.path === '/documentos' ? 52 : 72
         expect((await heightsIn(name)).every((height) => height >= least), name).toBe(true)
       }
     })
@@ -73,7 +74,8 @@ for (const page_ of [
       const expected = await toolLinks(computer)
       await computer.close()
       expect(expected.length).toBeGreaterThan(3)
-      expect(await toolLinks(page)).toEqual(expected)
+      // As mesmas; só a ordem dos grupos de PDF e documentos muda, com as Planilhas no fim no computador.
+      expect((await toolLinks(page)).toSorted()).toEqual(expected.toSorted())
     })
 
     test('a página é curta: até três telas no celular', async ({ page }, testInfo) => {
@@ -84,6 +86,35 @@ for (const page_ of [
     })
   })
 }
+
+test('PDF e documentos: a partir de 1024 px, três colunas que começam e terminam na mesma altura', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/documentos')
+  test.skip((page.viewportSize()?.width ?? 0) < 1024 || (await isPhone(page)), 'abaixo disso, duas colunas; no celular, aplicativos')
+  for (const width of [1040, 1280]) {
+    await page.setViewportSize({ width, height: 900 })
+    const box = async (name: string) => {
+      const { x = 0, y = 0, width = 0, height = 0 } = (await page.getByRole('region', { name, exact: true }).boundingBox()) ?? {}
+      return { left: x, right: x + width, top: y, bottom: y + height }
+    }
+    const [main, pdf, convert, sheets] = [await box('Principais'), await box('PDF'), await box('Converter PDF'), await box('Planilhas')]
+    expect(pdf.left).toBeGreaterThan(main.right)
+    expect(convert.left).toBeGreaterThan(pdf.right)
+    expect([pdf.top, convert.top]).toEqual([main.top, main.top])
+    expect(sheets.top).toBeGreaterThan(convert.bottom)
+    for (const bottom of [pdf.bottom, sheets.bottom]) expect(bottom).toBeCloseTo(main.bottom, 0)
+    expect(await horizontalOverflow(page)).toBe(0)
+  }
+})
+
+test('Utilitários: a partir de 1024 px, os seis cartões do mesmo tamanho, em três colunas', async ({ page }) => {
+  await page.emulateMedia({ reducedMotion: 'reduce' })
+  await page.goto('/utilitarios')
+  test.skip((page.viewportSize()?.width ?? 0) < 1024 || (await isPhone(page)), 'abaixo disso, duas colunas; no celular, aplicativos')
+  const sizes = await page.getByRole('main').getByRole('listitem').evaluateAll((items) => items.map((item) => item.getBoundingClientRect()).map(({ width, height }) => `${Math.round(width)}x${Math.round(height)}`))
+  expect(sizes).toHaveLength(6)
+  expect(new Set(sizes).size).toBe(1)
+})
 
 test('PDF e documentos: Planilhas e PDF, cada ferramenta com nome próprio, na ordem pedida', async ({ page }) => {
   await page.goto('/documentos')
@@ -101,7 +132,8 @@ test('PDF e documentos: as conversões do Office em pares, lado a lado em qualqu
   await page.emulateMedia({ reducedMotion: 'reduce' })
   await page.goto('/documentos')
   const section = page.getByRole('region', { name: 'Converter PDF', exact: true })
-  await expect(section.getByRole('heading', { level: 3 })).toHaveText(['Word', 'Excel', 'PowerPoint', 'Imagens'])
+  // O nome do programa aparece no celular; no computador, é só o da lista.
+  await expect(section.getByRole('heading', { level: 3 })).toHaveText((await isPhone(page)) ? ['Word', 'Excel', 'PowerPoint', 'Imagens'] : [])
   const places: number[] = []
   for (const program of ['Word', 'Excel', 'PowerPoint']) {
     const links = section.getByRole('list', { name: program, exact: true }).getByRole('link')

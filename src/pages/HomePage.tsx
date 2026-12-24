@@ -39,7 +39,7 @@ export function HomePage() {
           <PhoneHome alert={alert} onFiles={open} />
         </PhoneStage>
       ) : (
-        <div className="ambient-stage home-stage">
+        <div className="ambient-stage desk-stage">
           <div aria-hidden="true" className="ambient" />
           <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />
         </div>

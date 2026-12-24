@@ -333,11 +333,24 @@
   --ambient-stroke: rgb(255 255 255 / 0.45);
   --ambient-header: rgb(31 31 37 / 0.62);
   --ambient-lens: rgb(255 255 255 / 0.14);
-  /* Os arquivos do leque e quanto das duas cores entra no fundo do Início do computador, menos que no celular */
+  /* Os arquivos do leque e quanto das duas cores entra no fundo das telas do computador, menos que no celular */
   --ambient-sheet: linear-gradient(#34343c, #26262c);
   --ambient-sheet-shadow: 0 16px 30px -14px rgb(0 0 0 / 0.55);
-  --home-start-mix: 50%;
-  --home-end-mix: 44%;
+  --desk-start-mix: 50%;
+  --desk-end-mix: 44%;
+  /* Os desenhos das categorias no computador (CategoryScene): o papel, os traços e as etiquetas dos arquivos */
+  --scene-paper: #303038;
+  --scene-back: #26262c;
+  --scene-edge: rgb(255 255 255 / 0.2);
+  --scene-line: rgb(255 255 255 / 0.22);
+  --scene-soft: #6c6c76;
+  --scene-soft-2: #4a4a53;
+  --scene-sheet: #ffffff;
+  --scene-ink: #17171c;
+  --scene-shade: #0e1118;
+  --scene-word: #2f6fd0;
+  --scene-excel: #1d7a4b;
+  --scene-pdf: #b8480c;
   --ambient-text-2: #cdcdd4;
   --ambient-text-3: #c2c2ca;
   /* A marca da pílula de vidro (o tema, no menu do celular) */
@@ -508,8 +521,14 @@
   --ambient-lens: rgb(112 114 122 / 0.2);
   --ambient-sheet: linear-gradient(#ffffff, #f3f3f7);
   --ambient-sheet-shadow: 0 14px 26px -14px rgb(16 16 24 / 0.35);
-  --home-start-mix: 38%;
-  --home-end-mix: 36%;
+  --desk-start-mix: 38%;
+  --desk-end-mix: 36%;
+  --scene-paper: #ffffff;
+  --scene-back: #e6e6ec;
+  --scene-edge: rgb(16 16 24 / 0.14);
+  --scene-line: rgb(16 16 24 / 0.16);
+  --scene-soft: #a9a9b4;
+  --scene-soft-2: #8c8c98;
   --ambient-text-2: #3c3c45;
   --ambient-text-3: #46464f;
   --pill-thumb: #ffffff;

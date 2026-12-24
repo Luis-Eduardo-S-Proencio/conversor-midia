@@ -99,54 +99,6 @@
   animation-delay: calc(min(var(--i, 0), 6) * 30ms);
 }
 
-/*
- * Cartão clicável com o tom (o da categoria, por `data-tone` no próprio cartão ou na página): sob o
- * ponteiro, sobe 2 px, a borda ganha a cor do tom e um brilho discreto dela entra pelo canto de cima.
- * Ao tocar, afunda de leve. Só transform, opacidade e cores.
- */
-@utility card-tone {
-  position: relative;
-  isolation: isolate;
-  background-color: var(--color-surface-1);
-  border: 1px solid var(--color-border);
-  transition-property: translate, scale, border-color, background-color, box-shadow;
-  transition-duration: var(--dur-2);
-  transition-timing-function: var(--ease-out);
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-tone) 10%, transparent), transparent 62%);
-    opacity: 0;
-    transition: opacity var(--dur-2) var(--ease-out);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      translate: 0 -2px;
-      border-color: color-mix(in oklab, var(--color-tone) 40%, transparent);
-      box-shadow: var(--shadow-lift);
-    }
-
-    &:hover::before {
-      opacity: 1;
-    }
-  }
-
-  &:active {
-    scale: 0.985;
-    background-color: var(--color-surface-2);
-  }
-
-  @media (forced-colors: active) {
-    border-color: CanvasText;
-  }
-}
-
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
 
@@ -256,7 +208,7 @@
 }
 
 /*
- * As telas sobre a luz do fundo (as raiz do celular, no PhoneStage, e o Início do computador): os textos secundários sobem de tom, e os ladrilhos, a
+ * As telas sobre a luz do fundo (as raiz: no celular, no PhoneStage; no computador, o Início e as categorias): os textos secundários sobem de tom, e os ladrilhos, a
  * pesquisa e o contorno deixam o fundo passar.
  */
 @utility ambient-stage {
@@ -286,16 +238,19 @@
 }
 
 /*
- * O Início do computador (com `ambient-stage`): a luz roxa e azul das imagens, parada e mais contida que a do celular,
- * porque a tela é larga; o fio de luz mais fino e os ladrilhos de vidro.
+ * O Início e as categorias no computador (com `ambient-stage`): a luz da categoria (`--stage-start` e `--stage-end`; no
+ * Início, a roxa e azul das imagens), parada e mais contida que a do celular, porque a tela é larga; o fio de luz mais
+ * fino e os ladrilhos de vidro.
  */
-@utility home-stage {
+@utility desk-stage {
   --rim: 1px;
+  --stage-start: var(--bar-image-start);
+  --stage-end: var(--bar-image-end);
 
   & .ambient {
     background:
-      radial-gradient(62% 78% at 0 0, color-mix(in oklab, var(--bar-image-start) var(--home-start-mix), var(--ambient-into)), transparent),
-      radial-gradient(62% 78% at 100% 100%, color-mix(in oklab, var(--bar-image-end) var(--home-end-mix), var(--ambient-into)), transparent),
+      radial-gradient(62% 78% at 0 0, color-mix(in oklab, var(--stage-start) var(--desk-start-mix), var(--ambient-into)), transparent),
+      radial-gradient(62% 78% at 100% 100%, color-mix(in oklab, var(--stage-end) var(--desk-end-mix), var(--ambient-into)), transparent),
       var(--ambient-bg);
   }
 
@@ -305,7 +260,7 @@
   }
 }
 
-/* Painel de vidro que é um link (categorias e editores no Início do computador): sob o ponteiro, sobe e a cor do tom entra pelo canto de baixo. */
+/* Painel de vidro que é um link (categorias e editores no Início do computador, ferramentas nas categorias): sob o ponteiro, sobe e a cor do tom entra pelo canto de baixo. */
 @utility panel-link {
   isolation: isolate;
   transition:
@@ -339,6 +294,53 @@
   }
 }
 
+/*
+ * O desenho de cada categoria no computador (CategoryScene): sob o ponteiro no painel (group), as folhas se abrem, a
+ * divisória e a agulha andam e a onda cresce. Só `transform`.
+ */
+@utility scene {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+
+  & .scene-tilt {
+    transform: rotate(var(--tilt));
+  }
+
+  & .scene-bar {
+    transform-origin: 0 115px;
+  }
+
+  & :is(.scene-tilt, .scene-slide, .scene-needle) {
+    transition: transform var(--dur-4) var(--ease-emph);
+  }
+
+  & .scene-bar {
+    transition: transform var(--dur-3) var(--ease-out) calc(var(--i, 0) * 20ms);
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :where(.group):hover & {
+      & .scene-tilt {
+        transform: rotate(calc(var(--tilt) * 1.5));
+      }
+
+      & .scene-slide {
+        transform: translateX(-62px);
+      }
+
+      & .scene-needle {
+        transform: translateX(54px);
+      }
+
+      & .scene-bar {
+        transform: scaleY(1.18);
+      }
+    }
+  }
+}
+
 /* O fundo fica parado, na altura da tela sem a barra de endereço: ela some e volta sem mexer nele. */
 @utility ambient {
   position: fixed;
@@ -369,16 +371,6 @@
   &[data-lit] {
     opacity: 1;
   }
-}
-
-/* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
-@utility spotlight-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-tone) 13%, transparent), transparent 72%);
 }
 
 /* Seta de "ir para": anda 2 px para a direita quando o cartão (group) está sob o ponteiro ou focado. */

@@ -22,8 +22,8 @@ import { useScrolled } from './useScrolled'
  * de pesquisa (também pelo Ctrl+Espaço), e o tema. No Início do computador, a pesquisa daqui só aparece depois que a da
  * página passa por baixo do cabeçalho (23/12/2026); o lugar dela fica guardado, para nada mudar de posição. No celular, sem a pesquisa (22/12/2026, a pedido): lá, ela é o campo do
  * Início. Com o celular em pé, a marca fica no meio; no Início dele, só aparece depois que a grande da página
- * (`PhoneBrand`) passa por baixo do cabeçalho (23/12/2026, a pedido). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
- * translúcido e borda só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
+ * (`PhoneBrand`) passa por baixo do cabeçalho (23/12/2026, a pedido). No computador, tudo de vidro sobre a luz do fundo, no Início (23/12/2026) e nas categorias (24/12/2026). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * translúcido só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
   const scrolled = useScrolled()
@@ -33,9 +33,9 @@ export function AppHeader() {
   const brandPassed = useScrolled(BRAND_PASSED)
   const searchPassed = useScrolled(HOME_SEARCH_PASSED)
   const { pathname, state } = useLocation()
-  // O Início do computador, sobre a luz do fundo: o cabeçalho e a navegação são de vidro.
-  const desktopHome = !phone && pathname === '/'
-  const searchHidden = desktopHome && !searchPassed
+  // As telas raiz do computador também ficam sobre a luz do fundo: a navegação e a pesquisa são de vidro.
+  const desktop = !phone
+  const searchHidden = desktop && pathname === '/' && !searchPassed
   // Começa aberto quando a pessoa volta de uma página que abriu pelo menu.
   const [menuOpen, setMenuOpen] = useState(() => overlaysOf(state).includes(MENU_STEP))
   const brandHidden = upright && pathname === '/' && !brandPassed
@@ -44,16 +44,15 @@ export function AppHeader() {
     <header
       data-scrolled={scrolled || undefined}
       className={cx(
-        'sticky top-0 z-20 border-b border-transparent pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-(--dur-2) [view-transition-name:app-header] data-scrolled:glass-header',
-        // No celular, o vidro deixa passar a cor do fundo (PhoneStage), sem a borda; sobre ela, os ícones vão no texto principal.
-        phone || desktopHome ? '[--header-glass:var(--ambient-header)]' : 'data-scrolled:border-border',
-        desktopHome && '[--color-fg-muted:var(--ambient-text-2)] [--color-fg-subtle:var(--ambient-text-3)]',
+        'sticky top-0 z-20 border-b border-transparent pt-[env(safe-area-inset-top)] transition-[background-color,border-color] duration-(--dur-2) [view-transition-name:app-header] [--header-glass:var(--ambient-header)] data-scrolled:glass-header',
+        // O vidro deixa passar a cor do fundo, sem a borda; sobre ela, os ícones vão no texto principal.
+        desktop && '[--color-fg-muted:var(--ambient-text-2)] [--color-fg-subtle:var(--ambient-text-3)]',
       )}
     >
       {/* Na largura do conteúdo (Container): o menu fica no canto superior esquerdo e o ícone, de 20 px num botão de 44,
           alinha com a margem das páginas. Em 1440 px ou mais, na largura toda, ele ficava 72 px para fora do conteúdo. */}
       <div className="relative mx-auto flex h-(--header-h) w-full max-w-[calc(var(--container-page)+2*var(--gutter))] items-center gap-1 px-(--gutter)">
-        <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className={cx('-ml-3', (phone || desktopHome) && 'text-fg!')} />
+        <IconButton icon={Menu} label="Menu" tooltipAlign="start" aria-haspopup="dialog" aria-expanded={menuOpen} onClick={() => setMenuOpen(true)} className="-ml-3 text-fg!" />
         <TransitionLink to="/" direction="tab" inert={brandHidden} className={cx('pressable flex h-11 shrink-0 items-center rounded-md px-1', upright && 'absolute left-1/2 -translate-x-1/2')}>
           <span className={cx('flex transition-[opacity,translate] duration-(--dur-2) ease-out', brandHidden && 'translate-y-2 opacity-0')}>
             <PaintedLogo hidden={brandHidden} />
@@ -61,7 +60,7 @@ export function AppHeader() {
         </TransitionLink>
         {/* A partir de 1024 px, no meio exato da página, em todas as telas; antes disso não cabe, e fica entre a marca e os botões. */}
         <nav aria-label="Principal" className="mx-auto hidden min-w-0 md:block lg:absolute lg:left-1/2 lg:-translate-x-1/2">
-          <ul className={cx('flex items-center gap-0.5 rounded-full border p-1', desktopHome ? 'glass-rim relative bg-(--ambient-field) [--rim:1px]' : 'border-border bg-bg-subtle/80')}>
+          <ul className={cx('flex items-center gap-0.5 rounded-full border p-1', desktop ? 'glass-rim relative bg-(--ambient-field) [--rim:1px]' : 'border-border bg-bg-subtle/80')}>
             {TAB_ITEMS.map((item) => (
               <li key={item.to}>
                 <TransitionNavLink
@@ -73,7 +72,7 @@ export function AppHeader() {
                   className={cx(
                     // No toque, a área passa da cápsula (48 px), sem mudar o desenho.
                     "group flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--dur-2) hover:text-fg aria-[current=page]:text-fg pointer-coarse:relative pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1 pointer-coarse:before:content-[''] lg:px-3.5 forced-colors:aria-[current=page]:underline",
-                    desktopHome ? 'aria-[current=page]:bg-(--ambient-lens)' : 'aria-[current=page]:bg-surface-3 aria-[current=page]:shadow-1',
+                    desktop ? 'aria-[current=page]:bg-(--ambient-lens)' : 'aria-[current=page]:bg-surface-3 aria-[current=page]:shadow-1',
                   )}
                 >
                   {/* O ponto na cor da categoria: aceso na página atual, esboçado sob o ponteiro. */}
@@ -93,16 +92,13 @@ export function AppHeader() {
         </nav>
         {!phone && (
           <div className={cx('ml-auto flex items-center md:ml-0 lg:ml-auto', searchHidden && 'invisible')}>
-            <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className={cx('lg:hidden', desktopHome && 'text-fg!')} />
+            <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="text-fg! lg:hidden" />
             <button
               type="button"
               aria-haspopup="dialog"
               aria-keyshortcuts="Control+Space"
               onClick={openSearch}
-              className={cx(
-                'pressable hidden h-10 w-36 shrink-0 items-center gap-2.5 rounded-full border border-border-strong pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted lg:flex xl:w-60',
-                desktopHome ? 'bg-(--ambient-field)' : 'bg-surface-1',
-              )}
+              className="pressable hidden h-10 w-36 shrink-0 items-center gap-2.5 rounded-full border border-border-strong pr-1.5 pl-3.5 text-sm text-fg-subtle transition-colors duration-(--dur-2) hover:border-stroke hover:text-fg-muted bg-(--ambient-field) lg:flex xl:w-60"
             >
               <Icon icon={Search} size="sm" />
               <span className="flex-1 text-left">Pesquisar</span>
@@ -113,7 +109,7 @@ export function AppHeader() {
             </button>
           </div>
         )}
-        <ThemeToggle className={cx('-mr-3', phone && 'ml-auto md:ml-0', (phone || desktopHome) && 'text-fg!')} />
+        <ThemeToggle className={cx('-mr-3', 'text-fg!', phone && 'ml-auto md:ml-0')} />
       </div>
       <MenuDrawer open={menuOpen} onClose={() => setMenuOpen(false)} />
     </header>

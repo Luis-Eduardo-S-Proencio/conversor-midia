@@ -1,26 +1,23 @@
 import { Plus } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { categoryInfo, type Category } from '../app/tool-catalog'
-import { pageSections, toolsOnPage } from '../app/tool-sections'
+import { pageSections } from '../app/tool-sections'
 import { Container } from '../components/layout/Container'
 import { CategoryEmblem } from '../components/tool/CategoryEmblem'
-import { CATEGORY_ICONS } from '../components/layout/nav-items'
 import { PhoneStage } from '../components/layout/PhoneStage'
 import { FilePickerButton } from '../components/tool/FilePickerButton'
 import { PageDropOverlay } from '../components/tool/PageDropOverlay'
 import { ToolApps } from '../components/tool/ToolApps'
-import { ToolGrid } from '../components/tool/ToolGrid'
 import { ToolPairs } from '../components/tool/ToolPairs'
-import { ToolTiles } from '../components/tool/ToolTiles'
 import { usePageFileDrop } from '../components/tool/usePageFileDrop'
 import { usePasteFiles } from '../components/tool/usePasteFiles'
 import { Alert } from '../components/ui/Alert'
 import { riseIndex } from '../components/ui/rise-index'
-import { ToolIcon } from '../components/ui/ToolIcon'
 import { useMediaQuery } from '../components/ui/useMediaQuery'
 import { AUDIO_ACCEPT, IMAGE_ACCEPT, OPEN_ACCEPT, PDF_ACCEPT, VIDEO_ACCEPT } from '../features/open/accept'
 import { FileActionSheet } from '../features/open/FileActionSheet'
 import { useOpenMedia } from '../features/open/useOpenMedia'
+import { DesktopCategory } from './category/DesktopCategory'
 import { PHONE_HOME } from './home/home-layout'
 
 interface OpenText {
@@ -87,15 +84,12 @@ function PhoneCategory({ category, alert, openButton }: { category: Category; al
 }
 
 /**
- * Página de uma categoria no computador e no tablet: a apresentação na cor dela (o que dá para abrir e quantas ferramentas há), as
- * principais e, compactas, as outras, juntas pelo editor em que vão entrar. Soltar e colar valem em qualquer
- * ponto da página. No celular, vale `PhoneCategory` (mesma regra do Início).
+ * Página de uma categoria: no computador e no tablet, `DesktopCategory`; no celular, `PhoneCategory` (mesma regra do
+ * Início). Soltar e colar valem em qualquer ponto da página.
  */
 export function CategoryPage({ category }: { category: Category }) {
   const info = categoryInfo(category)
   const open = OPEN[category]
-  const count = toolsOnPage(category).length
-  const baseId = useId()
   const media = useOpenMedia()
   const dragging = usePageFileDrop(media.open, true)
   usePasteFiles(media.open, true)
@@ -107,47 +101,9 @@ export function CategoryPage({ category }: { category: Category }) {
     </FilePickerButton>
   )
   const alert = media.error && (
-    <Alert variant="error" title="Não foi possível abrir" className="lg:col-span-2">
+    <Alert variant="error" title="Não foi possível abrir" className="md:col-span-2">
       {media.error}
     </Alert>
-  )
-
-  const desktop = (
-    <Container className="grid gap-8 pt-3 pb-12 md:pt-8 lg:gap-10 lg:pt-10">
-      <header
-        data-tone={category}
-        className="rise-in relative isolate grid gap-5 overflow-hidden rounded-2xl border border-border bg-surface-1 p-5 md:p-7 lg:grid-cols-[minmax(0,1fr)_auto] lg:items-center lg:gap-10 lg:p-8"
-      >
-        <span aria-hidden="true" className="spotlight-glow" />
-        <div className="flex items-start gap-4 md:gap-5">
-          <ToolIcon icon={CATEGORY_ICONS[category]} tone={category} size="xl" className="max-sm:hidden" />
-          <div className="grid min-w-0 gap-2">
-            <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
-              <h1 className="text-title text-fg">{info.title}</h1>
-              <p className="text-caption text-fg-subtle tabular-nums">{`${count} ferramentas`}</p>
-            </div>
-            <p className="max-w-text text-body text-fg-muted">
-              {info.description} {open?.formats}
-            </p>
-          </div>
-        </div>
-        {openButton('max-sm:w-full sm:justify-self-start')}
-        {alert}
-      </header>
-
-      {pageSections(category).map((section, index) => {
-        const titleId = `${baseId}-${section.id}`
-        const List = section.main ? ToolGrid : ToolTiles
-        return (
-          <section key={section.id} aria-labelledby={titleId} className="rise-in grid gap-3" style={riseIndex(index + 1)}>
-            <h2 id={titleId} className="text-section text-fg">
-              {section.title}
-            </h2>
-            {section.groups ? <ToolPairs groups={section.groups} /> : <List tools={section.tools} labelledBy={titleId} />}
-          </section>
-        )
-      })}
-    </Container>
   )
 
   return (
@@ -158,7 +114,7 @@ export function CategoryPage({ category }: { category: Category }) {
           <PhoneCategory category={category} alert={alert} openButton={openButton('w-full rounded-full!')} />
         </PhoneStage>
       ) : (
-        desktop
+        <DesktopCategory category={category} formats={open?.formats} alert={alert} openButton={openButton('rounded-full! px-6.5!')} />
       )}
 
       <FileActionSheet opened={media.opened} onClose={media.close} onChooseAnother={media.open} />

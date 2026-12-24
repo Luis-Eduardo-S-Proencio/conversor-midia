@@ -9,11 +9,11 @@ import { cx } from '../ui/cx'
 import { Icon } from '../ui/Icon'
 import { overlaysOf } from '../ui/useBackDismiss'
 import { useMediaQuery } from '../ui/useMediaQuery'
+import { HeaderNav } from './HeaderNav'
 import { MENU_STEP, MenuDrawer } from './MenuDrawer'
 import { ThemeToggle } from './ThemeToggle'
-import { TAB_ITEMS } from './nav-items'
 import { useOpenSearch } from './search-palette-context'
-import { TransitionLink, TransitionNavLink } from './TransitionLink'
+import { TransitionLink } from './TransitionLink'
 import { useScrolled } from './useScrolled'
 
 /**
@@ -22,7 +22,7 @@ import { useScrolled } from './useScrolled'
  * de pesquisa (também pelo Ctrl+Espaço), e o tema. No Início do computador, a pesquisa daqui só aparece depois que a da
  * página passa por baixo do cabeçalho (23/12/2026); o lugar dela fica guardado, para nada mudar de posição. No celular, sem a pesquisa (22/12/2026, a pedido): lá, ela é o campo do
  * Início. Com o celular em pé, a marca fica no meio; no Início dele, só aparece depois que a grande da página
- * (`PhoneBrand`) passa por baixo do cabeçalho (23/12/2026, a pedido). No computador, tudo de vidro sobre a luz do fundo, no Início (23/12/2026) e nas categorias (24/12/2026). A página atual fica numa pílula com o ponto na cor da categoria. Ganha fundo
+ * (`PhoneBrand`) passa por baixo do cabeçalho (23/12/2026, a pedido). No computador, tudo de vidro sobre a luz do fundo, no Início (23/12/2026) e nas categorias (24/12/2026). A página atual fica numa pílula com o ponto na cor da categoria (`HeaderNav`). Ganha fundo
  * translúcido só depois que a página rola, e fica parado na troca de página (view-transition-name próprio).
  */
 export function AppHeader() {
@@ -58,38 +58,7 @@ export function AppHeader() {
             <PaintedLogo hidden={brandHidden} />
           </span>
         </TransitionLink>
-        {/* A partir de 1024 px, no meio exato da página, em todas as telas; antes disso não cabe, e fica entre a marca e os botões. */}
-        <nav aria-label="Principal" className="mx-auto hidden min-w-0 md:block lg:absolute lg:left-1/2 lg:-translate-x-1/2">
-          <ul className={cx('flex items-center gap-0.5 rounded-full border p-1', desktop ? 'glass-rim relative bg-(--ambient-field) [--rim:1px]' : 'border-border bg-bg-subtle/80')}>
-            {TAB_ITEMS.map((item) => (
-              <li key={item.to}>
-                <TransitionNavLink
-                  to={item.to}
-                  end={item.end}
-                  direction="tab"
-                  aria-label={item.label}
-                  data-tone={item.category}
-                  className={cx(
-                    // No toque, a área passa da cápsula (48 px), sem mudar o desenho.
-                    "group flex h-9 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap text-fg-muted transition-colors duration-(--dur-2) hover:text-fg aria-[current=page]:text-fg pointer-coarse:relative pointer-coarse:h-10 pointer-coarse:before:absolute pointer-coarse:before:inset-x-0 pointer-coarse:before:-inset-y-1 pointer-coarse:before:content-[''] lg:px-3.5 forced-colors:aria-[current=page]:underline",
-                    desktop ? 'aria-[current=page]:bg-(--ambient-lens)' : 'aria-[current=page]:bg-surface-3 aria-[current=page]:shadow-1',
-                  )}
-                >
-                  {/* O ponto na cor da categoria: aceso na página atual, esboçado sob o ponteiro. */}
-                  {item.category && (
-                    <span
-                      aria-hidden="true"
-                      className="size-1.5 shrink-0 rounded-full bg-tone opacity-0 transition-[opacity,scale] duration-(--dur-2) group-hover:opacity-50 group-aria-[current=page]:scale-125 group-aria-[current=page]:opacity-100 max-lg:hidden"
-                    />
-                  )}
-                  {/* Os nomes inteiros só a partir de 1280 px: em 1024, "PDF e documentos" empurrava Utilitários para baixo do tema. */}
-                  <span className="xl:hidden">{item.short}</span>
-                  <span className="max-xl:hidden">{item.label}</span>
-                </TransitionNavLink>
-              </li>
-            ))}
-          </ul>
-        </nav>
+        <HeaderNav desktop={desktop} />
         {!phone && (
           <div className={cx('ml-auto flex items-center md:ml-0 lg:ml-auto', searchHidden && 'invisible')}>
             <IconButton icon={Search} label="Pesquisar" shortcut={`${controlLabel()}+Espaço`} tooltipAlign="end" aria-haspopup="dialog" onClick={openSearch} className="text-fg! lg:hidden" />

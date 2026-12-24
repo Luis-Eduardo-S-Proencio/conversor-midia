@@ -17,6 +17,8 @@ export function BackButton({ onClick, className }: { onClick: () => void; classN
       className={cx(
         'size-10 shrink-0 rounded-full border-border-strong bg-surface-2 shadow-none pointer-coarse:size-11 not-disabled:hover:border-stroke not-disabled:hover:bg-surface-3',
         '[&>svg]:transition-transform [&>svg]:duration-(--dur-2) [&>svg]:ease-out pointer-fine:hover:[&>svg]:-translate-x-0.5',
+        // No celular, sobre a luz da categoria (ToolStage): de vidro, como a área de abrir.
+        'in-[.tool-stage]:rounded-full! in-[.tool-stage]:bg-(--ambient-field)!',
         className,
       )}
     />

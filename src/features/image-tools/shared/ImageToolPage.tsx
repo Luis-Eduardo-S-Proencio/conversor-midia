@@ -1,6 +1,7 @@
 import { Eye, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
+import { ToolStage } from '../../../components/layout/ToolStage'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
 import { saveBlob } from '../../../components/tool/download'
 import { Dropzone } from '../../../components/tool/Dropzone'
@@ -147,99 +148,101 @@ export function ImageToolPage({
   return (
     <>
       <title>{`${title} · Moldak`}</title>
-      <TopAppBar title={title} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
-      {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        {!supported ? (
-          <div className="lg:col-span-2">
-            <Alert variant="error" title="Navegador sem suporte" live={false}>
-              Este navegador não tem os recursos necessários para processar imagens. Use uma versão recente do Chrome, Edge,
-              Firefox ou Safari.
-            </Alert>
-          </div>
-        ) : items.length === 0 ? (
-          // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
-          <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-            <Dropzone
-              buttonRef={pickerButton}
-              accept={ACCEPTED_TYPES}
-              onFiles={batch.addFiles}
-              buttonLabel="Selecionar imagens"
-              dragLabel="Arraste imagens para cá"
-              hint={`${ACCEPTED_LABEL}, várias de uma vez.`}
-              className="lg:min-h-80"
-            />
-            {shortcuts}
-          </div>
-        ) : (
-          <>
-            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
-                Até 1024 px, a caixa some (`contents`): a prévia presa (StickyStage) precisa da grade da página como pai. */}
-            <div className="min-w-0 max-lg:contents">
-              <BatchFiles
-                items={items}
-                busy={summary.isProcessing}
-                notice={batch.notice}
-                headingRef={filesHeading}
-                backdrop={backdrop}
-                renderPreview={renderPreview}
-                progressVerb={labels.progress}
-                compareRef={compareRef}
-                onAdd={batch.addFiles}
-                onRemove={handleRemove}
-                onClear={handleReset}
-                onDownload={handleDownload}
-              />
+      <ToolStage category="image" empty={items.length === 0}>
+        <TopAppBar title={title} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
+        {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
+        <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
+          {!supported ? (
+            <div className="lg:col-span-2">
+              <Alert variant="error" title="Navegador sem suporte" live={false}>
+                Este navegador não tem os recursos necessários para processar imagens. Use uma versão recente do Chrome, Edge,
+                Firefox ou Safari.
+              </Alert>
             </div>
-            <section
-              aria-labelledby={summary.hasResults ? undefined : optionsHeadingId}
-              aria-label={summary.hasResults ? 'Baixar o resultado' : undefined}
-              className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
-            >
-              {summary.hasResults ? (
-                <>
-                  <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} onRetry={onStart} />
-                  {singleResult && (
-                    <Button icon={Eye} onClick={showResult}>
-                      Ver resultado
+          ) : items.length === 0 ? (
+            // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
+            <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
+              <Dropzone
+                buttonRef={pickerButton}
+                accept={ACCEPTED_TYPES}
+                onFiles={batch.addFiles}
+                buttonLabel="Selecionar imagens"
+                dragLabel="Arraste imagens para cá"
+                hint={`${ACCEPTED_LABEL}, várias de uma vez.`}
+                className="lg:min-h-80"
+              />
+              {shortcuts}
+            </div>
+          ) : (
+            <>
+              {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
+                  Até 1024 px, a caixa some (`contents`): a prévia presa (StickyStage) precisa da grade da página como pai. */}
+              <div className="min-w-0 max-lg:contents">
+                <BatchFiles
+                  items={items}
+                  busy={summary.isProcessing}
+                  notice={batch.notice}
+                  headingRef={filesHeading}
+                  backdrop={backdrop}
+                  renderPreview={renderPreview}
+                  progressVerb={labels.progress}
+                  compareRef={compareRef}
+                  onAdd={batch.addFiles}
+                  onRemove={handleRemove}
+                  onClear={handleReset}
+                  onDownload={handleDownload}
+                />
+              </div>
+              <section
+                aria-labelledby={summary.hasResults ? undefined : optionsHeadingId}
+                aria-label={summary.hasResults ? 'Baixar o resultado' : undefined}
+                className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+              >
+                {summary.hasResults ? (
+                  <>
+                    <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} onRetry={onStart} />
+                    {singleResult && (
+                      <Button icon={Eye} onClick={showResult}>
+                        Ver resultado
+                      </Button>
+                    )}
+                  </>
+                ) : (
+                  <>
+                    <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
+                      Opções
+                    </h2>
+                    {options}
+                    {/* Falhou tudo: o motivo está em cada arquivo. (Com algum pronto, o aviso fica no cartão do resultado.) */}
+                    {summary.failed > 0 && !busy && (
+                      <OperationError onRetry={summary.canStart && problem === undefined ? onStart : undefined}>
+                        {summary.failed === 1 ? 'A imagem não pôde ser processada. O motivo está junto do arquivo.' : `${summary.failed} imagens não puderam ser processadas. O motivo está junto de cada arquivo.`}
+                      </OperationError>
+                    )}
+                  </>
+                )}
+                <div className="hidden gap-2 md:grid">{actions('md')}</div>
+                {summary.hasResults && (
+                  // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
+                  <div className="grid gap-2">
+                    <BatchFollowUps
+                      done={summary.done}
+                      getFiles={batch.getResultFiles}
+                      reusable={canReuse('image', items.flatMap((item) => (item.status === 'done' && item.output ? [item.output.name] : [])))}
+                      onReset={handleReset}
+                    />
+                    <Button variant="ghost" icon={SlidersHorizontal} onClick={batch.invalidateResults}>
+                      Alterar opções
                     </Button>
-                  )}
-                </>
-              ) : (
-                <>
-                  <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
-                    Opções
-                  </h2>
-                  {options}
-                  {/* Falhou tudo: o motivo está em cada arquivo. (Com algum pronto, o aviso fica no cartão do resultado.) */}
-                  {summary.failed > 0 && !busy && (
-                    <OperationError onRetry={summary.canStart && problem === undefined ? onStart : undefined}>
-                      {summary.failed === 1 ? 'A imagem não pôde ser processada. O motivo está junto do arquivo.' : `${summary.failed} imagens não puderam ser processadas. O motivo está junto de cada arquivo.`}
-                    </OperationError>
-                  )}
-                </>
-              )}
-              <div className="hidden gap-2 md:grid">{actions('md')}</div>
-              {summary.hasResults && (
-                // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
-                <div className="grid gap-2">
-                  <BatchFollowUps
-                    done={summary.done}
-                    getFiles={batch.getResultFiles}
-                    reusable={canReuse('image', items.flatMap((item) => (item.status === 'done' && item.output ? [item.output.name] : [])))}
-                    onReset={handleReset}
-                  />
-                  <Button variant="ghost" icon={SlidersHorizontal} onClick={batch.invalidateResults}>
-                    Alterar opções
-                  </Button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+                  </div>
+                )}
+              </section>
+            </>
+          )}
 
-        {supported && items.length > 0 && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
-      </div>
+          {supported && items.length > 0 && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+        </div>
+      </ToolStage>
 
       <p role="status" className="sr-only">
         {batch.announcement}

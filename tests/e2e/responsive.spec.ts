@@ -78,6 +78,65 @@ for (const editor of EDITORS) {
   })
 }
 
+const OPEN_AREAS = [
+  { path: '/imagens/editar', heading: 'Editar imagem', category: 'image' },
+  { path: '/videos/comprimir', heading: 'Comprimir vídeo', category: 'video' },
+  { path: '/documentos/editar', heading: 'Editar PDF', category: 'document' },
+  { path: '/audio/editar', heading: 'Editar áudio', category: 'audio' },
+  { path: '/utilitarios/compactar', heading: 'Compactar e extrair ZIP', category: 'utility' },
+] as const
+
+test('sem arquivo: a área de abrir é um painel de vidro no meio da tela, sobre a luz da categoria', async ({ page }) => {
+  for (const tool of OPEN_AREAS) {
+    await page.setViewportSize({ width: 412, height: 860 })
+    await openTool(page, tool.path, tool.heading)
+    const area = page.locator('[data-open-area]')
+    await expect(page.locator(`[data-ambient="${tool.category}"]`), tool.heading).toHaveAttribute('data-lit', 'true')
+    const box = await area.boundingBox()
+    const header = await page.locator('header').boundingBox()
+    if (!box || !header) throw new Error(tool.heading)
+    expect(Math.round(box.height), tool.heading).toBe(420)
+    // O que vem depois da área (os destinos do Comprimir vídeo) conta no meio: ali, ela sobe.
+    if (tool.category !== 'video') {
+      const above = box.y - (header.y + header.height)
+      expect(Math.abs(above - (860 - box.y - box.height)), tool.heading).toBeLessThanOrEqual(12)
+    }
+    // O botão ocupa a largura do painel, embaixo.
+    const button = await area.getByRole('button').boundingBox()
+    expect(button?.width ?? 0, tool.heading).toBeGreaterThan(box.width - 40)
+    expect((button?.y ?? 0) + (button?.height ?? 0), tool.heading).toBeGreaterThan(box.y + box.height - 24)
+    await expectNoAxeViolations(page)
+
+    // Deitado e em 320 px, o painel cabe embaixo da barra do alto, com o botão à vista.
+    for (const size of [...LANDSCAPE, { width: 320, height: 568 }]) {
+      await page.setViewportSize(size)
+      await expect(area.getByRole('button'), `${tool.heading} em ${size.width} px`).toBeInViewport({ ratio: 1 })
+      expect(await horizontalOverflow(page), tool.heading).toBe(0)
+    }
+  }
+})
+
+test('com o arquivo aberto, a luz sai e o fundo volta a ser neutro', async ({ page }) => {
+  await openTool(page, '/imagens/comprimir', 'Comprimir imagem')
+  await expect(page.locator('[data-ambient]')).toHaveCount(1)
+  await page.locator('input[type="file"]').first().setInputFiles(sample('images/foto.jpg'))
+  await expect(page.locator('[data-open-area]')).toHaveCount(0)
+  await expect(page.locator('[data-ambient]')).toHaveCount(0)
+  await page.getByRole('button', { name: 'Limpar' }).click()
+  await expect(page.locator('[data-ambient]')).toHaveCount(1)
+})
+
+test('sobre a luz, os painéis da barra continuam com as cores do tema', async ({ page }) => {
+  await openTool(page, '/imagens/editar', 'Editar imagem')
+  await page.getByRole('button', { name: 'Outras ferramentas' }).click()
+  const [inside, theme] = await page.getByRole('dialog').evaluate((dialog) => {
+    const names = ['--color-fg-muted', '--color-fg-subtle', '--color-surface-1', '--color-surface-2']
+    const read = (element: Element) => names.map((name) => getComputedStyle(element).getPropertyValue(name).trim())
+    return [read(dialog), read(document.documentElement)]
+  })
+  expect(inside).toEqual(theme)
+})
+
 for (const tool of [
   { path: '/imagens/comprimir', heading: 'Comprimir imagem' },
   { path: '/imagens/converter', heading: 'Converter imagem' },

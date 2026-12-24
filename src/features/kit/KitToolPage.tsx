@@ -2,6 +2,7 @@ import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Tras
 import { useEffect, useId, useRef, useState, type Ref } from 'react'
 import { categoryInfo, toolById } from '../../app/tool-catalog'
 import { ActionBar } from '../../components/layout/ActionBar'
+import { ToolStage } from '../../components/layout/ToolStage'
 import { TopAppBar } from '../../components/layout/TopAppBar'
 import { DownloadActions } from '../../components/tool/DownloadActions'
 import { Dropzone } from '../../components/tool/Dropzone'
@@ -240,112 +241,114 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   return (
     <>
       <title>{`${title} · Moldak`}</title>
-      <TopAppBar title={title} icon={icon} backTo={category.to} note={caveat} actions={<ToolMenuButton media={entry.media} />} />
-      {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        {input && !supported ? (
-          <div className="lg:col-span-2">
-            <Alert variant="error" title="Navegador sem suporte" live={false}>
-              Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
-            </Alert>
-          </div>
-        ) : empty && input ? (
-          <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-            <InputZone input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
-          </div>
-        ) : (
-          <>
-            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
-                Até 1024 px, as duas caixas somem (`contents`): a prévia presa (`StickyStage`) precisa da grade da página
-                inteira como pai, para continuar presa enquanto as opções passam embaixo dela. */}
-            <div className="min-w-0 max-lg:contents">
-              <div className="grid min-w-0 gap-4 max-lg:contents">
-                {/* Botões pequenos: o título da área manda na linha, e trocar ou limpar ficam à mão sem disputar com ele
-                    (no toque, continuam com 44 px). */}
-                <div className={cx('flex flex-wrap items-center justify-between gap-x-3 gap-y-2', input && 'min-h-11')}>
-                  <h2 className="text-lg font-bold tracking-tight first-letter:uppercase">
-                    {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : (tool.stageTitle ?? 'Prévia')}
-                  </h2>
-                  {input && (
-                    <div className="flex flex-wrap gap-1">
-                      {(max === 1 || files.length < max) && (
-                        <FilePickerButton size="sm" accept={acceptFor(input)} icon={max > 1 ? Plus : RefreshCw} multiple={max > 1} onFiles={kit.addFiles} disabled={busy}>
-                          {max > 1 ? 'Adicionar' : `Trocar ${noun.one}`}
-                        </FilePickerButton>
-                      )}
-                      <Button variant="ghost" size="sm" onClick={handleReset} disabled={busy}>
-                        Limpar
-                      </Button>
-                    </div>
-                  )}
-                </div>
-
-                {kit.notice && (
-                  <Alert variant="warning" title="Alguns arquivos não foram abertos" live={false}>
-                    {kit.notice}
-                  </Alert>
-                )}
-
-                {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
-                {/* Com chave, trocar a ordem não desmonta a área de trabalho (as miniaturas seriam desenhadas de novo). */}
-                {tool.fileListFirst ? [fileList, workspace] : [workspace, fileList]}
-              </div>
+      <ToolStage category={entry.media} empty={empty}>
+        <TopAppBar title={title} icon={icon} backTo={category.to} note={caveat} actions={<ToolMenuButton media={entry.media} />} />
+        {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
+        <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
+          {input && !supported ? (
+            <div className="lg:col-span-2">
+              <Alert variant="error" title="Navegador sem suporte" live={false}>
+                Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
+              </Alert>
             </div>
+          ) : empty && input ? (
+            <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
+              <InputZone input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
+            </div>
+          ) : (
+            <>
+              {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado.
+                  Até 1024 px, as duas caixas somem (`contents`): a prévia presa (`StickyStage`) precisa da grade da página
+                  inteira como pai, para continuar presa enquanto as opções passam embaixo dela. */}
+              <div className="min-w-0 max-lg:contents">
+                <div className="grid min-w-0 gap-4 max-lg:contents">
+                  {/* Botões pequenos: o título da área manda na linha, e trocar ou limpar ficam à mão sem disputar com ele
+                      (no toque, continuam com 44 px). */}
+                  <div className={cx('flex flex-wrap items-center justify-between gap-x-3 gap-y-2', input && 'min-h-11')}>
+                    <h2 className="text-lg font-bold tracking-tight first-letter:uppercase">
+                      {done ? 'Resultado' : input ? (max > 1 ? noun.many : noun.one) : (tool.stageTitle ?? 'Prévia')}
+                    </h2>
+                    {input && (
+                      <div className="flex flex-wrap gap-1">
+                        {(max === 1 || files.length < max) && (
+                          <FilePickerButton size="sm" accept={acceptFor(input)} icon={max > 1 ? Plus : RefreshCw} multiple={max > 1} onFiles={kit.addFiles} disabled={busy}>
+                            {max > 1 ? 'Adicionar' : `Trocar ${noun.one}`}
+                          </FilePickerButton>
+                        )}
+                        <Button variant="ghost" size="sm" onClick={handleReset} disabled={busy}>
+                          Limpar
+                        </Button>
+                      </div>
+                    )}
+                  </div>
 
-            <section
-              aria-labelledby={done ? undefined : optionsId}
-              aria-label={done ? 'Baixar o resultado' : undefined}
-              // Sem opções, sem cartão: o botão fica sozinho (um cartão vazio dizendo "Pronto para começar" contradizia o
-              // arquivo recusado, com o botão desligado). O título continua para quem navega por títulos.
-              className={cx(
-                'grid content-start gap-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto',
-                (done || fields.length > 0) && 'rounded-xl border border-border bg-surface-1 p-4 md:p-5',
-              )}
-            >
-              {done ? (
-                <div className="grid animate-enter gap-4">
-                  <ResultHeading headingRef={resultHeading} title={label(tool.doneLabel)} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
-                  {beforeBytes !== undefined && beforeBytes > 0 && <ResultSummary beforeBytes={beforeBytes} afterBytes={afterBytes} />}
-                  {details.length > 0 && <MetaChips items={details} />}
-                  {result.notes && result.notes.length > 0 && (
-                    <Alert variant="warning" title="Confira o resultado" live={false}>
-                      <ul className="grid gap-1.5">
-                        {result.notes.map((note) => (
-                          <li key={note}>{note}</li>
-                        ))}
-                      </ul>
+                  {kit.notice && (
+                    <Alert variant="warning" title="Alguns arquivos não foram abertos" live={false}>
+                      {kit.notice}
                     </Alert>
                   )}
-                </div>
-              ) : (
-                <>
-                  <h2 id={optionsId} className={fields.length > 0 ? 'text-lg font-bold tracking-tight' : 'sr-only'}>
-                    {fields.length > 0 ? 'Opções' : 'Começar'}
-                  </h2>
-                  {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
-                  {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
-                  {phase === 'failed' && (
-                    <OperationError onRetry={kit.canStart ? () => void requestStart() : undefined}>{kit.error}</OperationError>
-                  )}
-                </>
-              )}
-              <div className="hidden gap-2 md:not-empty:grid">{actions('md')}</div>
-              {done && (
-                <div className="grid gap-2">
-                  <Button variant="ghost" block icon={RotateCcw} disabled={zipping} onClick={handleReset}>
-                    {tool.againLabel ? label(tool.againLabel) : againLabel(noun, max > 1, input !== undefined)}
-                  </Button>
-                  <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>
-                    Alterar opções
-                  </Button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
 
-        {!empty && !(done && result.files.length === 0) && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
-      </div>
+                  {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
+                  {/* Com chave, trocar a ordem não desmonta a área de trabalho (as miniaturas seriam desenhadas de novo). */}
+                  {tool.fileListFirst ? [fileList, workspace] : [workspace, fileList]}
+                </div>
+              </div>
+
+              <section
+                aria-labelledby={done ? undefined : optionsId}
+                aria-label={done ? 'Baixar o resultado' : undefined}
+                // Sem opções, sem cartão: o botão fica sozinho (um cartão vazio dizendo "Pronto para começar" contradizia o
+                // arquivo recusado, com o botão desligado). O título continua para quem navega por títulos.
+                className={cx(
+                  'grid content-start gap-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:self-start lg:overflow-y-auto',
+                  (done || fields.length > 0) && 'rounded-xl border border-border bg-surface-1 p-4 md:p-5',
+                )}
+              >
+                {done ? (
+                  <div className="grid animate-enter gap-4">
+                    <ResultHeading headingRef={resultHeading} title={label(tool.doneLabel)} fileName={result.files.length === 1 ? result.files[0]?.name : undefined} />
+                    {beforeBytes !== undefined && beforeBytes > 0 && <ResultSummary beforeBytes={beforeBytes} afterBytes={afterBytes} />}
+                    {details.length > 0 && <MetaChips items={details} />}
+                    {result.notes && result.notes.length > 0 && (
+                      <Alert variant="warning" title="Confira o resultado" live={false}>
+                        <ul className="grid gap-1.5">
+                          {result.notes.map((note) => (
+                            <li key={note}>{note}</li>
+                          ))}
+                        </ul>
+                      </Alert>
+                    )}
+                  </div>
+                ) : (
+                  <>
+                    <h2 id={optionsId} className={fields.length > 0 ? 'text-lg font-bold tracking-tight' : 'sr-only'}>
+                      {fields.length > 0 ? 'Opções' : 'Começar'}
+                    </h2>
+                    {fields.length > 0 && <OptionFields fields={fields} options={kit.options} onChange={kit.updateOptions} disabled={busy} />}
+                    {caveat && <p className="text-xs text-fg-subtle">{caveat}</p>}
+                    {phase === 'failed' && (
+                      <OperationError onRetry={kit.canStart ? () => void requestStart() : undefined}>{kit.error}</OperationError>
+                    )}
+                  </>
+                )}
+                <div className="hidden gap-2 md:not-empty:grid">{actions('md')}</div>
+                {done && (
+                  <div className="grid gap-2">
+                    <Button variant="ghost" block icon={RotateCcw} disabled={zipping} onClick={handleReset}>
+                      {tool.againLabel ? label(tool.againLabel) : againLabel(noun, max > 1, input !== undefined)}
+                    </Button>
+                    <Button variant="ghost" icon={SlidersHorizontal} onClick={kit.dropResult}>
+                      Alterar opções
+                    </Button>
+                  </div>
+                )}
+              </section>
+            </>
+          )}
+
+          {!empty && !(done && result.files.length === 0) && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+        </div>
+      </ToolStage>
 
       <p role="status" className="sr-only">
         {kit.announcement}

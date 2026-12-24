@@ -1,6 +1,7 @@
 import { CircleCheck, ImagePlus, LayoutDashboard, LayoutGrid, Pencil, Plus, Shapes, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, useState } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
+import { ToolStage } from '../../../components/layout/ToolStage'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
 import { DownloadActions } from '../../../components/tool/DownloadActions'
 import { Dropzone } from '../../../components/tool/Dropzone'
@@ -144,106 +145,108 @@ export function CollagePage() {
   return (
     <>
       <title>{`${TITLE} · Moldak`}</title>
-      <TopAppBar title={TITLE} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        {!supported ? (
-          <div className="lg:col-span-2">
-            <Alert variant="error" title="Navegador sem suporte" live={false}>
-              Este navegador não tem os recursos necessários para processar imagens. Use uma versão recente do Chrome, Edge,
-              Firefox ou Safari.
-            </Alert>
-          </div>
-        ) : items.length === 0 ? (
-          <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-            <Dropzone
-              buttonRef={pickerButton}
-              accept={ACCEPTED_TYPES}
-              onFiles={collage.addFiles}
-              multiple
-              buttonLabel="Selecionar fotos"
-              dragLabel="Arraste as fotos para cá"
-              hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
-              className="lg:min-h-80"
-            />
-            <ul className="grid gap-3 sm:grid-cols-2" aria-label="Dois jeitos de montar">
-              {MODES.map((mode) => (
-                <li key={mode.title} className="flex gap-3.5 rounded-lg border border-border bg-surface-1 p-4">
-                  <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-3 text-fg">
-                    <Icon icon={mode.icon} />
-                  </span>
-                  <div className="grid gap-0.5">
-                    <p className="text-label text-fg">{mode.title}</p>
-                    <p className="text-secondary text-fg-muted">{mode.text}</p>
+      <ToolStage category="image" empty={items.length === 0}>
+        <TopAppBar title={TITLE} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
+        <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
+          {!supported ? (
+            <div className="lg:col-span-2">
+              <Alert variant="error" title="Navegador sem suporte" live={false}>
+                Este navegador não tem os recursos necessários para processar imagens. Use uma versão recente do Chrome, Edge,
+                Firefox ou Safari.
+              </Alert>
+            </div>
+          ) : items.length === 0 ? (
+            <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
+              <Dropzone
+                buttonRef={pickerButton}
+                accept={ACCEPTED_TYPES}
+                onFiles={collage.addFiles}
+                multiple
+                buttonLabel="Selecionar fotos"
+                dragLabel="Arraste as fotos para cá"
+                hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
+                className="lg:min-h-80"
+              />
+              <ul className="grid gap-3 sm:grid-cols-2" aria-label="Dois jeitos de montar">
+                {MODES.map((mode) => (
+                  <li key={mode.title} className="flex gap-3.5 rounded-lg border border-border bg-surface-1 p-4">
+                    <span className="grid size-10 shrink-0 place-items-center rounded-md bg-surface-3 text-fg">
+                      <Icon icon={mode.icon} />
+                    </span>
+                    <div className="grid gap-0.5">
+                      <p className="text-label text-fg">{mode.title}</p>
+                      <p className="text-secondary text-fg-muted">{mode.text}</p>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            </div>
+          ) : (
+            <>
+              <section
+                aria-label={phase === 'done' ? 'Resultado' : 'Colagem'}
+                className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+              >
+                {phase === 'done' && result ? (
+                  <ResultImage key={result.url} src={result.url} name={result.name} />
+                ) : photos.length === 0 ? (
+                  <EmptyStage preparing={collage.preparing} rejected={items.filter((item) => item.status === 'rejected')} />
+                ) : (
+                  <CollageCanvas collage={collage} disabled={busy} onAnnounce={setCanvasNote} />
+                )}
+                {phase === 'editing' && photos.length === 1 && !collage.preparing && (
+                  <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-border bg-surface-1 p-3">
+                    <p className="text-sm text-fg-muted">Falta pelo menos mais uma foto.</p>
+                    <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} size="sm">
+                      Adicionar fotos
+                    </FilePickerButton>
                   </div>
-                </li>
-              ))}
-            </ul>
-          </div>
-        ) : (
-          <>
-            <section
-              aria-label={phase === 'done' ? 'Resultado' : 'Colagem'}
-              className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
-            >
-              {phase === 'done' && result ? (
-                <ResultImage key={result.url} src={result.url} name={result.name} />
-              ) : photos.length === 0 ? (
-                <EmptyStage preparing={collage.preparing} rejected={items.filter((item) => item.status === 'rejected')} />
-              ) : (
-                <CollageCanvas collage={collage} disabled={busy} onAnnounce={setCanvasNote} />
-              )}
-              {phase === 'editing' && photos.length === 1 && !collage.preparing && (
-                <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-border bg-surface-1 p-3">
-                  <p className="text-sm text-fg-muted">Falta pelo menos mais uma foto.</p>
-                  <FilePickerButton accept={ACCEPTED_TYPES} multiple onFiles={collage.addFiles} icon={Plus} size="sm">
-                    Adicionar fotos
-                  </FilePickerButton>
-                </div>
-              )}
-            </section>
+                )}
+              </section>
 
-            <section
-              aria-labelledby={phase === 'done' ? undefined : optionsHeadingId}
-              aria-label={phase === 'done' ? 'Baixar o resultado' : undefined}
-              className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
-            >
-              {phase === 'done' && result ? (
-                <div className="grid gap-3">
-                  <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight focus:outline-none">
-                    <Icon icon={CircleCheck} className="text-success" />
-                    Colagem pronta
-                  </h2>
-                  <MetaChips
-                    animate
-                    items={[
-                      { label: 'Formato', value: 'JPG' },
-                      { label: 'Medidas', value: `${result.width} × ${result.height}` },
-                      { label: 'Tamanho', value: formatBytes(result.size) },
-                    ]}
-                  />
-                  <p className="text-secondary text-fg-muted">Confira o resultado. Para fazer alterações, toque em Editar colagem.</p>
-                </div>
-              ) : (
-                <>
-                  <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
-                    Opções
-                  </h2>
-                  <CollageOptions collage={collage} onRemove={handleRemove} />
-                </>
-              )}
-              {collage.error && (
-                <Alert variant="error" title="Não foi possível criar a colagem">
-                  {collage.error}
-                </Alert>
-              )}
-              <div className="hidden gap-2 md:grid">{actions('md')}</div>
-              {phase === 'done' && result && <CollageFollowUps collage={collage} onReset={handleReset} />}
-            </section>
-          </>
-        )}
+              <section
+                aria-labelledby={phase === 'done' ? undefined : optionsHeadingId}
+                aria-label={phase === 'done' ? 'Baixar o resultado' : undefined}
+                className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+              >
+                {phase === 'done' && result ? (
+                  <div className="grid gap-3">
+                    <h2 ref={resultHeading} tabIndex={-1} className="flex items-center gap-2 text-lg font-bold tracking-tight focus:outline-none">
+                      <Icon icon={CircleCheck} className="text-success" />
+                      Colagem pronta
+                    </h2>
+                    <MetaChips
+                      animate
+                      items={[
+                        { label: 'Formato', value: 'JPG' },
+                        { label: 'Medidas', value: `${result.width} × ${result.height}` },
+                        { label: 'Tamanho', value: formatBytes(result.size) },
+                      ]}
+                    />
+                    <p className="text-secondary text-fg-muted">Confira o resultado. Para fazer alterações, toque em Editar colagem.</p>
+                  </div>
+                ) : (
+                  <>
+                    <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
+                      Opções
+                    </h2>
+                    <CollageOptions collage={collage} onRemove={handleRemove} />
+                  </>
+                )}
+                {collage.error && (
+                  <Alert variant="error" title="Não foi possível criar a colagem">
+                    {collage.error}
+                  </Alert>
+                )}
+                <div className="hidden gap-2 md:grid">{actions('md')}</div>
+                {phase === 'done' && result && <CollageFollowUps collage={collage} onReset={handleReset} />}
+              </section>
+            </>
+          )}
 
-        {supported && items.length > 0 && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
-      </div>
+          {supported && items.length > 0 && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+        </div>
+      </ToolStage>
 
       <p role="status" className="sr-only">
         {batch.announcement}

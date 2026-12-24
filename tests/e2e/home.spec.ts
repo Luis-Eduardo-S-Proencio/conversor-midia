@@ -455,7 +455,7 @@ test.describe('Início: ferramentas', () => {
     await page.goto('/imagens/converter')
     const app = (await isPhone(page)) ? /(^| )app-icon( |$)/ : /(^| )tone-tile( |$)/
     await expect(page.locator('header span[data-tone]').first()).toHaveClass(app)
-    await expect(page.locator('.drop-target > span[aria-hidden="true"]')).toHaveClass(app)
+    await expect(page.locator('[data-open-area] span[aria-hidden="true"]').first()).toHaveClass(app)
     await page.goto('/')
     await page.getByRole('combobox', { name: 'Pesquisar ferramentas' }).fill('comprimir')
     await expect(page.getByRole('option').first().locator('span[data-tone]')).toHaveClass(app)

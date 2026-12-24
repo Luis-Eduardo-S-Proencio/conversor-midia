@@ -1,6 +1,7 @@
 import type { LucideIcon } from 'lucide-react'
 import { useEffect, useRef, type ReactNode, type RefObject } from 'react'
 import type { Category } from '../../app/tool-catalog'
+import { ToolStage } from '../../components/layout/ToolStage'
 import { TopAppBar } from '../../components/layout/TopAppBar'
 import { Dropzone } from '../../components/tool/Dropzone'
 import { OpeningStage } from '../../components/tool/OpeningStage'
@@ -54,47 +55,49 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
       {editor ?? (
         <>
           <title>{`${title} · Moldak`}</title>
-          <TopAppBar title={title} icon={icon} backTo={backTo} actions={<ToolMenuButton media={media} />} />
-          <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6">
-            {!supported ? (
-              <Alert variant="error" title="Navegador sem suporte" live={false}>
-                Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
-              </Alert>
-            ) : (
-              <>
-                {problems.length > 0 && (
-                  <Alert variant="error" title="Não foi possível abrir">
-                    <ul className="grid gap-1">
-                      {problems.map((text) => (
-                        <li key={text}>{text}</li>
-                      ))}
-                    </ul>
-                  </Alert>
-                )}
-                {/* Abre num instante: só o botão desligado. Demorou: a espera toma o lugar da área, na mesma altura. */}
-                {expanded ? (
-                  <OpeningStage
-                    title={opened.length > 1 ? `Abrindo ${input.noun.many}` : `Abrindo ${input.noun.female ? 'a' : 'o'} ${input.noun.one}`}
-                    subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
-                    step={reading ? readingStep : 'Verificando o formato do arquivo'}
-                    parts={{ total: opened.length, done }}
-                    className="lg:min-h-80"
-                  />
-                ) : (
-                  <Dropzone
-                    buttonRef={pickerButton}
-                    accept={acceptFor(input)}
-                    onFiles={onFiles}
-                    buttonLabel={buttonLabel}
-                    dragLabel={dragLabel}
-                    disabled={opening}
-                    hint={opening ? 'Abrindo…' : inputHint(input)}
-                    className="lg:min-h-80"
-                  />
-                )}
-              </>
-            )}
-          </div>
+          <ToolStage category={media} empty>
+            <TopAppBar title={title} icon={icon} backTo={backTo} actions={<ToolMenuButton media={media} />} />
+            <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6">
+              {!supported ? (
+                <Alert variant="error" title="Navegador sem suporte" live={false}>
+                  Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.
+                </Alert>
+              ) : (
+                <>
+                  {problems.length > 0 && (
+                    <Alert variant="error" title="Não foi possível abrir">
+                      <ul className="grid gap-1">
+                        {problems.map((text) => (
+                          <li key={text}>{text}</li>
+                        ))}
+                      </ul>
+                    </Alert>
+                  )}
+                  {/* Abre num instante: só o botão desligado. Demorou: a espera toma o lugar da área, na mesma altura. */}
+                  {expanded ? (
+                    <OpeningStage
+                      title={opened.length > 1 ? `Abrindo ${input.noun.many}` : `Abrindo ${input.noun.female ? 'a' : 'o'} ${input.noun.one}`}
+                      subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
+                      step={reading ? readingStep : 'Verificando o formato do arquivo'}
+                      parts={{ total: opened.length, done }}
+                      className="lg:min-h-80"
+                    />
+                  ) : (
+                    <Dropzone
+                      buttonRef={pickerButton}
+                      accept={acceptFor(input)}
+                      onFiles={onFiles}
+                      buttonLabel={buttonLabel}
+                      dragLabel={dragLabel}
+                      disabled={opening}
+                      hint={opening ? 'Abrindo…' : inputHint(input)}
+                      className="lg:min-h-80"
+                    />
+                  )}
+                </>
+              )}
+            </div>
+          </ToolStage>
         </>
       )}
       <p role="status" className="sr-only">

@@ -29,6 +29,20 @@ describe('Dropzone', () => {
       .toHaveAccessibleDescription('JPG, PNG ou WEBP')
   })
 
+  it('no celular, não repete o formato que o botão já diz', async () => {
+    const matchMedia = window.matchMedia.bind(window)
+    const spy = vi.spyOn(window, 'matchMedia').mockImplementation((query) => matchMedia(query.includes('pointer: coarse') ? 'all' : query))
+    try {
+      const only = await render(<Dropzone accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDF" hint="PDF." />)
+      await expect.element(only.getByRole('button', { name: 'Selecionar PDF' })).toBeVisible()
+      expect(only.container.querySelector('p')).toBeNull()
+      const many = await render(<Dropzone accept="application/pdf" onFiles={() => {}} buttonLabel="Selecionar PDFs" hint="PDF, vários de uma vez." />)
+      await expect.element(many.getByRole('button', { name: 'Selecionar PDFs' })).toHaveAccessibleDescription('PDF, vários de uma vez.')
+    } finally {
+      spy.mockRestore()
+    }
+  })
+
   it('entrega os arquivos escolhidos', async () => {
     const onFiles = vi.fn()
     const screen = await render(<Dropzone accept="image/png" onFiles={onFiles} />)

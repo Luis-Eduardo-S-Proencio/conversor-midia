@@ -749,6 +749,59 @@
 }
 
 /*
+ * A página de uma ferramenta sem arquivo aberto, no celular (ToolStage): a luz da categoria atrás de tudo, e o conteúdo no
+ * meio da tela. Sobre a luz, a barra do alto, os ladrilhos e os cartões são de vidro, e os textos secundários sobem de tom,
+ * como nas telas raiz. Os painéis que se abrem da barra (`dialog`) voltam às cores do tema: ficam sobre fundo próprio.
+ */
+@utility tool-stage {
+  position: relative;
+  isolation: isolate;
+  display: flex;
+  flex-direction: column;
+  min-height: 100svh;
+  --color-fg-muted: var(--ambient-text-2);
+  --color-fg-subtle: var(--ambient-text-3);
+  --color-surface-1: var(--ambient-field);
+  --color-surface-2: var(--ambient-field);
+  --app-icon: var(--ambient-emblem);
+  --header-glass: var(--ambient-header);
+
+  & > header + * {
+    flex: 1;
+    align-content: center;
+  }
+
+  /* Deitado, a parte mais clara da luz fica atrás do título: um véu leve mantém o contraste (4,5:1 no verde e no âmbar). */
+  @variant short {
+    & > header:not([data-scrolled]) {
+      background: linear-gradient(color-mix(in srgb, var(--ambient-header) 80%, transparent), transparent) no-repeat;
+    }
+  }
+
+  & dialog {
+    --color-fg-muted: var(--text-2);
+    --color-fg-subtle: var(--text-3);
+    --color-surface-1: var(--surface-1);
+    --color-surface-2: var(--surface-2);
+    --app-icon: var(--color-surface-3);
+  }
+}
+
+/*
+ * Área de abrir arquivo no celular: um painel de vidro com metade da altura da tela (menos com o celular deitado, para
+ * caber embaixo da barra do alto).
+ */
+@utility open-panel {
+  @apply tone-panel;
+  --app-icon: var(--ambient-tile);
+  min-height: min(26.25rem, calc(100svh - var(--header-h) - 2.75rem - env(safe-area-inset-top)));
+
+  &[data-dragover] {
+    box-shadow: 0 0 0 2px var(--color-accent);
+  }
+}
+
+/*
  * Trilha e alça do Slider: pseudo-elementos que utilitários não alcançam.
  * Trilha de 4 px, parte preenchida no acento (variável --fill, do componente), alça branca de 20 px.
  */

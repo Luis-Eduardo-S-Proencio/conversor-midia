@@ -1,6 +1,7 @@
 import { Download, Eye, Headphones, RefreshCw, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
 import { ActionBar } from '../../../components/layout/ActionBar'
+import { ToolStage } from '../../../components/layout/ToolStage'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
 import { CompareView } from '../../../components/tool/CompareView'
 import { ResultAudio, ResultGif, ResultVideo } from '../../../components/tool/ResultMedia'
@@ -161,126 +162,128 @@ export function VideoToolPage({
   return (
     <>
       <title>{`${title} · Moldak`}</title>
-      <TopAppBar title={title} backTo="/videos" actions={<ToolMenuButton media="video" />} />
-      {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        {!supported ? (
-          <div className="lg:col-span-2">
-            <Alert variant="error" title="Navegador sem suporte" live={false}>
-              Este navegador não tem os recursos necessários para processar vídeos. Use uma versão recente do Chrome, Edge,
-              Firefox ou Safari.
-            </Alert>
-          </div>
-        ) : state.phase === 'empty' ? (
-          // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
-          <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
-            <Dropzone
-              buttonRef={pickerButton}
-              accept={tool.input.accept}
-              onFiles={tool.selectFiles}
-              multiple={false}
-              buttonLabel="Selecionar vídeo"
-              dragLabel="Arraste um vídeo para cá"
-              hint={`${tool.input.labels}.`}
-              className="lg:min-h-80"
-            />
-            {shortcuts}
-          </div>
-        ) : (
-          <>
-            {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
-            <div className="min-w-0">
-              <section aria-labelledby={fileHeadingId} className="grid min-w-0 gap-4">
-                <div className="flex flex-wrap items-center justify-between gap-3">
-                  <h2 id={fileHeadingId} className="text-lg font-bold tracking-tight">
-                    {state.phase === 'done' ? 'Resultado' : 'Vídeo'}
-                  </h2>
-                  <div className="flex flex-wrap gap-2">
-                    <FilePickerButton accept={tool.input.accept} icon={RefreshCw} multiple={false} onFiles={tool.selectFiles} disabled={busy}>
-                      Trocar vídeo
-                    </FilePickerButton>
-                    <Button variant="ghost" onClick={handleReset} disabled={busy}>
-                      Limpar
+      <ToolStage category="video" empty={state.phase === 'empty'}>
+        <TopAppBar title={title} backTo="/videos" actions={<ToolMenuButton media="video" />} />
+        {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
+        <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
+          {!supported ? (
+            <div className="lg:col-span-2">
+              <Alert variant="error" title="Navegador sem suporte" live={false}>
+                Este navegador não tem os recursos necessários para processar vídeos. Use uma versão recente do Chrome, Edge,
+                Firefox ou Safari.
+              </Alert>
+            </div>
+          ) : state.phase === 'empty' ? (
+            // Vazio: só a área de abrir (a largura toda) e, embaixo, os atalhos da ferramenta.
+            <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
+              <Dropzone
+                buttonRef={pickerButton}
+                accept={tool.input.accept}
+                onFiles={tool.selectFiles}
+                multiple={false}
+                buttonLabel="Selecionar vídeo"
+                dragLabel="Arraste um vídeo para cá"
+                hint={`${tool.input.labels}.`}
+                className="lg:min-h-80"
+              />
+              {shortcuts}
+            </div>
+          ) : (
+            <>
+              {/* Sem moldura nem recuo: o palco é preto como a página, e o recuo só desalinhava as bordas com o cartão ao lado. */}
+              <div className="min-w-0">
+                <section aria-labelledby={fileHeadingId} className="grid min-w-0 gap-4">
+                  <div className="flex flex-wrap items-center justify-between gap-3">
+                    <h2 id={fileHeadingId} className="text-lg font-bold tracking-tight">
+                      {state.phase === 'done' ? 'Resultado' : 'Vídeo'}
+                    </h2>
+                    <div className="flex flex-wrap gap-2">
+                      <FilePickerButton accept={tool.input.accept} icon={RefreshCw} multiple={false} onFiles={tool.selectFiles} disabled={busy}>
+                        Trocar vídeo
+                      </FilePickerButton>
+                      <Button variant="ghost" onClick={handleReset} disabled={busy}>
+                        Limpar
+                      </Button>
+                    </div>
+                  </div>
+
+                  {state.notice && (
+                    <Alert variant="warning" title="Um vídeo por vez" live={false}>
+                      {state.notice}
+                    </Alert>
+                  )}
+
+                  {opened &&
+                    (state.phase === 'done' && state.result ? (
+                      <CompareView
+                        resultKey={state.result.url}
+                        containerRef={compareRef}
+                        result={<ResultMedia key={state.result.url} src={state.result.url} name={state.result.name} />}
+                        original={preview}
+                      />
+                    ) : (
+                      preview
+                    ))}
+
+                  {state.file && (
+                    <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
+                      <FileListItem
+                        name={state.file.name}
+                        meta={videoMetaItems(state.file.size, state.info)
+                          .map((item) => item.value)
+                          .join(' · ')}
+                        showThumbnail={false}
+                        {...describeItem(state)}
+                        actions={
+                          state.phase === 'done' &&
+                          state.result && <IconButton icon={Download} label={`Baixar ${state.result.name}`} onClick={handleDownload} />
+                        }
+                      />
+                    </ul>
+                  )}
+                </section>
+              </div>
+              <section
+                aria-labelledby={state.phase === 'done' ? undefined : optionsHeadingId}
+                aria-label={state.phase === 'done' ? 'Baixar o resultado' : undefined}
+                className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+              >
+                {state.phase === 'done' && state.file && state.result ? (
+                  <div className="grid gap-4">
+                    <ResultHeading headingRef={resultHeading} title={`${texts.noun} ${labels.done}`} fileName={state.result.name} />
+                    {/* Som e GIF não se comparam ao vídeo de onde saíram: a ferramenta mostra o tamanho nos detalhes. */}
+                    {(labels.output ?? 'video') === 'video' && <ResultSummary beforeBytes={state.file.size} afterBytes={state.result.size} />}
+                    {resultDetails}
+                    <Button icon={labels.output === 'audio' ? Headphones : Eye} onClick={showResult}>
+                      {texts.view}
                     </Button>
                   </div>
-                </div>
-
-                {state.notice && (
-                  <Alert variant="warning" title="Um vídeo por vez" live={false}>
-                    {state.notice}
-                  </Alert>
+                ) : (
+                  <>
+                    <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
+                      Opções
+                    </h2>
+                    {opened ? options : state.phase === 'opening' ? <BusyNote>Abrindo o vídeo…</BusyNote> : <p className="text-sm text-fg-muted">{`Escolha outro vídeo para ${purposeOf(labels)}.`}</p>}
+                    {state.phase === 'failed' && <OperationError onRetry={canStart ? onStart : undefined}>{state.message}</OperationError>}
+                  </>
                 )}
-
-                {opened &&
-                  (state.phase === 'done' && state.result ? (
-                    <CompareView
-                      resultKey={state.result.url}
-                      containerRef={compareRef}
-                      result={<ResultMedia key={state.result.url} src={state.result.url} name={state.result.name} />}
-                      original={preview}
-                    />
-                  ) : (
-                    preview
-                  ))}
-
-                {state.file && (
-                  <ul className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">
-                    <FileListItem
-                      name={state.file.name}
-                      meta={videoMetaItems(state.file.size, state.info)
-                        .map((item) => item.value)
-                        .join(' · ')}
-                      showThumbnail={false}
-                      {...describeItem(state)}
-                      actions={
-                        state.phase === 'done' &&
-                        state.result && <IconButton icon={Download} label={`Baixar ${state.result.name}`} onClick={handleDownload} />
-                      }
-                    />
-                  </ul>
+                <div className="hidden gap-2 md:grid">{actions('md')}</div>
+                {state.phase === 'done' && (
+                  // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
+                  <div className="grid gap-2">
+                    <VideoFollowUps labels={labels} getFile={tool.getResultFile} onReset={handleReset} />
+                    <Button variant="ghost" icon={SlidersHorizontal} onClick={tool.invalidateResult}>
+                      Alterar opções
+                    </Button>
+                  </div>
                 )}
               </section>
-            </div>
-            <section
-              aria-labelledby={state.phase === 'done' ? undefined : optionsHeadingId}
-              aria-label={state.phase === 'done' ? 'Baixar o resultado' : undefined}
-              className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
-            >
-              {state.phase === 'done' && state.file && state.result ? (
-                <div className="grid gap-4">
-                  <ResultHeading headingRef={resultHeading} title={`${texts.noun} ${labels.done}`} fileName={state.result.name} />
-                  {/* Som e GIF não se comparam ao vídeo de onde saíram: a ferramenta mostra o tamanho nos detalhes. */}
-                  {(labels.output ?? 'video') === 'video' && <ResultSummary beforeBytes={state.file.size} afterBytes={state.result.size} />}
-                  {resultDetails}
-                  <Button icon={labels.output === 'audio' ? Headphones : Eye} onClick={showResult}>
-                    {texts.view}
-                  </Button>
-                </div>
-              ) : (
-                <>
-                  <h2 id={optionsHeadingId} className="text-lg font-bold tracking-tight">
-                    Opções
-                  </h2>
-                  {opened ? options : state.phase === 'opening' ? <BusyNote>Abrindo o vídeo…</BusyNote> : <p className="text-sm text-fg-muted">{`Escolha outro vídeo para ${purposeOf(labels)}.`}</p>}
-                  {state.phase === 'failed' && <OperationError onRetry={canStart ? onStart : undefined}>{state.message}</OperationError>}
-                </>
-              )}
-              <div className="hidden gap-2 md:grid">{actions('md')}</div>
-              {state.phase === 'done' && (
-                // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
-                <div className="grid gap-2">
-                  <VideoFollowUps labels={labels} getFile={tool.getResultFile} onReset={handleReset} />
-                  <Button variant="ghost" icon={SlidersHorizontal} onClick={tool.invalidateResult}>
-                    Alterar opções
-                  </Button>
-                </div>
-              )}
-            </section>
-          </>
-        )}
+            </>
+          )}
 
-        {supported && state.phase !== 'empty' && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
-      </div>
+          {supported && state.phase !== 'empty' && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
+        </div>
+      </ToolStage>
 
       <p role="status" className="sr-only">
         {tool.announcement}

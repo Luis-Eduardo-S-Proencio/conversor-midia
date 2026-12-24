@@ -15,7 +15,6 @@ function screenWith(opened: KitFile[], editor: React.ReactNode = null) {
       title="Editar vídeo"
       backTo="/videos"
       media="video"
-      lead="Corte e una vídeos."
       input={{ kinds: ['mp4'], max: 5, noun: { one: 'vídeo', many: 'vídeos' } }}
       supported
       problems={[]}

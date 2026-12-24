@@ -105,16 +105,14 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
   { type: 'toggle', key: 'authorized', label: 'Tenho autorização para remover a proteção deste arquivo', when: (o) => o.mode === 'desbloquear' },
 ]
 
-const TEXTS: Record<ProtectMode, { lead: string; caveat: string; action: string; busy: string; done: string }> = {
+const TEXTS: Record<ProtectMode, { caveat: string; action: string; busy: string; done: string }> = {
   proteger: {
-    lead: 'Proteja o PDF com senha (criptografia AES de 256 bits) e defina o que pode ser feito com ele.',
     caveat: 'Guarde a senha: sem ela, não é possível abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
     action: 'Proteger PDF',
     busy: 'Protegendo o PDF',
     done: 'PDF protegido',
   },
   desbloquear: {
-    lead: 'Remova a senha ou as restrições de um PDF que você tem autorização para abrir.',
     caveat: 'Esta ferramenta não descobre senhas: é necessário saber a senha do arquivo.',
     action: 'Desbloquear PDF',
     busy: 'Desbloqueando o PDF',
@@ -150,7 +148,6 @@ async function unlockFile(file: File, options: ProtectOptions, signal: AbortSign
 
 export const tool: ToolDefinition<ProtectOptions, ProtectInfo> = {
   id: 'pdf-protect',
-  lead: ({ mode }) => TEXTS[mode].lead,
   input: PDF_INPUT,
   inspect,
   Workspace: ProtectWorkspace,

@@ -53,7 +53,6 @@ function describeItem({ phase, message, result }: VideoToolState): ItemView {
 
 interface VideoToolPageProps {
   title: string
-  description: string
   labels: VideoToolLabels
   actionIcon: LucideIcon
   tool: VideoTool
@@ -76,7 +75,6 @@ interface VideoToolPageProps {
  */
 export function VideoToolPage({
   title,
-  description,
   labels,
   actionIcon,
   tool,
@@ -165,9 +163,7 @@ export function VideoToolPage({
       <title>{`${title} · Moldak`}</title>
       <TopAppBar title={title} backTo="/videos" actions={<ToolMenuButton media="video" />} />
       {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{description}</p>
-
+      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         {!supported ? (
           <div className="lg:col-span-2">
             <Alert variant="error" title="Navegador sem suporte" live={false}>

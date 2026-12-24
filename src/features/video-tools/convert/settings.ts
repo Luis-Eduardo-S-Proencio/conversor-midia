@@ -29,12 +29,6 @@ export const OUTPUT_OPTIONS: ReadonlyArray<{ value: ConvertOutput; label: string
 /** Saída pedida no endereço: o Extrair áudio de antes abre com ?saida=som. */
 export const parseConvertOutput = (text: string | null): ConvertOutput => (text === 'som' ? 'audio' : 'video')
 
-/** A descrição da página muda com a saída (a de "Apenas áudio" era a do Extrair áudio). */
-export const OUTPUT_DESCRIPTIONS: Record<ConvertOutput, string> = {
-  video: 'Converta entre MP4, MOV, WEBM e MKV ou extraia apenas o áudio. Sempre que possível, o conteúdo é copiado sem recompressão: a conversão é rápida e sem perda de qualidade.',
-  audio: 'Extraia o áudio do vídeo em M4A ou MP3.',
-}
-
 const AUDIO_CODEC_LABELS = { aac: 'AAC', opus: 'Opus' } as const
 
 export const TRY_OTHER_BROWSER = 'Use o Chrome, o Edge ou o Safari.'

@@ -5,6 +5,7 @@ import { EXPORT_PANEL } from '../../app/catalog/homes'
 import { toolByPath } from '../../app/tool-catalog'
 import { useBack } from '../../components/layout/useBack'
 import { LeaveGuard } from '../../components/tool/LeaveGuard'
+import { ToolHelpButton } from '../../components/tool/ToolHelpButton'
 import { BottomSheet } from '../../components/ui/BottomSheet'
 import { BackButton } from '../../components/layout/BackButton'
 import { Button, IconButton } from '../../components/ui/Button'
@@ -38,7 +39,7 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
   history: Pick<EditHistory<unknown>, 'undo' | 'redo' | 'canUndo' | 'canRedo'>
   /** O que está sendo editado, como vai ficar. */
   preview: ReactNode
-  /** Ações a mais no alto (trocar de ferramenta); no celular não cabem. */
+  /** Ações a mais no alto (trocar de ferramenta), depois do "?" da ferramenta; no celular não cabem. */
   actions?: ReactNode
   /** Linha do tempo ou miniaturas. */
   footer?: ReactNode
@@ -147,7 +148,12 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
           <IconButton icon={Redo2} label="Refazer" shortcut="Ctrl+Y" disabled={!history.canRedo || busy} onClick={redo} />
           {original && <IconButton icon={Eye} label="Original" aria-pressed={original.active} onClick={() => original.onChange(!original.active)} />}
         </div>
-        {actions && <div className="flex items-center max-sm:hidden">{actions}</div>}
+        {(tool || actions) && (
+          <div className="flex items-center max-sm:hidden">
+            {tool && <ToolHelpButton tool={tool} title={title} icon={icon} />}
+            {actions}
+          </div>
+        )}
         <Button variant="primary" icon={Download} aria-haspopup="dialog" onClick={() => setExporting(true)} className="ml-1">
           Exportar
         </Button>

@@ -138,7 +138,9 @@ test.describe('Compactar e extrair ZIP', () => {
   test('o endereço do Extrair ZIP de antes abre no Extrair', async ({ page }) => {
     await openTool(page, '/utilitarios/extrair', ZIP)
     await expect(page).toHaveURL(/\/utilitarios\/compactar\?modo=extrair$/)
-    await expect(page.getByText('Abra um ZIP, veja o conteúdo')).toBeVisible()
+    await page.getByRole('button', { name: 'Sobre esta ferramenta' }).click()
+    await expect(page.locator('dialog[open]')).toContainText('Arquivos ZIP com senha, RAR e 7z não são suportados.')
+    await page.keyboard.press('Escape')
     await chooseFiles(page, [{ name: 'nota.txt', mimeType: 'text/plain', buffer: Buffer.from('x') }])
     await expect(page.getByText('Este arquivo não é um ZIP').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
   })

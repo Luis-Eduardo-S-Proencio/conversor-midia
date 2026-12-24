@@ -95,7 +95,6 @@ export function CompressPage() {
   return (
     <VideoToolPage
       title="Comprimir vídeo"
-      description="Diminua o tamanho do vídeo para enviar ou guardar."
       labels={labels}
       actionIcon={ACTION_ICONS[mode]}
       tool={tool}

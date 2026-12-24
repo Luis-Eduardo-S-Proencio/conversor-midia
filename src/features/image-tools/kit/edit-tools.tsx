@@ -38,7 +38,6 @@ const fillOf = (options: BackgroundOptions) => (options.result === 'color' ? opt
 
 const colorTool = editTool<BackgroundOptions>({
   id: 'image-background',
-  lead: 'Remova o fundo da foto e mantenha apenas o objeto, em PNG transparente ou com outra cor de fundo.',
   defaults: { ...FORMAT_DEFAULTS, method: 'ai', auto: true, color: '#ffffff', tolerance: 18, connected: true, feather: 1, result: 'transparent', fill: '#ffffff' },
   fields: [
     {

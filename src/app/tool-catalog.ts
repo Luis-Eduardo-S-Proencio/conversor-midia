@@ -78,6 +78,9 @@ export function toolById(id: string): ToolEntry {
   return tool
 }
 
+/** A função da ferramenta com este nome na tela (PDF para Word, em Converter PDF); com o nome da própria ferramenta, ela. */
+export const openedAs = (tool: ToolEntry, title: string): ToolEntry | ToolFeature => tool.features?.find((feature) => feature.title === title) ?? tool
+
 /** Ferramentas da categoria (só as próprias dela). */
 export function toolsFor(media: Category): readonly ToolEntry[] {
   return TOOLS_BY_CATEGORY[media]

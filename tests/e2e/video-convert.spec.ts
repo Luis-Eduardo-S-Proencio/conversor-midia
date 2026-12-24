@@ -258,7 +258,6 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
   async function openAudio(page: Page) {
     await openTool(page, '/videos/extrair-audio')
     await expect(page).toHaveURL(/\/videos\/converter\?saida=som$/)
-    await expect(page.getByText('Extraia o áudio do vídeo em M4A ou MP3.')).toBeVisible()
   }
 
   /** Abre o vídeo: aparecem os formatos do áudio ou, sem som, o aviso. */
@@ -469,7 +468,6 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     await button(page, 'Alterar opções').click()
     await radio(page, 'Apenas áudio').click()
     await expect(formats(page)).toBeVisible()
-    await expect(page.getByText('Extraia o áudio do vídeo em M4A ou MP3.')).toBeVisible()
     await extract(page)
     const result = await download(page, button(page, 'Baixar áudio'))
     expect(result.name).toBe('segundos-audio.m4a')

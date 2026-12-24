@@ -240,11 +240,9 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   return (
     <>
       <title>{`${title} · Moldak`}</title>
-      <TopAppBar title={title} icon={icon} backTo={category.to} actions={<ToolMenuButton media={entry.media} />} />
+      <TopAppBar title={title} icon={icon} backTo={category.to} note={caveat} actions={<ToolMenuButton media={entry.media} />} />
       {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">{label(tool.lead)}</p>
-
+      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         {input && !supported ? (
           <div className="lg:col-span-2">
             <Alert variant="error" title="Navegador sem suporte" live={false}>
@@ -254,7 +252,6 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
         ) : empty && input ? (
           <div className="grid min-w-0 content-start gap-5 lg:col-span-2">
             <InputZone input={asked ? { ...asked, max: asked.max ?? 1 } : { ...input, max }} buttonRef={pickerButton} onFiles={kit.addFiles} />
-            {caveat && <p className="max-w-text text-secondary text-fg-subtle">{caveat}</p>}
           </div>
         ) : (
           <>

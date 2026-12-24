@@ -52,15 +52,6 @@ const TITLES: Record<OrganizeMode, string> = { organizar: 'Organizar páginas', 
 
 const ICONS: Record<OrganizeMode, LucideIcon> = { organizar: FileStack, unir: Combine, dividir: SquareSplitHorizontal, extrair: FileOutput, excluir: FileX, girar: RotateCw }
 
-const LEADS: Record<OrganizeMode, string> = {
-  organizar: 'Mude a ordem, gire, duplique ou exclua páginas de um ou mais PDFs. O quadro exibe o resultado antes de salvar.',
-  unir: 'Junte vários PDFs em um único arquivo, na ordem que você escolher.',
-  dividir: 'Separe um PDF em vários arquivos, por intervalos, por quantidade ou página por página.',
-  extrair: 'Salve apenas as páginas escolhidas em um novo PDF.',
-  excluir: 'Remova as páginas escolhidas e salve o restante em um novo PDF.',
-  girar: 'Gire o documento inteiro ou apenas algumas páginas em 90°, 180° ou 270°.',
-}
-
 const LABELS: Record<OrganizeMode, { action: string; busy: string; done: string }> = {
   organizar: { action: 'Salvar PDF', busy: 'Montando o PDF', done: 'PDF organizado' },
   unir: { action: 'Juntar PDFs', busy: 'Juntando os PDFs', done: 'PDFs em um só arquivo' },
@@ -212,7 +203,6 @@ export const tool: ToolDefinition<OrganizeOptions, PdfInfo> = {
   id: 'pdf-organize',
   title: ({ mode }) => TITLES[mode],
   icon: ({ mode }) => ICONS[mode],
-  lead: ({ mode }) => LEADS[mode],
   input: { ...PDF_INPUT, max: MANY, ordered: true },
   inspect: inspectPdf,
   Workspace: OrganizeWorkspace,

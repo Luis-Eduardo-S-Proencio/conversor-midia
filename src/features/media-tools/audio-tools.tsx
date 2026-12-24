@@ -15,7 +15,6 @@ interface ConvertOptions extends AudioOptions {
 
 export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
   id: 'audio-convert',
-  lead: 'Converta MP3, WAV, M4A, AAC, OGG e FLAC (e o áudio de vídeos) para o formato desejado.',
   input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { ...AUDIO_DEFAULTS, channels: 'same' },
@@ -53,7 +52,6 @@ interface CompressOptions extends AudioOptions {
 
 export const compress: ToolDefinition<CompressOptions, AudioInfo> = {
   id: 'audio-compress',
-  lead: 'Reduza o tamanho do arquivo escolhendo a qualidade. O tamanho aproximado é exibido antes.',
   input: audioInput(MANY),
   inspect: inspectAudio,
   defaults: { target: 'mp3', bitrate: '96', mono: false },

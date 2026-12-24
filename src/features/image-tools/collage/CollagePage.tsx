@@ -145,11 +145,7 @@ export function CollagePage() {
     <>
       <title>{`${TITLE} · Moldak`}</title>
       <TopAppBar title={TITLE} backTo="/imagens" actions={<ToolMenuButton media="image" />} />
-      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
-        <p className="max-w-text text-secondary text-fg-muted lg:col-span-2">
-          Combine de 2 a 9 fotos em uma única imagem, em grade ou com layout livre.
-        </p>
-
+      <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
         {!supported ? (
           <div className="lg:col-span-2">
             <Alert variant="error" title="Navegador sem suporte" live={false}>

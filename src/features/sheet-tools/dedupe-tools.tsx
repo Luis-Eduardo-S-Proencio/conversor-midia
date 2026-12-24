@@ -289,7 +289,6 @@ const OLD_EXCEL = 'Este √© um arquivo XLS, do Excel 97 a 2003. Para manter as f√
 
 export const dedupe: ToolDefinition<DedupeOptions, BookSummary> = {
   id: 'sheet-dedupe',
-  lead: 'Encontre linhas repetidas em uma planilha do Excel, confira cada grupo e remova apenas o que sobra.',
   input: { kinds: ['xlsx'], alsoAccept: '.xlsm', refusals: { xls: OLD_EXCEL }, noun: { one: 'planilha', many: 'planilhas', female: true }, summary: 'XLSX ou XLSM' },
   inspect: inspectBook,
   Workspace: DedupeWorkspace,

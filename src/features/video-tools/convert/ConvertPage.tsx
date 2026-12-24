@@ -10,7 +10,7 @@ import { SourcePlayer } from '../shared/SourcePlayer'
 import { VideoToolPage } from '../shared/VideoToolPage'
 import { AudioOptions } from './AudioOptions'
 import { ConvertOptions } from './ConvertOptions'
-import { AUDIO_OUTPUT_LABELS, CONVERT_LABELS, OUTPUT_DESCRIPTIONS, OUTPUT_OPTIONS, audioActionLabel, noTargetExplanation, videoActionLabel } from './settings'
+import { AUDIO_OUTPUT_LABELS, CONVERT_LABELS, OUTPUT_OPTIONS, audioActionLabel, noTargetExplanation, videoActionLabel } from './settings'
 import { useConvertTool } from './useConvertTool'
 
 const AUDIO_SHORTCUTS = [
@@ -121,7 +121,6 @@ export function ConvertPage() {
   return (
     <VideoToolPage
       title="Converter vídeo"
-      description={OUTPUT_DESCRIPTIONS[output]}
       labels={audioOutput ? AUDIO_OUTPUT_LABELS : CONVERT_LABELS}
       actionIcon={audioOutput ? Music : ArrowLeftRight}
       tool={tool}

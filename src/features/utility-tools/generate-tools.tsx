@@ -132,7 +132,6 @@ function contrastProblem(o: QrOptions): string | null {
 export const qr: ToolDefinition<QrOptions, unknown> = {
   id: 'util-qr',
   disposableResult: true,
-  lead: 'Crie QR Codes de link, Wi-Fi, contato, WhatsApp ou texto. O código não expira e não depende de nenhum site.',
   stageTitle: 'QR Code',
   Workspace: QrWorkspace,
   defaults: { kind: 'link', text: '', ssid: '', password: '', security: 'WPA', name: '', phone: '', email: '', subject: '', company: '', level: 'M', foreground: '#000000', background: '#ffffff', size: '1024' },
@@ -267,7 +266,6 @@ function barcodeError(options: BarcodeOptions): string | null {
 export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
   id: 'util-barcode',
   disposableResult: true,
-  lead: 'Gere códigos de barras para produtos e etiquetas, em PNG e SVG, com o dígito verificador conferido.',
   stageTitle: 'Código de barras',
   Workspace: BarcodeWorkspace,
   defaults: { kind: 'ean13', text: '', showText: true, scale: 4, height: 60 },
@@ -383,7 +381,6 @@ function PasswordWorkspace({ options, onChange }: WorkspaceProps<PasswordToolOpt
 export const password: ToolDefinition<PasswordToolOptions, unknown> = {
   id: 'util-password',
   disposableResult: true,
-  lead: 'Gere senhas fortes e aleatórias no seu aparelho. Nenhuma senha é armazenada ou enviada.',
   stageTitle: 'Senhas',
   Workspace: PasswordWorkspace,
   defaults: { length: 16, lower: true, upper: true, digits: true, symbols: true, clear: true, count: 1, turn: 0 },

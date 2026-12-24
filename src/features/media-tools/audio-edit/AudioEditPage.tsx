@@ -22,7 +22,6 @@ export function AudioEditPage() {
       title={TOOL.title}
       backTo="/audio"
       media="audio"
-      lead="Corte, una, divida, ajuste o volume e a velocidade, remova pausas e ruídos e ouça o resultado antes de salvar."
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}

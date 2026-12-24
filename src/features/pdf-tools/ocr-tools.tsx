@@ -248,7 +248,6 @@ async function extractTables({ files, options, signal, onProgress, onStep }: Con
 const CAVEAT = 'Reconhece texto impresso em português. Textos manuscritos, páginas inclinadas ou invertidas e fotos escuras produzem resultados ruins.'
 
 interface ModeTexts {
-  lead: string
   caveat: string
   action: string
   busy: string
@@ -259,7 +258,6 @@ interface ModeTexts {
 
 const MODE: Record<OcrMode, ModeTexts> = {
   pesquisavel: {
-    lead: 'Reconheça o texto de PDFs escaneados ou de fotos. A aparência da página é mantida, e o texto passa a ser pesquisável e copiável.',
     caveat: `${CAVEAT} Na primeira vez, o reconhecedor (cerca de 4 MB) é baixado.`,
     action: 'Reconhecer texto',
     busy: 'Reconhecendo o texto',
@@ -268,7 +266,6 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: searchable,
   },
   word: {
-    lead: 'Converta páginas escaneadas ou fotos em um documento do Word com texto editável.',
     caveat: `${CAVEAT} Parágrafos e colunas alinhadas são reconstruídos; imagens, cores e negrito, não. Para PDFs que já têm texto, use PDF para Word, em Converter PDF.`,
     action: 'Converter para Word',
     busy: 'Reconhecendo o texto',
@@ -277,7 +274,6 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: scanToWord,
   },
   texto: {
-    lead: 'Extraia o texto do PDF, na ordem de leitura, para copiar ou baixar em TXT.',
     caveat: '',
     action: 'Extrair texto',
     busy: 'Lendo o texto',
@@ -286,7 +282,6 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: extractText,
   },
   imagens: {
-    lead: 'Salve as fotos e figuras contidas no PDF, na resolução original.',
     caveat: '',
     action: 'Extrair imagens',
     busy: 'Procurando imagens',
@@ -295,7 +290,6 @@ const MODE: Record<OcrMode, ModeTexts> = {
     run: extractImages,
   },
   tabelas: {
-    lead: 'Salve cada tabela do PDF em um arquivo CSV, compatível com o Excel, o Google Planilhas e outros programas.',
     caveat: 'O PDF armazena apenas o desenho das tabelas. Para obter uma planilha formatada, use PDF para Excel, em Converter PDF.',
     action: 'Extrair tabelas',
     busy: 'Procurando tabelas',
@@ -310,7 +304,6 @@ const parseMode = (value: string | null): OcrMode | undefined => MODES.find((mod
 
 export const tool: ToolDefinition<OcrOptions, Info> = {
   id: 'pdf-ocr',
-  lead: ({ mode }) => MODE[mode].lead,
   input: OCR_INPUT,
   inspect,
   Workspace: OcrWorkspace,

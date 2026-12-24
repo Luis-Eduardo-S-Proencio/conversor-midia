@@ -93,7 +93,6 @@ function FactsWorkspace({ files: [item] }: WorkspaceProps<object, FileFacts>) {
 
 export const fileInfo: ToolDefinition<object, FileFacts> = {
   id: 'util-file-info',
-  lead: 'Identifique o tipo real de um arquivo (mesmo com a extensão incorreta), as informações dele e a soma de verificação.',
   input: { ...ANY_INPUT, max: 1 },
   async inspect(file, kind, signal) {
     const actual = kind as FileKind
@@ -183,9 +182,9 @@ const ZIP_FIELDS: readonly FieldSpec<ZipOptions>[] = [
   },
 ]
 
-const ZIP_TEXTS: Record<ZipMode, { lead: string; caveat: string; action: string; busy: string; done: string; download: string }> = {
-  compactar: { lead: 'Reúna vários arquivos, de qualquer tipo, em um ZIP, ou abra um ZIP para extrair o conteúdo.', caveat: '', action: 'Criar ZIP', busy: 'Compactando', done: 'ZIP pronto', download: 'Baixar ZIP' },
-  extrair: { lead: 'Abra um ZIP, veja o conteúdo e baixe apenas o que precisar. Nenhum arquivo é executado.', caveat: 'Arquivos ZIP com senha, RAR e 7z não são suportados.', action: 'Extrair tudo', busy: 'Extraindo', done: 'Arquivos extraídos', download: 'Baixar' },
+const ZIP_TEXTS: Record<ZipMode, { caveat: string; action: string; busy: string; done: string; download: string }> = {
+  compactar: { caveat: '', action: 'Criar ZIP', busy: 'Compactando', done: 'ZIP pronto', download: 'Baixar ZIP' },
+  extrair: { caveat: 'Arquivos ZIP com senha, RAR e 7z não são suportados.', action: 'Extrair tudo', busy: 'Extraindo', done: 'Arquivos extraídos', download: 'Baixar' },
 }
 
 const contentsOf = (item: KitFile<ZipContents | null> | undefined) => (item?.info && 'files' in item.info ? item.info : null)
@@ -261,7 +260,6 @@ const parseMode = (value: string | null): ZipMode | undefined => (value === 'ext
 
 export const zip: ToolDefinition<ZipOptions, ZipContents | null> = {
   id: 'util-zip',
-  lead: ({ mode }) => ZIP_TEXTS[mode].lead,
   input: { ...ANY_INPUT, max: MANY, hint: 'Para extrair, abra um ZIP' },
   inspect: readZip,
   Workspace: ZipWorkspace,
@@ -352,7 +350,6 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
 export const units: ToolDefinition<UnitOptions, unknown> = {
   id: 'util-units',
   disposableResult: true,
-  lead: 'Converta comprimento, peso, temperatura, área, volume, velocidade, dados e mais.',
   stageTitle: 'Conversão',
   Workspace: UnitsWorkspace,
   defaults: { quantity: 'length', value: '1', from: 'm', to: 'ft' },

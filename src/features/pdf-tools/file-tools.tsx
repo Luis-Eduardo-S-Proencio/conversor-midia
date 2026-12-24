@@ -23,7 +23,6 @@ const LEVEL_HINTS: Record<CompressOptions['level'], string> = {
 
 export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
   id: 'pdf-compress',
-  lead: 'Reduza o tamanho do PDF: as imagens internas são otimizadas, e o texto continua nítido e selecionável.',
   input: PDF_INPUT,
   inspect: inspectPdf,
   Workspace: PdfWorkspace,
@@ -86,7 +85,6 @@ async function findBlankPages(file: Blob, signal: AbortSignal): Promise<number[]
 
 export const repair: ToolDefinition<object, unknown> = {
   id: 'pdf-repair',
-  lead: 'Reconstrua a estrutura de um PDF que não abre ou abre com erros.',
   input: PDF_INPUT,
   defaults: {},
   caveat: 'Partes perdidas do arquivo (por exemplo, em um download incompleto) não podem ser recuperadas: apenas o conteúdo existente é restaurado.',

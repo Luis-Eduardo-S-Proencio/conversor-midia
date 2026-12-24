@@ -188,7 +188,6 @@ function RecordWorkspace({ options, onChange, busy }: WorkspaceProps<RecordOptio
 
 export const record: ToolDefinition<RecordOptions, unknown> = {
   id: 'audio-record',
-  lead: 'Grave pelo microfone e salve em MP3, M4A, WAV ou OGG.',
   stageTitle: 'Gravação',
   Workspace: RecordWorkspace,
   defaults: { ...AUDIO_DEFAULTS, recording: null, seconds: 0 },

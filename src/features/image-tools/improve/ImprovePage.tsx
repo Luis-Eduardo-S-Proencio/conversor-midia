@@ -65,7 +65,6 @@ export function ImprovePage() {
     <>
       <ImageToolPage
         title="Melhorar imagem"
-        description="Aumente a nitidez, reduza o ruído e amplie em até 4 vezes, uma ou várias fotos de uma vez."
         labels={IMPROVE_LABELS}
         actionIcon={Focus}
         batch={batch}

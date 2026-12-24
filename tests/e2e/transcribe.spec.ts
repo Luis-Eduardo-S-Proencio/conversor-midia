@@ -62,9 +62,9 @@ const onlyOnce = (projectName: string) => test.skip(!['desktop', 'firefox'].incl
 test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT; da segunda vez, não pergunta', async ({ page }) => {
   const requests = watchRequests(page)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
+  await chooseFiles(page, [await speech('fala-curta.wav')])
   // O tamanho dos modelos e a memória aparecem antes de começar.
   await expect(page.getByText(/os modelos de transcrição \(91,7 MB\).*800 MB de memória/).first()).toBeVisible()
-  await chooseFiles(page, [await speech('fala-curta.wav')])
   await expect(page.getByLabel('Idioma da fala')).toHaveValue('pt')
   await expect(page.getByRole('radio', { name: 'Normal' })).toBeChecked()
   await expect(page.getByRole('switch', { name: 'Separar quem fala' })).not.toBeChecked()
@@ -217,7 +217,7 @@ test('vídeo aberto no Início: "Transcrever vídeo" leva o vídeo, e som sem fa
 test('arquivo que não é áudio é recusado antes de começar', async ({ page }) => {
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [{ name: 'falso.mp3', mimeType: 'audio/mpeg', buffer: Buffer.from('isto não é um áudio de verdade, só texto') }])
-  await expect(page.getByText(/não (é|parece)|Não foi possível ler/).first()).toBeVisible()
+  await expect(page.getByRole('list', { name: 'Arquivos escolhidos' }).getByText(/^Não foi possível abrir o arquivo/)).toBeVisible()
   await expect(action(page, 'Transcrever')).toBeDisabled()
 })
 

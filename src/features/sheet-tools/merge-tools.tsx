@@ -266,7 +266,6 @@ async function run({ files, options, signal, onProgress, onStep }: Parameters<To
 
 export const merge: ToolDefinition<MergeOptions, BookSummary> = {
   id: 'sheet-merge',
-  lead: 'Junte vários arquivos do Excel em uma única planilha, coluna com coluna, mesmo quando a ordem delas é diferente.',
   input: { kinds: EXCEL_KINDS, max: MANY, ordered: true, alsoAccept: '.xlsm', noun: { one: 'arquivo', many: 'arquivos' } },
   inspect: inspectBook,
   Workspace: MergeWorkspace,

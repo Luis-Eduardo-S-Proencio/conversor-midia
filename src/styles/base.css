@@ -1030,6 +1030,73 @@
     }
   }
 
+  /*
+   * O "?" da ferramenta no computador e no tablet: um cartão logo abaixo do botão (`--help-x` e `--help-y`, a borda
+   * direita e o pé dele), com a ponta voltada para ele. A tela atrás não escurece. No celular, é uma folha.
+   */
+  .help-dialog {
+    inset: var(--help-y, 0) auto auto calc(var(--help-x, 100vw) - min(23rem, 100vw - 2 * var(--gutter)));
+    width: min(23rem, 100vw - 2 * var(--gutter));
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    border: 0;
+    background: transparent;
+    color: inherit;
+    overflow: visible;
+  }
+
+  .help-dialog::backdrop {
+    background: transparent;
+  }
+
+  .help-card {
+    --help-surface: var(--color-surface-2);
+    position: relative;
+    background:
+      radial-gradient(90% 70% at 0% 0%, color-mix(in oklab, var(--color-tone) 12%, transparent), transparent 75%),
+      var(--help-surface);
+    /* Pela variável: o utilitário shadow-3 fica com o valor do tema escuro também no claro. */
+    box-shadow: var(--shadow-3);
+    transform-origin: calc(100% - 22px) 0;
+    transition:
+      opacity var(--dur-2) var(--ease-out),
+      scale var(--dur-2) var(--ease-out),
+      translate var(--dur-2) var(--ease-out);
+  }
+
+  /* No claro, branco: o cinza da superfície sumiria no fundo da página. */
+  :root[data-theme="light"] .help-card {
+    --help-surface: var(--color-surface-1);
+  }
+
+  .help-card::before {
+    content: "";
+    position: absolute;
+    top: -6px;
+    right: 17px;
+    width: 10px;
+    height: 10px;
+    rotate: 45deg;
+    border: solid var(--color-border-strong);
+    border-width: 1px 0 0 1px;
+    background: var(--help-surface);
+  }
+
+  .help-dialog[data-closing] .help-card {
+    opacity: 0;
+    scale: 0.97;
+    translate: 0 -4px;
+  }
+
+  @starting-style {
+    .help-dialog[open] .help-card {
+      opacity: 0;
+      scale: 0.97;
+      translate: 0 -4px;
+    }
+  }
+
   /* Menu (☰) no computador e no tablet: um cartão solto das bordas, que entra pela esquerda. */
   .drawer-dialog {
     inset: var(--s-3) auto var(--s-3) var(--s-3);

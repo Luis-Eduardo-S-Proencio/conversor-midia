@@ -128,7 +128,6 @@ export function EditPreview({ files, edit, note, info }: { files: ReadonlyArray<
 
 interface EditToolSpec<O extends FormatOptions> {
   id: string
-  lead: string
   defaults: O
   fields: readonly FieldSpec<O>[]
   toEdit: (options: O, file?: KitFile<ImageInfo>) => ImageEdit
@@ -151,7 +150,6 @@ export function editTool<O extends FormatOptions>(spec: EditToolSpec<O>): ToolDe
   }
   return {
     id: spec.id,
-    lead: spec.lead,
     input: imageInput(spec.max ?? MANY),
     inspect: inspectImage,
     Workspace,

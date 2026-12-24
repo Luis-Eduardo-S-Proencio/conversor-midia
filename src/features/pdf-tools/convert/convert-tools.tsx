@@ -38,7 +38,6 @@ const OFFICE_CAVEAT = 'As fontes do Office são substituídas por equivalentes g
 type Conversion = PdfTarget | Exclude<ConvertSource, 'pdf'>
 
 interface Texts {
-  lead: string
   action: string
   busy: string
   done: string
@@ -48,7 +47,6 @@ interface Texts {
 
 const TEXTS: Record<Conversion, Texts> = {
   word: {
-    lead: 'Converta um PDF em um documento do Word (.docx) editável.',
     action: 'Converter para Word',
     busy: 'Convertendo o PDF',
     done: 'Documento convertido',
@@ -56,7 +54,6 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: 'Textos, listas, tabelas e figuras ficam editáveis. Como o PDF não armazena parágrafos nem tabelas, páginas com layout complexo podem exigir ajustes.',
   },
   excel: {
-    lead: 'Converta as tabelas do PDF em uma planilha do Excel (.xlsx). Números, moedas, porcentagens e datas são reconhecidos como valores, e não como texto.',
     action: 'Converter para Excel',
     busy: 'Convertendo o PDF',
     done: 'Planilha pronta',
@@ -64,17 +61,15 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: 'O PDF armazena apenas o desenho das tabelas: confira colunas e células mescladas. Gráficos não são incluídos.',
   },
   powerpoint: {
-    lead: 'Cada página é convertida em um slide (.pptx), com textos, tabelas, imagens, fundos e linhas editáveis.',
     action: 'Converter para PowerPoint',
     busy: 'Convertendo o PDF',
     done: 'Apresentação pronta',
     download: 'Baixar PowerPoint',
     caveat: 'Os textos ficam em caixas editáveis, na mesma posição do original. Gráficos e desenhos complexos são incluídos como imagem, e o PowerPoint substitui as fontes que não estão instaladas no computador.',
   },
-  imagem: { lead: 'Salve cada página do PDF como imagem JPG, PNG ou WEBP, na resolução necessária.', action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
-  docx: { lead: 'Converta um documento do Word (.doc ou .docx) em PDF, com texto selecionável.', action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
+  imagem: { action: 'Converter em imagens', busy: 'Desenhando as páginas', done: 'Imagens prontas' },
+  docx: { action: 'Converter para PDF', busy: 'Convertendo o documento', done: 'PDF pronto', download: 'Baixar PDF', caveat: OFFICE_CAVEAT },
   pptx: {
-    lead: 'Converta uma apresentação do PowerPoint (.ppt ou .pptx) em PDF, com um slide por página e texto selecionável.',
     action: 'Converter para PDF',
     busy: 'Convertendo a apresentação',
     done: 'PDF pronto',
@@ -82,18 +77,16 @@ const TEXTS: Record<Conversion, Texts> = {
     caveat: OFFICE_CAVEAT,
   },
   xlsx: {
-    lead: 'Converta uma planilha do Excel (.xls ou .xlsx) em PDF, mantendo as cores, as bordas, os gráficos e os formatos das células.',
     action: 'Converter para PDF',
     busy: 'Convertendo a planilha',
     done: 'PDF pronto',
     download: 'Baixar PDF',
     caveat: 'As fórmulas exibem o último valor salvo no arquivo. As fontes do Office são substituídas por equivalentes gratuitas de mesma largura.',
   },
-  images: { lead: 'Reúna imagens em um único PDF, na ordem da lista. Arquivos JPG são incluídos sem recompressão, sem perda de qualidade.', action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
+  images: { action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
 }
 
 const GENERAL: Texts = {
-  lead: 'Converta PDF em Word, Excel, PowerPoint ou imagens, e documentos do Office ou imagens em PDF. Ao abrir o arquivo, são exibidos os formatos disponíveis para ele.',
   action: 'Converter',
   busy: 'Convertendo',
   done: 'Pronto',
@@ -315,7 +308,6 @@ const FROM_PDF = { word: toWord, excel: toExcel, powerpoint: toPowerPoint, image
 export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
   id: 'pdf-convert',
   title: titleOf,
-  lead: (options, files) => textsOf(options, files).lead,
   input: INPUT,
   asks: ({ expected }) => (expected ? ASKS[expected] : null),
   inspect,

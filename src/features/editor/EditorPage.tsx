@@ -19,8 +19,6 @@ interface EditorPageProps {
   icon?: LucideIcon
   backTo: string
   media: Category
-  /** O que o editor faz, numa frase. */
-  lead: string
   input: InputSpec
   supported: boolean
   problems: readonly string[]
@@ -37,7 +35,7 @@ interface EditorPageProps {
 }
 
 /** A página de um editor: escolher os arquivos e, com o primeiro aberto, o editor em tela cheia. */
-export function EditorPage({ editor, title, icon, backTo, media, lead, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
+export function EditorPage({ editor, title, icon, backTo, media, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
   const opening = editor === null && opened.length > 0
   const expanded = useDelayedFlag(opening, PANEL_DELAY)
   const wasExpanded = useRef(false)
@@ -57,8 +55,7 @@ export function EditorPage({ editor, title, icon, backTo, media, lead, input, su
         <>
           <title>{`${title} · Moldak`}</title>
           <TopAppBar title={title} icon={icon} backTo={backTo} actions={<ToolMenuButton media={media} />} />
-          <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-2 pb-6">
-            <p className="max-w-text text-secondary text-fg-muted">{lead}</p>
+          <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6">
             {!supported ? (
               <Alert variant="error" title="Navegador sem suporte" live={false}>
                 Este navegador não tem os recursos necessários para processar arquivos. Use uma versão recente do Chrome, Edge, Firefox ou Safari.

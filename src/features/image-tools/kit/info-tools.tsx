@@ -122,7 +122,6 @@ function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOption
 
 export const colors: ToolDefinition<ColorsOptions, ImageInfo> = {
   id: 'image-colors',
-  lead: 'Veja a paleta da imagem em HEX e RGB e identifique a cor de qualquer ponto.',
   input: imageInput(1),
   inspect: inspectImage,
   Workspace: ColorsWorkspace,
@@ -216,7 +215,6 @@ function FaviconResult({ result }: ResultPreviewProps<FaviconOptions, ImageInfo>
 
 export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
   id: 'image-favicon',
-  lead: 'Crie todos os ícones de um site ou app a partir de uma imagem: ICO, PNG e o arquivo do PWA.',
   input: imageInput(1),
   inspect: inspectImage,
   Workspace: FaviconWorkspace,
@@ -329,7 +327,6 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
 
 export const compare: ToolDefinition<CompareOptions, ImageInfo> = {
   id: 'image-compare',
-  lead: 'Compare duas imagens com divisória, lado a lado ou com as diferenças em destaque.',
   input: imageInput(2, { min: 2 }),
   inspect: inspectImage,
   Workspace: CompareWorkspace,

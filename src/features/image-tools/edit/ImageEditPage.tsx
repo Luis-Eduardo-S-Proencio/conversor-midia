@@ -35,7 +35,6 @@ export function ImageEditPage() {
       title={TOOL.title}
       backTo="/imagens"
       media="image"
-      lead="Recorte, ajuste cores, adicione textos e desenhos, oculte partes e aplique bordas, em uma ou várias fotos."
       input={INPUT}
       supported={SUPPORTED}
       problems={problems}

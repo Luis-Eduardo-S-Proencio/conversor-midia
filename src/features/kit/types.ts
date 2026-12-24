@@ -162,7 +162,6 @@ export interface ToolDefinition<O extends object, I = unknown> {
   title?: Label<O, I>
   /** O ícone da função aberta; sem ele, o da ferramenta. */
   icon?: (options: O) => LucideIcon
-  lead: Label<O, I>
   input?: InputSpec
   /**
    * Antes de abrir um arquivo, o que a função pedida no endereço espera (Word para PDF: DOC ou DOCX): filtro do

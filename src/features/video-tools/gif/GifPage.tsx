@@ -20,7 +20,6 @@ export function GifPage() {
   return (
     <VideoToolPage
       title="Criar GIF"
-      description="Transforme um trecho de até 15 segundos do vídeo em GIF animado."
       labels={GIF_LABELS}
       actionIcon={ImagePlay}
       tool={tool}

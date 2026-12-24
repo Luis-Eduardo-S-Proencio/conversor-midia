@@ -109,7 +109,6 @@ function languageName(code: string): string {
 
 export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   id: 'audio-transcribe',
-  lead: 'Converta a fala de uma gravação (aula, reunião, áudio do WhatsApp, vídeo) em texto e legenda. Todo o processamento ocorre no seu aparelho: o áudio não é enviado a nenhum servidor.',
   input: audioInput(1),
   inspect: inspectAudio,
   defaults: { language: 'pt', precision: 'normal', speakers: false, words: '' },

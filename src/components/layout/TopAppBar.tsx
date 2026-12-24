@@ -42,7 +42,8 @@ export function TopAppBar({ title, icon, backTo, actions, className }: TopAppBar
         {/* O botão (com fundo) alinha com a margem do conteúdo. */}
         <BackButton onClick={back} className="mr-2" />
         {tool && <ToolIcon icon={icon ?? tool.icon} tone={tool.media} size="sm" appOnPhone />}
-        <h1 className="min-w-0 flex-1 truncate pl-1 text-label font-semibold text-fg md:pl-2 md:text-lg">{title}</h1>
+        {/* Até duas linhas: em tela estreita, um nome longo (Remover linhas duplicadas) não é cortado. */}
+        <h1 className="min-w-0 flex-1 line-clamp-2 pl-1 text-label leading-tight font-semibold text-fg md:pl-2 md:text-lg">{title}</h1>
         {actions && <div className="-mr-3 flex shrink-0 items-center gap-1">{actions}</div>}
       </div>
     </header>

@@ -522,7 +522,7 @@ export function DesignPage() {
           <SearchDemo />
         </Section>
 
-        <Section title="Cartões de ferramenta" description="As principais de cada página e os destaques do Início: ícone na cor da categoria, nome, o que faz e a seta, que anda sob o ponteiro.">
+        <Section title="Cartões de ferramenta" description="As ferramentas das páginas de categoria no computador: ícone na cor da categoria, nome e o que faz, em vidro.">
           <ToolGrid tools={FEATURED_TOOLS.slice(2, 6)} label="Exemplo de cartões de ferramenta" />
         </Section>
 
@@ -536,8 +536,10 @@ export function DesignPage() {
           </div>
         </Section>
 
-        <Section title="Ferramentas compactas" description="Só o ícone e o nome, para as listas secundárias das páginas de categoria e as recentes do Início.">
-          <ToolTiles tools={VIDEO_TOOLS.slice(0, 6)} />
+        <Section title="Ferramentas compactas" description="Só o ícone e o nome, dentro de um painel: os grupos de PDF e documentos no computador.">
+          <div className="tone-panel p-2">
+            <ToolTiles tools={VIDEO_TOOLS.slice(0, 6)} className="sm:grid-cols-2" />
+          </div>
         </Section>
 
         <Section title="Casco dos editores" description="Barra com desfazer, refazer, original e exportar; grupos; prévia; linha do tempo. Ocupa a tela toda, então fica em uma página própria.">

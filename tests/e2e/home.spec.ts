@@ -240,11 +240,18 @@ test.describe('Início: ferramentas', () => {
     }
   })
 
-  test('celular: o fundo tem a cor da categoria, acompanha a rolagem no Início e não aparece no computador', async ({ page }) => {
+  test('celular: o fundo tem a cor da categoria, acompanha a rolagem no Início; no computador, ele é um só, parado, na cor de cada página', async ({ page }) => {
     await page.goto('/')
     const lit = page.locator('.ambient [data-lit]')
     if (!(await isPhone(page))) {
-      await expect(page.locator('.ambient')).toHaveCount(0)
+      await expect(page.locator('.ambient')).toHaveCount(1)
+      await expect(page.locator('.ambient > *')).toHaveCount(0)
+      const light = () => page.locator('.ambient').evaluate((element) => getComputedStyle(element).backgroundImage)
+      const home = await light()
+      await page.goto('/audio')
+      await expect(page.getByRole('heading', { level: 1, name: 'Áudio' })).toBeVisible()
+      await expect(page.locator('.ambient')).toHaveCount(1)
+      expect(await light()).not.toBe(home)
       return
     }
     await expect(lit).toHaveAttribute('data-ambient', 'image')
@@ -399,6 +406,49 @@ test.describe('Início: ferramentas', () => {
     await expect(page.getByRole('region', { name: 'Suas ferramentas', exact: true })).toHaveCount(0)
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
+  })
+
+  test('computador: a pesquisa e "Abrir arquivo" na mesma linha; ao rolar, a do cabeçalho aparece sem mover nada', async ({ page }) => {
+    await page.goto('/')
+    test.skip(await isPhone(page), 'no celular, o Início de aplicativo')
+    const field = page.getByRole('main').getByRole('combobox', { name: 'Pesquisar ferramentas' })
+    const [box, open] = [await field.boundingBox(), await button(page, 'Abrir arquivo').boundingBox()]
+    if (!box || !open) throw new Error('A pesquisa e o botão precisam estar na tela.')
+    // O botão fica dentro da ponta direita do campo, no meio da altura dele.
+    expect(open.x + open.width).toBeLessThan(box.x + box.width)
+    expect(open.x).toBeGreaterThan(box.x + box.width / 2)
+    expect(Math.abs(open.y + open.height / 2 - (box.y + box.height / 2))).toBeLessThan(1.5)
+
+    const header = page.getByRole('banner')
+    const search = header.getByRole('button', { name: 'Pesquisar' })
+    const fixed = [header.getByRole('navigation', { name: 'Principal' }), header.getByRole('button', { name: /^Mudar para o tema/ })]
+    const places = () => Promise.all(fixed.map(async (item) => (await item.boundingBox())?.x))
+    await expect(search).toHaveCount(0)
+    // Janela baixa: a página precisa rolar até a pesquisa dela sumir. Com toque, uma tela baixa seria a de um celular deitado.
+    const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+    const height = touch ? 800 : 560
+    await page.setViewportSize({ width: page.viewportSize()?.width ?? 1280, height })
+    const before = await places()
+    await page.evaluate(() => window.scrollTo(0, 500))
+    await expect(search).toBeVisible()
+    expect(await places()).toEqual(before)
+    // Nada se sobrepõe, também perto de 1024 px, onde sobra menos espaço.
+    for (const width of touch ? [768] : [768, 1024, 1280, 1440]) {
+      await page.setViewportSize({ width, height })
+      await page.evaluate(() => window.scrollTo(0, 500))
+      const row = [header.getByRole('link', { name: /Moldak/ }), fixed[0], search, fixed[1]]
+      const boxes = await Promise.all(row.map((item) => item?.boundingBox()))
+      for (const [index, next] of boxes.slice(1).entries()) {
+        const previous = boxes[index]
+        expect((next?.x ?? 0) - ((previous?.x ?? 0) + (previous?.width ?? 0)), `${width} px, item ${index}`).toBeGreaterThanOrEqual(0)
+      }
+      expect(await horizontalOverflow(page)).toBe(0)
+    }
+    // Nas outras telas, a navegação fica no mesmo lugar, e a pesquisa já aparece.
+    const [nav] = await places()
+    await page.goto('/imagens')
+    await expect(search).toBeVisible()
+    expect((await places())[0]).toBe(nav)
   })
 
   test('ícone cheio nas telas das ferramentas, na pesquisa e no painel do arquivo apenas no celular', async ({ page }) => {

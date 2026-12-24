@@ -118,7 +118,8 @@ export function BottomSheet({
         ref={panel}
         className={cx(
           'sheet-panel flex w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 text-fg shadow-sheet',
-          clear ? 'max-h-[48dvh]' : 'max-h-[85dvh]',
+          // Celular deitado: o painel dos editores vira uma coluna à direita, da altura abaixo do cabeçalho (`--sheet-side`).
+          clear ? 'max-h-[48dvh] short:h-[calc(100dvh-var(--header-h)-env(safe-area-inset-top))] short:max-h-none short:rounded-tr-none short:border-r-0 short:pr-[env(safe-area-inset-right)]' : 'max-h-[85dvh]',
           // O painel dos editores (`clear`) fica na largura toda também no tablet, como no celular: no meio, por cima da
           // barra de grupos, deixava pedaços dela aparecendo dos lados.
           clear ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[env(safe-area-inset-bottom)] md:mb-4 md:rounded-xl md:border-b md:pb-0 lg:mb-0',

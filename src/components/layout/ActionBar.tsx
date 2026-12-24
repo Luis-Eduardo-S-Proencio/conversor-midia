@@ -38,6 +38,8 @@ export function ActionBar({ className, children }: ActionBarProps) {
       data-action-bar=""
       className={cx(
         'sticky bottom-0 z-20 -mx-(--gutter) grid gap-2 border-t border-border bg-surface-1 px-(--gutter) pt-3 pb-[max(1rem,env(safe-area-inset-bottom))]',
+        // Celular deitado: a barra mais baixa deixa mais tela para as opções.
+        'short:max-md:pt-2 short:max-md:pb-[max(0.5rem,env(safe-area-inset-bottom))]',
         'md:static md:mx-0 md:border-t-0 md:bg-transparent md:p-0',
         className,
       )}

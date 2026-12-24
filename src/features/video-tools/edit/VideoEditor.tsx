@@ -654,24 +654,25 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
           </div>
         }
         footer={
-          <div ref={footer} className="grid gap-2 px-2 py-2 lg:px-3">
+          <div ref={footer} className="grid gap-2 px-2 py-2 lg:px-3 short:grid-cols-[minmax(0,1fr)_auto] short:gap-y-1.5 short:py-1.5 short:[&>*]:min-w-0">
             <div className="flex items-center gap-1.5">
               <IconButton icon={playing ? Pause : Play} label={playing ? 'Pausar' : original ? 'Tocar o original' : 'Tocar o vídeo editado'} variant="secondary" tooltipAlign="start" onClick={togglePlay} disabled={busy || unplayable.size >= clips.length} />
               {!original && (
                 <>
-                  <Button icon={SquareSplitHorizontal} className="max-sm:px-3" onClick={split} disabled={busy || !canSplit}>
-                    <span className="max-sm:sr-only">Dividir</span>
+                  <Button icon={SquareSplitHorizontal} className="max-sm:px-3 short:max-lg:px-3" onClick={split} disabled={busy || !canSplit}>
+                    <span className="max-sm:sr-only short:max-lg:sr-only">Dividir</span>
                   </Button>
-                  <Button icon={Trash2} className="max-sm:px-3" onClick={remove} disabled={busy || !canDelete}>
-                    <span className="max-sm:sr-only">Excluir</span>
+                  <Button icon={Trash2} className="max-sm:px-3 short:max-lg:px-3" onClick={remove} disabled={busy || !canDelete}>
+                    <span className="max-sm:sr-only short:max-lg:sr-only">Excluir</span>
                   </Button>
-                  <Button icon={Snowflake} className="max-sm:px-3" onClick={freeze} disabled={busy || !canFreeze}>
-                    <span className="max-sm:sr-only">Congelar</span>
+                  <Button icon={Snowflake} className="max-sm:px-3 short:max-lg:px-3" onClick={freeze} disabled={busy || !canFreeze}>
+                    <span className="max-sm:sr-only short:max-lg:sr-only">Congelar</span>
                   </Button>
                   <TextButton onClick={addText} disabled={busy} />
                 </>
               )}
             </div>
+            <div className="min-w-0 short:col-span-full short:row-start-2">
             <EditTimeline
               key={original ? 'original' : 'edicao'}
               edit={original ? wholeEdit : cut}
@@ -699,7 +700,9 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               onSelectMusic={openMusic}
               onMusicEdge={changeMusicEdge}
             />
-            <div className="flex items-center justify-between gap-3 text-xs tabular-nums">
+            </div>
+            {/* Tela baixa (celular deitado): na mesma linha dos botões, para sobrar altura para o vídeo. */}
+            <div className="flex items-center justify-between gap-3 text-xs tabular-nums short:col-start-2 short:row-start-1">
               <span className="text-fg">{formatTime(shown)}</span>
               <div className="flex gap-1">
                 <IconButton icon={ZoomOut} size="sm" label="Diminuir o zoom da barra" onClick={() => setZoom(ZOOM_LEVELS[zoomIndex - 1] ?? zoom)} disabled={zoomIndex <= 0} />

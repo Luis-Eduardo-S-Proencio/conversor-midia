@@ -13,7 +13,7 @@ import { PhoneHome } from './home/PhoneHome'
 
 /**
  * Início. No celular, as ferramentas como aplicativos (`PhoneHome`); no computador, mesmo com a janela estreita, e no
- * tablet, o título, a área de soltar, as categorias e os destaques (`DesktopHome`), como o usuário pediu (regra em
+ * tablet, o painel central, as categorias e os destaques (`DesktopHome`), sobre a luz das imagens, parada (regra em
  * `home-layout.ts`). O do computador mostra as ferramentas da própria pessoa neste aparelho; nos dois, soltar e
  * colar valem em qualquer ponto da página.
  */
@@ -39,8 +39,8 @@ export function HomePage() {
           <PhoneHome alert={alert} onFiles={open} />
         </PhoneStage>
       ) : (
-        <div className="relative isolate">
-          <div aria-hidden="true" className="stage-light" />
+        <div className="ambient-stage desk-stage">
+          <div aria-hidden="true" className="ambient" />
           <DesktopHome personal={personal} alert={alert} onFiles={open} dragging={dragging} />
         </div>
       )}

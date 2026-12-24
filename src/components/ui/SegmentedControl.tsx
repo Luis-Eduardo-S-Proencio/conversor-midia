@@ -36,8 +36,11 @@ interface SegmentedControlProps<T extends string> {
   hideLabel?: boolean
   /** Opções estreitas (só o texto e pouca margem), para caber ao lado de um título. */
   compact?: boolean
-  /** Pílula de vidro na largura toda, com a marca neutra: só sobre o fundo colorido do celular (`tone-panel`). */
-  glass?: boolean
+  /**
+   * Pílula na largura toda, com a marca neutra: `glass`, de vidro, só sobre o fundo colorido do celular (`tone-panel`);
+   * `solid`, sobre uma superfície comum.
+   */
+  pill?: 'glass' | 'solid'
   className?: string
 }
 
@@ -56,7 +59,7 @@ export function SegmentedControl<T extends string>({
   columns,
   hideLabel = false,
   compact = false,
-  glass = false,
+  pill,
   className,
 }: SegmentedControlProps<T>) {
   const labelId = useId()
@@ -119,7 +122,7 @@ export function SegmentedControl<T extends string>({
 
   return (
     <div className={cx('grid gap-2', className)}>
-      <span id={labelId} className={hideLabel ? 'sr-only' : glass ? 'ml-4 text-sm font-semibold text-fg-muted' : 'text-sm font-medium text-fg'}>
+      <span id={labelId} className={hideLabel ? 'sr-only' : pill ? 'ml-4 text-sm font-semibold text-fg-muted' : 'text-sm font-medium text-fg'}>
         {label}
       </span>
       <div
@@ -129,8 +132,8 @@ export function SegmentedControl<T extends string>({
         aria-disabled={disabled || undefined}
         className={cx(
           'relative grid',
-          glass ? 'tone-panel rounded-full! p-1.25' : 'gap-1 rounded-md border border-border bg-surface-1 p-1',
-          glass
+          pill === 'glass' ? 'tone-panel rounded-full! p-1.25' : pill ? 'rounded-full border border-border bg-bg-subtle p-1' : 'gap-1 rounded-md border border-border bg-surface-1 p-1',
+          pill
             ? 'w-full auto-cols-fr grid-flow-col'
             : columns === 4
             ? 'w-full grid-cols-4'
@@ -150,7 +153,7 @@ export function SegmentedControl<T extends string>({
           aria-hidden="true"
           className={cx(
             'pointer-events-none absolute top-0 left-0',
-            glass ? 'rounded-full border border-border-strong bg-(--pill-thumb) shadow-1' : 'rounded-sm border border-accent/35 bg-accent-soft shadow-1',
+            pill ? 'rounded-full border border-border-strong bg-(--pill-thumb) shadow-1' : 'rounded-sm border border-accent/35 bg-accent-soft shadow-1',
             thumb ? 'opacity-100' : 'opacity-0',
             thumb?.animate && 'transition-[translate,width,height] duration-(--dur-3) ease-out',
           )}
@@ -174,13 +177,13 @@ export function SegmentedControl<T extends string>({
               className={cx(
                 // Altura mínima, e não fixa: um nome que quebra em duas linhas aumenta o botão em vez de ficar cortado.
                 'relative py-1 font-semibold tabular-nums transition-colors duration-(--dur-2)',
-                glass ? 'min-h-11.5 rounded-full text-[0.9375rem]' : 'min-h-9 rounded-sm text-sm pointer-coarse:min-h-11',
+                pill === 'glass' ? 'min-h-11.5 rounded-full text-[0.9375rem]' : pill ? 'min-h-9.5 rounded-full text-sm pointer-coarse:min-h-11' : 'min-h-9 rounded-sm text-sm pointer-coarse:min-h-11',
                 // Em colunas, as opções encolhem para caber em telas de 320 px.
                 columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-2 sm:px-3',
                 'disabled:cursor-not-allowed disabled:opacity-40',
                 // No alto contraste do Windows o indicador some; o sublinhado mantém a seleção visível.
                 checked
-                  ? cx(glass ? 'text-fg' : 'text-accent', 'forced-colors:underline forced-colors:underline-offset-4')
+                  ? cx(pill ? 'text-fg' : 'text-accent', 'forced-colors:underline forced-colors:underline-offset-4')
                   : 'text-fg-muted hover:pointer-fine:not-disabled:text-fg',
               )}
             >

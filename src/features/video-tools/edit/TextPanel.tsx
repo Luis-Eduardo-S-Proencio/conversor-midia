@@ -35,8 +35,8 @@ const fromSlider = (value: number) => TEXT_LIMITS.minSize + (value / 100) * (TEX
  */
 export function TextButton(props: Omit<ComponentProps<'button'>, 'children'>) {
   return (
-    <Button icon={Type} aria-label="Adicionar texto" className="max-sm:px-3" {...props}>
-      <span className="max-sm:sr-only">Texto</span>
+    <Button icon={Type} aria-label="Adicionar texto" className="max-sm:px-3 short:max-lg:px-3" {...props}>
+      <span className="max-sm:sr-only short:max-lg:sr-only">Texto</span>
     </Button>
   )
 }

@@ -99,54 +99,6 @@
   animation-delay: calc(min(var(--i, 0), 6) * 30ms);
 }
 
-/*
- * Cartão clicável com o tom (o da categoria, por `data-tone` no próprio cartão ou na página): sob o
- * ponteiro, sobe 2 px, a borda ganha a cor do tom e um brilho discreto dela entra pelo canto de cima.
- * Ao tocar, afunda de leve. Só transform, opacidade e cores.
- */
-@utility card-tone {
-  position: relative;
-  isolation: isolate;
-  background-color: var(--color-surface-1);
-  border: 1px solid var(--color-border);
-  transition-property: translate, scale, border-color, background-color, box-shadow;
-  transition-duration: var(--dur-2);
-  transition-timing-function: var(--ease-out);
-
-  &::before {
-    content: "";
-    position: absolute;
-    inset: 0;
-    z-index: -1;
-    border-radius: inherit;
-    pointer-events: none;
-    background: radial-gradient(120% 90% at 0% 0%, color-mix(in oklab, var(--color-tone) 10%, transparent), transparent 62%);
-    opacity: 0;
-    transition: opacity var(--dur-2) var(--ease-out);
-  }
-
-  @media (hover: hover) and (pointer: fine) {
-    &:hover {
-      translate: 0 -2px;
-      border-color: color-mix(in oklab, var(--color-tone) 40%, transparent);
-      box-shadow: var(--shadow-lift);
-    }
-
-    &:hover::before {
-      opacity: 1;
-    }
-  }
-
-  &:active {
-    scale: 0.985;
-    background-color: var(--color-surface-2);
-  }
-
-  @media (forced-colors: active) {
-    border-color: CanvasText;
-  }
-}
-
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
 
@@ -213,22 +165,15 @@
   }
 }
 
-/*
- * Painel de ferramentas no celular (Início e categorias): vidro com um fio de luz no contorno, como a barra de baixo. Sem
- * desfoque de propósito: o fundo (PhoneStage) já é liso, e um desfoque por painel travaria a rolagem no celular.
- */
-@utility tone-panel {
-  position: relative;
-  background: var(--ambient-panel);
+/* O fio de luz no contorno do vidro, em um elemento posicionado com borda transparente de 1 px. */
+@utility glass-rim {
   border: 1px solid transparent;
-  border-radius: 30px;
-  box-shadow: var(--ambient-shadow);
 
   &::after {
     content: "";
     position: absolute;
     inset: -1px;
-    padding: 1.5px;
+    padding: var(--rim, 1.5px);
     border-radius: inherit;
     background: var(--ambient-rim);
     -webkit-mask:
@@ -240,6 +185,18 @@
       linear-gradient(#000 0 0);
     pointer-events: none;
   }
+}
+
+/*
+ * Painel de vidro sobre a luz do fundo (Início e, no celular, categorias), com o fio de luz no contorno, como a barra de
+ * baixo. Sem desfoque de propósito: o fundo já é liso, e um desfoque por painel travaria a rolagem no celular.
+ */
+@utility tone-panel {
+  @apply glass-rim;
+  position: relative;
+  background: var(--ambient-panel);
+  border-radius: var(--panel-r, 30px);
+  box-shadow: var(--ambient-shadow);
 
   @media (prefers-reduced-transparency: reduce) {
     background: var(--color-surface-1);
@@ -251,10 +208,10 @@
 }
 
 /*
- * As telas raiz do celular (PhoneStage), sobre a luz da categoria: os textos secundários sobem de tom, e os ladrilhos, a
+ * As telas sobre a luz do fundo (as raiz: no celular, no PhoneStage; no computador, o Início e as categorias): os textos secundários sobem de tom, e os ladrilhos, a
  * pesquisa e o contorno deixam o fundo passar.
  */
-@utility phone-stage {
+@utility ambient-stage {
   position: relative;
   isolation: isolate;
   --color-fg-muted: var(--ambient-text-2);
@@ -276,6 +233,110 @@
 
     &:not(:focus-visible) {
       border-color: var(--ambient-stroke);
+    }
+  }
+}
+
+/*
+ * O Início e as categorias no computador (com `ambient-stage`): a luz da categoria (`--stage-start` e `--stage-end`; no
+ * Início, a roxa e azul das imagens), parada e mais contida que a do celular, porque a tela é larga; o fio de luz mais
+ * fino e os ladrilhos de vidro.
+ */
+@utility desk-stage {
+  --rim: 1px;
+  --stage-start: var(--bar-image-start);
+  --stage-end: var(--bar-image-end);
+
+  & .ambient {
+    background:
+      radial-gradient(62% 78% at 0 0, color-mix(in oklab, var(--stage-start) var(--desk-start-mix), var(--ambient-into)), transparent),
+      radial-gradient(62% 78% at 100% 100%, color-mix(in oklab, var(--stage-end) var(--desk-end-mix), var(--ambient-into)), transparent),
+      var(--ambient-bg);
+  }
+
+  /* A lista da pesquisa é opaca: nela, os ladrilhos são os de sempre. */
+  & .tone-tile:not([role="listbox"] *) {
+    background-color: var(--ambient-tile);
+  }
+}
+
+/* Painel de vidro que é um link (categorias e editores no Início do computador, ferramentas nas categorias): sob o ponteiro, sobe e a cor do tom entra pelo canto de baixo. */
+@utility panel-link {
+  isolation: isolate;
+  transition:
+    translate var(--dur-2) var(--ease-out),
+    scale var(--dur-2) var(--ease-out);
+
+  &::before {
+    content: "";
+    position: absolute;
+    inset: 0;
+    z-index: -1;
+    border-radius: inherit;
+    background: radial-gradient(110% 80% at 100% 100%, color-mix(in oklab, var(--color-tone) 30%, transparent), transparent 70%);
+    opacity: 0;
+    transition: opacity var(--dur-3) var(--ease-out);
+    pointer-events: none;
+  }
+
+  @media (hover: hover) and (pointer: fine) {
+    &:hover {
+      translate: 0 -3px;
+    }
+
+    &:hover::before {
+      opacity: 1;
+    }
+  }
+
+  &:active {
+    scale: 0.985;
+  }
+}
+
+/*
+ * O desenho de cada categoria no computador (CategoryScene): sob o ponteiro no painel (group), as folhas se abrem, a
+ * divisória e a agulha andam e a onda cresce. Só `transform`.
+ */
+@utility scene {
+  width: 100%;
+  height: auto;
+  overflow: visible;
+  font-family: var(--font-sans);
+
+  & .scene-tilt {
+    transform: rotate(var(--tilt));
+  }
+
+  & .scene-bar {
+    transform-origin: 0 115px;
+  }
+
+  & :is(.scene-tilt, .scene-slide, .scene-needle) {
+    transition: transform var(--dur-4) var(--ease-emph);
+  }
+
+  & .scene-bar {
+    transition: transform var(--dur-3) var(--ease-out) calc(var(--i, 0) * 20ms);
+  }
+
+  @media (hover: hover) and (pointer: fine) and (prefers-reduced-motion: no-preference) {
+    :where(.group):hover & {
+      & .scene-tilt {
+        transform: rotate(calc(var(--tilt) * 1.5));
+      }
+
+      & .scene-slide {
+        transform: translateX(-62px);
+      }
+
+      & .scene-needle {
+        transform: translateX(54px);
+      }
+
+      & .scene-bar {
+        transform: scaleY(1.18);
+      }
     }
   }
 }
@@ -310,16 +371,6 @@
   &[data-lit] {
     opacity: 1;
   }
-}
-
-/* Brilho da cor do tom no canto de cima de um cartão em destaque (o pai precisa de `relative` e `isolate`). */
-@utility spotlight-glow {
-  position: absolute;
-  inset: 0;
-  z-index: -1;
-  border-radius: inherit;
-  pointer-events: none;
-  background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-tone) 13%, transparent), transparent 72%);
 }
 
 /*
@@ -485,10 +536,12 @@
 }
 
 /*
- * Cartão do leque de arquivos (área de soltar do Início no computador): cada um com o próprio deslocamento (--x) e
+ * Cartão do leque de arquivos (Início do computador): cada um com o próprio deslocamento (--x) e
  * giro (--r); sob o ponteiro, com o foco ou com um arquivo arrastado (data-dragover no grupo), o leque se abre e sobe.
  */
 @utility fan-card {
+  background: var(--ambient-sheet);
+  box-shadow: var(--ambient-sheet-shadow);
   translate: var(--x, 0) 0;
   rotate: var(--r, 0deg);
   transition:
@@ -519,19 +572,6 @@
   font-weight: 500;
   line-height: 1;
   white-space: nowrap;
-}
-
-/*
- * Luz de palco no alto do Início: um foco branco muito discreto, que dá profundidade sem pintar a página.
- * Fica atrás do conteúdo (o elemento pai precisa de `relative` e `isolate`).
- */
-@utility stage-light {
-  position: absolute;
-  inset: 0 0 auto;
-  z-index: -1;
-  height: 36rem;
-  pointer-events: none;
-  background: radial-gradient(56% 64% at 50% 0%, var(--stage-light), transparent 72%);
 }
 
 /* Fundo quadriculado para pré-visualizar transparência */
@@ -861,6 +901,14 @@
     }
   }
 
+  /* Celular deitado (a regra de `short`): o painel dos editores ao lado da prévia, e não por cima da metade de baixo. */
+  @media (height < 30rem) and (width >= 35rem) {
+    .sheet-dialog[data-clear] {
+      width: var(--sheet-side);
+      margin: 0 0 0 auto;
+    }
+  }
+
   .sheet-panel {
     transition: translate var(--dur-3) var(--ease-emph);
   }
@@ -982,12 +1030,12 @@
     }
   }
 
-  /* Menu (☰): gaveta que entra pela esquerda, na altura toda da tela. */
+  /* Menu (☰) no computador e no tablet: um cartão solto das bordas, que entra pela esquerda. */
   .drawer-dialog {
-    inset: 0 auto 0 0;
-    width: min(23rem, 100% - 3.5rem);
-    height: 100%;
-    max-height: 100%;
+    inset: var(--s-3) auto var(--s-3) var(--s-3);
+    width: min(20.5rem, 100% - 3.5rem);
+    height: auto;
+    max-height: none;
     margin: 0;
   }
 
@@ -996,17 +1044,17 @@
   }
 
   .drawer-dialog[data-closing] .drawer-panel {
-    translate: -100% 0;
+    translate: calc(-100% - var(--s-6)) 0;
     transition: translate var(--dur-2) var(--ease-in);
   }
 
   @starting-style {
     .drawer-dialog[open] .drawer-panel {
-      translate: -100% 0;
+      translate: calc(-100% - var(--s-6)) 0;
     }
   }
 
-  /* O menu no celular: tela inteira. */
+  /* O menu do celular: tela inteira, sobre a luz do Início nas cores do logo. O fundo fica parado enquanto o conteúdo rola. */
   .menu-dialog {
     inset: 0;
     width: 100%;
@@ -1014,7 +1062,6 @@
     margin: 0;
   }
 
-  /* O fundo do menu, na tela inteira e na gaveta: a luz do Início nas cores do logo, parada enquanto o conteúdo rola. */
   .menu-screen {
     --color-fg-muted: var(--ambient-text-2);
     --color-fg-subtle: var(--ambient-text-3);
@@ -1026,11 +1073,6 @@
       radial-gradient(120% 45% at 0 0, color-mix(in oklab, var(--bar-all-start) var(--ambient-start-mix), var(--ambient-into)), transparent),
       radial-gradient(120% 45% at 100% 100%, color-mix(in oklab, var(--bar-all-end) var(--ambient-end-mix), var(--ambient-into)), transparent),
       var(--ambient-bg);
-    /* Sem isso, o degradê recomeça embaixo da borda da gaveta, e ela sai com um fio roxo. */
-    background-origin: border-box;
-  }
-
-  .menu-dialog .menu-screen {
     transition:
       translate var(--dur-3) var(--ease-emph),
       opacity var(--dur-2) var(--ease-out);

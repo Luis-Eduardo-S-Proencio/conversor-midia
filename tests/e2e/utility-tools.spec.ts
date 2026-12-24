@@ -170,6 +170,6 @@ test.describe('Compactar e extrair ZIP', () => {
 for (const path of ['/utilitarios/metadados', '/imagens/metadados', '/documentos/metadados']) {
   test(`o endereço do Metadados, que saiu do site (${path}), leva à página não encontrada`, async ({ page }) => {
     await page.goto(path)
-    await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Este endereço não existe' })).toBeVisible()
   })
 }

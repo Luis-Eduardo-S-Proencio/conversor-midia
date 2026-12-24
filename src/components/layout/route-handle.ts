@@ -1,7 +1,7 @@
 /**
  * Como o shell trata a tela:
  * - `root`: Início, Imagens e Vídeos. Cabeçalho com o menu (☰) e a marca; no celular, abas embaixo.
- * - `page`: tela interna comum (Sobre, licenças, página não encontrada). Só a barra superior com voltar.
+ * - `page`: tela interna comum (Sobre, licenças). Só a barra superior com voltar; a página não encontrada, nem ela.
  * - `tool`: ferramenta. Só a barra superior com voltar (modo foco).
  * - `editor`: tela cheia, sem nenhuma barra do site (a própria tela traz o que precisa).
  */

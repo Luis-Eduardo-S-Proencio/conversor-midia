@@ -322,6 +322,63 @@
   background: radial-gradient(55% 75% at 100% 0%, color-mix(in oklab, var(--color-tone) 13%, transparent), transparent 72%);
 }
 
+/*
+ * A lâmina solta do zero, no "404" (NotFoundArt): ao abrir a página, ela sai do lugar no símbolo e cai, balançando até
+ * parar; sob o ponteiro (o svg é o `group`), volta a encaixar. As medidas são as da grade do desenho (48).
+ */
+@utility lost-blade {
+  transform-box: fill-box;
+  transform-origin: center;
+  translate: 0.3px 9.2px;
+  rotate: 17deg;
+  transition:
+    translate var(--dur-3) var(--ease-out),
+    rotate var(--dur-3) var(--ease-out);
+  animation: lost-blade 900ms var(--ease-out) 450ms backwards;
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(.group):hover & {
+      translate: 0 0;
+      rotate: 0deg;
+    }
+  }
+}
+
+/* O contorno do lugar vazio: só existe com a lâmina fora dele. */
+@utility lost-blade-place {
+  transition: opacity var(--dur-3) var(--ease-out);
+  animation: lost-blade-place 400ms var(--ease-out) 450ms backwards;
+
+  @media (hover: hover) and (pointer: fine) {
+    :where(.group):hover & {
+      opacity: 0;
+    }
+  }
+}
+
+@keyframes lost-blade-place {
+  from {
+    opacity: 0;
+  }
+}
+
+@keyframes lost-blade {
+  0% {
+    translate: 0 0;
+    rotate: 0deg;
+  }
+
+  45% {
+    translate: 0.3px 9.9px;
+    rotate: 25deg;
+  }
+
+  70% {
+    translate: 0.3px 8.9px;
+    rotate: 13deg;
+  }
+}
+
 /* Seta de "ir para": anda 2 px para a direita quando o cartão (group) está sob o ponteiro ou focado. */
 @utility nudge-arrow {
   transition:

@@ -47,7 +47,7 @@ export const PUBLIC_ROUTES = [
   { path: '/utilitarios/unidades', heading: 'Conversor de unidades' },
   { path: '/utilitarios/informacoes', heading: 'Informações do arquivo' },
   { path: '/utilitarios/compactar', heading: 'Compactar e extrair ZIP' },
-  { path: '/endereco-que-nao-existe', heading: 'Página não encontrada' },
+  { path: '/endereco-que-nao-existe', heading: 'Este endereço não existe' },
 ] as const
 
 export const WCAG_TAGS = ['wcag2a', 'wcag2aa', 'wcag21a', 'wcag21aa', 'wcag22aa', 'best-practice']

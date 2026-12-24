@@ -206,8 +206,8 @@ test.describe('navegação', () => {
   test('endereço inexistente mostra página própria, com caminho de volta', async ({ page }) => {
     const response = await page.goto('/endereco-que-nao-existe')
     expect(response?.status()).toBe(404)
-    await expect(page.getByRole('heading', { level: 1, name: 'Página não encontrada' })).toBeVisible()
-    await expect(page.getByRole('button', { name: 'Voltar' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Este endereço não existe' })).toBeVisible()
+    await expect(page.getByRole('button', { name: 'Voltar' })).toHaveCount(0)
 
     await page.getByRole('link', { name: 'Ir para o início' }).click()
     await expect(page).toHaveURL(/\/$/)

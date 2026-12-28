@@ -402,6 +402,10 @@ export function EditTimeline({
             const left = pad + span.start * pixelsPerSecond
             const blockWidth = Math.max(LANE_BLOCK, (span.end - span.start) * pixelsPerSecond)
             const top = LANE_TOP + (rows[index] ?? 0) * LANE_ROW
+            // Texto curto demais para a largura do bloco: as alças ficam nas pontas do bloco, sem uma cobrir a outra.
+            const narrow = blockWidth > (span.end - span.start) * pixelsPerSecond
+            const early: Edge = handleAt('start') <= handleAt('end') ? 'start' : 'end'
+            const handleX = (edge: Edge) => (narrow ? left + (edge === early ? 0 : blockWidth) : pad + handleAt(edge) * pixelsPerSecond)
             return (
               <div key={text.id}>
                 <button
@@ -429,7 +433,7 @@ export function EditTimeline({
                       edge={edge}
                       text={text}
                       editedValue={handleAt(edge)}
-                      left={pad + handleAt(edge) * pixelsPerSecond - HANDLE_WIDTH / 2}
+                      left={handleX(edge) - HANDLE_WIDTH / 2}
                       top={top}
                       pieces={pieces}
                       total={total}

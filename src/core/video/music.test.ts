@@ -21,14 +21,16 @@ import {
 } from './music'
 
 /** Um áudio de 30 s no vídeo de 10 s inteiro. */
-const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, start: 0, end: 10, ...extra })
+const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, replace: true, start: 0, end: 10, ...extra })
 
 const rendered = (extra: Partial<RenderMusic> = {}): RenderMusic => ({ file: new Blob(['x']), start: 0, end: 10, skip: 0, loop: true, volume: 1, replace: true, originalVolume: 0.6, fadeIn: false, fadeOut: false, ...extra })
 
 describe('áudio novo', () => {
   it('entra no ponto da linha e, repetindo, vai até o fim do vídeo', () => {
     const added = newMusic(3, new Blob(['x']), 'a.mp3', 4, 2, 10)
-    expect(added).toMatchObject({ id: 3, name: 'a.mp3', start: 2, end: 10, loop: true, replace: true, volume: 100 })
+    expect(added).toMatchObject({ id: 3, name: 'a.mp3', start: 2, end: 10, loop: true, volume: 100 })
+    // Misturado: adicionar uma música não tira o som do vídeo.
+    expect(added.replace).toBe(false)
   })
 
   it('no fim do vídeo, começa no início', () => {

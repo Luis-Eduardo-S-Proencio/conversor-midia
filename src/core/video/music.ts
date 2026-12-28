@@ -33,8 +33,8 @@ export interface VideoMusic {
   fadeOut: boolean
 }
 
-/** Como um áudio novo começa. */
-export const MUSIC_DEFAULTS = { replace: true, volume: 100, originalVolume: 60, skip: 0, loop: true, fadeIn: false, fadeOut: true } as const
+/** Como um áudio novo começa: misturado, para o som do vídeo não sumir sem a pessoa pedir. */
+export const MUSIC_DEFAULTS = { replace: false, volume: 100, originalVolume: 60, skip: 0, loop: true, fadeIn: false, fadeOut: true } as const
 
 export const MUSIC_LIMITS = {
   volume: { min: 5, max: 200 },

@@ -23,8 +23,8 @@ type SoundChange = (change: (sound: VideoSound) => VideoSound, group?: string) =
 
 /** Misturar só existe com o áudio do vídeo (ele tem áudio e não foi removido). */
 const MIX_CHOICES = (mixable: boolean) => [
-  { value: 'replace', label: 'Substituir' },
   { value: 'mix', label: 'Misturar', disabled: !mixable },
+  { value: 'replace', label: 'Substituir' },
 ]
 
 /** Segundos com uma casa, como nos campos ("12,5"). */
@@ -199,6 +199,13 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
           <IconButton icon={Check} label="Concluir o áudio" variant="primary" tooltipAlign="end" onClick={onClose} />
         </div>
 
+        <SegmentedControl
+          label="Áudio do vídeo neste trecho"
+          options={MIX_CHOICES(mixable)}
+          value={music.replace || !mixable ? 'replace' : 'mix'}
+          disabled={disabled}
+          onChange={(value) => set({ replace: value === 'replace' })}
+        />
         <DockOption label="Trecho">
           <div className="grid gap-4">
           <div className="grid gap-2">
@@ -236,13 +243,6 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
           onChange={(skip) => set({ skip }, 'pular')}
         />
 
-        <SegmentedControl
-          label="Áudio do vídeo neste trecho"
-          options={MIX_CHOICES(mixable)}
-          value={music.replace || !mixable ? 'replace' : 'mix'}
-          disabled={disabled}
-          onChange={(value) => set({ replace: value === 'replace' })}
-        />
         <Slider label="Volume deste áudio" min={MUSIC_LIMITS.volume.min} max={MUSIC_LIMITS.volume.max} step={5} value={music.volume} resetTo={100} formatValue={(value) => `${value}%`} disabled={disabled} onChange={(volume) => set({ volume }, 'volume')} />
         {!music.replace && mixable && (
           <Slider

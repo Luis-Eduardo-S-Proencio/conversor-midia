@@ -120,7 +120,8 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
       <dl className="grid gap-2 text-sm">
         <Row term="Vídeo final">{formatTime(total)}</Row>
         {videos > 1 && <Row term="Vídeos">{`${videos} vídeos, unidos`}</Row>}
-        <Row term="Segmentos">{String(pieces.length)}</Row>
+        {/* Os da barra, e não os do arquivo, em que os encostados viram um. */}
+        <Row term="Segmentos">{String(project.cut.pieces.length)}</Row>
         {plans.length > 1 && <Row term="Partes">{`${plans.length} partes, em um ZIP`}</Row>}
         <Row term="Medidas">{formatDimensions(output.width, output.height)}</Row>
         {framing && <Row term="Enquadramento">{framing}</Row>}

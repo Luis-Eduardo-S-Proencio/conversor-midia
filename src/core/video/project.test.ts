@@ -37,7 +37,7 @@ const drawn = (texts: ReturnType<typeof newText>[], color = NO_COLOR) => ({ text
 const piece = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 
 /** Um áudio de 30 s no vídeo de 10 s inteiro. */
-const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, start: 0, end: 10, ...extra })
+const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, replace: true, start: 0, end: 10, ...extra })
 
 const rendered = (extra: Partial<RenderMusic> = {}): RenderMusic => ({ file: new Blob(['x']), start: 0, end: 10, skip: 0, loop: true, volume: 1, replace: true, originalVolume: 0.6, fadeIn: false, fadeOut: true, ...extra })
 

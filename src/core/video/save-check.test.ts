@@ -15,7 +15,7 @@ const NO_VIDEO: SaveCapabilities = { ...CHROME, codec: 'hevc', canDecodeVideo: f
 
 const clip = (duration = 10, extra: Partial<VideoClip> = {}): VideoClip => ({ id: 'a', name: 'a.mp4', duration, width: 320, height: 240, hasAudio: true, ...extra })
 
-const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, start: 0, end: 10, ...extra })
+const music = (extra: Partial<VideoMusic> = {}): VideoMusic => ({ id: 1, file: new Blob(['x']), name: 'musica.mp3', duration: 30, ...MUSIC_DEFAULTS, replace: true, start: 0, end: 10, ...extra })
 
 const blocker = (project: VideoProject, caps: SaveCapabilities = CHROME) => saveBlocker(project, renderPlans(project), () => caps)
 

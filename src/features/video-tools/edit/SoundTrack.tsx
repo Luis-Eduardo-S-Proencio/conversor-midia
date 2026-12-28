@@ -65,6 +65,7 @@ export function SoundTrack({ layout, top, pad, pixelsPerSecond, total, selectedI
       {layout.blocks.map(({ music, start, end, row }) => {
         const selected = music.id === selectedId
         const blockTop = musicTop + row * MUSIC_ROW
+        const width = Math.max(MUSIC_BLOCK, (end - start) * pixelsPerSecond)
         return (
           <div key={music.id}>
             <button
@@ -80,7 +81,7 @@ export function SoundTrack({ layout, top, pad, pixelsPerSecond, total, selectedI
                 'absolute flex items-center gap-1.5 overflow-hidden rounded-md border px-2.5 text-left text-xs font-medium whitespace-nowrap outline-offset-[-2px] transition-colors duration-(--dur-2)',
                 selected ? 'z-10 border-accent bg-accent-soft text-accent' : 'border-border-strong bg-surface-3 text-fg hover:pointer-fine:bg-surface-hover',
               )}
-              style={{ left: x(start), top: blockTop, width: Math.max(MUSIC_BLOCK, (end - start) * pixelsPerSecond), height: MUSIC_BLOCK }}
+              style={{ left: x(start), top: blockTop, width, height: MUSIC_BLOCK }}
             >
               <Icon icon={Music} size="sm" />
               <span className="min-w-0 truncate">{music.name}</span>
@@ -96,7 +97,7 @@ export function SoundTrack({ layout, top, pad, pixelsPerSecond, total, selectedI
                     value={value}
                     valueText={`${formatTime(value)} do vídeo editado`}
                     limits={musicEdgeLimits(music, edge, total)}
-                    left={x(Math.min(value, total)) - HANDLE_WIDTH / 2}
+                    left={x(start) + (edge === 'start' ? 0 : width) - HANDLE_WIDTH / 2}
                     top={blockTop}
                     height={MUSIC_BLOCK}
                     shape="pill"

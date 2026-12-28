@@ -49,6 +49,8 @@ export const TEXT_LIMITS = {
   minDuration: 0.3,
   /** Tempo na tela de um texto novo, em segundos. */
   defaultDuration: 3,
+  /** Um texto novo que apareceria por menos que isso, no fim do vídeo, começa antes. */
+  leastDuration: 1.5,
 } as const
 
 /** A fonte do app; no Worker, a mesma, carregada do próprio site. Sem ela, a do sistema. */

@@ -40,6 +40,7 @@ import {
   freezeAt,
   isFreeze,
   movePiece,
+  newSpanAt,
   moveSelectionEdge,
   offsetIn,
   pieceLength,
@@ -165,7 +166,8 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const [zoomId, setZoomId] = useState<number>()
   const [original, setOriginal] = useState(false)
   const [zoom, setZoom] = useState<number>(ZOOM_LEVELS[0])
-  const [speedScope, setSpeedScope] = useState<SpeedScope>('all')
+  /** O que a pessoa escolheu em "Vale para"; sem escolha, o segmento selecionado ou, sem nenhum, o vídeo todo. */
+  const [chosenScope, setChosenScope] = useState<SpeedScope>()
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const wide = useMediaQuery(WIDE)
   const [activePanel, setActivePanel] = useState<string | null>(null)
@@ -217,6 +219,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const selection = liveSelection(pieces, marked)
   const selectedIndex = selection ? pieces.findIndex((piece) => piece.id === selection.id) : -1
   const selectedPiece = pieces[selectedIndex]
+  const speedScope = chosenScope ?? (selectedPiece && !isFreeze(selectedPiece) ? 'piece' : 'all')
   const selectedText = texts.find((text) => text.id === textId)
   const selectedZoom = zooms.find((item) => item.id === zoomId)
   const selectedMusic = sound.music.find((music) => music.id === musicId)
@@ -289,6 +292,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   function select(id: number) {
     endGroup()
     setMarked(selection?.id === id ? undefined : selectPiece(cut, id))
+    setChosenScope(undefined)
     setTextId(undefined)
   }
 
@@ -338,7 +342,10 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
       return
     }
     player.pause()
-    const text = newText(project.nextTextId, sourceTimeAt(pieces, shown).time, duration)
+    const span = newSpanAt(pieces, shown, TEXT_LIMITS.defaultDuration, TEXT_LIMITS.leastDuration)
+    const text = { ...newText(project.nextTextId, span.start, duration), start: span.start, end: Math.min(duration, span.end) }
+    // No fim exato do vídeo nenhum texto aparece mais: a linha volta um pouco, para a pessoa ver o que escreve.
+    if (sourceNow >= text.end) player.seek(Math.max(0, shown - 0.05))
     // Escrever no texto novo faz parte do mesmo passo: desfazer tira o texto inteiro.
     change((present) => ({ ...present, texts: [...present.texts, text], nextTextId: present.nextTextId + 1 }), textGroup(text.id))
     setTextId(text.id)
@@ -563,7 +570,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
       />
     ),
     velocidade: (
-      <SpeedPanel cut={cut} selected={selectedPiece} scope={speedScope} onScope={setSpeedScope} onSpeed={(speed) => change((present) => ({ ...present, cut: withSpeed(present.cut, speedScope, selectedPiece, speed) }))} />
+      <SpeedPanel cut={cut} selected={selectedPiece} scope={speedScope} onScope={setChosenScope} onSpeed={(speed) => change((present) => ({ ...present, cut: withSpeed(present.cut, speedScope, selectedPiece, speed) }))} />
     ),
     audio: (
       <SoundPanel

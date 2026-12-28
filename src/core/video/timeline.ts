@@ -112,6 +112,22 @@ export function editedSpans(pieces: readonly Piece[], range: TrimRange): TrimRan
   return merged
 }
 
+/**
+ * O trecho do original que um texto novo ocupa: do ponto da linha em diante, por `length` segundos na tela. Perto do
+ * fim (do vídeo ou do que ficou dele), onde ele apareceria por menos de `least` segundos, começa antes.
+ */
+export function newSpanAt(pieces: readonly Piece[], editedTime: number, length: number, least: number): TrimRange {
+  const { index, time } = sourceTimeAt(pieces, editedTime)
+  const piece = pieces[index]
+  if (!piece || isFreeze(piece)) return { start: time, end: time + length }
+  const span = length * piece.speed
+  // Ao contrário, o que toca depois da linha vem antes dela no original.
+  const ahead = piece.reverse ? { start: Math.max(0, time - span), end: time + 0.001 } : { start: time, end: time + span }
+  const seen = editedSpans(pieces, ahead).reduce((sum, part) => sum + part.end - part.start, 0)
+  if (seen >= least) return ahead
+  return piece.reverse ? { start: piece.start, end: piece.start + span } : { start: Math.max(0, piece.end - span), end: piece.end }
+}
+
 /** O pedaço que o ponto divide e onde (no original), quando fica ao menos 0,1 s de cada lado. Quadro parado não se divide. */
 function splitPoint(edit: Edit, editedTime: number): { index: number; time: number } | null {
   const { index, time } = sourceTimeAt(edit.pieces, editedTime)

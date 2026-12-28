@@ -8,6 +8,7 @@ const music = (id: number, start: number, end: number, extra: Partial<VideoMusic
   name: `audio-${id}.mp3`,
   duration: 60,
   ...MUSIC_DEFAULTS,
+  replace: true,
   start,
   end,
   ...extra,

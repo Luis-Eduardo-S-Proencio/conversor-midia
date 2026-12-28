@@ -8,6 +8,7 @@ import {
   freezeAt,
   movePiece,
   moveSelectionEdge,
+  newSpanAt,
   pieceOffsets,
   removeSelection,
   selectPiece,
@@ -34,6 +35,32 @@ function fourPieces(): Edit {
   for (const time of [2, 5, 8]) edit = splitAt(edit, time) ?? edit
   return edit
 }
+
+describe('onde entra um texto novo', () => {
+  const rounded = ({ start, end }: { start: number; end: number }) => [Math.round(start * 100) / 100, Math.round(end * 100) / 100]
+  const place = (edit: Edit, at: number) => rounded(newSpanAt(edit.pieces, at, 3, 1.5))
+
+  it('do ponto da linha em diante; no finalzinho do vídeo, começa antes', () => {
+    expect(place(initialEdit(12), 2)).toEqual([2, 5])
+    expect(place(initialEdit(12), 10)).toEqual([10, 13]) // 2 s à vista: fica no ponto
+    expect(place(initialEdit(12), 11.7)).toEqual([9, 12])
+    expect(place(initialEdit(12), 12)).toEqual([9, 12])
+    expect(place(initialEdit(2), 1.8)).toEqual([0, 2])
+  })
+
+  it('também quando o que vem depois foi excluído', () => {
+    const [first] = initialEdit(12).pieces as [Piece]
+    expect(place({ pieces: [{ ...first, end: 6 }], nextId: 2 }, 5.8)).toEqual([3, 6])
+  })
+
+  it('dura 3 s na tela também com a velocidade mudada e ao contrário', () => {
+    const [first] = initialEdit(12).pieces as [Piece]
+    expect(place({ pieces: [{ ...first, speed: 2 }], nextId: 2 }, 1)).toEqual([2, 8])
+    // Ao contrário, 2 s da barra mostram 10 s do original, e o que toca depois vem antes disso.
+    expect(place({ pieces: [{ ...first, reverse: true }], nextId: 2 }, 2)).toEqual([7, 10])
+    expect(place({ pieces: [{ ...first, reverse: true }], nextId: 2 }, 11.9)).toEqual([0, 3])
+  })
+})
 
 const ranges = (edit: Edit) => edit.pieces.map(({ start, end }) => [start, end])
 

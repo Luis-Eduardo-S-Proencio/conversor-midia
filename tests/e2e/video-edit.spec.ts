@@ -525,6 +525,24 @@ test.describe('Editar vídeo: velocidade', () => {
     expectTone(tone?.frequency ?? 0, 440)
   })
 
+  test('um texto no finalzinho dura 3 s, com as alças separadas; e o resumo conta os segmentos da barra', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await splitAt(page, 2)
+    await timeline(page).focus()
+    await page.keyboard.press('End')
+    await button(page, 'Adicionar texto').click()
+    await (await reveal(page.getByRole('textbox', { name: 'Texto', exact: true }))).fill('Fim')
+    const block = timeline(page).getByRole('button', { name: /^Fim, texto de 0:01,0\d a 0:04,0\d do vídeo original$/ })
+    await expect(block).toBeVisible()
+    // Escrevendo, o texto está à vista no vídeo.
+    await expect(page.getByRole('button', { name: 'Texto: Fim', exact: true })).toBeVisible()
+    const [start, end] = [await timeline(page).getByRole('slider', { name: 'Início do texto' }).boundingBox(), await timeline(page).getByRole('slider', { name: 'Fim do texto' }).boundingBox()]
+    expect((end?.x ?? 0) - (start?.x ?? 0)).toBeGreaterThanOrEqual(24)
+    const sheet = await openExport(page)
+    await expect(summary(sheet, 'Segmentos')).toHaveText('2')
+  })
+
   test('só o pedaço marcado em câmera lenta; o resto na velocidade normal', async ({ page }) => {
     await openWithDecoding(page)
     await load(page)
@@ -532,7 +550,8 @@ test.describe('Editar vídeo: velocidade', () => {
     await selectPiece(page, 2, 2)
     await openPanel(page, 'Velocidade')
     const speed = panel(page, 'Velocidade')
-    await (await reveal(speed.getByRole('radio', { name: 'Segmento selecionado' }))).click()
+    // Com um segmento selecionado, a velocidade já vale só para ele.
+    await expect(await reveal(speed.getByRole('radio', { name: 'Segmento selecionado' }))).toHaveAttribute('aria-checked', 'true')
     await (await reveal(speed.getByRole('radio', { name: '0,5×', exact: true }))).click()
     await expect(await reveal(speed.getByText(/^A 0,5×, o segmento terá 0:04,0\d \(antes, 0:02,0\d\)/))).toBeVisible()
     await expect(piece(page, 2, 2)).toHaveAccessibleName('Segmento 2 de 2: de 0:02,00 a 0:04,01 do vídeo original, a 0,5×')
@@ -577,7 +596,9 @@ test.describe('Editar vídeo: som', () => {
     // O áudio novo abre logo: entra na posição da linha (o começo) e vai até o fim do vídeo.
     const opened = soundControls(page)
     await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await expect(await reveal(opened.getByRole('radio', { name: 'Substituir' }))).toHaveAttribute('aria-checked', 'true')
+    // Misturado, até a pessoa pedir para substituir.
+    await expect(await reveal(opened.getByRole('radio', { name: 'Misturar' }))).toHaveAttribute('aria-checked', 'true')
+    await (await reveal(opened.getByRole('radio', { name: 'Substituir' }))).click()
     await expect(await reveal(opened.getByRole('switch', { name: 'Repetir até preencher o trecho' }))).toBeChecked()
     await expect(await reveal(opened.getByRole('textbox', { name: 'Começar em' }))).toHaveValue('0')
     await expect(await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).toHaveValue('4')
@@ -610,6 +631,7 @@ test.describe('Editar vídeo: som', () => {
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
     const opened = soundControls(page)
     await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await (await reveal(opened.getByRole('radio', { name: 'Substituir' }))).click()
     await (await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).fill('2')
     await expect(await reveal(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado'))).toBeVisible()
 
@@ -638,8 +660,8 @@ test.describe('Editar vídeo: som', () => {
     await expect(await reveal(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado'))).toBeVisible()
     await (await reveal(opened.getByRole('button', { name: 'Concluir o áudio' }))).click()
 
-    // A faixa "Áudio do vídeo" mostra o trecho substituído; o áudio é um bloco embaixo.
-    await expect(timeline(page).getByRole('img', { name: 'Áudio do vídeo: substituído em 1 trecho' })).toBeAttached()
+    // A faixa "Áudio do vídeo" mostra o trecho misturado; o áudio é um bloco embaixo.
+    await expect(timeline(page).getByRole('img', { name: 'Áudio do vídeo: misturado com outro áudio em 1 trecho' })).toBeAttached()
     const block = timeline(page).getByRole('button', { name: 'musica.wav, áudio de 0:00,00 a 0:02,00 do vídeo editado' })
     await expect(block).toHaveAttribute('aria-pressed', 'false')
     await expect(timeline(page).getByRole('slider', { name: 'Fim do áudio' })).toHaveCount(0)

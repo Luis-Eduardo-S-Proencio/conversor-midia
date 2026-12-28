@@ -7,7 +7,7 @@ import { soundTrackLayout } from './sound-track'
 
 const PIXELS_PER_SECOND = 40
 
-const music = (id: number, start: number, end: number): VideoMusic => ({ id, file: new Blob(['x']), name: `audio-${id}.mp3`, duration: 60, ...MUSIC_DEFAULTS, start, end })
+const music = (id: number, start: number, end: number): VideoMusic => ({ id, file: new Blob(['x']), name: `audio-${id}.mp3`, duration: 60, ...MUSIC_DEFAULTS, replace: true, start, end })
 
 async function setup({ selectedId, dragClick = () => false, list = [music(1, 1, 4), music(2, 3, 6)] }: { selectedId?: number; dragClick?: () => boolean; list?: VideoMusic[] } = {}) {
   const onSelect = vi.fn()

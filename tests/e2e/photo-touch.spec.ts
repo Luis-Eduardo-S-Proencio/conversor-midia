@@ -124,7 +124,7 @@ test('moldura: a foto se move e muda de tamanho dentro dela, e o arquivo sai igu
   await group(page, 'Bordas').click()
   await (await reveal(page.getByText('Círculo', { exact: true }))).click()
   await (await reveal(page.getByRole('slider', { name: 'Zoom da foto' }))).fill('50')
-  await expect((await reveal(page.getByRole('textbox', { name: 'Cor em volta da foto' }))).first()).toBeVisible()
+  await expect((await reveal(page.getByRole('radiogroup', { name: 'Cor em volta da foto: cores prontas' }))).first()).toBeVisible()
   const photo = page.getByRole('img', { name: /^Prévia: / })
   const [from, to] = [await centerOf(photo, 0.5, 0.3), await centerOf(photo, 0.5, 0.9)]
   if (isPhone()) await swipe(page, from, to)

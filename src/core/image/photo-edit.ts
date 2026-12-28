@@ -12,6 +12,7 @@ import { NEUTRAL_LOOK, lookMatrix, type PhotoLook } from './look'
 import { UPRIGHT, isUpright, orientedDimensions, type Orientation, type OrientationStep } from './orientation'
 import type { Dimensions } from './resize'
 import { ORIGINAL_SIZE, placeInSize, type SizeEdit } from './size-edit'
+import { measuredText } from './text-shape'
 
 interface Rect {
   x: number
@@ -42,6 +43,26 @@ export interface TextElement {
   align: 'left' | 'center' | 'right'
   outline: string | null
   background: string | null
+  /* Aparência de 28/12/2026: sem o campo, vale o comum (`TEXT_LOOK`), como nos textos de antes. */
+  italic?: boolean
+  underline?: boolean
+  strike?: boolean
+  /** Tudo em maiúsculas, sem mudar o que foi escrito. */
+  upper?: boolean
+  /** Espaço a mais entre as letras e altura da linha, em vezes o tamanho da letra. */
+  spacing?: number
+  leading?: number
+  /** De −1 (arco para baixo) a 1 (para cima). */
+  curve?: number
+  /** A segunda cor: as letras vão de `color` até ela, da esquerda para a direita. */
+  gradient?: string | null
+  /** Só o contorno (na cor dele ou, sem ele, na do texto). */
+  hollow?: boolean
+  outlineWidth?: number
+  /** Desfoque e distância em vezes o tamanho da letra; sem distância, um brilho em volta. */
+  shadow?: { color: string; blur: number; distance: number } | null
+  backgroundOpacity?: number
+  backgroundRadius?: number
   rotation: number
   opacity: number
   /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
@@ -331,10 +352,15 @@ export const lengthForContent = (plan: FramePlan, share: number): number => (sha
 /** O inverso: quanto do lado menor do quadro esta medida ocupa. */
 export const shareOfContent = (plan: FramePlan, fraction: number): number => lengthInContent(plan, fraction) / Math.min(plan.content.width, plan.content.height)
 
-/** Área de pegar o texto, em pixels do quadro: estimada sem medir a fonte. */
-export function textBox(plan: FramePlan, { text, size }: Pick<TextElement, 'text' | 'size'>): Dimensions {
-  const letter = lengthInContent(plan, size)
-  const lines = text.split('\n')
+/** Área de pegar o texto, em pixels do quadro: medida na fonte, com uma folga; onde não dá para medir, estimada. */
+export function textBox(plan: FramePlan, shape: Pick<TextElement, 'text' | 'size'> & Partial<TextElement>): Dimensions {
+  const letter = lengthInContent(plan, shape.size)
+  const measured = shape.font === undefined ? null : measuredText({ ...shape, font: shape.font, bold: shape.bold ?? false, align: shape.align ?? 'center' }, letter)
+  if (measured) {
+    const pad = letter * (shape.background ? 0.7 : 0.3)
+    return { width: measured.width + pad, height: measured.height + (shape.background ? letter * 0.28 : 0) }
+  }
+  const lines = shape.text.split('\n')
   return { width: Math.max(1, ...lines.map((line) => line.length)) * letter * 0.58, height: lines.length * letter * 1.2 }
 }
 

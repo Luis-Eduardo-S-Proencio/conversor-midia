@@ -108,6 +108,21 @@
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
 
+/* Tela alta o bastante para a roda de cores inteira caber na linha de cima da barra, com a foto ainda à vista. */
+@custom-variant tall (@media (height >= 45rem));
+
+/* A roda de cores: a cor na volta e o branco no meio. São as cores da luz, e não do tema: iguais no claro e no escuro. */
+@utility color-wheel {
+  background: radial-gradient(closest-side, #fff, #fff0), conic-gradient(from 90deg, #f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+@utility color-ring {
+  background: conic-gradient(#f00, #ff0, #0f0, #0ff, #00f, #f0f, #f00);
+}
+/* Atrás da amostra dos estilos de texto: um cinza médio, em que letra branca e letra preta aparecem. */
+@utility bg-text-sample {
+  background-color: #55555f;
+}
+
 /* Nos editores do celular, a barra de baixo tem o que se usa em seguida ("Copiar" e logo "Colar"): o aviso fica acima dela.
    Com o celular deitado, ela vai para o lado e nada muda. */
 @media (width < 64rem) and (not ((height < 30rem) and (width >= 35rem))) {

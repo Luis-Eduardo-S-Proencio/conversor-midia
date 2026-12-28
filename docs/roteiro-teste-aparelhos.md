@@ -396,3 +396,5 @@ Prints ou gravação de tela dos problemas
 9. Converter para Word: um PDF de verdade termina ou mostra uma mensagem; nunca fica carregando sem fim.
 10. Transcrever áudio: a mesma gravação na precisão Normal e na Alta. Anote o tempo e os erros de cada uma.
 11. Barra de edição (Editar imagem, Editar vídeo, Editar PDF, Assinar PDF e Editar áudio): abra cada grupo. A barra de baixo troca pelas opções, nada cobre a prévia, e "Voltar" traz os grupos. Com o teclado aberto, o texto que está sendo digitado continua à vista? Repita com o celular deitado.
+12. Cores e textos do Editar imagem: adicione um texto e, na linha de opções, toque em Estilos, Letra, Cor (cores prontas, a roda e o conta-gotas), Contorno, Sombra, Fundo e Curvar. A roda acompanha o dedo sem a página rolar? Todas as letras aparecem diferentes? Exporte e confira se a foto salva está igual à tela, com texto curvo e com sombra.
+13. Ainda no Editar imagem, com um texto selecionado: Escrever, Copiar (que vira Colar) e Excluir ficam sobre a foto, sem cobrir o que você está editando?

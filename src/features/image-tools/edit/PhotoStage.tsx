@@ -1,5 +1,5 @@
 import { ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
@@ -7,6 +7,7 @@ import { dragInFrame, lengthInContent, pointFromOutput, watermarkApplies, type F
 import { CORNERS, boxCorner, elementBox, elementName, guidesFor, lineEnd, moveElementTo, moveElementsBy, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, turnBy, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
 import type { Dimensions } from '../../../core/image/resize'
 import { placeFromCenter, stampCenter, stampSize, type Stamp } from '../../../core/image/watermark'
+import { ColorPickArea, ColorPickNote } from './ColorPicker'
 import { ElementLayer, type LayerArea } from './ElementLayer'
 import { TextOnPhoto } from './TextOnPhoto'
 import type { WatermarkArt } from './useWatermarkArt'
@@ -60,6 +61,11 @@ interface PhotoStageProps {
   onGestureEnd: () => void
   /** O texto que está sendo escrito na própria foto. */
   writingId?: string | null
+  /** O que se faz com o selecionado, num canto da foto (no celular). */
+  overlay?: ReactNode
+  /** Conta-gotas ligado: o próximo toque na foto entrega a cor daquele ponto. */
+  picker?: (color: string) => void
+  onPicked?: () => void
   onWrite?: (id: string) => void
   onWriteEnd?: () => void
   /** Com a moldura aberta: arrastar o fundo move a foto dentro dela, e a pinça a amplia (no lugar do zoom da tela). */
@@ -335,7 +341,7 @@ function resizeMark(plan: FramePlan, { mark, stamp, box, from, proportion }: Ext
  * arrastar. Elementos e marca são desenhados na hora pela camada (`ElementLayer`): arrastar não espera o Worker, e cada
  * mudança vai ao estado no máximo uma vez por quadro da tela.
  */
-export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, selectedIds, picking, pen, onSelect, onToggle, onElement, onElements, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail, writingId = null, onWrite, onWriteEnd, framing, onFraming }: PhotoStageProps) {
+export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, selectedIds, picking, pen, onSelect, onToggle, onElement, onElements, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail, writingId = null, overlay, picker, onPicked, onWrite, onWriteEnd, framing, onFraming }: PhotoStageProps) {
   const { ref, room } = useRoom()
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -579,7 +585,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }
 
   const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <BusyNote>Abrindo a prévia…</BusyNote>
-  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
+  // Escrevendo num texto curvo, ele fica reto: o cursor não acompanha um arco.
+  const bent = mode === 'select' && layer.elements.some((element) => element.id === writingId && element.kind === 'text' && element.curve)
+  const shownLayer = useMemo(() => (bent ? { ...layer, elements: layer.elements.map((element) => (element.id === writingId ? { ...element, curve: 0 } : element)) } : layer), [bent, layer, writingId])
+  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={shownLayer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
 
   function pointOf(event: PointerEvent): Point {
     const rect = stage.current?.getBoundingClientRect()
@@ -790,6 +799,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
 
   const percent = Math.round(zoom * 100)
   const writing = elements.find((element) => element.id === writingId)
+  const endPick = useCallback(() => onPicked?.(), [onPicked])
 
   return (
     <div ref={ref} className="relative size-full">
@@ -836,6 +846,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
               {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
               {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
               {mode === 'select' && writing?.kind === 'text' && <TextOnPhoto key={writing.id} element={writing} plan={plan} zoom={zoom} onChange={onElement} onEnd={() => onWriteEnd?.()} />}
+              {bitmap && picker && <ColorPickArea bitmap={bitmap} onPick={picker} onEnd={endPick} />}
               {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}
               {snapped.y !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: snapped.y * zoom }} />}
               {draft.area && <div className="pointer-events-none absolute border-2 border-accent bg-accent-soft" style={boxStyle(draft.area, zoom)} />}
@@ -848,8 +859,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
           )}
         </div>
       </div>
+      {picture && !picker && overlay}
+      {picture && picker && <ColorPickNote onEnd={endPick} />}
       {picture && mode !== 'crop' && (
-        <div role="group" aria-label="Zoom" className="absolute right-2 bottom-2 z-10 flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5 shadow-sm">
+        <div role="group" aria-label="Zoom" className="absolute right-2 bottom-2 z-10 max-[22rem]:right-0 flex items-center gap-0.5 rounded-full border border-border bg-surface-1 p-0.5 shadow-sm">
           <IconButton icon={ZoomOut} label="Diminuir zoom" tooltipSide="above" disabled={view <= 1} onClick={() => zoomStep(-1)} className="rounded-full" />
           <button type="button" aria-label={`Zoom de ${percent}%. Ajustar à tela`} disabled={view <= 1} onClick={() => zoomTo(1)} className="pressable h-11 min-w-14 rounded-full px-2 text-secondary font-medium tabular-nums text-fg hover:bg-surface-hover disabled:text-fg-muted disabled:hover:bg-transparent">
             {percent}%

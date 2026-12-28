@@ -18,7 +18,7 @@ import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
 import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, borderApplies, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { PEN_SHARE, alignElements, duplicateElement, elementBox, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
+import { PEN_SHARE, alignElements, duplicateElement, elementBox, elementName, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
 import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
 import { EditorShell, WIDE, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
@@ -26,6 +26,7 @@ import { useSessionOptions } from '../../editor/session-options'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
 import { useStamp } from '../../editor/useStamp'
+import { ColorPickContext } from '../../../components/ui/color-pick-context'
 import { useToast } from '../../../components/ui/toast-context'
 import { useSaveDraft } from '../../shared/useDraft'
 import type { InputSpec } from '../../kit/types'
@@ -40,6 +41,7 @@ import type { PanelContext } from './panel-context'
 import { PhotoStage, WATERMARK_ID, type Pen, type StageMode } from './PhotoStage'
 import { PhotoStrip } from './PhotoStrip'
 import { PrivacyPanel } from './PrivacyPanel'
+import { SelectionCapsule } from './SelectionCapsule'
 import { usePhotoPreview } from './usePhotoPreview'
 import { useWatermarkArt } from './useWatermarkArt'
 
@@ -114,6 +116,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const wide = useMediaQuery(WIDE)
   const [writingId, setWritingId] = useState<string | null>(null)
+  // O conta-gotas espera um toque na foto; qualquer mudança na edição (desfazer, por exemplo) o encerra.
+  const [picker, setPicker] = useState<{ use: (color: string) => void; state: EditorState } | null>(null)
+  const pickColor = useCallback((use: (color: string) => void) => setPicker({ use, state }), [state])
+  const endPick = useCallback(() => setPicker(null), [])
   // O que foi copiado fica até sair do editor: dá para colar em outra foto.
   const [copied, setCopied] = useState<readonly PhotoElement[]>([])
   const [cropTab, setCropTab] = useState<CropTab>('crop')
@@ -333,11 +339,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
         onRemoveMany={removeMany}
         onDuplicate={duplicate}
         onPaste={copied.length > 0 ? () => paste() : undefined}
-        onWrite={setWritingId}
-        copied={chosen.length > 0 && chosen.every(({ id }) => copied.some((item) => item.id === id))}
-        onCopy={() => setCopied(chosen)}
-        // Como está agora: o copiado pode ter mudado de cor ou de lugar desde a cópia.
-        onPasteChosen={() => paste(chosen)}
         onLayer={reorder}
         scope={scopeField}
       />
@@ -383,7 +384,26 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   }
   const gestureKey = useRef(0)
 
+  const [first] = chosen
+  const capsule = wide || mode !== 'select' ? null : first ? (
+    <SelectionCapsule
+      key={selectedIds.join()}
+      name={grouped ? `${chosen.length} elementos` : elementName(first, edit.elements)}
+      onWrite={!grouped && first.kind === 'text' ? () => setWritingId(first.id) : undefined}
+      copy={{
+        copied: chosen.every(({ id }) => copied.some((item) => item.id === id)),
+        onCopy: () => setCopied(chosen),
+        // Como está agora: o copiado pode ter mudado de cor ou de lugar desde a cópia.
+        onPaste: () => paste(chosen),
+      }}
+      onRemove={() => removeMany(selectedIds)}
+    />
+  ) : selectedId === WATERMARK_ID && edit.watermark.on ? (
+    <SelectionCapsule name="Marca d’água" onRemove={() => remove(WATERMARK_ID)} />
+  ) : null
+
   return (
+    <ColorPickContext value={pickColor}>
     <EditorShell
       title={TOOL.title}
       fileName={many ? `${photo.file.name} (${photos.indexOf(photo) + 1} de ${photos.length})` : photo.file.name}
@@ -422,7 +442,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               regions={edit.regions}
               selectedId={selectedId}
               selectedIds={selectedIds}
-              picking={picking && mode === 'select'}
               pen={pen}
               onSelect={select}
               onToggle={toggle}
@@ -431,6 +450,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               onWatermark={(next) => updateWatermark(next, `gesto-${gestureKey.current}`)}
               onDetail={setDetail}
               writingId={writingId}
+              overlay={capsule}
+              picking={picking && mode === 'select'}
+              picker={picker?.state === state ? picker.use : undefined}
+              onPicked={endPick}
               onWrite={setWritingId}
               onWriteEnd={endWriting}
               framing={framed ? edit.framing : undefined}
@@ -481,5 +504,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
         </div>
       }
     />
+    </ColorPickContext>
   )
 }

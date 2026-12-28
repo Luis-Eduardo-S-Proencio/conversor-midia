@@ -93,7 +93,7 @@ function Option({ dock, label, icon, swatch, disabled, autoOpen = false, childre
         createPortal(
           <DockContext value={null}>
             <DockSlotContext value={true}>
-              <div id={id} className="flex items-center gap-1">
+              <div id={id} className="flex items-center gap-1 has-[[data-color-strip]]:items-start">
                 {scope === 'selection' && (
                   <button type="button" aria-label="Voltar às ações" onClick={() => setOpen(null)} className="pressable -ml-3 grid size-11 shrink-0 place-items-center rounded-md text-fg-muted">
                     <Icon icon={ChevronLeft} />
@@ -122,7 +122,7 @@ export function DockSwitch({ label, checked, disabled, hint, onChange }: DockSwi
   const hintId = useId()
   return (
     <>
-      <DockChip label={label} icon={checked ? ToggleRight : ToggleLeft} role="switch" aria-checked={checked} aria-describedby={hint ? hintId : undefined} disabled={disabled} onClick={() => onChange(!checked)} />
+      <DockChip label={label} icon={dockLook(label).icon ?? (checked ? ToggleRight : ToggleLeft)} role="switch" aria-checked={checked} aria-describedby={hint ? hintId : undefined} disabled={disabled} onClick={() => onChange(!checked)} />
       {hint && (
         <span id={hintId} className="sr-only">
           {hint}

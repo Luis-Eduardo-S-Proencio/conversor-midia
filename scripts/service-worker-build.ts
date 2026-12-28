@@ -27,9 +27,9 @@ export interface PrecacheManifest {
 /**
  * Motores pesados de algumas ferramentas (OCR, HEIC, AVIF, senha de PDF, Office, leitura e escrita de PDF, transcrição
  * e Remover fundo com IA, com o código do ONNX Runtime, que o Transformers.js, o detector de fala e o Remover fundo
- * dividem, e a versão dele para a placa de vídeo, do Ampliar com IA) e as fontes delas: baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 35 MB a mais).
+ * dividem, e a versão dele para a placa de vídeo, do Ampliar com IA), as fontes delas e as dos textos do Editar imagem (as sete de antes continuam na instalação): baixados e guardados só quando alguém usa, em vez de na instalação (seriam uns 35 MB a mais).
  */
-const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|ort[-.](?:wasm|webgpu)|transformers\.web|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools|transcribe|background)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-)/
+const ON_DEMAND = /^assets\/(?:avif_enc|tesseract-core|libheif|por\.traineddata|qpdf|fontkit|ort[-.](?:wasm|webgpu)|transformers\.web|(?:office|pdf|pdf-reader|ocr|image-tools|media-tools|audio-tools|transcribe|background)\.worker|Foxit|LiberationSans|(?:arimo|carlito|tinos|cousine)-|(?:abril-fatface|amatic-sc|anton|bangers|cinzel|creepster|great-vibes|lobster|montserrat|oswald|pacifico|permanent-marker|press-start-2p|righteous)-latin-|inter-latin-wght-italic|[a-z-]+-latin-\d+-italic|(?:caveat|courier-prime|dancing-script|fredoka|playfair-display)-latin-400-)/
 
 /** Os modelos do Transcrever áudio e do Remover fundo: só com a confirmação da pessoa, num cache próprio (`model-build.ts`). */
 const MODELS = /^modelos\//

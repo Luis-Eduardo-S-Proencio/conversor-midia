@@ -34,6 +34,9 @@ export function ChoiceGrid<T extends string>(props: ChoiceGridProps<T>) {
   )
 }
 
+/** A faixa abre com o escolhido à vista, mesmo que ele esteja lá na frente. */
+const showChosen = (strip: HTMLDivElement | null) => strip?.querySelector('[aria-checked="true"]')?.scrollIntoView({ block: 'nearest', inline: 'center' })
+
 function Choices<T extends string>({
   label,
   options,
@@ -74,7 +77,7 @@ function Choices<T extends string>({
       <span id={labelId} className={strip ? 'sr-only' : 'text-sm font-medium text-fg'}>
         {label}
       </span>
-      <div className={strip ? `flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] *:*:shrink-0 ${columns < 5 ? '*:*:w-17' : ''}` : 'grid gap-2'} style={strip ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div ref={strip ? showChosen : undefined} className={strip ? `flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] *:*:shrink-0 ${columns < 5 ? '*:*:w-17' : ''}` : 'grid gap-2'} style={strip ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         <div role="radiogroup" aria-labelledby={labelId} className="contents">
           {options.map((option, index) => {
             const checked = index === selectedIndex

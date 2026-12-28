@@ -1,4 +1,4 @@
-import { AlignCenter, Aperture, AudioLines, Blend, CaseSensitive, Circle, Clock, Contrast, Crop, Droplet, Droplets, EyeOff, Film, FlipHorizontal2, Focus, Frame, Gauge, Hash, Image, Images, Layers, List, ListChecks, MapPin, Maximize, MoveHorizontal, MoveVertical, PaintBucket, Palette, PanelTop, PenLine, Proportions, Repeat, RotateCw, Ruler, Scaling, Scissors, Snowflake, Sparkles, Sun, Thermometer, Timer, Type, Volume2, ZoomIn, type LucideIcon } from 'lucide-react'
+import { AlignCenter, Aperture, AudioLines, Blend, Bold, CaseSensitive, CaseUpper, Circle, Clock, Contrast, Crop, Droplet, Droplets, EyeOff, Film, FlipHorizontal2, Focus, Frame, Gauge, Hash, Image, Images, Italic, Layers, LetterText, List, ListChecks, MapPin, Maximize, MoveHorizontal, MoveVertical, PaintBucket, Paintbrush, Palette, PanelTop, PenLine, Proportions, Repeat, RotateCw, Ruler, Scaling, Scissors, Snowflake, Sparkles, Spline, SquareStack, Strikethrough, Sun, Thermometer, Timer, Type, Underline, Volume2, ZoomIn, type LucideIcon } from 'lucide-react'
 
 interface DockLook {
   icon?: LucideIcon
@@ -32,6 +32,18 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Posição vertical da foto': { icon: MoveVertical, short: 'Vertical' },
   'Centralizar a foto': { icon: Focus, short: 'Centralizar' },
   /* Elementos, textos e itens */
+  Estilos: { icon: Sparkles },
+  Negrito: { icon: Bold },
+  Itálico: { icon: Italic },
+  Sublinhado: { icon: Underline },
+  Tachado: { icon: Strikethrough },
+  Maiúsculas: { icon: CaseUpper },
+  Espaçamento: { icon: LetterText },
+  Curvar: { icon: Spline },
+  Degradê: { icon: Paintbrush },
+  Contorno: { icon: PenLine },
+  Sombra: { icon: SquareStack },
+  Fundo: { icon: PaintBucket },
   Escrever: { icon: PenLine },
   'Posição horizontal': { icon: MoveHorizontal, short: 'Horizontal' },
   'Posição vertical': { icon: MoveVertical, short: 'Vertical' },

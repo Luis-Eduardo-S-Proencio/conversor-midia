@@ -167,9 +167,9 @@ describe('fontes', () => {
     expect(layoutText(sample({ font: 'cursiva' }), frame, measure).font).toMatch(/^700 .*"Dancing Script", cursive$/)
   })
 
-  it('há 7 fontes com nomes distintos, e fonte desconhecida não chega ao Worker', () => {
-    expect(TEXT_FONTS).toHaveLength(7)
-    expect(new Set(TEXT_FONTS.map((font) => font.name)).size).toBe(7)
+  it('há 24 fontes com nomes distintos, e fonte desconhecida não chega ao Worker', () => {
+    expect(TEXT_FONTS).toHaveLength(24)
+    expect(new Set(TEXT_FONTS.map((font) => font.name)).size).toBe(24)
     expect(sanitizeTexts([sample({ font: 'comic' as VideoText['font'] })], 10)).toEqual([])
     expect(sanitizeTexts([sample({ font: 'caneta' })], 10)[0]?.font).toBe('caneta')
   })

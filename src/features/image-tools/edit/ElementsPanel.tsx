@@ -1,23 +1,19 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, BoxSelect, BringToFront, Circle, ClipboardPaste, Copy, ListChecks, Lock, PenLine, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, BoxSelect, BringToFront, Circle, ClipboardPaste, Copy, ListChecks, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
-import { CopyPasteChip } from '../../../components/ui/CopyPasteChip'
 import { DockChip, DockOnly, DockOption, DockSelection, NotInDock } from '../../../components/ui/dock'
-import { Field } from '../../../components/ui/Field'
-import { SegmentedControl } from '../../../components/ui/SegmentedControl'
-import { Select } from '../../../components/ui/Select'
 import { Slider } from '../../../components/ui/Slider'
 import { Tabs } from '../../../components/ui/Tabs'
-import { TextArea } from '../../../components/ui/TextArea'
 import { Toggle } from '../../../components/ui/Toggle'
-import { lengthForContent, shareOfContent, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { TEXT_SHARE, elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
+import { lengthForContent, shareOfContent, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { elementBox, elementName, lineFromBox, moveElementTo, newLine, newShape, newText, shapeFromBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { WATERMARK_PLACES } from '../../../core/image/watermark'
-import { TEXT_FONTS, type TextFontId } from '../../../core/video/text'
+import { TEXT_FONTS } from '../../../core/video/text'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
 import { nextId } from './edit-state'
+import { TextFields } from './TextFields'
 import type { PanelContext } from './panel-context'
 import { WATERMARK_ID, type Pen } from './PhotoStage'
 import { PickList } from '../../../components/tool/PickList'
@@ -26,12 +22,6 @@ import { PlaceFields } from './PlaceFields'
 const FONTS = TEXT_FONTS.map((font) => ({ value: font.id, label: font.name }))
 const percent = (value: number) => `${Math.round(value)}%`
 const degrees = (value: number) => `${value}°`
-
-const ALIGN: ReadonlyArray<{ value: TextElement['align']; label: string }> = [
-  { value: 'left', label: 'Esquerda' },
-  { value: 'center', label: 'Centro' },
-  { value: 'right', label: 'Direita' },
-]
 
 interface FieldsProps<E extends PhotoElement> {
   item: E
@@ -43,45 +33,13 @@ function OpacityField<E extends PhotoElement>({ item, onChange }: Pick<FieldsPro
   return <Slider label="Opacidade" min={10} value={Math.round(item.opacity * 100)} formatValue={percent} onChange={(value) => onChange({ ...item, opacity: value / 100 }, 'opacidade')} />
 }
 
-/** Na barra do celular, a cor vem logo no começo, junto de Copiar e Excluir. */
 function ColorOfElement<E extends PhotoElement>({ item, onChange }: Pick<FieldsProps<E>, 'item' | 'onChange'>) {
-  return (
-    <NotInDock>
-      <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
-    </NotInDock>
-  )
+  return <ColorField label="Cor" value={item.color} onChange={(color) => onChange({ ...item, color }, 'cor')} />
 }
 
 /** Espessura do traço, de 0,2% a 8% do lado menor. */
 function ThicknessField({ plan, thickness, onChange }: { plan: FramePlan; thickness: number; onChange: (thickness: number) => void }) {
   return <Slider label="Espessura" min={1} max={40} value={Math.max(1, Math.round(shareOfContent(plan, thickness) * 500))} onChange={(value) => onChange(lengthForContent(plan, value / 500))} />
-}
-
-function TextFields({ item, plan, onChange, focusKey }: FieldsProps<TextElement> & { focusKey: string | null }) {
-  const area = useRef<HTMLTextAreaElement>(null)
-  // Texto novo: já pronto para escrever. No celular, a escrita é na própria foto.
-  useEffect(() => {
-    if (focusKey !== item.id || !matchMedia('(pointer: fine)').matches) return
-    area.current?.focus()
-    area.current?.select()
-  }, [focusKey, item.id])
-  return (
-    <>
-      <NotInDock>
-        <Field label="Texto">{(control) => <TextArea {...control} ref={area} rows={2} value={item.text} maxLength={300} onChange={(event) => onChange({ ...item, text: event.currentTarget.value }, 'texto')} />}</Field>
-      </NotInDock>
-      <Field label="Letra">{(control) => <Select {...control} options={FONTS} value={item.font} onChange={(font) => onChange({ ...item, font: font as TextFontId })} />}</Field>
-      <Slider label="Tamanho" min={TEXT_SHARE.min * 100} max={TEXT_SHARE.max * 100} value={Math.round(shareOfContent(plan, item.size) * 100)} formatValue={percent} onChange={(value) => onChange({ ...item, size: lengthForContent(plan, value / 100) }, 'tamanho')} />
-      <ColorOfElement item={item} onChange={onChange} />
-      <Toggle label="Negrito" checked={item.bold} onChange={(bold) => onChange({ ...item, bold })} />
-      <SegmentedControl label="Alinhamento" options={ALIGN} value={item.align} columns={3} onChange={(align) => onChange({ ...item, align })} />
-      <Toggle label="Contorno" checked={item.outline !== null} onChange={(on) => onChange({ ...item, outline: on ? '#000000' : null })} />
-      {item.outline !== null && <ColorField label="Cor do contorno" value={item.outline} onChange={(outline) => onChange({ ...item, outline }, 'contorno')} />}
-      <Toggle label="Fundo" checked={item.background !== null} onChange={(on) => onChange({ ...item, background: on ? '#000000' : null })} />
-      {item.background !== null && <ColorField label="Cor do fundo" value={item.background} onChange={(background) => onChange({ ...item, background }, 'fundo')} />}
-      <Slider label="Inclinação" min={-180} max={180} resetTo={0} value={item.rotation} formatValue={degrees} onChange={(rotation) => onChange({ ...item, rotation }, 'inclinacao')} />
-    </>
-  )
 }
 
 function ShapeFields({ item, plan, onChange }: FieldsProps<ShapeElement>) {
@@ -216,13 +174,6 @@ interface ElementsPanelProps extends PanelContext {
   onDuplicate: (ids: readonly string[]) => void
   /** Há algo copiado para colar. */
   onPaste?: () => void
-  /** Os escolhidos são os que acabaram de ser copiados ou colados. */
-  copied: boolean
-  onCopy: () => void
-  /** Cola os escolhidos, como estão agora. */
-  onPasteChosen: () => void
-  /** Escrever na própria foto. */
-  onWrite: (id: string) => void
   onLayer: (id: string, move: LayerMove) => void
   drawing: boolean
   onDrawing: (drawing: boolean) => void
@@ -254,13 +205,6 @@ export function ElementsPanel(props: ElementsPanelProps) {
           content: (
             <div className="grid gap-5">
               {scope}
-              {selectedId === WATERMARK_ID && (
-                <DockOnly>
-                  <DockSelection id={WATERMARK_ID} name="Marca d’água">
-                    <DockChip label="Excluir" icon={Trash2} danger onClick={() => props.onRemove(WATERMARK_ID)} />
-                  </DockSelection>
-                </DockOnly>
-              )}
               <OptionFields fields={WATERMARK_FIELDS} options={edit.watermark} disabled={false} onChange={(changes) => changeShared({ watermark: { ...edit.watermark, ...changes } }, `watermark-${Object.keys(changes).join()}`)} />
               {edit.watermark.on && edit.watermark.layout === 'single' && <WatermarkPlaces value={edit.watermark} onChange={(place) => changeShared({ watermark: { ...edit.watermark, ...place } })} />}
               {edit.watermark.on && edit.watermark.layout === 'single' && <p className="text-xs text-fg-subtle">Arraste a marca na prévia para colocar onde quiser; a alça de cima gira.</p>}
@@ -273,7 +217,7 @@ export function ElementsPanel(props: ElementsPanelProps) {
 }
 
 function ElementsTabContent(props: ElementsPanelProps) {
-  const { edit, plan, selectedId, selectedIds, onSelect, picking, onPicking, onToggle, onSelectAll, onAlign, onAdd, onUpdate, onRemove, onRemoveMany, onDuplicate, onPaste, copied, onCopy, onPasteChosen, onWrite, onLayer, drawing, onDrawing, pen, onPen, scope } = props
+  const { edit, plan, selectedId, selectedIds, onSelect, picking, onPicking, onToggle, onSelectAll, onAlign, onAdd, onUpdate, onRemove, onRemoveMany, onDuplicate, onPaste, onLayer, drawing, onDrawing, pen, onPen, scope } = props
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const settings = useRef<HTMLElement>(null)
   const { elements } = edit
@@ -299,13 +243,6 @@ function ElementsTabContent(props: ElementsPanelProps) {
     { label: 'Linha', icon: Slash, create: (id) => newLine(plan, id, 'line', pen.color) },
     { label: 'Seta', icon: ArrowUpRight, create: (id) => newLine(plan, id, 'arrow', pen.color) },
   ]
-
-  const actions = (
-    <>
-      <CopyPasteChip copied={copied} onCopy={onCopy} onPaste={onPasteChosen} />
-      <DockChip label="Excluir" icon={Trash2} danger onClick={() => onRemoveMany(selectedIds)} />
-    </>
-  )
 
   return (
     <div className="grid gap-5">
@@ -360,7 +297,6 @@ function ElementsTabContent(props: ElementsPanelProps) {
         <DockSelection id={selectedIds.join()} name={`${chosen.length} elementos`}>
           <section aria-label="Elementos escolhidos" className="grid gap-4">
             <p className="text-sm font-semibold text-fg">{chosen.length} elementos escolhidos</p>
-            <DockOnly>{actions}</DockOnly>
             <AlignButtons label="Alinhar entre si" onAlign={onAlign} />
             <div role="group" aria-label="Organizar" className="grid grid-cols-2 gap-2">
               <NotInDock>
@@ -380,11 +316,6 @@ function ElementsTabContent(props: ElementsPanelProps) {
       {selected && (
         <DockSelection id={selected.id} name={elementName(selected, elements)}>
           <section ref={settings} aria-label={selected.kind === 'text' ? 'Ajustes do texto' : 'Ajustes do elemento'} className="grid scroll-mt-2 gap-4">
-            <DockOnly>
-              {selected.kind === 'text' && <DockChip label="Escrever" icon={PenLine} onClick={() => onWrite(selected.id)} />}
-              <ColorField label="Cor" value={selected.color} onChange={(color) => onUpdate({ ...selected, color }, 'cor')} />
-              {actions}
-            </DockOnly>
             {selected.kind === 'text' && <TextFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} focusKey={focusKey} />}
             {(selected.kind === 'rect' || selected.kind === 'ellipse') && <ShapeFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} />}
             {(selected.kind === 'line' || selected.kind === 'arrow') && <LineFields item={selected} plan={plan} onChange={(next, group) => onUpdate(next, group)} />}

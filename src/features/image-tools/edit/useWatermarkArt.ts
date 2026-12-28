@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react'
 import type { PhotoElement, WatermarkEdit } from '../../../core/image/photo-edit'
+import { setTextMeasure } from '../../../core/image/text-shape'
 import type { TextFontId } from '../../../core/video/text'
+import type { TextFace } from '../../../workers/text-font-files'
 import { textProportion, type WatermarkLogo } from '../../../workers/photo/paint'
 import { useFontsReady } from '../../shared/text-fonts'
 
@@ -15,17 +17,29 @@ export interface WatermarkArt {
 
 let measurer: CanvasRenderingContext2D | null | undefined
 
+function measuring(): CanvasRenderingContext2D | null {
+  return (measurer ??= document.createElement('canvas').getContext('2d'))
+}
+
+// A caixa de pegar cada texto sai da fonte de verdade, com a curva e o espaçamento.
+setTextMeasure((text, font) => {
+  const context = measuring()
+  if (!context) return 0
+  context.font = font
+  return context.measureText(text).width
+})
+
 function measureText(watermark: WatermarkEdit): number | null {
-  measurer ??= document.createElement('canvas').getContext('2d')
-  return measurer ? textProportion(measurer, watermark) : null
+  const context = measuring()
+  return context && textProportion(context, watermark)
 }
 
 /** Logo e fontes da marca e dos textos, na página: o Worker carrega os dele para o arquivo. */
 export function useWatermarkArt(watermark: WatermarkEdit, elements: readonly PhotoElement[]): WatermarkArt {
   const [logo, setLogo] = useState<{ file: File; logo: WatermarkLogo } | null>(null)
   const file = watermark.on && watermark.mark === 'image' ? watermark.image : null
-  const fontIds: TextFontId[] = [...elements.flatMap((item) => (item.kind === 'text' ? [item.font] : [])), ...(watermark.on && watermark.mark === 'text' ? [watermark.font] : [])]
-  const fonts = useFontsReady(fontIds)
+  const faces: Array<TextFontId | TextFace> = [...elements.flatMap((item) => (item.kind === 'text' ? [{ font: item.font, bold: item.bold, italic: item.italic ?? false }] : [])), ...(watermark.on && watermark.mark === 'text' ? [watermark.font] : [])]
+  const fonts = useFontsReady(faces)
 
   useEffect(() => {
     if (!file) return

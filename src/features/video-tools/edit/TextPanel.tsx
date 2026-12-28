@@ -2,6 +2,7 @@ import { AlignCenter, AlignLeft, AlignRight, ArrowLeftToLine, ArrowRightToLine, 
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
+import { ColorField } from '../../../components/ui/ColorField'
 import { CopyPasteChip } from '../../../components/ui/CopyPasteChip'
 import { DockChip, DockOption, DockSelection } from '../../../components/ui/dock'
 import { useDock } from '../../../components/ui/dock-context'
@@ -81,10 +82,6 @@ function StylePreview({ style, color, font }: { style: TextStyleId; color: strin
 const TILE =
   'grid min-h-11 place-items-center overflow-hidden rounded-md border bg-stroke p-0.5 transition-colors duration-(--dur-2) ' +
   'border-border hover:pointer-fine:border-border-strong aria-checked:border-accent aria-checked:ring-2 aria-checked:ring-accent/40 forced-colors:aria-checked:outline'
-
-const SWATCH =
-  'grid size-11 justify-self-center place-items-center rounded-full transition-shadow duration-(--dur-2) ' +
-  'aria-checked:ring-2 aria-checked:ring-accent aria-checked:ring-offset-2 aria-checked:ring-offset-surface-1 forced-colors:aria-checked:outline'
 
 const ALIGN_OPTIONS: readonly { value: TextAlign; label: ReactNode }[] = [
   { value: 'left', label: <AlignLabel icon={AlignLeft} text="À esquerda" /> },
@@ -181,20 +178,7 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
       }))}
     />
   )
-  const colors = (
-    <ChoiceGrid
-      label="Cor do texto"
-      columns={5}
-      value={TEXT_COLORS.some((color) => color.value === text.color) ? text.color : undefined}
-      onChange={(color) => set({ color })}
-      optionClassName={SWATCH}
-      options={TEXT_COLORS.map((color) => ({
-        value: color.value,
-        name: color.name,
-        content: () => <span className="size-8 rounded-full shadow-1 ring-1 ring-white/25 ring-inset" style={{ backgroundColor: color.value }} />,
-      }))}
-    />
-  )
+  const colors = <ColorField label="Cor do texto" value={text.color} colors={TEXT_COLORS} onChange={(color) => set({ color })} />
   const adjust = (
     <>
       <Slider label="Tamanho" value={toSlider(text.size)} onChange={(value) => set({ size: fromSlider(value) })} formatValue={(value) => `${value}%`} resetTo={toSlider(TEXT_LIMITS.defaultSize)} />

@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Locator, type Page } from '@playwright/test'
-import { backToGroups, isWide, openPanel, reveal } from './dock.ts'
+import { backToGroups, isWide, openPanel, reveal, setColor } from './dock.ts'
 import { expectColor, expectImage, expectNoAxeViolations, expectUniformGray, fixture, hasOffscreenCanvas, pixelAt, redRowAt, stripesPng } from './image-tool.ts'
 import { errorsOf, unzip, watchErrors, type Downloaded, type Payload } from './kit-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
@@ -436,7 +436,7 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 400, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('button', { name: 'Adicionar elipse' }).click()
-    await (await reveal(field(page, 'Cor'))).fill('#0000ff')
+    await setColor(page, 'Cor', '#0000ff')
     await (await reveal(page.getByRole('switch', { name: 'Preencher' }))).click()
     await page.getByRole('button', { name: 'Adicionar seta' }).click()
     await (await reveal(page.getByRole('slider', { name: 'Posição vertical' }))).fill('90')
@@ -461,7 +461,7 @@ test.describe('texto e elementos', () => {
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
     await (await reveal(page.getByRole('switch', { name: 'Adicionar marca d’água' }))).click()
     await (await reveal(page.getByLabel('Texto da marca'))).fill('MARCA')
-    await (await reveal(field(page, 'Cor'))).fill('#0000ff')
+    await setColor(page, 'Cor', '#0000ff')
     await (await reveal(page.getByRole('slider', { name: 'Opacidade' }))).fill('100')
     const { bytes } = await exportImage(page)
     expect(await countPixels(page, bytes, [400, 340, 200, 60], 'blue')).toBeGreaterThan(100)
@@ -474,7 +474,7 @@ test.describe('texto e elementos', () => {
     await page.getByRole('tab', { name: 'Marca d’água' }).click()
     await (await reveal(page.getByRole('switch', { name: 'Adicionar marca d’água' }))).click()
     await (await reveal(page.getByLabel('Texto da marca'))).fill('MARCA')
-    await (await reveal(field(page, 'Cor'))).fill('#0000ff')
+    await setColor(page, 'Cor', '#0000ff')
     await (await reveal(page.getByRole('slider', { name: 'Opacidade' }))).fill('100')
     const photo = page.getByRole('group', { name: 'Foto editada' })
     const mark = photo.getByRole('button', { name: 'Marca d’água' })
@@ -556,7 +556,7 @@ test.describe('texto e elementos', () => {
     // Duas formas azuis de 60 × 40 px, em alturas diferentes: centros em (120, 100) e (420, 300).
     for (const [kind, x, y] of [['retângulo', '20', '25'], ['elipse', '70', '75']] as const) {
       await page.getByRole('button', { name: `Adicionar ${kind}` }).click()
-      await (await reveal(field(page, 'Cor'))).fill('#0000ff')
+      await setColor(page, 'Cor', '#0000ff')
       await (await reveal(page.getByRole('switch', { name: 'Preencher' }))).click()
       await (await reveal(page.getByRole('slider', { name: 'Largura' }))).fill('10')
       await (await reveal(page.getByRole('slider', { name: 'Altura' }))).fill('10')
@@ -593,7 +593,7 @@ test.describe('texto e elementos', () => {
     // Duplicar copia os dois (e as cópias ficam escolhidas); Excluir tira as cópias.
     await duplicate(page)
     await expect(await items()).toHaveCount(4)
-    await (await reveal(group.getByRole('button', { name: 'Excluir' }))).click()
+    await (isWide(page) ? group : page.getByRole('group', { name: 'Na foto: 2 elementos' })).getByRole('button', { name: 'Excluir' }).click()
     await expect(await items()).toHaveCount(2)
     await expect(group).toHaveCount(0)
 

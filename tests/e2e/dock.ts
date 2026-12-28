@@ -79,6 +79,15 @@ export async function reveal(target: Locator): Promise<Locator> {
   return target
 }
 
+/** Uma cor pelo código: no computador, o campo está no painel; na barra, atrás do botão da cor e de "Personalizada". */
+export async function setColor(page: Page, label: string, color: string) {
+  if (isWide(page)) return page.getByRole('textbox', { name: label, exact: true }).fill(color)
+  await (await reveal(page.getByRole('radiogroup', { name: `${label}: cores prontas`, exact: true }).getByRole('radio').first())).waitFor()
+  const custom = page.getByRole('button', { name: 'Personalizada', exact: true })
+  if ((await custom.getAttribute('aria-expanded')) !== 'true') await custom.click()
+  await page.getByRole('textbox', { name: 'Código da cor', exact: true }).fill(color)
+}
+
 /** Uma parte de um grupo com título próprio ("Cabeçalho e rodapé"): a região do painel, ou o conjunto que se abre na barra. */
 export async function openSection(page: Page, name: string, title: string): Promise<Locator> {
   const group = await openPanel(page, name)

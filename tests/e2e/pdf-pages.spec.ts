@@ -32,7 +32,6 @@ async function expectDrawn(image: Locator, darker = 128) {
 const sheet = (page: Page, number: number) => page.getByRole('group', { name: `Página ${number}`, exact: true })
 const strip = (page: Page) => page.getByRole('group', { name: 'Páginas do PDF' })
 
-
 /** Trocar de PDF pelo botão da faixa de páginas. */
 async function replacePdf(page: Page, file: Payload) {
   const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Trocar PDF' }).click()])

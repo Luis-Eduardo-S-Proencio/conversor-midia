@@ -230,7 +230,7 @@ test.describe('inserir, marcar e assinar', () => {
     await page.mouse.move(pad.x + pad.width - 30, pad.y + pad.height / 2, { steps: 6 })
     await page.mouse.up()
     await sign.getByRole('button', { name: 'Colocar na página' }).click()
-    await expect(sign.getByRole('list', { name: 'Assinaturas desta página' }).getByRole('listitem')).toHaveCount(2)
+    await expect((await reveal(sign.getByRole('list', { name: 'Assinaturas desta página' }))).getByRole('listitem')).toHaveCount(2)
 
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('contrato-assinado.pdf')

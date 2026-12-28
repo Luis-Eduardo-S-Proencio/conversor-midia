@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { reveal } from './dock.ts'
 import { fixture, pixelAt } from './image-tool.ts'
 import { errorsOf, watchErrors } from './kit-tool.ts'
 import { centerOf, swipe } from './touch.ts'
@@ -37,7 +38,7 @@ test('celular: o texto novo se escreve na foto, e a barra copia, cola e exclui',
   await open(page, fixture('foto.jpg'))
   await group(page, 'Texto e elementos').tap()
   await page.getByRole('button', { name: 'Adicionar texto' }).tap()
-  // A folha sai da frente, e o texto já está pronto para escrever.
+  // Nada cobre a foto, e o texto já está pronto para escrever.
   await expect(page.getByRole('dialog')).toHaveCount(0)
   const field = stage(page).getByRole('textbox', { name: 'Texto' })
   await expect(field).toBeFocused()
@@ -59,17 +60,23 @@ test('celular: o texto novo se escreve na foto, e a barra copia, cola e exclui',
   expect((await text.boundingBox())?.y).toBeGreaterThan((before?.y ?? 0) + 25)
   await expect(field).toHaveCount(0)
 
-  await expect(bar(page, 'Colar')).toBeDisabled()
+  // Um botão só: copiado, "Copiar" vira "Colar", e cola quantas vezes a pessoa quiser.
+  await expect(bar(page, 'Colar')).toHaveCount(0)
   await bar(page, 'Copiar').tap()
-  // O aviso fica acima da barra: "Colar" continua ao alcance.
-  const notice = await page.getByText('Elemento copiado.').boundingBox()
-  const paste = await bar(page, 'Colar').boundingBox()
-  expect((notice?.y ?? 0) + (notice?.height ?? 999)).toBeLessThan(paste?.y ?? 0)
+  await expect(bar(page, 'Copiar')).toHaveCount(0)
+  await expect(page.getByRole('status').filter({ hasText: 'Copiado. O botão agora é Colar.' })).toBeAttached()
   await bar(page, 'Colar').tap()
   await expect(text).toHaveCount(2)
+  await bar(page, 'Colar').tap()
+  await expect(text).toHaveCount(3)
   await bar(page, 'Excluir').tap()
-  await expect(text).toHaveCount(1)
-  // Nada selecionado: os grupos voltam.
+  await expect(text).toHaveCount(2)
+  // Nada selecionado: ficam as ferramentas do grupo; com outro elemento, o botão volta a copiar.
+  await expect(bar(page, 'Excluir')).toHaveCount(0)
+  await expect(page.getByRole('button', { name: 'Adicionar retângulo' })).toBeVisible()
+  await page.getByRole('button', { name: 'Adicionar retângulo' }).tap()
+  await expect(bar(page, 'Copiar')).toBeVisible()
+  await page.getByRole('button', { name: 'Voltar aos grupos' }).tap()
   await expect(group(page, 'Ajustes')).toBeVisible()
 })
 
@@ -113,14 +120,9 @@ test('moldura: a foto se move e muda de tamanho dentro dela, e o arquivo sai igu
   })
   await open(page, [{ name: 'azul.png', mimeType: 'image/png', buffer: Buffer.from(blue) }])
   await group(page, 'Bordas').click()
-  await page.getByText('Círculo', { exact: true }).click()
-  const zoom = page.getByRole('slider', { name: 'Zoom da foto' })
-  await zoom.fill('50')
-  await expect(page.getByText('Cor em volta da foto')).toBeVisible()
-  if (isPhone()) {
-    await page.getByRole('button', { name: 'Fechar', exact: true }).click()
-    await expect(page.getByRole('dialog')).toHaveCount(0)
-  }
+  await (await reveal(page.getByText('Círculo', { exact: true }))).click()
+  await (await reveal(page.getByRole('slider', { name: 'Zoom da foto' }))).fill('50')
+  await expect((await reveal(page.getByRole('textbox', { name: 'Cor em volta da foto' }))).first()).toBeVisible()
   const photo = page.getByRole('img', { name: /^Prévia: / })
   const [from, to] = [await centerOf(photo, 0.5, 0.3), await centerOf(photo, 0.5, 0.9)]
   if (isPhone()) await swipe(page, from, to)

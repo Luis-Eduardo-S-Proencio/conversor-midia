@@ -1,4 +1,5 @@
 import { expect, test, type FileChooser, type Locator, type Page } from '@playwright/test'
+import { expectPanel, isWide, openPanel, panel, reveal } from './dock.ts'
 import { makeWav } from './audio.ts'
 import { button, download, expectNoAxeViolations, fileInput, fixture, pixelAt } from './image-tool.ts'
 import { unzip, type Downloaded } from './kit-tool.ts'
@@ -31,7 +32,6 @@ test.describe.configure({ timeout: 120_000 })
 /** Refazer o vídeo com vários navegadores testando ao mesmo tempo passa dos 5 s padrão. */
 const PROCESS_TIMEOUT = 60_000
 
-const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 const timeline = (page: Page) => page.getByRole('group', { name: 'Linha do tempo do vídeo editado', exact: true })
 const piece = (page: Page, index: number, total: number) => page.getByRole('button', { name: new RegExp(`^Segmento ${index} de ${total}:`) })
 const player = (page: Page) => page.getByLabel('Vídeo segundos.mp4, editado', { exact: true })
@@ -42,8 +42,11 @@ const duration = (page: Page) => page.getByText(/^Duração: \d/)
 const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
 const exportSheet = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
 const playerTime = (page: Page) => player(page).evaluate((video: HTMLVideoElement) => video.currentTime)
-/** Um grupo aberto: painel ao lado no computador, folha embaixo no celular e no tablet. */
-const panel = (page: Page, name: string) => (isWide(page) ? page.getByRole('tabpanel', { name, exact: true }) : page.getByRole('dialog', { name, exact: true }))
+
+/** O áudio adicionado que está aberto: uma parte do painel; na barra do celular, as ações dele na linha de cima. */
+const openedSound = (page: Page) => (isWide(page) ? panel(page, 'Áudio').getByRole('region', { name: 'Áudio aberto' }) : page.getByRole('group', { name: /^Ações: / }))
+/** Onde ficam os controles dele: na barra, cada um abre fora das ações. */
+const soundControls = (page: Page) => (isWide(page) ? openedSound(page) : panel(page, 'Áudio'))
 
 async function openTool(page: Page, path = '/videos/editar') {
   await page.goto(path)
@@ -67,29 +70,8 @@ async function chooseBy(page: Page, trigger: Locator, files: Parameters<FileChoo
   await (await chooser).setFiles(files)
 }
 
-async function openPanel(page: Page, name: string) {
-  if (isWide(page)) {
-    await page.getByRole('tab', { name, exact: true }).click()
-    await expect(panel(page, name)).toBeVisible()
-    return
-  }
-  await closePanel(page)
-  await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true }).click()
-  await expect(panel(page, name)).toBeVisible()
-}
-
-/** No celular, fecha a folha do grupo (ela não deixa tocar no resto); no computador, o painel fica. */
-async function closePanel(page: Page) {
-  if (isWide(page)) return
-  const sheet = page.getByRole('dialog')
-  if ((await sheet.count()) === 0) return
-  await sheet.getByRole('button', { name: 'Fechar', exact: true }).click()
-  await expect(sheet).toHaveCount(0)
-}
-
 /** Leva a linha a um ponto do vídeo editado: segundos e décimos. */
 async function lineAt(page: Page, seconds: number, tenths = 0) {
-  await closePanel(page)
   await timeline(page).focus()
   await page.keyboard.press('Home')
   for (let second = 0; second < seconds; second += 1) await page.keyboard.press('Shift+ArrowRight')
@@ -103,13 +85,11 @@ async function splitAt(page: Page, seconds: number) {
 
 /** Toca num pedaço como uma pessoa, com a barra no meio da tela (senão o Playwright a rolaria de lado). */
 async function selectPiece(page: Page, index: number, total: number) {
-  await closePanel(page)
   await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
   await piece(page, index, total).click()
 }
 
 async function openExport(page: Page): Promise<Locator> {
-  await closePanel(page)
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
   await expect(exportSheet(page)).toBeVisible()
   return exportSheet(page)
@@ -222,7 +202,7 @@ test.describe('Editar vídeo: edição', () => {
     }
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await load(page)
-    await expect(panel(page, 'Áudio')).toBeVisible()
+    await expectPanel(page, 'Áudio')
   })
 
   test('os endereços de Unir, Marca d’água, Legendas, Recortar, Proporção, Girar, Quadros e Miniatura abrem o grupo ou a saída certa', async ({ page }) => {
@@ -244,7 +224,7 @@ test.describe('Editar vídeo: edição', () => {
     await load(page)
     // Proporção abre o Enquadramento já na aba dela.
     await expect(panel(page, 'Enquadramento').getByRole('tab', { name: 'Proporção' })).toHaveAttribute('aria-selected', 'true')
-    await expect(panel(page, 'Enquadramento').getByRole('radio', { name: 'Original' })).toBeChecked()
+    await expect(await reveal(panel(page, 'Enquadramento').getByRole('radio', { name: 'Original' }))).toBeChecked()
 
     await openTool(page, '/videos/miniatura')
     await load(page)
@@ -254,7 +234,7 @@ test.describe('Editar vídeo: edição', () => {
   test('arquivo que não abre: a explicação aparece, e o editor não começa', async ({ page }) => {
     await openWithDecoding(page)
     await fileInput(page).setInputFiles(videoFixture('cortado.mp4'))
-    await expect(page.getByText('Não foi possível ler o vídeo. O arquivo pode estar corrompido ou incompleto.').first()).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(await reveal(page.getByText('Não foi possível ler o vídeo. O arquivo pode estar corrompido ou incompleto.').first())).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(timeline(page)).toHaveCount(0)
   })
 
@@ -343,7 +323,7 @@ test.describe('Editar vídeo: edição', () => {
 
     await button(page, 'Original').click()
     await expect(button(page, 'Original')).toHaveAttribute('aria-pressed', 'true')
-    await expect(page.getByLabel('Vídeo segundos.mp4, original', { exact: true })).toBeVisible()
+    await expect(await reveal(page.getByLabel('Vídeo segundos.mp4, original', { exact: true }))).toBeVisible()
     await expect(page.getByRole('group', { name: 'Linha do tempo do vídeo original' })).toBeVisible()
     await expect(duration(page)).toHaveText('Duração: 0:04,01')
     await expect(button(page, 'Dividir')).toHaveCount(0)
@@ -414,10 +394,10 @@ test.describe('Editar vídeo: edição', () => {
     await load(page)
     await openPanel(page, 'Edição')
     const edit = panel(page, 'Edição')
-    await edit.getByLabel('Dividir em partes').selectOption('points')
-    await edit.getByLabel('Tempos de corte').fill('0:09')
-    await expect(edit.getByText(/fica fora da duração/)).toBeVisible()
-    await edit.getByLabel('Tempos de corte').fill('0:02')
+    await (await reveal(edit.getByLabel('Dividir em partes'))).selectOption('points')
+    await (await reveal(edit.getByLabel('Tempos de corte'))).fill('0:09')
+    await expect(await reveal(edit.getByText(/fica fora da duração/))).toBeVisible()
+    await (await reveal(edit.getByLabel('Tempos de corte'))).fill('0:02')
     const result = await exportVideo(
       page,
       async (sheet) => {
@@ -452,7 +432,7 @@ test.describe('Editar vídeo: edição', () => {
     await openPanel(page, 'Edição')
     await chooseBy(page, replace, videoFixture('segundos.webm'))
     await page.getByRole('alertdialog', { name: 'Trocar de vídeo?' }).getByRole('button', { name: 'Trocar', exact: true }).click()
-    await expect(page.getByLabel('Vídeo segundos.webm, editado', { exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(await reveal(page.getByLabel('Vídeo segundos.webm, editado', { exact: true }))).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(piece(page, 1, 1)).toBeVisible()
   })
 })
@@ -463,9 +443,8 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     await load(page)
     await openPanel(page, 'Edição')
     const edit = panel(page, 'Edição')
-    await expect(edit.getByText('De 0:00,00 a 0:04,01 do vídeo original', { exact: true })).toBeVisible()
-    await edit.getByRole('switch', { name: 'Ao contrário' }).check()
-    await closePanel(page)
+    await expect(await reveal(edit.getByText('De 0:00,00 a 0:04,01 do vídeo original', { exact: true }))).toBeVisible()
+    await (await reveal(edit.getByRole('switch', { name: 'Ao contrário' }))).check()
     await expect(piece(page, 1, 1)).toHaveAccessibleName(/, ao contrário$/)
     // A cópia leve, invertida no aparelho, toma o lugar do player; no começo do editado, o fim do original.
     await expect(reversedPlayer(page)).not.toHaveClass(/invisible/, { timeout: PROCESS_TIMEOUT })
@@ -493,7 +472,7 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     await expect(piece(page, 2, 3)).toHaveAccessibleName('Segmento 2 de 3: quadro parado de 0:01,50 do vídeo original, por 2 s')
     await expect(piece(page, 2, 3)).toHaveAttribute('aria-pressed', 'true')
     await openPanel(page, 'Edição')
-    await panel(page, 'Edição').getByRole('slider', { name: 'Tempo parado' }).fill('3')
+    await (await reveal(panel(page, 'Edição').getByRole('slider', { name: 'Tempo parado' }))).fill('3')
     await expect(duration(page)).toHaveText('Duração: 0:07,01')
 
     const result = await exportUnlessBlocked(page, /^Para congelar um quadro, o áudio também precisa ser recodificado/, async (sheet) => {
@@ -524,10 +503,9 @@ test.describe('Editar vídeo: velocidade', () => {
     await load(page)
     await openPanel(page, 'Velocidade')
     const speed = panel(page, 'Velocidade')
-    await speed.getByRole('radio', { name: '2×', exact: true }).click()
-    await expect(speed.getByText('A 2×, o vídeo terá 0:02,01 (antes, 0:04,01). O áudio acompanha a velocidade sem alterar o tom.')).toBeVisible()
+    await (await reveal(speed.getByRole('radio', { name: '2×', exact: true }))).click()
+    await expect(await reveal(speed.getByText('A 2×, o vídeo terá 0:02,01 (antes, 0:04,01). O áudio acompanha a velocidade sem alterar o tom.'))).toBeVisible()
     await expect(duration(page)).toHaveText('Duração: 0:02,01')
-    await closePanel(page)
     await expect(piece(page, 1, 1)).toHaveAccessibleName(/, a 2×$/)
     await button(page, 'Tocar o vídeo editado').click()
     await expect.poll(() => player(page).evaluate((video: HTMLVideoElement) => video.playbackRate)).toBe(2)
@@ -554,9 +532,9 @@ test.describe('Editar vídeo: velocidade', () => {
     await selectPiece(page, 2, 2)
     await openPanel(page, 'Velocidade')
     const speed = panel(page, 'Velocidade')
-    await speed.getByRole('radio', { name: 'Segmento selecionado' }).click()
-    await speed.getByRole('radio', { name: '0,5×', exact: true }).click()
-    await expect(speed.getByText(/^A 0,5×, o segmento terá 0:04,0\d \(antes, 0:02,0\d\)/)).toBeVisible()
+    await (await reveal(speed.getByRole('radio', { name: 'Segmento selecionado' }))).click()
+    await (await reveal(speed.getByRole('radio', { name: '0,5×', exact: true }))).click()
+    await expect(await reveal(speed.getByText(/^A 0,5×, o segmento terá 0:04,0\d \(antes, 0:02,0\d\)/))).toBeVisible()
     await expect(piece(page, 2, 2)).toHaveAccessibleName('Segmento 2 de 2: de 0:02,00 a 0:04,01 do vídeo original, a 0,5×')
     await expect(duration(page)).toHaveText(/^Duração: 0:06,0\d$/)
 
@@ -577,8 +555,8 @@ test.describe('Editar vídeo: som', () => {
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
-    await panel(page, 'Áudio').getByRole('switch', { name: 'Remover o áudio do vídeo' }).check()
-    await expect(panel(page, 'Áudio').getByText('O áudio do vídeo foi removido.')).toBeVisible()
+    await (await reveal(panel(page, 'Áudio').getByRole('switch', { name: 'Remover o áudio do vídeo' }))).check()
+    await expect(await reveal(panel(page, 'Áudio').getByText('O áudio do vídeo foi removido.'))).toBeVisible()
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Áudio')).toHaveText('Removido')
       await expect(sheet.getByText(/^O áudio é removido, e a imagem é copiada sem recodificação/)).toBeVisible()
@@ -597,14 +575,14 @@ test.describe('Editar vídeo: som', () => {
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
     // O áudio novo abre logo: entra na posição da linha (o começo) e vai até o fim do vídeo.
-    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
-    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await expect(opened.getByRole('radio', { name: 'Substituir' })).toHaveAttribute('aria-checked', 'true')
-    await expect(opened.getByRole('switch', { name: 'Repetir até preencher o trecho' })).toBeChecked()
-    await expect(opened.getByRole('textbox', { name: 'Começar em' })).toHaveValue('0')
-    await expect(opened.getByRole('textbox', { name: 'Terminar em' })).toHaveValue('4')
-    await opened.getByRole('button', { name: 'Concluir o áudio' }).click()
-    await expect(sound.getByRole('list', { name: 'Áudios adicionados' }).getByRole('button', { name: /musica\.wav/ })).toBeVisible()
+    const opened = soundControls(page)
+    await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expect(await reveal(opened.getByRole('radio', { name: 'Substituir' }))).toHaveAttribute('aria-checked', 'true')
+    await expect(await reveal(opened.getByRole('switch', { name: 'Repetir até preencher o trecho' }))).toBeChecked()
+    await expect(await reveal(opened.getByRole('textbox', { name: 'Começar em' }))).toHaveValue('0')
+    await expect(await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).toHaveValue('4')
+    await (await reveal(opened.getByRole('button', { name: 'Concluir o áudio' }))).click()
+    await expect((await reveal(sound.getByRole('list', { name: 'Áudios adicionados' }))).getByRole('button', { name: /musica\.wav/ })).toBeVisible()
 
     const result = await exportUnlessBlocked(page, /^Para adicionar um novo áudio, o áudio precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Áudio')).toHaveText('musica.wav (substituindo o áudio original)')
@@ -630,10 +608,10 @@ test.describe('Editar vídeo: som', () => {
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
-    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await opened.getByRole('textbox', { name: 'Terminar em' }).fill('2')
-    await expect(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado')).toBeVisible()
+    const opened = soundControls(page)
+    await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await (await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).fill('2')
+    await expect(await reveal(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado'))).toBeVisible()
 
     const result = await exportUnlessBlocked(page, /^Para adicionar um novo áudio, o áudio precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Áudio')).toHaveText('musica.wav (substituindo o áudio original)')
@@ -654,12 +632,11 @@ test.describe('Editar vídeo: som', () => {
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    const opened = sound.getByRole('region', { name: 'Áudio aberto' })
-    await expect(opened.getByRole('button', { name: 'Remover áudio' })).toBeVisible({ timeout: OPEN_TIMEOUT })
-    await opened.getByRole('textbox', { name: 'Terminar em' }).fill('2')
-    await expect(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado')).toBeVisible()
-    await opened.getByRole('button', { name: 'Concluir o áudio' }).click()
-    await closePanel(page)
+    const opened = soundControls(page)
+    await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await (await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).fill('2')
+    await expect(await reveal(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado'))).toBeVisible()
+    await (await reveal(opened.getByRole('button', { name: 'Concluir o áudio' }))).click()
 
     // A faixa "Áudio do vídeo" mostra o trecho substituído; o áudio é um bloco embaixo.
     await expect(timeline(page).getByRole('img', { name: 'Áudio do vídeo: substituído em 1 trecho' })).toBeAttached()
@@ -669,10 +646,8 @@ test.describe('Editar vídeo: som', () => {
     await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await block.click()
     await expect(block).toHaveAttribute('aria-pressed', 'true')
-    // No computador, o painel Áudio abre nele; no celular, a folha não tapa a barra, e o grupo abre já com ele.
-    if (!isWide(page)) await openPanel(page, 'Áudio')
-    await expect(panel(page, 'Áudio').getByRole('region', { name: 'Áudio aberto' })).toBeVisible()
-    await closePanel(page)
+    // O grupo Áudio abre já nele.
+    await expect(openedSound(page)).toBeVisible()
     await expectNoAxeViolations(page) // a faixa, o bloco selecionado e as alças
 
     // Arrastar a alça do fim 1 s para a esquerda (a distância entre as alças, centradas nas pontas, dá os pixels por segundo).
@@ -707,10 +682,10 @@ test.describe('Editar vídeo: som', () => {
     await load(page)
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
-    await sound.getByLabel('Trechos').fill('0:01-0:02')
+    await (await reveal(sound.getByLabel('Trechos'))).fill('0:01-0:02')
     await sound.getByRole('button', { name: 'Silenciar os trechos' }).click()
-    await expect(sound.getByRole('list', { name: 'Trechos silenciados' }).getByRole('listitem')).toHaveCount(1)
-    await sound.getByRole('radio', { name: 'Bip' }).click()
+    await expect((await reveal(sound.getByRole('list', { name: 'Trechos silenciados' }))).getByRole('listitem')).toHaveCount(1)
+    await (await reveal(sound.getByRole('radio', { name: 'Bip' }))).click()
 
     const result = await exportUnlessBlocked(page, /^Para silenciar trechos, o áudio precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Áudio')).toHaveText('Silenciado em 1 trecho, com bip')
@@ -730,7 +705,7 @@ test.describe('Editar vídeo: som', () => {
     }
 
     await openPanel(page, 'Áudio')
-    await panel(page, 'Áudio').getByRole('button', { name: 'Restaurar o áudio de 0:01,00 a 0:02,00' }).click()
+    await (await reveal(panel(page, 'Áudio').getByRole('button', { name: 'Restaurar o áudio de 0:01,00 a 0:02,00' }))).click()
     await expect(panel(page, 'Áudio').getByRole('list', { name: 'Trechos silenciados' })).toHaveCount(0)
   })
 })
@@ -743,31 +718,33 @@ test.describe('Editar vídeo: textos', () => {
   /** O "T" põe um texto no ponto da linha e abre o grupo Texto, já nele. */
   async function addBubble(page: Page) {
     await button(page, 'Adicionar texto').click()
-    await expect(textField(page)).toBeFocused()
-    await textField(page).fill('Oi')
-    await page.getByRole('radio', { name: 'Bolha', exact: true }).click()
-    await page.getByRole('tab', { name: 'Fonte' }).click()
-    await page.getByRole('radio', { name: 'Cursiva', exact: true }).click()
-    await expect(page.getByRole('radio', { name: 'Cursiva', exact: true })).toHaveAttribute('aria-checked', 'true')
-    await page.getByRole('tab', { name: 'Cor' }).click()
-    await page.getByRole('radio', { name: 'Verde', exact: true }).click()
-    await page.getByRole('tab', { name: 'Ajustes' }).click()
-    await page.getByRole('slider', { name: 'Tamanho' }).fill('100')
-    await expect(page.getByText('De 0:00,00 a 0:03,00 do vídeo original', { exact: true })).toBeVisible()
+    await expect(await reveal(textField(page))).toBeFocused()
+    await (await reveal(textField(page))).fill('Oi')
+    await (await reveal(page.getByRole('radio', { name: 'Bolha', exact: true }))).click()
+    await textTab(page, 'Fonte')
+    await (await reveal(page.getByRole('radio', { name: 'Cursiva', exact: true }))).click()
+    await expect(await reveal(page.getByRole('radio', { name: 'Cursiva', exact: true }))).toHaveAttribute('aria-checked', 'true')
+    await textTab(page, 'Cor')
+    await (await reveal(page.getByRole('radio', { name: 'Verde', exact: true }))).click()
+    await textTab(page, 'Ajustes')
+    await (await reveal(page.getByRole('slider', { name: 'Tamanho' }))).fill('100')
+    await expect(await reveal(page.getByText('De 0:00,00 a 0:03,00 do vídeo original', { exact: true }))).toBeVisible()
   }
 
-  /** Concluir o texto aberto (no celular, a folha do grupo fecha junto). */
+  /** As abas do texto existem só no painel; na barra do celular, cada escolha tem o próprio botão. */
+  const textTab = async (page: Page, name: string) => {
+    if (isWide(page)) await page.getByRole('tab', { name }).click()
+  }
+
   async function finishText(page: Page) {
-    if (isWide(page)) await button(page, 'Concluir o texto').click()
-    await closePanel(page)
-    if (isWide(page)) await expect(textField(page)).toHaveCount(0)
+    await (await reveal(button(page, 'Concluir o texto'))).click()
+    await expect(textField(page)).toHaveCount(0)
   }
 
   test('o T põe um texto no ponto da linha; estilo, cor e lugar saem no vídeo, só no tempo dele, com o som copiado', async ({ page }) => {
     await openWithDecoding(page)
     await load(page)
     await addBubble(page)
-    await closePanel(page)
     // O texto aparece no player e na faixa da barra, de 0 a 3 s.
     await expect(page.getByRole('button', { name: 'Texto: Oi' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Oi, texto de 0:00,00 a 0:03,00 do vídeo original' })).toBeVisible()
@@ -795,18 +772,16 @@ test.describe('Editar vídeo: textos', () => {
     await openWithDecoding(page)
     await load(page)
     await button(page, 'Adicionar texto').click()
-    await textField(page).fill('Olá')
-    await closePanel(page)
+    await (await reveal(textField(page))).fill('Olá')
     const end = page.getByRole('slider', { name: 'Fim do texto' })
     await end.focus()
     await page.keyboard.press('Shift+ArrowLeft') // 1 s antes
     await expect(end).toHaveAttribute('aria-valuetext', '0:02,00 do vídeo original')
     await openPanel(page, 'Texto e legendas')
-    await page.getByRole('tab', { name: 'Ajustes' }).click()
-    await expect(page.getByText('De 0:00,00 a 0:02,00 do vídeo original', { exact: true })).toBeVisible()
+    await textTab(page, 'Ajustes')
+    await expect(await reveal(page.getByText('De 0:00,00 a 0:02,00 do vídeo original', { exact: true }))).toBeVisible()
 
     // Escrever e mexer no texto aberto é um passo só: desfazer volta ao vídeo sem o texto.
-    await closePanel(page)
     await button(page, 'Desfazer').click()
     await expect(page.getByRole('button', { name: /, texto de / })).toHaveCount(0)
     await expect(button(page, 'Desfazer')).toBeDisabled()
@@ -838,9 +813,9 @@ test.describe('Editar vídeo: efeitos', () => {
     await load(page)
     await openPanel(page, 'Efeitos')
     const effects = panel(page, 'Efeitos')
-    await effects.getByRole('radio', { name: 'P&B', exact: true }).click()
-    await expect(effects.getByRole('radio', { name: 'P&B', exact: true })).toHaveAttribute('aria-checked', 'true')
-    await expect(effects.getByRole('slider', { name: 'Força do filtro' })).toHaveValue('100')
+    await (await reveal(effects.getByRole('radio', { name: 'P&B', exact: true }))).click()
+    await expect(await reveal(effects.getByRole('radio', { name: 'P&B', exact: true }))).toHaveAttribute('aria-checked', 'true')
+    await expect(await reveal(effects.getByRole('slider', { name: 'Força do filtro' }))).toHaveValue('100')
     // A prévia: o quadro do player ganha o filtro de cor (os textos ficam fora dele).
     await expect.poll(() => player(page).evaluate(filterAbove)).toMatch(/^url\(/)
 
@@ -859,18 +834,16 @@ test.describe('Editar vídeo: efeitos', () => {
     await load(page)
     await openPanel(page, 'Efeitos')
     await page.getByRole('tab', { name: 'Ajustes' }).click()
-    const brightness = page.getByRole('slider', { name: 'Brilho' })
+    const brightness = await reveal(page.getByRole('slider', { name: 'Brilho' }))
     await brightness.focus()
     for (let step = 0; step < 5; step += 1) await page.keyboard.press('ArrowRight')
     await expect(brightness).toHaveValue('5')
-
-    await closePanel(page)
     await button(page, 'Desfazer').click()
     await expect(button(page, 'Desfazer')).toBeDisabled()
     await button(page, 'Refazer').click()
     await openPanel(page, 'Efeitos')
     await page.getByRole('tab', { name: 'Ajustes' }).click()
-    await expect(page.getByRole('slider', { name: 'Brilho' })).toHaveValue('5')
+    await expect(await reveal(page.getByRole('slider', { name: 'Brilho' }))).toHaveValue('5')
     const sheet = await openExport(page)
     await expect(summary(sheet, 'Ajustes')).toHaveText('Brilho')
   })
@@ -888,7 +861,7 @@ test.describe('Editar vídeo: unir vídeos', () => {
     await expect(pieceOf(page, 1, 2, 'segundos.mp4')).toBeVisible()
     await expect(pieceOf(page, 2, 2, 'segundos.webm')).toBeAttached()
     await openPanel(page, 'Edição')
-    await expect(panel(page, 'Edição').getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2)
+    await expect((await reveal(panel(page, 'Edição').getByRole('list', { name: 'Vídeos na edição' }))).getByRole('listitem')).toHaveCount(2)
 
     const result = await exportUnlessBlocked(page, /^Para unir vídeos, o áudio também precisa ser recodificado/, async (sheet) => {
       await expect(summary(sheet, 'Vídeos')).toHaveText('2 vídeos, unidos')
@@ -913,8 +886,6 @@ test.describe('Editar vídeo: unir vídeos', () => {
     await chooseBy(page, panel(page, 'Edição').getByRole('button', { name: 'Adicionar vídeos' }), videoFixture('quadrantes.mov'))
     await expect(duration(page)).toHaveText(/^Duração: 0:05,0\d$/, { timeout: OPEN_TIMEOUT })
     await expect(pieceOf(page, 2, 2, 'quadrantes.mov')).toBeAttached()
-
-    await closePanel(page)
     await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await pieceOf(page, 2, 2, 'quadrantes.mov').click()
     await openPanel(page, 'Edição')
@@ -922,8 +893,6 @@ test.describe('Editar vídeo: unir vídeos', () => {
     await expect(edit.getByRole('button', { name: 'Mover para a frente' })).toBeDisabled()
     await edit.getByRole('button', { name: 'Mover para trás' }).click()
     await expect(pieceOf(page, 1, 2, 'quadrantes.mov')).toBeAttached()
-
-    await closePanel(page)
     await button(page, 'Desfazer').click()
     await expect(pieceOf(page, 2, 2, 'quadrantes.mov')).toBeAttached()
     await button(page, 'Desfazer').click()
@@ -941,17 +910,17 @@ test.describe('Editar vídeo: enquadramento', () => {
     await load(page, 'quadrantes.mov')
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
-    await expect(field(page, 'Largura')).toHaveValue('320')
-    await expect(field(page, 'Altura')).toHaveValue('240')
-    await frame.getByRole('radio', { name: '1:1' }).click()
-    await expect(field(page, 'Margem esquerda')).toHaveValue('40')
-    await expect(field(page, 'Largura')).toHaveValue('240')
-    await frame.getByRole('radio', { name: 'Livre' }).click()
-    await field(page, 'Largura').fill('160')
-    await field(page, 'Altura').fill('120')
-    await field(page, 'Margem esquerda').fill('160')
-    await field(page, 'Margem superior').fill('0')
-    await expect(frame.getByText('160 × 120', { exact: true }).first()).toBeVisible()
+    await expect(await reveal(field(page, 'Largura'))).toHaveValue('320')
+    await expect(await reveal(field(page, 'Altura'))).toHaveValue('240')
+    await (await reveal(frame.getByRole('radio', { name: '1:1' }))).click()
+    await expect(await reveal(field(page, 'Margem esquerda'))).toHaveValue('40')
+    await expect(await reveal(field(page, 'Largura'))).toHaveValue('240')
+    await (await reveal(frame.getByRole('radio', { name: 'Livre' }))).click()
+    await (await reveal(field(page, 'Largura'))).fill('160')
+    await (await reveal(field(page, 'Altura'))).fill('120')
+    await (await reveal(field(page, 'Margem esquerda'))).fill('160')
+    await (await reveal(field(page, 'Margem superior'))).fill('0')
+    await expect(await reveal(frame.getByText('160 × 120', { exact: true }).first())).toBeVisible()
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Medidas')).toHaveText('160 × 120')
@@ -971,11 +940,11 @@ test.describe('Editar vídeo: enquadramento', () => {
     await openWithDecoding(page)
     await load(page, 'girado.mp4')
     await openPanel(page, 'Enquadramento')
-    await expect(field(page, 'Largura')).toHaveValue('240')
-    await expect(field(page, 'Altura')).toHaveValue('320')
-    await field(page, 'Altura').fill('161')
-    await expect(panel(page, 'Enquadramento').getByText('240 × 160', { exact: true }).first()).toBeVisible() // com lados pares
-    await expect(panel(page, 'Enquadramento').getByText(/Os vídeos são gerados com largura e altura pares/)).toBeVisible()
+    await expect(await reveal(field(page, 'Largura'))).toHaveValue('240')
+    await expect(await reveal(field(page, 'Altura'))).toHaveValue('320')
+    await (await reveal(field(page, 'Altura'))).fill('161')
+    await expect(await reveal(panel(page, 'Enquadramento').getByText('240 × 160', { exact: true }).first())).toBeVisible() // com lados pares
+    if (isWide(page)) await expect(await reveal(panel(page, 'Enquadramento').getByText(/Os vídeos são gerados com largura e altura pares/))).toBeVisible()
 
     const result = await exportVideo(page)
     expect(result.name).toBe('girado-recortado.mp4')
@@ -989,26 +958,25 @@ test.describe('Editar vídeo: enquadramento', () => {
     await load(page, 'quadrantes.mov')
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
-    await frame.getByRole('radio', { name: '16:9' }).click()
-    await expect(field(page, 'Altura')).toHaveValue('180')
+    await (await reveal(frame.getByRole('radio', { name: '16:9' }))).click()
+    await expect(await reveal(field(page, 'Altura'))).toHaveValue('180')
     await frame.getByRole('button', { name: 'Usar o vídeo inteiro' }).click()
-    await expect(field(page, 'Altura')).toHaveValue('240')
-    await expect(frame.getByRole('radio', { name: 'Livre' })).toBeChecked()
+    await expect(await reveal(field(page, 'Altura'))).toHaveValue('240')
+    await expect(await reveal(frame.getByRole('radio', { name: 'Livre' }))).toBeChecked()
 
-    await field(page, 'Largura').fill('8')
+    await (await reveal(field(page, 'Largura'))).fill('8')
     await expect(frame.getByRole('alert')).toHaveText('Use um valor de 16 a 320 px.')
-    await expect(field(page, 'Largura')).toHaveAttribute('aria-invalid', 'true')
+    await expect(await reveal(field(page, 'Largura'))).toHaveAttribute('aria-invalid', 'true')
     // O valor errado não entra no projeto: a área continua a de antes.
-    await expect(field(page, 'Altura')).toHaveValue('240')
+    await expect(await reveal(field(page, 'Altura'))).toHaveValue('240')
   })
 
   test('teclado: as setas movem a área sobre o vídeo e os campos acompanham', async ({ page }) => {
     await openWithDecoding(page)
-    test.skip(!isWide(page), 'no celular e no tablet, a folha do grupo cobre o vídeo: o recorte é pelos campos')
     await load(page, 'girado.mp4')
     await openPanel(page, 'Enquadramento')
-    await panel(page, 'Enquadramento').getByRole('radio', { name: '1:1' }).click() // quadrado de 240 no meio
-    await expect(field(page, 'Margem superior')).toHaveValue('40')
+    await (await reveal(panel(page, 'Enquadramento').getByRole('radio', { name: '1:1' }))).click() // quadrado de 240 no meio
+    await expect(await reveal(field(page, 'Margem superior'))).toHaveValue('40')
     await page.getByRole('group', { name: /Área de recorte/ }).focus()
     await page.keyboard.press('ArrowDown')
     await expect.poll(async () => Number(await field(page, 'Margem superior').inputValue())).toBeGreaterThan(40)
@@ -1020,8 +988,8 @@ test.describe('Editar vídeo: enquadramento', () => {
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
     await frame.getByRole('button', { name: 'Girar à direita' }).click()
-    await expect(frame.getByText('Girado 90° para a direita.')).toBeVisible()
-    await expect(field(page, 'Largura')).toHaveValue('240')
+    await expect(await reveal(frame.getByText('Girado 90° para a direita.'))).toBeVisible()
+    await expect(await reveal(field(page, 'Largura'))).toHaveValue('240')
 
     const result = await exportVideo(page)
     expect(result.name).toBe('quadrantes-girado.mov')
@@ -1037,10 +1005,10 @@ test.describe('Editar vídeo: enquadramento', () => {
     const frame = panel(page, 'Enquadramento')
     await frame.getByRole('tab', { name: 'Zoom' }).click()
     await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
-    await frame.getByRole('slider', { name: 'Duração' }).fill('0.6')
-    await frame.getByRole('slider', { name: 'Aproximação' }).fill('4')
-    await frame.getByRole('slider', { name: 'Posição horizontal' }).fill('0')
-    await frame.getByRole('slider', { name: 'Posição vertical' }).fill('0')
+    await (await reveal(frame.getByRole('slider', { name: 'Duração' }))).fill('0.6')
+    await (await reveal(frame.getByRole('slider', { name: 'Aproximação' }))).fill('4')
+    await (await reveal(frame.getByRole('slider', { name: 'Posição horizontal' }))).fill('0')
+    await (await reveal(frame.getByRole('slider', { name: 'Posição vertical' }))).fill('0')
 
     const result = await exportVideo(page)
     expect(result.name).toBe('quadrantes-zoom.mov')
@@ -1057,9 +1025,8 @@ test.describe('Editar vídeo: enquadramento', () => {
     const frame = panel(page, 'Enquadramento')
     await frame.getByRole('tab', { name: 'Zoom' }).click()
     await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
-    await closePanel(page)
     const video = page.getByLabel('Vídeo quadrantes.mov, editado', { exact: true })
-    await expect(page.getByText('Arraste o vídeo para escolher a parte ampliada.')).toBeVisible()
+    await expect(await reveal(page.getByText('Arraste o vídeo para escolher a parte ampliada.'))).toBeVisible()
     const before = await video.boundingBox()
     const from = await centerOf(page.locator('.absolute.cursor-grab'))
     if (testInfo.project.name === 'mobile') await swipe(page, from, { x: from.x + 40, y: from.y + 20 })
@@ -1071,8 +1038,8 @@ test.describe('Editar vídeo: enquadramento', () => {
     }
     await expect.poll(async () => ((await video.boundingBox())?.x ?? 0) - (before?.x ?? 0)).toBeGreaterThan(30)
     await openPanel(page, 'Enquadramento')
-    await expect(frame.getByRole('slider', { name: 'Posição horizontal' })).not.toHaveValue('50')
-    await frame.getByRole('button', { name: 'Excluir zoom', exact: true }).click()
+    await expect(await reveal(frame.getByRole('slider', { name: 'Posição horizontal' }))).not.toHaveValue('50')
+    await (await reveal(frame.getByRole('button', { name: 'Excluir zoom', exact: true }))).click()
     await expect(frame.getByRole('list', { name: 'Zooms do vídeo' })).toHaveCount(0)
   })
 
@@ -1082,9 +1049,9 @@ test.describe('Editar vídeo: enquadramento', () => {
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
     await frame.getByRole('tab', { name: 'Proporção' }).click()
-    await frame.getByRole('radio', { name: '9:16' }).click()
-    await frame.getByRole('radio', { name: 'Cor', exact: true }).click()
-    await expect(frame.getByText('O vídeo inteiro, com uma cor de fundo.')).toBeVisible()
+    await (await reveal(frame.getByRole('radio', { name: '9:16' }))).click()
+    await (await reveal(frame.getByRole('radio', { name: 'Cor', exact: true }))).click()
+    await expect(await reveal(frame.getByText('O vídeo inteiro, com uma cor de fundo.'))).toBeVisible()
 
     const result = await exportVideo(page)
     expect(result.name).toBe('segundos-proporcao.mp4')
@@ -1103,8 +1070,8 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await load(page)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
-    await group.getByLabel('Posição da imagem').selectOption('top-left')
+    await chooseBy(page, await reveal(group.getByRole('button', { name: 'Adicionar imagem' })), fixture('quadrantes.png'))
+    await (await reveal(group.getByLabel('Posição da imagem'))).selectOption('top-left')
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Imagens')).toHaveText('1')
@@ -1122,13 +1089,13 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Texto e legendas')
-    await chooseBy(page, panel(page, 'Texto e legendas').getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
+    await chooseBy(page, await reveal(panel(page, 'Texto e legendas').getByRole('button', { name: 'Adicionar imagem' })), fixture('quadrantes.png'))
     await splitAt(page, 2)
     await selectPiece(page, 2, 2)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await group.getByLabel('Posição da imagem').selectOption('top-left')
-    await group.getByRole('radio', { name: 'Na parte selecionada' }).click()
+    await (await reveal(group.getByLabel('Posição da imagem'))).selectOption('top-left')
+    await (await reveal(group.getByRole('radio', { name: 'Na parte selecionada' }))).click()
 
     const result = await exportVideo(page)
     // De 2 s em diante (o pedaço marcado), o logo; antes, só o vídeo.
@@ -1141,9 +1108,9 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await load(page)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
-    await expect(group.getByText('2 legendas')).toBeVisible()
-    await group.getByRole('radio', { name: 'Tarja' }).click()
+    await chooseBy(page, await reveal(group.getByRole('button', { name: 'Escolher SRT ou VTT' })), SRT)
+    await expect(await reveal(group.getByText('2 legendas'))).toBeVisible()
+    await (await reveal(group.getByRole('radio', { name: 'Tarja' }))).click()
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Legendas')).toHaveText('fala.srt')
@@ -1162,12 +1129,12 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     await load(page)
     await openPanel(page, 'Texto e legendas')
     const group = panel(page, 'Texto e legendas')
-    await group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }).check()
-    const text = group.getByRole('textbox', { name: 'Texto da marca' })
+    await (await reveal(group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }))).check()
+    const text = await reveal(group.getByRole('textbox', { name: 'Texto da marca' }))
     await text.fill('')
-    await expect(group.getByText('Digite o texto da marca.')).toBeVisible()
+    await expect(await reveal(group.getByText('Digite o texto da marca.'))).toBeVisible()
     await text.fill('MARCA')
-    await group.getByRole('slider', { name: 'Opacidade da marca' }).fill('100')
+    await (await reveal(group.getByRole('slider', { name: 'Opacidade da marca' }))).fill('100')
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Marca d’água')).toHaveText('MARCA')
@@ -1255,40 +1222,37 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
       await openPanel(page, name)
       const group = panel(page, name)
       if (name === 'Edição') {
-        await group.getByRole('switch', { name: 'Ao contrário' }).check()
-        await group.getByLabel('Dividir em partes').selectOption('every')
-        await chooseBy(page, group.getByRole('button', { name: 'Adicionar vídeos' }), videoFixture('segundos.webm'))
-        await expect(group.getByRole('list', { name: 'Vídeos na edição' }).getByRole('listitem')).toHaveCount(2, { timeout: OPEN_TIMEOUT })
+        await (await reveal(group.getByRole('switch', { name: 'Ao contrário' }))).check()
+        await (await reveal(group.getByLabel('Dividir em partes'))).selectOption('every')
+        await chooseBy(page, await reveal(group.getByRole('button', { name: 'Adicionar vídeos' })), videoFixture('segundos.webm'))
+        await expect((await reveal(group.getByRole('list', { name: 'Vídeos na edição' }))).getByRole('listitem')).toHaveCount(2, { timeout: OPEN_TIMEOUT })
       }
-      if (name === 'Velocidade') await group.getByRole('radio', { name: 'Segmento selecionado' }).click()
-      if (name === 'Áudio') await group.getByRole('button', { name: 'Silenciar a parte selecionada' }).click()
+      if (name === 'Velocidade') await (await reveal(group.getByRole('radio', { name: 'Segmento selecionado' }))).click()
+      if (name === 'Áudio') await (await reveal(group.getByRole('button', { name: 'Silenciar a parte selecionada' }))).click()
       if (name === 'Texto e legendas') {
-        await chooseBy(page, group.getByRole('button', { name: 'Adicionar imagem' }), fixture('quadrantes.png'))
-        await expect(group.getByRole('slider', { name: 'Tamanho da imagem' })).toBeVisible()
-        await chooseBy(page, group.getByRole('button', { name: 'Escolher SRT ou VTT' }), SRT)
-        await expect(group.getByText('2 legendas')).toBeVisible()
-        await group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }).check()
+        await chooseBy(page, await reveal(group.getByRole('button', { name: 'Adicionar imagem' })), fixture('quadrantes.png'))
+        await expect(await reveal(group.getByRole('slider', { name: 'Tamanho da imagem' }))).toBeVisible()
+        await chooseBy(page, await reveal(group.getByRole('button', { name: 'Escolher SRT ou VTT' })), SRT)
+        await expect(await reveal(group.getByText('2 legendas'))).toBeVisible()
+        await (await reveal(group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }))).check()
       }
-      if (name === 'Efeitos') await group.getByRole('radio', { name: 'Vívido', exact: true }).click()
+      if (name === 'Efeitos') await (await reveal(group.getByRole('radio', { name: 'Vívido', exact: true }))).click()
       if (name === 'Enquadramento') {
         await group.getByRole('button', { name: 'Girar à direita' }).click()
-        await group.getByRole('radio', { name: '1:1' }).click()
+        await (await reveal(group.getByRole('radio', { name: '1:1' }))).click()
         await check('Recorte e giro')
         await group.getByRole('tab', { name: 'Proporção' }).click()
-        await group.getByRole('radio', { name: '9:16' }).click()
-        await group.getByRole('radio', { name: 'Cor', exact: true }).click()
+        await (await reveal(group.getByRole('radio', { name: '9:16' }))).click()
+        await (await reveal(group.getByRole('radio', { name: 'Cor', exact: true }))).click()
         await check('Proporção')
         await group.getByRole('tab', { name: 'Zoom' }).click()
         await group.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
       }
       await check(name)
     }
-    await closePanel(page)
     await button(page, 'Adicionar texto').click()
-    await expect(page.getByRole('textbox', { name: 'Texto', exact: true })).toBeFocused()
+    await expect(await reveal(page.getByRole('textbox', { name: 'Texto', exact: true }))).toBeFocused()
     await check('texto aberto')
-
-    await closePanel(page)
     const sheet = await openExport(page)
     await check('exportar')
     await sheet.getByRole('radio', { name: 'Quadros' }).click()

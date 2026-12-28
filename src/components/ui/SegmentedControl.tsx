@@ -1,5 +1,7 @@
 import { useId, useLayoutEffect, useRef, useState, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './cx'
+import { DockOption } from './dock'
+import { useDock } from './dock-context'
 
 interface Box {
   x: number
@@ -50,7 +52,18 @@ const ARROW_STEP: Partial<Record<string, number>> = { ArrowRight: 1, ArrowDown: 
  * Escolha única entre poucas opções (ex.: formato de saída).
  * Padrão de grupo de rádio: Tab entra no item marcado e as setas mudam a seleção.
  */
-export function SegmentedControl<T extends string>({
+export function SegmentedControl<T extends string>(props: SegmentedControlProps<T>) {
+  // Na barra do celular, o nome já está no botão que a abriu, e várias linhas viram uma faixa que rola: tomariam a altura da foto.
+  const inDock = useDock() !== null
+  const strip = inDock && typeof props.columns === 'number' && props.options.length > props.columns
+  return (
+    <DockOption label={props.label} disabled={props.disabled}>
+      <Segments {...props} hideLabel={props.hideLabel || inDock} strip={strip} />
+    </DockOption>
+  )
+}
+
+function Segments<T extends string>({
   label,
   options,
   value,
@@ -60,8 +73,9 @@ export function SegmentedControl<T extends string>({
   hideLabel = false,
   compact = false,
   pill,
+  strip = false,
   className,
-}: SegmentedControlProps<T>) {
+}: SegmentedControlProps<T> & { strip?: boolean }) {
   const labelId = useId()
   const group = useRef<HTMLDivElement>(null)
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
@@ -135,6 +149,8 @@ export function SegmentedControl<T extends string>({
           pill === 'glass' ? 'tone-panel rounded-full! p-1.25' : pill ? 'rounded-full border border-border bg-bg-subtle p-1' : 'gap-1 rounded-md border border-border bg-surface-1 p-1',
           pill
             ? 'w-full auto-cols-fr grid-flow-col'
+            : strip
+              ? 'w-full auto-cols-[minmax(max-content,1fr)] grid-flow-col overflow-x-auto overscroll-contain [scrollbar-width:none]'
             : columns === 4
             ? 'w-full grid-cols-4'
             : columns === 3
@@ -179,7 +195,7 @@ export function SegmentedControl<T extends string>({
                 'relative py-1 font-semibold tabular-nums transition-colors duration-(--dur-2)',
                 pill === 'glass' ? 'min-h-11.5 rounded-full text-[0.9375rem]' : pill ? 'min-h-9.5 rounded-full text-sm pointer-coarse:min-h-11' : 'min-h-9 rounded-sm text-sm pointer-coarse:min-h-11',
                 // Em colunas, as opções encolhem para caber em telas de 320 px.
-                columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-2 sm:px-3',
+                strip ? 'min-w-16 px-3 whitespace-nowrap' : columns ? 'min-w-0 px-1' : compact ? 'min-w-0 px-2.5' : 'min-w-16 px-2 sm:px-3',
                 'disabled:cursor-not-allowed disabled:opacity-40',
                 // No alto contraste do Windows o indicador some; o sublinhado mantém a seleção visível.
                 checked

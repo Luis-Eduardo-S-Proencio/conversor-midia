@@ -1,6 +1,8 @@
-import { Undo2 } from 'lucide-react'
+import { AudioLines, Undo2 } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Button } from '../../../components/ui/Button'
+import { DockOption } from '../../../components/ui/dock'
+import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
@@ -113,18 +115,22 @@ export function CutsPanel({ selection, duration, onSelection, locked, project, c
     <div className="grid gap-5">
       <Section title="Remover partes">
         <Caption>Selecione um trecho na forma de onda pelas alças (com o mouse, também é possível arrastar) ou informe o início e o fim, e escolha "Remover o trecho" ou "Manter apenas o trecho". É possível remover quantas partes quiser.</Caption>
-        <RangeFields range={selection} duration={duration} disabled={locked} onChange={onSelection} />
+        <DockOption label="Trecho">
+          <RangeFields range={selection} duration={duration} disabled={locked} onChange={onSelection} />
+        </DockOption>
         {cuts.length > 0 && (
-          <ul aria-label={`Partes removidas de ${name}`} className="grid gap-2">
-            {cuts.map((range) => (
-              <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
-                <span className="text-sm text-fg tabular-nums">{rangeLabel(range)}</span>
-                <Button variant="ghost" icon={Undo2} aria-label={`Restaurar ${rangeLabel(range)}`} onClick={() => onRestore(range)}>
-                  Restaurar
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <DockOption label="Partes removidas">
+            <ul aria-label={`Partes removidas de ${name}`} className="grid gap-2">
+              {cuts.map((range) => (
+                <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+                  <span className="text-sm text-fg tabular-nums">{rangeLabel(range)}</span>
+                  <Button variant="ghost" icon={Undo2} aria-label={`Restaurar ${rangeLabel(range)}`} onClick={() => onRestore(range)}>
+                    Restaurar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </DockOption>
         )}
       </Section>
 
@@ -154,7 +160,7 @@ export function CutsPanel({ selection, duration, onSelection, locked, project, c
             {(control) => <Input {...control} value={split.points} placeholder="1:30 3:00 4:45" autoComplete="off" onChange={(event) => changeSplit({ points: event.currentTarget.value })} />}
           </Field>
         )}
-        {splitProblem && <p className="text-sm text-danger">{splitProblem}</p>}
+        {splitProblem && <p data-dock-keep="" className="text-sm text-danger">{splitProblem}</p>}
       </Section>
     </div>
   )
@@ -180,10 +186,12 @@ export function VolumePanel({ project, change, normalized }: VolumePanelProps) {
       {volume.mode === 'manual' ? (
         <Slider label="Volume" min={-30} max={24} value={volume.gain} resetTo={0} formatValue={(value) => `${value > 0 ? '+' : ''}${value} dB (${Math.round(10 ** (value / 20) * 100)}%)`} onChange={(gain) => change({ volume: { ...volume, gain } }, 'gain')} />
       ) : (
-        <div className="grid gap-1">
-          <Caption>Analisa o áudio e ajusta o volume médio ao nível padrão de podcasts (−16 dB). Com vários áudios, cada um é analisado, e todos ficam com o mesmo volume.</Caption>
-          <p className="text-sm text-fg-muted">{normalized === null ? 'Analisando o áudio…' : `Neste áudio: ${signedDb(normalized)}`}</p>
-        </div>
+        <DockOption label="Análise" icon={AudioLines} autoOpen>
+          <div className="grid gap-1">
+            <Caption>Analisa o áudio e ajusta o volume médio ao nível padrão de podcasts (−16 dB). Com vários áudios, cada um é analisado, e todos ficam com o mesmo volume.</Caption>
+            <p className="text-sm text-fg-muted">{normalized === null ? 'Analisando o áudio…' : `Neste áudio: ${signedDb(normalized)}`}</p>
+          </div>
+        </DockOption>
       )}
       <Caption>Os picos são limitados suavemente, para evitar distorção no áudio amplificado.</Caption>
     </div>
@@ -199,11 +207,16 @@ interface SpeedPanelProps extends AudioPanelProps {
 
 export function SpeedPanel({ project, change, duration }: SpeedPanelProps) {
   const { speed } = project
+  const dock = useDock() !== null
+  const length = <p className="text-sm text-fg-muted tabular-nums">Duração final: {durationLabel(duration)}</p>
   return (
     <div className="grid gap-5">
-      <Slider label="Velocidade" min={0.25} max={4} step={0.05} value={speed.value} resetTo={1} formatValue={(value) => `${value.toLocaleString('pt-BR')}×`} onChange={(value) => change({ speed: { ...speed, value } }, 'speed')} />
+      <DockOption label="Velocidade">
+        <Slider label="Velocidade" min={0.25} max={4} step={0.05} value={speed.value} resetTo={1} formatValue={(value) => `${value.toLocaleString('pt-BR')}×`} onChange={(value) => change({ speed: { ...speed, value } }, 'speed')} />
+        {dock && length}
+      </DockOption>
       <Toggle label="Manter o tom" checked={speed.keepPitch} hint="Quando desativado, o áudio acelerado fica mais agudo e o desacelerado, mais grave." onChange={(keepPitch) => change({ speed: { ...speed, keepPitch } })} />
-      <p className="text-sm text-fg-muted tabular-nums">Duração final: {durationLabel(duration)}</p>
+      {!dock && length}
     </div>
   )
 }
@@ -231,9 +244,11 @@ export function CleanPanel({ project, change, pauses }: CleanPanelProps) {
             <Slider label="Silêncio abaixo de" min={-70} max={-20} value={silence.threshold} resetTo={NEUTRAL_PROJECT.silence.threshold} formatValue={(value) => `${value} dB`} hint="Valores próximos de −20 removem também sons baixos." onChange={(threshold) => change({ silence: { ...silence, threshold } }, 'threshold')} />
             <Slider label="Pausas a partir de" min={0.2} max={5} step={0.1} value={silence.minimum} resetTo={NEUTRAL_PROJECT.silence.minimum} formatValue={(value) => `${value.toLocaleString('pt-BR')} s`} onChange={(minimum) => change({ silence: { ...silence, minimum } }, 'minimum')} />
             <Slider label="Manter em cada pausa" min={0} max={1} step={0.05} value={silence.pause} resetTo={NEUTRAL_PROJECT.silence.pause} formatValue={(value) => `${value.toLocaleString('pt-BR')} s`} onChange={(pause) => change({ silence: { ...silence, pause } }, 'pause')} />
-            <p className="text-sm text-fg-muted">
-              {pauses === null ? 'Procurando as pausas…' : pauses.count === 0 ? 'Nenhuma pausa encontrada neste áudio com esses ajustes. Aumente o limite de volume ou diminua a duração mínima.' : `Neste áudio: ${pausesLabel(pauses.count)}, ${durationLabel(pauses.removed)} a menos.`}
-            </p>
+            <DockOption label="Pausas encontradas" icon={AudioLines}>
+              <p className="text-sm text-fg-muted">
+                {pauses === null ? 'Procurando as pausas…' : pauses.count === 0 ? 'Nenhuma pausa encontrada neste áudio com esses ajustes. Aumente o limite de volume ou diminua a duração mínima.' : `Neste áudio: ${pausesLabel(pauses.count)}, ${durationLabel(pauses.removed)} a menos.`}
+              </p>
+            </DockOption>
           </>
         )}
         <Caption>Para aulas, podcasts e gravações de voz.</Caption>

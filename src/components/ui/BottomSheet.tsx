@@ -16,8 +16,6 @@ interface BottomSheetProps {
   closeLabel?: string
   /** Rodapé fixo (ex.: botão principal). */
   footer?: ReactNode
-  /** Sem escurecer o fundo e até a metade da tela: o que está atrás (a prévia do editor) continua à vista. */
-  clear?: boolean
   /** Não fecha por engano (✕, Esc, toque no fundo, arrastar): há algo em andamento. */
   locked?: boolean
   children?: ReactNode
@@ -43,7 +41,6 @@ export function BottomSheet({
   applyLabel = 'Aplicar',
   closeLabel = 'Cancelar',
   footer,
-  clear = false,
   locked = false,
   children,
   className,
@@ -53,7 +50,7 @@ export function BottomSheet({
   const { ref: dialogRef, onCancel: handleCancel, onClick: handleBackdropClick } = useModalDialog(open, onClose)
   const panel = useRef<HTMLDivElement>(null)
   const body = useRef<HTMLDivElement>(null)
-  // Cada abertura começa do alto: o conteúdo pode ser outro (os grupos dos editores usam a mesma folha).
+  // Cada abertura começa do alto: o conteúdo pode ser outro.
   useEffect(() => {
     if (open && body.current) body.current.scrollTop = 0
   }, [open])
@@ -110,19 +107,13 @@ export function BottomSheet({
       onCancel={handleCancel}
       onClick={handleBackdropClick}
       className="sheet-dialog"
-      data-clear={clear || undefined}
       // Sem isto, o Chrome fecha o diálogo no segundo Esc mesmo com o pedido recusado.
       {...(locked && { closedby: 'none' })}
     >
       <div
         ref={panel}
         className={cx(
-          'sheet-panel flex w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 text-fg shadow-sheet',
-          // Celular deitado: o painel dos editores vira uma coluna à direita, da altura abaixo do cabeçalho (`--sheet-side`).
-          clear ? 'max-h-[48dvh] short:h-[calc(100dvh-var(--header-h)-env(safe-area-inset-top))] short:max-h-none short:rounded-tr-none short:border-r-0 short:pr-[env(safe-area-inset-right)]' : 'max-h-[85dvh]',
-          // O painel dos editores (`clear`) fica na largura toda também no tablet, como no celular: no meio, por cima da
-          // barra de grupos, deixava pedaços dela aparecendo dos lados.
-          clear ? 'pb-[env(safe-area-inset-bottom)]' : 'pb-[env(safe-area-inset-bottom)] md:mb-4 md:rounded-xl md:border-b md:pb-0 lg:mb-0',
+          'sheet-panel flex max-h-[85dvh] w-full flex-col rounded-t-xl border border-b-0 border-border-strong bg-surface-1 pb-[env(safe-area-inset-bottom)] text-fg shadow-sheet md:mb-4 md:rounded-xl md:border-b md:pb-0 lg:mb-0',
           className,
         )}
       >

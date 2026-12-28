@@ -1,4 +1,5 @@
 import { useId, useRef, useState, type ComponentProps, type CSSProperties, type PointerEvent, type ReactNode } from 'react'
+import { DockOption } from './dock'
 import { Field } from './Field'
 
 type NativeRangeProps = Omit<
@@ -33,7 +34,15 @@ function snapValue(value: number, min: number, max: number, step: number): numbe
   return Math.min(max, Math.max(min, Number((Math.round((value - min) / step) * step + min).toFixed(decimals))))
 }
 
-export function Slider({
+export function Slider(props: SliderProps) {
+  return (
+    <DockOption label={props.label} disabled={props.disabled}>
+      <SliderControl {...props} />
+    </DockOption>
+  )
+}
+
+function SliderControl({
   label,
   value,
   onChange,

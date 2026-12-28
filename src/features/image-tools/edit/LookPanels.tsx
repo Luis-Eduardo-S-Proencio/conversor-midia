@@ -85,10 +85,7 @@ export function BorderPanel({ edit: { border, framing }, changeShared, changeCon
           <Slider label="Zoom da foto" min={FRAMING_ZOOM.min * 100} max={FRAMING_ZOOM.max * 100} resetTo={100} value={Math.round(framing.zoom * 100)} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, zoom: value / 100 } }, 'framing-zoom')} />
           <Slider label="Posição horizontal da foto" value={Math.round(framing.x * 100)} resetTo={50} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, x: value / 100 } }, 'framing-x')} />
           <Slider label="Posição vertical da foto" value={Math.round(framing.y * 100)} resetTo={50} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, y: value / 100 } }, 'framing-y')} />
-          <p className="text-caption font-normal text-fg-subtle">
-            <span className="lg:hidden">Ou feche este painel e use os dedos na foto: um para mover, dois para ampliar ou reduzir.</span>
-            <span className="max-lg:hidden">Ou arraste a foto para mover.</span>
-          </p>
+          <p className="text-caption font-normal text-fg-subtle">Ou arraste a foto para mover.</p>
           {moved && (
             <Button onClick={() => changeContent({ framing: CENTERED })} className="justify-self-start">
               Centralizar a foto

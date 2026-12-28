@@ -1,5 +1,7 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
 import { cx } from './cx'
+import { DockChip } from './dock'
+import { useDock } from './dock-context'
 
 export interface TabItem<T extends string> {
   value: T
@@ -30,11 +32,15 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
     items.findIndex((item) => item.value === value),
   )
   const selected = items[selectedIndex]
+  const dock = useDock()
 
   function select(index: number) {
     const item = items[index]
     if (!item) return
-    if (item.value !== value) onChange(item.value)
+    if (item.value !== value) {
+      dock?.setOpen(null)
+      onChange(item.value)
+    }
     buttons.current[index]?.focus()
   }
 
@@ -46,6 +52,37 @@ export function Tabs<T extends string>({ label, items, value, onChange, classNam
     if (target === undefined) return
     event.preventDefault()
     select(target)
+  }
+
+  if (dock) {
+    return (
+      <>
+        <div role="tablist" aria-label={label} className="contents">
+          {items.map((item, index) => (
+            <DockChip
+              key={item.value}
+              ref={(element) => {
+                buttons.current[index] = element
+              }}
+              id={`${baseId}-aba-${item.value}`}
+              label={typeof item.label === 'string' ? item.label : item.value}
+              role="tab"
+              aria-selected={index === selectedIndex}
+              aria-controls={`${baseId}-painel-${item.value}`}
+              tabIndex={index === selectedIndex ? 0 : -1}
+              onClick={() => select(index)}
+              onKeyDown={(event) => handleKeyDown(event, index)}
+            />
+          ))}
+        </div>
+        <span aria-hidden="true" data-dock-keep="" className="mx-1 my-3 w-px shrink-0 bg-border-strong short:mx-3 short:my-1 short:h-px short:w-auto" />
+        {selected && (
+          <div id={`${baseId}-painel-${selected.value}`} role="tabpanel" aria-labelledby={`${baseId}-aba-${selected.value}`} className="contents">
+            {selected.content}
+          </div>
+        )}
+      </>
+    )
   }
 
   return (

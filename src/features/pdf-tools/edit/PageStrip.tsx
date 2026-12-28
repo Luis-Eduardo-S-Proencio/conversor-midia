@@ -64,7 +64,7 @@ export function PageStrip({ pages, sources, fileId, thumbnails, currentId, onSel
   }
 
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5 lg:px-3">
+    <div data-dock-yields="" className="flex items-center gap-2 px-2 py-1.5 lg:px-3">
       <div ref={list} role="group" aria-label="Páginas do PDF" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]">
         {pages.map((page, index) => {
           const shown = page.id === currentId

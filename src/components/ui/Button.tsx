@@ -2,6 +2,8 @@ import type { LucideIcon } from 'lucide-react'
 import type { ComponentProps, MouseEvent } from 'react'
 import { buttonClasses, type ButtonStyleOptions } from './button-classes'
 import { cx } from './cx'
+import { DockChip } from './dock'
+import { useDock } from './dock-context'
 import { Icon } from './Icon'
 import { Shutter } from './Shutter'
 import { BUSY_DELAY, useDelayedFlag } from './useDelayedFlag'
@@ -37,6 +39,14 @@ export function Button({
   // o botão já ignora cliques e se anuncia ocupado, mas a aparência só muda se durar.
   const working = useDelayedFlag(loading, BUSY_DELAY)
   const spinnerOverText = working && !icon
+  const dock = useDock()
+  if (dock) {
+    return (
+      <DockChip {...rest} label={typeof children === 'string' ? children : ''} icon={icon} danger={variant === 'danger'} aria-busy={loading || undefined} aria-disabled={loading || undefined} onClick={handleClick}>
+        {working ? <Shutter className="size-5" /> : undefined}
+      </DockChip>
+    )
+  }
   return (
     <button
       {...rest}
@@ -99,6 +109,8 @@ export function IconButton({
   type = 'button',
   ...rest
 }: IconButtonProps) {
+  const dock = useDock()
+  if (dock) return <DockChip {...rest} label={label} icon={icon} danger={variant === 'danger'} />
   return (
     <button
       {...rest}

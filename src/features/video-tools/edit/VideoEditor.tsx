@@ -1,4 +1,4 @@
-import { Crop, FilePlus2, Gauge, Pause, Play, Replace, Scissors, Snowflake, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Trash2, Type, Volume2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
+import { Captions, Crop, FilePlus2, Gauge, Images, Layers, Pause, Play, Replace, Scissors, Snowflake, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Trash2, Type, Volume2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { useSearchParams } from 'react-router'
 import { HOMES } from '../../../app/catalog/homes'
@@ -11,6 +11,8 @@ import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { useMediaQuery } from '../../../components/ui/useMediaQuery'
+import { formatDimensions } from '../../../core/format'
 import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import type { TimeRange } from '../../../core/audio/ranges'
@@ -56,7 +58,7 @@ import {
 } from '../../../core/video/timeline'
 import { clipsEdit, pieceClip } from '../../../core/video/clips'
 import type { VideoInfo } from '../../../workers/video-protocol'
-import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
+import { EditorShell, WIDE, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
 import { useStamp } from '../../editor/useStamp'
@@ -126,6 +128,9 @@ export interface VideoEditorHandle {
   receive: (files: ReadonlyArray<KitFile<VideoInfo>>) => void
 }
 
+/** No celular, a opção que cada grupo já traz aberta. */
+const START_OPTIONS: Record<string, string> = { velocidade: 'Velocidade', efeitos: 'Filtro' }
+
 interface VideoEditorProps {
   /** Os arquivos abertos (prontos, abrindo e recusados), na ordem em que entraram. */
   files: ReadonlyArray<KitFile<VideoInfo>>
@@ -155,12 +160,14 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const known = useRef(new Set(project.clips.map((clip) => clip.id)))
   const [marked, setMarked] = useState<Selection>()
   const [textId, setTextId] = useState<number>()
+  const [copiedText, setCopiedText] = useState<VideoText>()
   const [musicId, setMusicId] = useState<number>()
   const [zoomId, setZoomId] = useState<number>()
   const [original, setOriginal] = useState(false)
   const [zoom, setZoom] = useState<number>(ZOOM_LEVELS[0])
   const [speedScope, setSpeedScope] = useState<SpeedScope>('all')
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
+  const wide = useMediaQuery(WIDE)
   const [activePanel, setActivePanel] = useState<string | null>(null)
   const [frameTab, setFrameTab] = useState<FrameTab>(() => ({ proporcao: 'ratio', zoom: 'zoom' } as const)[params.get('aba') ?? ''] ?? 'crop')
   const [aspect, setAspect] = useState<AspectChoice>(startAspect ?? 'free')
@@ -336,7 +343,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     change((present) => ({ ...present, texts: [...present.texts, text], nextTextId: present.nextTextId + 1 }), textGroup(text.id))
     setTextId(text.id)
     setMarked(undefined)
-    setPanelRequest({ panel: 'texto', force: true })
+    setPanelRequest({ panel: 'texto' })
     say(`Novo texto, de ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original. Digite no campo Texto.`)
   }
 
@@ -352,6 +359,19 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     change((present) => ({ ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }), textGroup(copy.id))
     setTextId(copy.id)
     say('Texto duplicado.')
+  }
+
+  /** Cola no ponto da linha, com a mesma duração; no mesmo instante do copiado, um pouco mais para baixo. */
+  function pasteText() {
+    const source = texts.find((text) => text.id === copiedText?.id) ?? copiedText
+    if (!source || texts.length >= TEXT_LIMITS.maxTexts) return
+    const length = source.end - source.start
+    const start = Math.max(0, Math.min(sourceTimeAt(pieces, shown).time, duration - length))
+    const copy = { ...source, id: project.nextTextId, start, end: start + length, y: start < source.end && start + length > source.start ? Math.min(0.95, source.y + 0.1) : source.y }
+    change((present) => ({ ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }))
+    setTextId(copy.id)
+    setCopiedText(copy)
+    say(`Texto colado, de ${formatTime(copy.start)} a ${formatTime(copy.end)} do vídeo original.`)
   }
 
   function removeText(id: number) {
@@ -513,6 +533,9 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
       onChange={changeText}
       onTime={(id, edge, at) => changeText(id, (text) => setTextEdge(text, edge, at, duration))}
       onDuplicate={duplicateText}
+      copiedId={copiedText?.id}
+      onCopy={(id) => setCopiedText(texts.find((text) => text.id === id))}
+      onPaste={copiedText && pasteText}
       onDelete={removeText}
       onClose={closeText}
       disabled={busy}
@@ -567,18 +590,18 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         disabled={busy}
       />
     ),
-    texto: selectedText ? (
+    texto: selectedText && wide ? (
       textList
     ) : (
       <div className="grid gap-5">
         <Section title="Textos">{textList}</Section>
-        <Section title="Imagens">
+        <Section title="Imagens" folder={Images}>
           <ImagesSection images={project.images} marked={markedRange} onAdd={addImage} onChange={changeImage} onRemove={removeImage} disabled={busy} />
         </Section>
-        <Section title="Legendas">
+        <Section title="Legendas" folder={Captions}>
           <SubtitlesSection subtitles={project.subtitles} onChange={changeSubtitles} disabled={busy} />
         </Section>
-        <Section title="Marca d’água">
+        <Section title="Marca d’água" folder={Layers}>
           <MarkSection mark={project.mark} onChange={changeMark} disabled={busy} />
         </Section>
       </div>
@@ -601,7 +624,13 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
       />
     ),
   }
-  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+  const dockHint =
+    activePanel === 'edicao'
+      ? pieceTarget && !isFreeze(pieceTarget)
+        ? `De ${formatTime(pieceTarget.start)} a ${formatTime(pieceTarget.end)} do vídeo original`
+        : 'Toque em um segmento na barra para selecioná-lo.'
+      : activePanel === 'enquadramento' && frameTab === 'crop' ? <>Arraste os cantos para recortar. <span className="text-fg tabular-nums">{formatDimensions(output.width, output.height)}</span></> : undefined
+  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { start: START_OPTIONS[id], hint: dockHint } }))
 
   /* Prévia e barra */
 
@@ -611,8 +640,8 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const stageFrame = original ? PLAIN_FRAME : cropping ? { ...frame, crop: null, ratio: 'original' as const } : frame
   const stageOutput = original || cropping ? (shownClip ? framedSize(shownClip, stageFrame) : output) : output
   const zoomNow = original || cropping ? null : zoomAt(zooms, sourceNow)
-  // Escolhido e à vista, com o grupo aberto ou a folha do celular fechada: arrastar o vídeo muda a parte ampliada.
-  const zoomDrag = selectedZoom && zoomNow && !busy && frameTab === 'zoom' && (activePanel === 'enquadramento' || activePanel === null) && sourceNow >= selectedZoom.start && sourceNow < selectedZoom.end ? selectedZoom : undefined
+  // Escolhido e à vista, com o grupo aberto: arrastar o vídeo muda a parte ampliada.
+  const zoomDrag = selectedZoom && zoomNow && !busy && frameTab === 'zoom' && activePanel === 'enquadramento' && sourceNow >= selectedZoom.start && sourceNow < selectedZoom.end ? selectedZoom : undefined
   const matrix = original ? null : colorMatrix(color)
   const zoomIndex = ZOOM_LEVELS.findIndex((level) => level === zoom)
   const canSplit = !original && canSplitAt(cut, shown)
@@ -679,7 +708,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               </FrameStage>
             </div>
             {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue exibir ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
-            {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}
+            {cropping && wide && <Caption>Arraste a área e os cantos sobre o vídeo.</Caption>}
             {zoomDrag && <Caption>Arraste o vídeo para escolher a parte ampliada.</Caption>}
             {reverseStatus &&
               !original &&
@@ -712,7 +741,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                 </>
               )}
             </div>
-            <div className="min-w-0 short:col-span-full short:row-start-2">
+            <div data-dock-yields="" className="min-w-0 short:col-span-full short:row-start-2">
             <EditTimeline
               key={original ? 'original' : 'edicao'}
               edit={original ? wholeEdit : cut}
@@ -743,7 +772,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
             />
             </div>
             {/* Tela baixa (celular deitado): na mesma linha dos botões, para sobrar altura para o vídeo. */}
-            <div className="flex items-center justify-between gap-3 text-xs tabular-nums short:col-start-2 short:row-start-1">
+            <div data-dock-yields="low" className="flex items-center justify-between gap-3 text-xs tabular-nums short:col-start-2 short:row-start-1">
               <span className="text-fg">{formatTime(shown)}</span>
               <div className="flex gap-1">
                 <IconButton icon={ZoomOut} size="sm" label="Diminuir o zoom da barra" onClick={() => setZoom(ZOOM_LEVELS[zoomIndex - 1] ?? zoom)} disabled={zoomIndex <= 0} />

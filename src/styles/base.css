@@ -114,6 +114,64 @@
   :root:has([data-editor-bar]) {
     --toast-lift: 3.75rem;
   }
+  :root:has([data-dock-row]) {
+    --toast-lift: 8.25rem;
+  }
+}
+
+/*
+ * Barra de edição do celular (components/ui/dock.tsx). Os painéis são os do computador: aqui, as caixas que os organizam
+ * somem do layout e só os botões ficam na linha. Texto solto (título, dica) não cabe nela; aviso, sim.
+ */
+:is([data-dock-row], [data-dock-actions]) :is(div, section, ul):not([data-chip] *) {
+  display: contents !important;
+}
+:is([data-dock-row], [data-dock-actions]) :is(h2, h3, h4, p, dl, li, span, svg.lucide):not([data-chip] *, [data-dock-keep], [role='alert'], [role='status'], [aria-live]) {
+  display: none !important;
+}
+:is([data-dock-row], [data-dock-actions]) p:is([role='status'], [aria-live]) {
+  position: absolute !important;
+  width: 1px;
+  height: 1px;
+  overflow: hidden;
+  clip-path: inset(50%);
+}
+:is([data-dock-row], [data-dock-actions]) :is([role='alert'], p[data-dock-keep]) {
+  flex: none;
+  align-self: center;
+  max-width: 15rem;
+  padding-inline: 0.5rem;
+  font-size: var(--text-caption);
+  line-height: 1.3;
+}
+/* Um conjunto aberto (Cabeçalho e rodapé): só as opções dele. */
+[data-dock-row][data-folder] [data-chip]:not([data-folder-open] *) {
+  display: none !important;
+}
+/* A linha de cima: o controle aberto ou, sem ele, as ações do selecionado ou, sem nada, a dica. */
+:is([data-dock-control], [data-dock-actions]):empty,
+[data-dock-control]:not(:empty) ~ *,
+[data-dock-actions]:not(:empty) ~ * {
+  display: none !important;
+}
+@media (height < 30rem) and (width >= 35rem) {
+  [data-dock-row] [data-chip] {
+    width: 100%;
+  }
+  /* Celular deitado, com a linha de cima em uso: a linha do tempo cede o lugar, senão o vídeo sumiria. Encolhida, e não
+     fora do layout, para voltar no mesmo ponto. */
+  :root:has(:is([data-dock-control], [data-dock-actions]):not(:empty)) [data-dock-yields=''] {
+    height: 0;
+    padding-block: 0;
+    overflow: hidden;
+    visibility: hidden;
+  }
+}
+/* Tela pequena em pé: com um grupo aberto, sai a linha do relógio e do zoom da barra do vídeo. */
+@media (height < 45rem) and (width < 35rem) {
+  :root:has([data-dock-row]) [data-dock-yields='low'] {
+    display: none;
+  }
 }
 
 /*
@@ -941,11 +999,6 @@
     transition: opacity var(--dur-2) var(--ease-out);
   }
 
-  /* Folha do editor: a prévia continua com as cores de verdade. */
-  .sheet-dialog[data-clear]::backdrop {
-    background: transparent;
-  }
-
   .sheet-dialog[data-closing]::backdrop,
   .modal-dialog[data-closing]::backdrop,
   .drawer-dialog[data-closing]::backdrop {
@@ -978,16 +1031,8 @@
   }
 
   @media (min-width: 768px) {
-    .sheet-dialog:not([data-clear]) {
+    .sheet-dialog {
       width: min(32rem, 100% - 2 * var(--gutter));
-    }
-  }
-
-  /* Celular deitado (a regra de `short`): o painel dos editores ao lado da prévia, e não por cima da metade de baixo. */
-  @media (height < 30rem) and (width >= 35rem) {
-    .sheet-dialog[data-clear] {
-      width: var(--sheet-side);
-      margin: 0 0 0 auto;
     }
   }
 
@@ -1012,19 +1057,19 @@
 
   /* No computador, no meio da tela, como um diálogo: entra e sai com um deslize curto e o esmaecer. */
   @media (min-width: 1024px) {
-    .sheet-dialog:not([data-clear]) {
+    .sheet-dialog {
       inset: 0;
       height: fit-content;
       margin: auto;
     }
 
-    .sheet-dialog:not([data-clear]) .sheet-panel {
+    .sheet-dialog .sheet-panel {
       transition:
         translate var(--dur-2) var(--ease-out),
         opacity var(--dur-2) var(--ease-out);
     }
 
-    .sheet-dialog[data-closing]:not([data-clear]) .sheet-panel {
+    .sheet-dialog[data-closing] .sheet-panel {
       translate: 0 1rem;
       opacity: 0;
       transition:
@@ -1033,7 +1078,7 @@
     }
 
     @starting-style {
-      .sheet-dialog[open]:not([data-clear]) .sheet-panel {
+      .sheet-dialog[open] .sheet-panel {
         translate: 0 1rem;
         opacity: 0;
       }

@@ -22,10 +22,10 @@ const OWN_KEYS = `${TEXT_INPUT}, input, select, video, audio, [role="slider"], [
 
 /**
  * Teclas dos editores: Ctrl+Z desfaz, Ctrl+Y (ou Ctrl+Shift+Z) refaz, Delete apaga e as setas movem o que está
- * selecionado. Campos de texto, controles e elementos que já trataram a tecla ficam com ela. `openDialogs` é
- * quantos diálogos do próprio editor estão abertos (o grupo, no celular): com outro por cima, nada acontece.
+ * selecionado. Campos de texto, controles e elementos que já trataram a tecla ficam com ela. Com um
+ * diálogo por cima, nada acontece.
  */
-export function useEditorShortcuts(shortcuts: EditorShortcuts, { enabled, openDialogs }: { enabled: boolean; openDialogs: number }): void {
+export function useEditorShortcuts(shortcuts: EditorShortcuts, { enabled }: { enabled: boolean }): void {
   const current = useRef(shortcuts)
   useLayoutEffect(() => {
     current.current = shortcuts
@@ -34,7 +34,7 @@ export function useEditorShortcuts(shortcuts: EditorShortcuts, { enabled, openDi
   useEffect(() => {
     if (!enabled) return
     function handleKey(event: KeyboardEvent) {
-      if (event.defaultPrevented || event.altKey || document.querySelectorAll('dialog[open]').length > openDialogs) return
+      if (event.defaultPrevented || event.altKey || document.querySelector('dialog[open]')) return
       const target = event.target instanceof Element ? event.target : null
       const { undo, redo, onDelete, onNudge, onCopy, onPaste } = current.current
       const key = event.key.toLowerCase()
@@ -69,5 +69,5 @@ export function useEditorShortcuts(shortcuts: EditorShortcuts, { enabled, openDi
     }
     window.addEventListener('keydown', handleKey)
     return () => window.removeEventListener('keydown', handleKey)
-  }, [enabled, openDialogs])
+  }, [enabled])
 }

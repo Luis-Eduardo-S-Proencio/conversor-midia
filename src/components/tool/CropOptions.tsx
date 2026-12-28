@@ -15,6 +15,7 @@ import { formatDimensions } from '../../core/format'
 import { isFullCrop, type CropRect } from '../../core/image/crop'
 import type { Dimensions } from '../../core/image/resize'
 import { Button } from '../ui/Button'
+import { DockOption } from '../ui/dock'
 import { Field } from '../ui/Field'
 import { Icon } from '../ui/Icon'
 import { Input } from '../ui/Input'
@@ -101,41 +102,43 @@ export function CropOptions({
     <div className="grid gap-5">
       <SegmentedControl label="Proporção" options={aspectOptions} value={aspect} onChange={onAspectChange} disabled={disabled} columns={3} />
 
-      <div className="grid gap-2">
-        <div className="grid grid-cols-2 gap-x-2 gap-y-3">
-          {CROP_FIELDS.map((field) => (
-            <Field key={field} label={FIELD_LABELS[field]}>
-              {(control) => (
-                <Input
-                  {...control}
-                  ref={(element) => {
-                    inputs.current[field] = element
-                  }}
-                  value={fields[field]}
-                  onChange={(event) => onFieldChange(field, event.currentTarget.value)}
-                  inputMode="numeric"
-                  autoComplete="off"
-                  unit="px"
-                  disabled={disabled}
-                  aria-invalid={invalid(field) || undefined}
-                  aria-describedby={invalid(field) ? `${errorId} ${hintId}` : hintId}
-                />
-              )}
-            </Field>
-          ))}
-        </div>
-        {error && (
-          // Valor errado aparece enquanto a pessoa digita, sem mudar o foco: é anunciado na hora.
-          // Os avisos de tentativa levam o foco ao campo, e a descrição dele os lê.
-          <p id={errorId} role={error.missing ? undefined : 'alert'} className="flex gap-1.5 text-sm text-danger">
-            <Icon icon={CircleAlert} size="sm" className="mt-0.5" />
-            <span>{error.message}</span>
+      <DockOption label="Medidas do recorte">
+        <div className="grid gap-2">
+          <div className="grid grid-cols-2 gap-x-2 gap-y-3">
+            {CROP_FIELDS.map((field) => (
+              <Field key={field} label={FIELD_LABELS[field]}>
+                {(control) => (
+                  <Input
+                    {...control}
+                    ref={(element) => {
+                      inputs.current[field] = element
+                    }}
+                    value={fields[field]}
+                    onChange={(event) => onFieldChange(field, event.currentTarget.value)}
+                    inputMode="numeric"
+                    autoComplete="off"
+                    unit="px"
+                    disabled={disabled}
+                    aria-invalid={invalid(field) || undefined}
+                    aria-describedby={invalid(field) ? `${errorId} ${hintId}` : hintId}
+                  />
+                )}
+              </Field>
+            ))}
+          </div>
+          {error && (
+            // Valor errado aparece enquanto a pessoa digita, sem mudar o foco: é anunciado na hora.
+            // Os avisos de tentativa levam o foco ao campo, e a descrição dele os lê.
+            <p id={errorId} role={error.missing ? undefined : 'alert'} className="flex gap-1.5 text-sm text-danger">
+              <Icon icon={CircleAlert} size="sm" className="mt-0.5" />
+              <span>{error.message}</span>
+            </p>
+          )}
+          <p id={hintId} className="text-xs text-fg-subtle">
+            {text.hint}
           </p>
-        )}
-        <p id={hintId} className="text-xs text-fg-subtle">
-          {text.hint}
-        </p>
-      </div>
+        </div>
+      </DockOption>
 
       <div className="grid gap-2">
         <dl className="flex items-baseline justify-between gap-3 text-sm">

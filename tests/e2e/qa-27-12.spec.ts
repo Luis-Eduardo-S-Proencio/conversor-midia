@@ -131,9 +131,6 @@ test('Editar áudio: o corte digitado, só com o teclado', async ({ page }) => {
   await end.press('Tab')
   await expect(page.getByRole('slider', { name: 'Início do trecho', includeHidden: true })).toHaveAttribute('aria-valuetext', '0:01,00')
   await expect(page.getByRole('slider', { name: 'Fim do trecho', includeHidden: true })).toHaveAttribute('aria-valuetext', '0:03,50')
-  if (!wide) await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).press('Enter')
-  // Enquanto o painel desce, ele ainda cobre a tela, e a tecla não chega ao botão de trás.
-  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Remover o trecho' }).press('Enter')
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Exportar' })

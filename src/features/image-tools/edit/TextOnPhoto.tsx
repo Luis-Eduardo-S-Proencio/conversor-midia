@@ -43,7 +43,7 @@ export function TextOnPhoto({ element, plan, zoom, onChange, onEnd }: TextOnPhot
     }
     start()
     if (document.activeElement === field) return
-    // A folha do celular ainda está saindo e prende o foco: começa assim que ela fecha.
+    // Uma janela ainda está saindo e prende o foco: começa assim que ela fecha.
     const sheet = document.querySelector('dialog[open]')
     sheet?.addEventListener('close', start, { once: true })
     return () => sheet?.removeEventListener('close', start)

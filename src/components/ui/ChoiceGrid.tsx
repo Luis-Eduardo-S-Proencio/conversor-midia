@@ -1,4 +1,6 @@
 import { useId, useRef, type KeyboardEvent, type ReactNode } from 'react'
+import { DockOption } from './dock'
+import { useDockSlot } from './dock-context'
 
 export interface Choice<T extends string> {
   value: T
@@ -24,7 +26,15 @@ interface ChoiceGridProps<T extends string> {
  * Escolha única em grade (modelos de layout, cores): grupo de rádio em que as setas andam também
  * para cima e para baixo, como numa grade de verdade.
  */
-export function ChoiceGrid<T extends string>({
+export function ChoiceGrid<T extends string>(props: ChoiceGridProps<T>) {
+  return (
+    <DockOption label={props.label}>
+      <Choices {...props} />
+    </DockOption>
+  )
+}
+
+function Choices<T extends string>({
   label,
   options,
   value,
@@ -35,6 +45,8 @@ export function ChoiceGrid<T extends string>({
   className,
 }: ChoiceGridProps<T>) {
   const labelId = useId()
+  // Na barra do celular, uma faixa que rola para o lado: a grade tomaria a altura da foto.
+  const strip = useDockSlot()
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
   const selectedIndex = options.findIndex((option) => option.value === value)
   const tabbable = selectedIndex >= 0 ? selectedIndex : 0
@@ -59,10 +71,10 @@ export function ChoiceGrid<T extends string>({
 
   return (
     <div className={className ? `grid gap-2.5 ${className}` : 'grid gap-2.5'}>
-      <span id={labelId} className="text-sm font-medium text-fg">
+      <span id={labelId} className={strip ? 'sr-only' : 'text-sm font-medium text-fg'}>
         {label}
       </span>
-      <div className="grid gap-2" style={{ gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
+      <div className={strip ? `flex gap-2 overflow-x-auto p-1 [scrollbar-width:none] *:*:shrink-0 ${columns < 5 ? '*:*:w-17' : ''}` : 'grid gap-2'} style={strip ? undefined : { gridTemplateColumns: `repeat(${columns}, minmax(0, 1fr))` }}>
         <div role="radiogroup" aria-labelledby={labelId} className="contents">
           {options.map((option, index) => {
             const checked = index === selectedIndex

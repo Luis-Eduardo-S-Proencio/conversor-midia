@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { CropOptions } from '../../../components/tool/CropOptions'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { DockOption } from '../../../components/ui/dock'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Tabs } from '../../../components/ui/Tabs'
 import { aspectRatio, editField, fieldsOf, validateCropFields, type AspectChoice, type CropField, type CropFields } from '../../../core/crop-fields'
@@ -146,10 +147,12 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
         <SegmentedControl<FrameRatio> label="Proporção" columns={3} options={RATIO_OPTIONS} value={frame.ratio} disabled={disabled} onChange={(ratio) => onFrame((current) => ({ ...current, ratio }))} />
         {hint && <Caption>{hint}</Caption>}
       </div>
-      <div className="grid gap-2">
-        <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
-        <Caption>{FILL_HINTS[frame.fill]}</Caption>
-      </div>
+      <DockOption label="Preenchimento">
+        <div className="grid gap-2">
+          <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
+          <Caption>{FILL_HINTS[frame.fill]}</Caption>
+        </div>
+      </DockOption>
       {frame.fill === 'color' && <ColorField label="Cor do fundo" value={frame.color} disabled={disabled} onChange={(color) => onFrame((current) => ({ ...current, color }), 'cor-fundo')} />}
       <dl className="flex items-baseline justify-between gap-3 text-sm">
         <dt className="text-fg-muted">Medidas do arquivo</dt>

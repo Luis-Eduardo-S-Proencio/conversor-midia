@@ -1,4 +1,5 @@
 import { useState } from 'react'
+import { DockOption } from './dock'
 import { Field } from './Field'
 import { Input } from './Input'
 
@@ -21,7 +22,15 @@ function normalizeHex(text: string): string | null {
 }
 
 /** Cor: o seletor do sistema e o código HEX ao lado. */
-export function ColorField({ label, value, onChange, hint, disabled }: ColorFieldProps) {
+export function ColorField(props: ColorFieldProps) {
+  return (
+    <DockOption label={props.label} swatch={props.value} disabled={props.disabled}>
+      <ColorControl {...props} />
+    </DockOption>
+  )
+}
+
+function ColorControl({ label, value, onChange, hint, disabled }: ColorFieldProps) {
   const [draft, setDraft] = useState<string>()
   return (
     <Field label={label} hint={hint}>

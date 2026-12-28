@@ -34,6 +34,9 @@ import { useSoundAnalysis } from './useSoundAnalysis'
 
 const TOOL = toolById('audio-edit')
 
+/** No celular, a opção que cada grupo já traz aberta. */
+const START_OPTIONS: Record<string, string> = { cortes: 'Trecho', volume: 'Volume', velocidade: 'Velocidade' }
+
 const PANEL_ICONS: Record<string, LucideIcon> = { cortes: Scissors, volume: Volume2, velocidade: Gauge, limpeza: Eraser }
 
 /** Menos que isso não conta como trecho, nem como o que sobra de um som. */
@@ -246,7 +249,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
     velocidade: <SpeedPanel project={project} change={changeProject} duration={plan.tracks.reduce((sum, item) => sum + item.duration, 0)} />,
     limpeza: <CleanPanel project={project} change={changeProject} pauses={measuredHere && planned ? planned.silence : null} />,
   }
-  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { start: START_OPTIONS[id] } }))
 
   return (
     <EditorShell
@@ -282,7 +285,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
                         <p className="text-sm text-fg tabular-nums">
                           {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
                         </p>
-                        <p className="text-caption font-normal text-fg-subtle tabular-nums short:group-data-beside-sheet/preview:hidden">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
+                        <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
                       </div>
                     </div>
                   }
@@ -308,7 +311,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
               )}
             </div>
             {/* Com um grupo aberto ao lado, os botões (já fora de alcance) saem, e a largura fica para a onda. */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 short:group-data-beside-sheet/preview:hidden short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
+            <div className="flex shrink-0 flex-wrap items-center gap-2 short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
               <Button icon={Headphones} disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)}>
                 Ouvir o trecho
               </Button>

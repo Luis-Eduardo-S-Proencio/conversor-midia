@@ -1,4 +1,4 @@
-import { Check, ClipboardPaste, Copy, Crop, EyeOff, Frame, PenLine, SlidersHorizontal, Sparkles, Trash2, Type, X, type LucideIcon } from 'lucide-react'
+import { Crop, EyeOff, Frame, SlidersHorizontal, Sparkles, Type, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router'
 import { HOMES } from '../../../app/catalog/homes'
@@ -6,22 +6,22 @@ import { toolById } from '../../../app/tool-catalog'
 import { CropArea } from '../../../components/tool/CropArea'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { Alert } from '../../../components/ui/Alert'
-import { Button, IconButton } from '../../../components/ui/Button'
+import { IconButton } from '../../../components/ui/Button'
 import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Select } from '../../../components/ui/Select'
 import { Slider } from '../../../components/ui/Slider'
 import { useMediaQuery } from '../../../components/ui/useMediaQuery'
+import { formatDimensions } from '../../../core/format'
 import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
 import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, borderApplies, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { PEN_SHARE, alignElements, duplicateElement, elementBox, elementName, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
+import { PEN_SHARE, alignElements, duplicateElement, elementBox, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
 import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
 import { EditorShell, WIDE, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
-import type { SelectionBarProps } from '../../editor/SelectionBar'
 import { useSessionOptions } from '../../editor/session-options'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
@@ -58,8 +58,11 @@ const DRAW_COLOR = '#ff453a'
 /** Quanto uma tecla de seta anda, em parte da imagem (com Shift, dez vezes isso). */
 const NUDGE = 0.005
 
-/** No celular, com a folha fechada: o que arrastar faz agora, e o botão para terminar. */
+/** No celular, na linha de cima da barra: o que arrastar na foto faz agora. */
 const MODE_HINTS: Partial<Record<StageMode, string>> = { crop: 'Arraste os cantos para recortar.', hide: 'Arraste sobre a área que deseja ocultar.', draw: 'Arraste para desenhar.' }
+
+/** No celular, a opção que cada grupo já traz aberta. */
+const START_OPTIONS: Record<string, string> = { ajustes: 'Brilho', efeitos: 'Filtro' }
 
 interface PhotoEditorProps {
   /** As que abriram. */
@@ -107,7 +110,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setPrimary(next)
     setOthers([])
   }, [])
-  const [panelOpen, setPanelOpen] = useState(false)
   const [focusPanel, setFocusPanel] = useState<string | null>(null)
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const wide = useMediaQuery(WIDE)
@@ -171,11 +173,8 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   function addElement(element: PhotoElement) {
     changePhoto(({ elements }) => ({ elements: [...elements, element] }))
     setSelectedId(element.id)
-    // No celular, o texto novo se escreve na própria foto: a folha sai da frente.
-    if (element.kind === 'text' && !wide) {
-      setPanelRequest({ panel: null })
-      setWritingId(element.id)
-    }
+    // No celular, o texto novo se escreve na própria foto.
+    if (element.kind === 'text' && !wide) setWritingId(element.id)
   }
 
   /** Terminou de escrever na foto; sem nenhuma letra, o texto sai. */
@@ -186,9 +185,9 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     if (written?.kind === 'text' && written.text.trim() === '') remove(written.id)
   }
 
-  function paste() {
+  function paste(source = copied) {
     // Cada colagem anda um pouco a partir da anterior.
-    const copies = copied.map((element) => duplicateElement(plan, element, nextId()))
+    const copies = source.map((element) => duplicateElement(plan, element, nextId()))
     if (copies.length === 0) return
     changePhoto(({ elements }) => ({ elements: [...elements, ...copies] }))
     setCopied(copies)
@@ -254,7 +253,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   function select(id: string | null) {
     // Tocar num dos escolhidos (para arrastar todos) não desfaz a escolha.
     if (id === null || !selectedIds.includes(id)) setSelectedId(id)
-    // No computador, tocar num elemento abre os ajustes dele.
+    // Tocar num elemento abre os ajustes dele.
     if (id !== null && mode === 'select' && focusPanel !== 'texto') setPanelRequest({ panel: 'texto' })
   }
 
@@ -294,6 +293,15 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
 
   /* Grupos */
 
+  const framed = mode === 'select' && focusPanel === 'bordas' && borderApplies(edit.border)
+  const hint = framed ? 'Arraste para mover a foto. Com dois dedos, amplie ou reduza.' : picking ? 'Toque nos elementos da foto para selecionar.' : MODE_HINTS[mode]
+  // No celular, a medida que vai sair aparece aqui, sem abrir nada.
+  const sizeHint = (
+    <>
+      {hint ?? 'Tamanho final:'} <span className="text-fg tabular-nums">{formatDimensions(plan.output.width, plan.output.height)}</span>
+    </>
+  )
+
   const context: PanelContext = { edit, plan, changeShared: changeSharedEdit, changeContent: changePhoto }
   const scopeField = many ? <SegmentedControl label="Aplicar em" options={SCOPES} value={scope} onChange={setScope} /> : null
   const aspectChoice = aspect?.id === photo.id ? aspect.choice : (startAspect ?? 'free')
@@ -324,7 +332,12 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
         onRemove={remove}
         onRemoveMany={removeMany}
         onDuplicate={duplicate}
-        onPaste={copied.length > 0 ? paste : undefined}
+        onPaste={copied.length > 0 ? () => paste() : undefined}
+        onWrite={setWritingId}
+        copied={chosen.length > 0 && chosen.every(({ id }) => copied.some((item) => item.id === id))}
+        onCopy={() => setCopied(chosen)}
+        // Como está agora: o copiado pode ter mudado de cor ou de lugar desde a cópia.
+        onPasteChosen={() => paste(chosen)}
         onLayer={reorder}
         scope={scopeField}
       />
@@ -343,11 +356,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     ),
     privacidade: <PrivacyPanel {...context} selectedId={selectedId} onSelect={setSelectedId} onAdd={addRegion} onRemove={remove} />,
   }
-  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { start: START_OPTIONS[id], hint: id === 'recorte' ? sizeHint : hint, hidesFooter: !many } }))
 
   function handlePanel(id: string | null) {
-    setPanelOpen(id !== null)
-    if (id === null) return
+    if (id === null) return finishMode()
     // Trocar de grupo muda o que se pode tocar na prévia: a escolha de antes não vale.
     // Para o Texto, os elementos escolhidos continuam (os outros escolhidos junto também).
     if (id !== focusPanel) setPrimary((current) => (id === 'texto' && (current === WATERMARK_ID || edit.elements.some((item) => item.id === current)) ? current : null))
@@ -363,32 +375,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setDrawing(false)
     setPicking(false)
     setSelectedId(null)
-  }
-
-  const framed = mode === 'select' && focusPanel === 'bordas' && borderApplies(edit.border)
-  const hint = panelOpen ? undefined : framed ? 'Arraste para mover a foto. Com dois dedos, amplie ou reduza.' : MODE_HINTS[mode]
-
-  function selectionBar(): SelectionBarProps | undefined {
-    const onBack = () => setSelectedId(null)
-    const remover = { label: 'Excluir', icon: Trash2, danger: true, onClick: () => (grouped ? removeMany(selectedIds) : remove(selectedId ?? '')) }
-    const adjust = (panel: string) => ({ label: 'Ajustar', icon: SlidersHorizontal, onClick: () => setPanelRequest({ panel, force: true }) })
-    const region = edit.regions.findIndex(({ id }) => id === selectedId)
-    if (mode === 'hide' && region >= 0) return { name: `Área ${region + 1}`, onBack, actions: [adjust('privacidade'), remover] }
-    if (mode !== 'select') return undefined
-    if (selectedId === WATERMARK_ID) return { name: 'Marca d’água', onBack, actions: [adjust('texto'), remover] }
-    const [element] = chosen
-    if (!element) return undefined
-    return {
-      name: grouped ? `${chosen.length} elementos` : elementName(element, edit.elements),
-      onBack,
-      actions: [
-        ...(!grouped && element.kind === 'text' ? [{ label: 'Escrever', icon: PenLine, onClick: () => setWritingId(element.id) }] : []),
-        adjust('texto'),
-        { label: 'Copiar', icon: Copy, onClick: () => copy() },
-        { label: 'Colar', icon: ClipboardPaste, disabled: copied.length === 0, onClick: paste },
-        remover,
-      ],
-    }
   }
 
   function copy() {
@@ -411,8 +397,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       onDelete={deleteSelected}
       onNudge={canNudge ? nudge : undefined}
       onCopy={mode === 'select' && chosen.length > 0 ? copy : undefined}
-      onPaste={mode === 'select' && copied.length > 0 ? paste : undefined}
-      selectionBar={selectionBar()}
+      onPaste={mode === 'select' && copied.length > 0 ? () => paste() : undefined}
       preview={
         <div className="flex size-full flex-col gap-2">
           {problems.length > 0 && (
@@ -464,14 +449,6 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               )}
             />
           </div>
-          {hint && (
-            <div className="flex shrink-0 items-center justify-between gap-3">
-              <p className="text-caption font-normal text-fg-muted">{hint}</p>
-              <Button icon={Check} onClick={finishMode}>
-                Concluir
-              </Button>
-            </div>
-          )}
         </div>
       }
       footer={

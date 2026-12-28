@@ -1,6 +1,7 @@
 import { CircleAlert } from 'lucide-react'
 import { useId, type ReactNode } from 'react'
 import { cx } from './cx'
+import { DockOption } from './dock'
 import { Icon } from './Icon'
 
 /** Atributos que ligam o controle ao rótulo, à dica e ao erro. */
@@ -21,7 +22,15 @@ interface FieldProps {
   children: (control: FieldControlProps) => ReactNode
 }
 
-export function Field({ label, hint, error, trailing, id: idProp, className, children }: FieldProps) {
+export function Field(props: FieldProps) {
+  return (
+    <DockOption label={props.label}>
+      <LabelledField {...props} />
+    </DockOption>
+  )
+}
+
+function LabelledField({ label, hint, error, trailing, id: idProp, className, children }: FieldProps) {
   const generatedId = useId()
   const id = idProp ?? generatedId
   const hintId = `${id}-hint`

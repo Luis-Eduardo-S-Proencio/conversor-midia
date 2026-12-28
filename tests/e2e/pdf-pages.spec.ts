@@ -1,4 +1,5 @@
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { backToGroups } from './dock.ts'
 import { chooseFiles, documentFixture, errorsOf, makePdf, openTool, type Payload } from './kit-tool.ts'
 
 // As páginas do PDF aparecem de verdade na tela (o arquivo salvo é conferido em pdf-tools.spec.ts).
@@ -31,13 +32,6 @@ async function expectDrawn(image: Locator, darker = 128) {
 const sheet = (page: Page, number: number) => page.getByRole('group', { name: `Página ${number}`, exact: true })
 const strip = (page: Page) => page.getByRole('group', { name: 'Páginas do PDF' })
 
-/** No celular, o Assinar PDF abre com a folha da assinatura por cima: fecha para ver a página. */
-async function closeSheet(page: Page) {
-  const dialog = page.getByRole('dialog')
-  if ((await dialog.count()) === 0) return
-  await dialog.getByRole('button', { name: 'Fechar', exact: true }).click()
-  await expect(dialog).toHaveCount(0)
-}
 
 /** Trocar de PDF pelo botão da faixa de páginas. */
 async function replacePdf(page: Page, file: Payload) {
@@ -53,7 +47,8 @@ for (const { path, heading } of [
     await openTool(page, path, heading)
     await chooseFiles(page, [await makePdf(['Primeira', 'Segunda'], 'a.pdf')])
     await expectDrawn(sheet(page, 1).locator('img'))
-    await closeSheet(page)
+    // No celular, o Assinar PDF abre com as opções da assinatura na barra: de volta aos grupos, as miniaturas aparecem.
+    await backToGroups(page)
     const thumbnails = strip(page).getByRole('button')
     await expect(thumbnails).toHaveCount(2)
     for (let index = 0; index < 2; index += 1) await expectDrawn(thumbnails.nth(index).locator('img'), 230)
@@ -61,6 +56,7 @@ for (const { path, heading } of [
     await expectDrawn(sheet(page, 2).locator('img'))
     await replacePdf(page, await makePdf(['Outro arquivo'], 'b.pdf'))
     await expectDrawn(sheet(page, 1).locator('img'))
+    await backToGroups(page)
     await expect(strip(page).getByRole('button')).toHaveCount(1)
   })
 }

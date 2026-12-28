@@ -1,7 +1,8 @@
 import type { LucideIcon } from 'lucide-react'
-import { useEffect, useRef, useState, type KeyboardEvent, type RefObject } from 'react'
+import { useRef, type KeyboardEvent } from 'react'
 import { cx } from '../../components/ui/cx'
 import { Icon } from '../../components/ui/Icon'
+import { FADE, useHiddenSides } from '../../components/ui/useHiddenSides'
 import { panelId, tabId } from './panel-ids'
 import { tabWidth } from './tab-width'
 
@@ -17,45 +18,14 @@ interface EditorTabsProps {
   active: string | null
   onSelect: (id: string) => void
   baseId: string
-  /** No computador, abas ao lado do painel; no celular, botões que abrem a folha. */
+  /** No computador, abas ao lado do painel; no celular, botões que trocam a barra pelas opções do grupo. */
   wide: boolean
 }
 
 const STEP: Partial<Record<string, number>> = { ArrowDown: 1, ArrowUp: -1 }
 
-/** Esmaece a borda da faixa que tem mais grupos escondidos: sem isso, os que não cabem parecem não existir. */
-const FADE = {
-  end: '[mask-image:linear-gradient(to_right,black_calc(100%-2.5rem),transparent)]',
-  start: '[mask-image:linear-gradient(to_left,black_calc(100%-2.5rem),transparent)]',
-  both: '[mask-image:linear-gradient(to_right,transparent,black_2.5rem,black_calc(100%-2.5rem),transparent)]',
-} as const
-
-/** De que lado a faixa ainda rola, e a largura dela. O primeiro aviso do ResizeObserver já dá o estado inicial. */
-function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolean): { sides: keyof typeof FADE | null; width: number } {
-  const [sides, setSides] = useState<keyof typeof FADE | null>(null)
-  const [width, setWidth] = useState(0)
-  useEffect(() => {
-    const element = strip.current
-    if (!enabled || !element) return
-    const update = () => {
-      const start = element.scrollLeft > 1
-      const end = element.scrollLeft + element.clientWidth < element.scrollWidth - 1
-      setSides(start && end ? 'both' : start ? 'start' : end ? 'end' : null)
-      setWidth(element.clientWidth)
-    }
-    const observer = new ResizeObserver(update)
-    observer.observe(element)
-    element.addEventListener('scroll', update, { passive: true })
-    return () => {
-      observer.disconnect()
-      element.removeEventListener('scroll', update)
-    }
-  }, [strip, enabled])
-  return { sides: enabled ? sides : null, width: enabled ? width : 0 }
-}
-
 /** Celular deitado: uma coluna à esquerda da prévia e da barra de baixo (a grade do EditorShell), que rola se faltar altura. */
-export const SIDE = 'short:col-start-1 short:row-span-2 short:row-start-2 short:w-24 short:flex-col short:overflow-x-hidden short:overflow-y-auto short:border-t-0 short:border-r'
+const SIDE = 'short:col-start-1 short:row-span-3 short:row-start-2 short:w-24 short:flex-col short:overflow-x-hidden short:overflow-y-auto short:border-t-0 short:border-r'
 
 /** Os grupos do editor: coluna de abas no computador (setas trocam) e faixa que rola no celular. */
 export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsProps) {
@@ -97,7 +67,7 @@ export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsP
             type="button"
             {...(wide
               ? { role: 'tab', 'aria-selected': selected, 'aria-controls': panelId(baseId), tabIndex: selected ? 0 : -1, onKeyDown: (event: KeyboardEvent) => handleKey(event, index) }
-              : { 'aria-haspopup': 'dialog' as const, 'aria-expanded': selected })}
+              : {})}
             onClick={() => onSelect(tab.id)}
             style={narrow ? { minWidth: narrow } : undefined}
             className={cx(

@@ -39,7 +39,7 @@ async function boxOf(page: Page, label: string) {
 }
 
 for (const editor of EDITORS) {
-  test(`${editor.heading}, deitado: a prévia fica à vista, e o grupo abre ao lado dela`, async ({ page }) => {
+  test(`${editor.heading}, deitado: a prévia fica à vista, e as opções do grupo tomam a coluna dos grupos`, async ({ page }) => {
     await page.setViewportSize(LANDSCAPE[0])
     await openEditor(page, editor)
 
@@ -51,19 +51,21 @@ for (const editor of EDITORS) {
       const group = page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name: editor.group })
       expect((await group.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)
       await group.click()
-      const sheet = page.getByRole('dialog', { name: editor.group })
-      await expect(sheet).toBeVisible()
-      // O conteúdo da prévia termina onde o painel começa.
-      await expect
-        .poll(async () => {
-          const shown = await page.locator('[data-beside-sheet]').boundingBox()
-          const panel = await sheet.boundingBox()
-          return shown && panel ? shown.x + shown.width <= panel.x + 1 && shown.width > 200 && panel.y + panel.height <= size.height + 1 : false
-        })
-        .toBe(true)
-      await expectNoAxeViolations(page)
-      await sheet.getByRole('button', { name: 'Fechar' }).click()
+      const options = page.getByRole('group', { name: editor.group, exact: true }).and(page.locator('[data-editor-bar]'))
+      await expect(options).toBeVisible()
       await expect(page.getByRole('dialog')).toHaveCount(0)
+      // As opções ficam ao lado da prévia, e o controle aberto, embaixo: nada passa por cima dela.
+      const shown = await boxOf(page, 'Prévia')
+      const column = await options.boundingBox()
+      expect((column?.x ?? 0) + (column?.width ?? size.width)).toBeLessThanOrEqual(shown.x + 1)
+      expect((column?.y ?? 0) + (column?.height ?? size.height)).toBeLessThanOrEqual(size.height + 1)
+      expect(shown.height, 'altura da prévia com o grupo aberto').toBeGreaterThanOrEqual(130)
+      const control = await page.locator('[data-dock-control]').boundingBox()
+      if (control) expect(control.y).toBeGreaterThanOrEqual(shown.y + shown.height - 1)
+      expect(await horizontalOverflow(page)).toBe(0)
+      await expectNoAxeViolations(page)
+      await options.getByRole('button', { name: 'Voltar aos grupos' }).click()
+      await expect(page.getByRole('group', { name: 'Grupos de edição' })).toBeVisible()
     }
   })
 

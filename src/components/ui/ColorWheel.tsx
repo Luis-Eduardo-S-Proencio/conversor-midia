@@ -141,8 +141,8 @@ export function ColorWheel({ label, value, onChange, disabled, code = false }: C
           </DragArea>
         </div>
         {code && (
-          <div className="flex items-center gap-2">
-            <span aria-hidden="true" className="h-11 w-8 shrink-0 rounded-md border border-stroke" style={{ backgroundColor: color }} />
+          <div className="flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-11 w-6 shrink-0 rounded-md border border-stroke" style={{ backgroundColor: color }} />
             <Input
               aria-label="Código da cor"
               value={draft ?? color}

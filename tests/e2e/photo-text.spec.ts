@@ -82,6 +82,9 @@ test('formato: um toque em cada, desfazer devolve, e o negrito vale em outra let
   await button(page, 'Desfazer').click()
   await expect(await option(page, 'switch', 'Maiúsculas')).toHaveAttribute('aria-checked', 'false')
   await (await option(page, 'radio', 'Moderna')).click()
+  // Com a letra ainda chegando, a caixa é a da letra reserva: mede só depois de ela chegar e de a tela se refazer.
+  await page.waitForFunction(() => [...document.fonts].some((face) => face.family.includes('Montserrat') && face.weight === '700' && face.style === 'italic' && face.status === 'loaded'))
+  await page.evaluate(() => new Promise((done) => setTimeout(done, 300)))
   // A caixa acompanha a letra: mais estreita sem o negrito.
   const bold = await width(page)
   await (await option(page, 'switch', 'Negrito')).click()

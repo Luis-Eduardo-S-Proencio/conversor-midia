@@ -9,6 +9,7 @@ import jbig2Url from 'pdfjs-dist/wasm/jbig2.wasm?url'
 import openJpegUrl from 'pdfjs-dist/wasm/openjpeg.wasm?url'
 import type { Matrix, Rect } from '../core/document/geometry'
 import { meanColor } from '../core/document/gradients'
+import { watch } from '../core/watchdog'
 import type { LinkArea } from '../core/document/page-content'
 import { readPage, trackPainting, type OperatorTable, type PageSource, type Painted, type PdfFont, type ReadPage } from '../core/document/read-page'
 import { readTags, type PageTags } from '../core/document/structure'
@@ -110,11 +111,19 @@ export async function openPdf(file: Blob, password?: string): Promise<PDFDocumen
   return getDocument(options).promise
 }
 
-/** Objeto do PDF já recebido do leitor (fonte ou imagem); `null` quando ele falhou. */
+/** Um objeto que o leitor nunca entrega (imagem estragada, falta de memória) não pode prender o documento inteiro. */
+const OBJECT_TIMEOUT_MS = 30_000
+
+/** Objeto do PDF já recebido do leitor (fonte ou imagem); `null` quando ele falhou ou não chegou. */
 function resolveObject(page: PDFPageProxy, id: string): Promise<unknown> {
   const store = id.startsWith('g_') ? page.commonObjs : page.objs
   return new Promise((resolve) => {
-    store.get(id, resolve, () => resolve(null))
+    const guard = watch(() => resolve(null), OBJECT_TIMEOUT_MS)
+    const settle = (value: unknown) => {
+      guard.stop()
+      resolve(value)
+    }
+    store.get(id, settle, () => settle(null))
   })
 }
 

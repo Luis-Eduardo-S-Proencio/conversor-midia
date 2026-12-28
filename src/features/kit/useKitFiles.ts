@@ -1,6 +1,7 @@
 import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react'
 import { FILE_KINDS, acceptOf, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
 import { LOCKED } from '../../core/office/legacy/messages'
+import { keepFile } from '../../core/local-file'
 import { UserError, isAbort } from '../../core/user-error'
 import type { InputSpec, Inspected, KitFile } from './types'
 
@@ -132,12 +133,15 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
         callbacks.current.announce(`${file.name} recusado. ${message}`)
       }
       try {
-        const kind = await detectFileKind(file)
+        const kept = await keepFile(file, { signal: controller.signal })
         if (controller.signal.aborted) return
-        const reason = rejection(file, kind, input)
+        patch(id, { file: kept })
+        const kind = await detectFileKind(kept)
+        if (controller.signal.aborted) return
+        const reason = rejection(kept, kind, input)
         if (reason) return reject(reason)
         if (inspect) patch(id, { reading: true })
-        const inspected = inspect ? await inspect(file, kind, controller.signal) : undefined
+        const inspected = inspect ? await inspect(kept, kind, controller.signal) : undefined
         if (controller.signal.aborted) return
         let thumbnailUrl: string | undefined
         if (inspected?.thumbnail) {
@@ -145,15 +149,16 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
           urls.current.set(id, thumbnailUrl)
         }
         // Quem só guarda ou descreve o arquivo (ZIP, Informações) usa ele inteiro.
-        const pagesNotice = kind === 'tiff' && !input.anyFile ? await tiffNotice(file) : ''
+        const pagesNotice = kind === 'tiff' && !input.anyFile ? await tiffNotice(kept) : ''
         if (controller.signal.aborted) return
-        if (pagesNotice) setNotice((current) => [current, pagesNotice].filter(Boolean).join(' '))
-        patch(id, { kind, status: 'ready', reading: false, meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
+        const { replacement } = inspected ?? {}
+        if (pagesNotice || replacement) setNotice((current) => [current, pagesNotice, replacement?.notice].filter(Boolean).join(' '))
+        patch(id, { ...(replacement && { file: new File([replacement.blob], file.name, { type: replacement.blob.type }) }), kind, status: 'ready', reading: false, meta: inspected?.meta, info: inspected?.info, thumbnailUrl })
         callbacks.current.announce(`${file.name} pronto.`)
       } catch (failure) {
         if (isAbort(failure) || controller.signal.aborted) return
         if (import.meta.env.DEV) console.error(failure)
-        reject(failure instanceof UserError ? failure.message : 'Não foi possível abrir este arquivo. Ele pode estar corrompido.')
+        reject(failure instanceof UserError ? failure.message : 'Não foi possível abrir este arquivo. Tente novamente; se o erro continuar, ele pode estar danificado.')
       } finally {
         opening.current.delete(id)
       }
@@ -162,8 +167,8 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
   )
 
   const addFiles = useCallback(
-    (incoming: File[]) => {
-      if (!input || incoming.length === 0 || callbacks.current.isLocked()) return
+    (incoming: File[]): readonly string[] => {
+      if (!input || incoming.length === 0 || callbacks.current.isLocked()) return []
       callbacks.current.onListChange()
       let current = filesRef.current
       // Um por vez (agora): o que chega toma o lugar, e o limite volta a ser o de quem chega.
@@ -180,6 +185,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
       commit([...current, ...accepted])
       callbacks.current.announce('Abrindo…')
       for (const item of accepted) void open(item.id, item.file)
+      return accepted.map(({ id }) => id)
     },
     [input, commit, open, release],
   )

@@ -1,4 +1,5 @@
 import type { DocumentErrorCode } from '../core/document/messages'
+import { watch } from '../core/watchdog'
 import type { DocumentJob, DocumentOutputFor, DocumentWorkerResponse } from './document-protocol'
 
 /** Falha ao abrir ou converter, com código estável; a mensagem ao usuário vem de core/document/messages. */
@@ -24,6 +25,8 @@ export interface DocumentRunOptions {
   onProgress?: (value: number) => void
   /** O que a tarefa começou a fazer. */
   onStep?: (text: string) => void
+  /** Tempo sem nenhum sinal do Worker até desistir (ms). */
+  silence?: number
 }
 
 export type WorkerFactory = () => Worker
@@ -37,7 +40,7 @@ export function createDocumentWorker(): Worker {
  * Roda uma tarefa num Worker só dela, encerrado no fim (ou ao cancelar): o PDF, as páginas e o leitor de PDF
  * saem da memória de uma vez. Cada ferramenta tem uma tarefa por vez, então não há fila.
  */
-export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgress, onStep }: DocumentRunOptions = {}, createWorker: WorkerFactory = createDocumentWorker): Promise<DocumentOutputFor<J>> {
+export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgress, onStep, silence }: DocumentRunOptions = {}, createWorker: WorkerFactory = createDocumentWorker): Promise<DocumentOutputFor<J>> {
   return new Promise((resolve, reject) => {
     if (signal?.aborted) {
       reject(abortError())
@@ -51,6 +54,7 @@ export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgre
       return
     }
     const finish = () => {
+      guard.stop()
       signal?.removeEventListener('abort', onAbort)
       worker.terminate()
     }
@@ -62,8 +66,11 @@ export function runDocumentJob<J extends DocumentJob>(job: J, { signal, onProgre
       finish()
       reject(new DocumentJobError(code))
     }
+    // Um Worker morto por falta de memória não avisa: sem isto, a tela ficava carregando para sempre.
+    const guard = watch(() => fail('stalled'), silence)
     signal?.addEventListener('abort', onAbort, { once: true })
     worker.addEventListener('message', ({ data }: MessageEvent<DocumentWorkerResponse>) => {
+      guard.touch()
       if (data.type === 'progress') {
         onProgress?.(data.value)
         return

@@ -82,7 +82,7 @@ export const FILE_KINDS: Record<FileKind, KindInfo> = {
   wav: { label: 'WAV', accept: 'audio/wav,.wav' },
   ogg: { label: 'OGG', accept: 'audio/ogg,.ogg,.opus' },
   flac: { label: 'FLAC', accept: 'audio/flac,.flac' },
-  m4a: { label: 'M4A', accept: 'audio/mp4,.m4a' },
+  m4a: { label: 'M4A', accept: 'audio/mp4,audio/x-m4a,.m4a' },
   aac: { label: 'AAC', accept: 'audio/aac,.aac' },
   srt: { label: 'SRT', accept: '.srt' },
   vtt: { label: 'VTT', accept: '.vtt' },
@@ -139,12 +139,19 @@ export function kindFromBytes(bytes: Uint8Array, names = ''): FileKind {
   return mpegAudio(bytes) ?? textKind(bytes)
 }
 
+/**
+ * Os gravadores de celular salvam o M4A com a marca de um MP4 comum (e a gravação antiga, em 3GP): por dentro, os dois
+ * são iguais, e só o nome e o tipo dizem que é áudio. A única dúvida que o conteúdo não resolve.
+ */
+const saysAudio = (file: Blob): boolean => file.type.startsWith('audio/') || (file instanceof File && /\.(m4a|m4b)$/i.test(file.name))
+
 /** Tipo do arquivo pelo conteúdo, nunca pela extensão. */
 export async function detectFileKind(file: Blob): Promise<FileKind> {
   const bytes = new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer())
   if (readAscii(bytes, 0, 2) !== 'PK') {
     const kind = kindFromBytes(bytes)
     // Word, Excel e PowerPoint de 97 a 2003 começam igual: quem diz qual é são os nomes de dentro.
+    if (kind === 'mp4' && saysAudio(file)) return 'm4a'
     return kind === 'legacy-office' ? detectCompound(file) : kind
   }
   const tail = new Uint8Array(await file.slice(Math.max(0, file.size - TAIL_BYTES)).arrayBuffer())
@@ -161,6 +168,12 @@ export const POWERPOINT_KINDS: readonly FileKind[] = ['ppt', 'pptx']
 export const OFFICE_KINDS: readonly FileKind[] = [...WORD_KINDS, ...EXCEL_KINDS, ...POWERPOINT_KINDS]
 
 export const acceptOf = (kinds: readonly FileKind[]): string => kinds.map((kind) => FILE_KINDS[kind].accept).filter(Boolean).join(',')
+
+/**
+ * Filtro do seletor para escolher um áudio. `audio/*` primeiro: o Android então oferece o gravador e os aplicativos de
+ * música, e não esconde a gravação que ele registra com outro tipo.
+ */
+export const AUDIO_ACCEPT = `audio/*,${acceptOf(AUDIO_KINDS)}`
 
 /** "JPG, PNG ou WEBP". */
 export function kindList(kinds: readonly FileKind[]): string {

@@ -13,7 +13,7 @@ import { PREVIEW_MAX_PIXELS, framePlan, previewScale, previewSourceShare, scaleP
 import { orientationOf, readMetadata, stripMetadata, type MetadataFormat, type PhotoMetadata } from '../core/image/exif'
 import { detectFileKind, type FileKind } from '../core/file-kind'
 import { UserError } from '../core/user-error'
-import { createCanvas, decodeImage, hasTransparency } from './decode-image'
+import { createCanvas, decodeImage, hasTransparency, openPhoto } from './decode-image'
 import { drawScaled } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { serveTasks, type TaskContext } from './rpc-host'
@@ -297,8 +297,8 @@ const tasks = {
    * página do PDF (a prévia das páginas mostra várias de uma vez: a foto original, decodificada inteira em cada uma,
    * pesaria centenas de MB com muitas fotos).
    */
-  async inspect({ file, onPaper = false }: { file: Blob; onPaper?: boolean }): Promise<{ width: number; height: number; thumbnail: Blob }> {
-    const bitmap = await decodeImage(file)
+  async inspect({ file, onPaper = false }: { file: Blob; onPaper?: boolean }): Promise<{ width: number; height: number; thumbnail: Blob; replacement?: Blob }> {
+    const { bitmap, replacement } = await openPhoto(file)
     const { width, height } = bitmap
     const scale = Math.min(1, (onPaper ? PAPER_THUMBNAIL_SIDE : 96) / Math.max(width, height))
     const surface = createCanvas(Math.max(1, Math.round(width * scale)), Math.max(1, Math.round(height * scale)))
@@ -310,7 +310,7 @@ const tasks = {
     bitmap.close()
     const thumbnail = await surface.canvas.convertToBlob(onPaper ? { type: 'image/jpeg', quality: 0.85 } : { type: 'image/png' })
     free(surface)
-    return { width, height, thumbnail }
+    return { width, height, thumbnail, ...(replacement && { replacement }) }
   },
 
   async palette({ file, count }: { file: Blob; count: number }): Promise<PaletteColor[]> {

@@ -4,10 +4,13 @@
  * pelo leitor próprio.
  */
 import heifWasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url'
-import { detectFileKind } from '../core/file-kind'
+import { detectFileKind, type FileKind } from '../core/file-kind'
 import { countTiffPages, decodeTiff, type Inflate } from '../core/image/decode/tiff'
 import { stripMetadata } from '../core/image/exif'
-import { IMAGE_LIMITS } from '../core/image/inspect'
+import { IMAGE_LIMITS, inspectImageFile } from '../core/image/inspect'
+import type { Dimensions } from '../core/image/resize'
+import { PHOTO_TOO_HEAVY } from '../core/image/messages'
+import { isReadFailure, UNREADABLE_FILE } from '../core/local-file'
 import { UserError } from '../core/user-error'
 
 /** Acima disto, nenhum navegador desenha a imagem (ver `IMAGE_LIMITS`). */
@@ -72,10 +75,103 @@ export async function decodeImage(file: Blob): Promise<ImageBitmap> {
   } catch {
     // HEIC e TIFF, que só alguns navegadores leem, seguem abaixo.
   }
-  const kind = await detectFileKind(file)
+  const kind = await detectFileKind(file).catch((error: unknown) => {
+    // A leitura foi recusada pelo aparelho: o arquivo não está estragado.
+    throw isReadFailure(error) ? new UserError(UNREADABLE_FILE) : error
+  })
   if (kind === 'heic') return decodeHeic(file)
   if (kind === 'tiff') return decodeTiffFile(file)
   throw new UserError(UNREADABLE)
+}
+
+/** Fotos de celular acima disto, num aparelho com pouca memória, abrem reduzidas: inteiras, derrubariam a página. */
+const LEAN_PIXELS = 24_000_000
+/** Memória (GB) até a qual o celular conta como fraco (o Chrome informa no máximo 8). */
+const LEAN_MEMORY = 4
+/** Alvos da foto que só abre reduzida, do maior para o menor. */
+const REDUCED_PIXELS = [LEAN_PIXELS, 12_000_000, 5_000_000] as const
+const REDUCED_QUALITY = 0.95
+
+const IMAGE_TYPES: Partial<Record<FileKind, string>> = { jpeg: 'image/jpeg', webp: 'image/webp', png: 'image/png', avif: 'image/avif' }
+
+function isLeanPhone(): boolean {
+  const { deviceMemory = 8, userAgent } = navigator as { deviceMemory?: number; userAgent: string }
+  return deviceMemory <= LEAN_MEMORY && /Android/i.test(userAgent)
+}
+
+/**
+ * A foto decodificada já menor, sem passar pelo tamanho inteiro (o JPG guarda a imagem em blocos que abrem em oitavos).
+ * Só onde o navegador tem o `ImageDecoder`; a orientação vem aplicada.
+ */
+async function decodeReduced(file: Blob, kind: FileKind, size: Dimensions, maxPixels: number): Promise<ImageBitmap | null> {
+  const type = IMAGE_TYPES[kind]
+  if (!type || typeof ImageDecoder === 'undefined') return null
+  const eighths = Math.floor(8 * Math.min(1, Math.sqrt(maxPixels / (size.width * size.height))))
+  if (eighths < 1) return null
+  // As medidas pedidas são as do arquivo, antes de a orientação virar a foto.
+  const bytes = await file.arrayBuffer()
+  const turned = kind === 'jpeg' && jpegOrientation(new Uint8Array(bytes)) >= 5
+  const [width, height] = turned ? [size.height, size.width] : [size.width, size.height]
+  const decoder = new ImageDecoder({ data: bytes, type, preferAnimation: false, desiredWidth: Math.ceil((width * eighths) / 8), desiredHeight: Math.ceil((height * eighths) / 8) })
+  try {
+    const { image } = await decoder.decode()
+    try {
+      return await createImageBitmap(image)
+    } finally {
+      image.close()
+    }
+  } finally {
+    decoder.close()
+  }
+}
+
+/** O arquivo está inteiro, mas a memória do aparelho não chega para ele. */
+export class PhotoTooHeavy extends UserError {}
+
+export interface OpenedPhoto {
+  bitmap: ImageBitmap
+  /** A foto só abriu reduzida: esta cópia, das medidas do `bitmap`, toma o lugar do arquivo daqui em diante. */
+  replacement?: Blob
+}
+
+/**
+ * Abrir a foto ao escolhê-la. Grande demais para a memória do aparelho, ela abre reduzida, em vez de ser chamada de
+ * corrompida; a cópia reduzida substitui o arquivo, para a edição, a prévia e a exportação verem as mesmas medidas.
+ */
+export async function openPhoto(file: Blob): Promise<OpenedPhoto> {
+  const kind = await detectFileKind(file)
+  const inspection = kind in IMAGE_TYPES && kind !== 'avif' ? await inspectImageFile(file) : undefined
+  const size = inspection?.ok ? inspection.image : undefined
+  const reduce = async (): Promise<OpenedPhoto | null> => {
+    for (const maxPixels of size ? REDUCED_PIXELS : []) {
+      if (!size || size.width * size.height <= maxPixels) continue
+      try {
+        const bitmap = await decodeReduced(file, kind, size, maxPixels)
+        if (!bitmap) return null
+        const { canvas, context } = createCanvas(bitmap.width, bitmap.height)
+        context.drawImage(bitmap, 0, 0)
+        const replacement = await canvas.convertToBlob(kind === 'jpeg' ? { type: 'image/jpeg', quality: REDUCED_QUALITY } : { type: 'image/png' })
+        canvas.width = canvas.height = 0
+        return { bitmap, replacement }
+      } catch (error) {
+        if (import.meta.env.DEV) console.warn('Foto não aberta nesta medida:', error)
+      }
+    }
+    return null
+  }
+  if (size && size.width * size.height > LEAN_PIXELS && isLeanPhone()) {
+    const reduced = await reduce()
+    if (reduced) return reduced
+  }
+  try {
+    return { bitmap: await decodeImage(file) }
+  } catch (error) {
+    const reduced = await reduce()
+    if (reduced) return reduced
+    // O cabeçalho está inteiro e nem reduzida ela abriu: o provável é a memória, e não o arquivo.
+    if (size && size.width * size.height > LEAN_PIXELS) throw new PhotoTooHeavy(PHOTO_TOO_HEAVY)
+    throw error
+  }
 }
 
 /** O canvas não pôde ser criado: falta de memória ou imagem grande demais para o aparelho. */

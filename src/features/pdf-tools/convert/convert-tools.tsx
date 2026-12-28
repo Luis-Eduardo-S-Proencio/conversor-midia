@@ -1,11 +1,10 @@
 import { toolById } from '../../../app/tool-catalog'
 import { EXCEL_KINDS, IMAGE_KINDS, OFFICE_KINDS, POWERPOINT_KINDS, WORD_KINDS, type FileKind } from '../../../core/file-kind'
-import { formatDimensions } from '../../../core/format'
 import { convertProblem, maxFilesFor, parseSource, parseTarget, sourceOf, type ConvertSource, type PdfTarget } from '../../../core/pdf/convert'
 import { documentErrorMessage } from '../../../core/document/messages'
 import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
-import { runImageTool } from '../../../workers/image-tools-client'
+import { inspectImage } from '../../image-tools/kit/common'
 import { PdfWorkspace } from '../../kit/PdfWorkspace'
 import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { pagesLabel } from '../common'
@@ -157,8 +156,7 @@ async function inspect(file: File, kind: FileKind, signal: AbortSignal): Promise
   if (kind === 'pdf') return inspectPdf(file, signal)
   if (!canDraw()) throw new UserError(NO_CANVAS)
   if (!IMAGE_KINDS.includes(kind)) return { info: null }
-  const { width, height, thumbnail } = await runImageTool('inspect', { file, onPaper: true }, { signal })
-  return { info: { width, height }, meta: [{ label: 'Medidas', value: formatDimensions(width, height) }], thumbnail }
+  return inspectImage(file, kind, signal, true)
 }
 
 /**

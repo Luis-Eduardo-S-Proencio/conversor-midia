@@ -1,4 +1,5 @@
 import { UserError, abortError } from '../core/user-error'
+import { watch } from '../core/watchdog'
 import type { RpcRequest, RpcResponse } from './rpc-host'
 import { siteState } from './site-version'
 
@@ -8,6 +9,11 @@ export interface CallOptions {
   onProgress?: (value: number) => void
   /** O que a tarefa começou a fazer ("Gravando o PDF"). */
   onStep?: (text: string) => void
+  /**
+   * Tempo sem nenhum sinal do Worker até desistir (ms). Só para tarefas que avisam o progresso: um modelo de IA pode
+   * passar minutos calado, trabalhando.
+   */
+  silence?: number
 }
 
 type InputOf<F> = F extends (input: infer I, ...rest: never[]) => unknown ? I : never
@@ -31,6 +37,8 @@ interface Pending {
   reject: (error: unknown) => void
   onProgress?: (value: number) => void
   onStep?: (text: string) => void
+  /** O Worker deu sinal de vida. */
+  touch?: () => void
   cleanup: () => void
 }
 
@@ -70,6 +78,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
   function handle({ data }: MessageEvent<RpcResponse>) {
     const item = typeof data?.rpc === 'number' ? pending.get(data.rpc) : undefined
     if (!item) return
+    item.touch?.()
     if (data.type === 'progress') {
       item.onProgress?.(data.value)
       return
@@ -97,7 +106,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
     return created
   }
 
-  const call: Call<T> = (name, input, { signal, onProgress, onStep } = {}) =>
+  const call: Call<T> = (name, input, { signal, onProgress, onStep, silence } = {}) =>
     new Promise((resolve, reject) => {
       if (disposed || signal?.aborted) {
         reject(abortError())
@@ -112,17 +121,23 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
       }
       const rpc = ++last
       const onAbort = () => {
+        pending.get(rpc)?.cleanup()
         pending.delete(rpc)
         reject(abortError())
       }
       signal?.addEventListener('abort', onAbort, { once: true })
+      const guard = silence ? watch(() => failAll(new UserError(INTERRUPTED)), silence) : undefined
       pending.set(rpc, {
         // O Worker responde com o resultado da tarefa pedida.
         resolve: resolve as (output: unknown) => void,
         reject,
         onProgress,
         onStep,
-        cleanup: () => signal?.removeEventListener('abort', onAbort),
+        touch: guard?.touch,
+        cleanup: () => {
+          guard?.stop()
+          signal?.removeEventListener('abort', onAbort)
+        },
       })
       const request: RpcRequest = { rpc, name, input }
       target.postMessage(request)

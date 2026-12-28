@@ -1,6 +1,8 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
 import { COMMON_VIDEO_INPUT, type VideoInput } from '../../../core/video/formats'
+import { keepFile } from '../../../core/local-file'
 import { samePercent } from '../../../core/operation'
+import { userMessage } from '../../../core/user-error'
 import { checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
 import { videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
@@ -146,7 +148,7 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
   }, [release])
 
   const open = useCallback(
-    async (chosen: File, fileId: number) => {
+    async (picked: File, fileId: number) => {
       const controller = new AbortController()
       opening.current = controller
       const stale = () => controller.signal.aborted
@@ -155,6 +157,16 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
         setState((current) => ({ ...current, phase: 'rejected', message }))
         setAnnouncement(`Vídeo recusado. ${message}`)
       }
+
+      let chosen: File
+      try {
+        chosen = await keepFile(picked, { signal: controller.signal })
+      } catch (error) {
+        if (!stale()) reject(userMessage(error))
+        return
+      }
+      if (stale()) return
+      file.current = chosen
 
       let check: VideoCheck | null
       try {

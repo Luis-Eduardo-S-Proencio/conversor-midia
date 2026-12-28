@@ -283,7 +283,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   </div>
 
                   {kit.notice && (
-                    <Alert variant="warning" title="Alguns arquivos não foram abertos" live={false}>
+                    <Alert variant="warning" title="Confira os arquivos" live={false}>
                       {kit.notice}
                     </Alert>
                   )}

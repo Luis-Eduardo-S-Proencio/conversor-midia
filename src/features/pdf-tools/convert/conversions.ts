@@ -6,6 +6,7 @@ import { parsePages } from '../../../core/pdf/page-ranges'
 import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
 import type { DocumentPreview } from '../../../workers/document-protocol'
+import { SILENCE_MS } from '../../../core/watchdog'
 import { runOffice } from '../../../workers/office-client'
 import { runPdf } from '../../../workers/pdf-client'
 import { runPdfReader } from '../../../workers/pdf-reader-client'
@@ -72,6 +73,9 @@ export const imagePlan = (options: ConvertSettings, files: ReadonlyArray<KitFile
     imagePagesOptions(options),
   )
 
+/** Um documento longo do Office é diagramado de uma vez, calado, antes de a primeira página sair. */
+const OFFICE_SILENCE_MS = 5 * 60_000
+
 type Context = Pick<RunContext<ConvertSettings, ConvertInfo>, 'files' | 'options' | 'signal' | 'onProgress' | 'onStep'>
 
 const pagesOf = (item: KitFile<ConvertInfo> | undefined): number => pdfInfoOf(item?.info)?.pages ?? 0
@@ -108,7 +112,7 @@ export async function toWord({ files, signal, onProgress, onStep }: Context): Pr
 
 export async function toExcel({ files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
-  const { blob, tables, sheets, scanned } = await runPdfReader('toXlsx', { file, mode: options.sheetMode }, { signal, onProgress, onStep })
+  const { blob, tables, sheets, scanned } = await runPdfReader('toXlsx', { file, mode: options.sheetMode }, { signal, onProgress, onStep, silence: SILENCE_MS })
   return {
     files: [{ name: `${baseName(file)}.xlsx`, blob }],
     details: [
@@ -124,7 +128,7 @@ export async function toExcel({ files, options, signal, onProgress, onStep }: Co
 
 export async function toPowerPoint({ files, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
-  const { blob, slides, scanned, missing } = await runPdfReader('toPptx', { file }, { signal, onProgress, onStep })
+  const { blob, slides, scanned, missing } = await runPdfReader('toPptx', { file }, { signal, onProgress, onStep, silence: SILENCE_MS })
   return {
     files: [{ name: `${baseName(file)}.pptx`, blob }],
     details: [{ label: 'Slides', value: slides === 1 ? '1 slide' : `${slides} slides` }],
@@ -152,7 +156,7 @@ export async function toImages({ files, options, signal, onProgress }: Context):
 export async function officeToPdf(kind: 'docx' | 'xlsx' | 'pptx', { files, options, signal, onProgress, onStep }: Context): Promise<RunResult> {
   const { file } = firstFile(files)
   const xlsx: XlsxOptions = { orientation: options.sheetOrientation, fitWidth: options.fitWidth, gridLines: options.gridLines, titles: options.titles }
-  const output = await runOffice('toPdf', kind === 'xlsx' ? { kind, file, options: xlsx } : { kind, file }, { signal, onProgress, onStep })
+  const output = await runOffice('toPdf', kind === 'xlsx' ? { kind, file, options: xlsx } : { kind, file }, { signal, onProgress, onStep, silence: OFFICE_SILENCE_MS })
   return {
     files: [{ name: `${baseName(file)}.pdf`, blob: output.blob }],
     details: [{ label: 'Páginas', value: pagesLabel(output.pages) }],

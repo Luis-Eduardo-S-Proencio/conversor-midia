@@ -1,4 +1,4 @@
-import { ArrowLeftToLine, ArrowRightToLine, Check, MoveHorizontal, Music, Trash2 } from 'lucide-react'
+import { ArrowLeftToLine, ArrowRightToLine, Check, Mic, MoveHorizontal, Music, Square, Trash2 } from 'lucide-react'
 import { useEffect, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { Button, IconButton } from '../../../components/ui/Button'
@@ -6,7 +6,8 @@ import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
 import { Toggle } from '../../../components/ui/Toggle'
-import { AUDIO_KINDS, acceptOf, detectFileKind, kindList } from '../../../core/file-kind'
+import { AUDIO_ACCEPT, AUDIO_KINDS, VIDEO_KINDS, detectFileKind, kindList } from '../../../core/file-kind'
+import { keepFile } from '../../../core/local-file'
 import { isAbort, UserError } from '../../../core/user-error'
 import { videoErrorMessage } from '../../../core/video/messages'
 import { MUSIC_DEFAULTS, MUSIC_LIMITS, fitMusic, moveMusic, musicEdgeLimits, musicEnd, newMusic, setMusicEdge, type VideoMusic } from '../../../core/video/music'
@@ -14,6 +15,7 @@ import type { VideoSound } from '../../../core/video/project'
 import { formatTime } from '../../../core/video/time'
 import { NumberInput } from '../../kit/OptionFields'
 import { inspectAudio } from '../../media-tools/common'
+import { useRecorder } from '../../media-tools/useRecorder'
 import { Caption } from './EditPanels'
 
 type SoundChange = (change: (sound: VideoSound) => VideoSound, group?: string) => void
@@ -50,17 +52,29 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
   const reading = useRef<AbortController | null>(null)
   useEffect(() => () => reading.current?.abort(), [])
   const full = sound.music.length >= MUSIC_LIMITS.maxCount
+  const takes = useRef(0)
+  const recorder = useRecorder({
+    onStart: () => setError(''),
+    onDone: (blob) => {
+      takes.current += 1
+      void choose([new File([blob], `Gravação ${takes.current}`, { type: blob.type })])
+    },
+  })
+  const recording = recorder.state !== 'idle'
 
-  async function choose([file]: File[]) {
-    if (!file) return
+  async function choose([picked]: File[]) {
+    if (!picked) return
     reading.current?.abort()
     const controller = new AbortController()
     reading.current = controller
     setError('')
     setOpening(true)
     try {
+      // Copiado ao escolher: o Android pode recusar a segunda leitura (ver `local-file.ts`).
+      const file = await keepFile(picked, { signal: controller.signal })
       const kind = await detectFileKind(file)
-      if (!AUDIO_KINDS.includes(kind)) throw new UserError(`Escolha um arquivo ${kindList(AUDIO_KINDS)}.`)
+      // Um vídeo serve pelo áudio dele: a gravação do celular muitas vezes tem a marca de um MP4 comum.
+      if (![...AUDIO_KINDS, ...VIDEO_KINDS].includes(kind)) throw new UserError(`Este arquivo não é um áudio que o editor abre. Escolha um arquivo ${kindList(AUDIO_KINDS)}, ou grave aqui mesmo em Gravar.`)
       const { info } = await inspectAudio(file, kind, controller.signal)
       if (controller.signal.aborted) return
       const music = newMusic(sound.nextMusicId, file, file.name, info.duration, now, total)
@@ -86,15 +100,36 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
   return (
     <div className="grid gap-4">
       <Caption>Adicione música, narração ou efeitos em trechos do vídeo. O áudio é inserido na posição da linha e pode substituir o áudio original ou ser misturado a ele.</Caption>
-      <div className="justify-self-start">
-        <FilePickerButton accept={acceptOf(AUDIO_KINDS)} multiple={false} icon={Music} loading={opening} disabled={disabled || full} onFiles={(files) => void choose(files)}>
-          Adicionar áudio
-        </FilePickerButton>
-      </div>
+      {recording ? (
+        <div role="group" aria-label="Gravação" className="grid gap-3 rounded-lg border border-border bg-surface-2 p-3">
+          <p className="flex items-center gap-2 text-sm text-fg">
+            <span aria-hidden="true" className="size-2.5 rounded-full bg-danger" style={{ scale: `${1 + recorder.level}` }} />
+            <span role="status">{recorder.state === 'asking' ? 'Aguardando a permissão do microfone…' : recorder.state === 'closing' ? 'Preparando a gravação…' : 'Gravando'}</span>
+            {recorder.state === 'recording' && <span className="ml-auto font-semibold tabular-nums">{formatTime(recorder.seconds)}</span>}
+          </p>
+          {recorder.state === 'recording' && (
+            <div className="grid grid-cols-2 gap-2">
+              <Button variant="primary" icon={Square} onClick={recorder.stop}>
+                Parar
+              </Button>
+              <Button onClick={recorder.discard}>Cancelar</Button>
+            </div>
+          )}
+        </div>
+      ) : (
+        <div className="flex flex-wrap gap-2">
+          <FilePickerButton accept={AUDIO_ACCEPT} multiple={false} icon={Music} loading={opening} disabled={disabled || full} onFiles={(files) => void choose(files)}>
+            Adicionar áudio
+          </FilePickerButton>
+          <Button icon={Mic} disabled={disabled || full || opening} onClick={() => void recorder.start()}>
+            Gravar
+          </Button>
+        </div>
+      )}
       {full && <Caption>{`O limite é de ${MUSIC_LIMITS.maxCount} áudios por vídeo.`}</Caption>}
-      {error && (
+      {(error || recorder.error) && (
         <p role="alert" className="text-sm text-danger">
-          {error}
+          {error || recorder.error}
         </p>
       )}
       {sound.music.length > 0 && (

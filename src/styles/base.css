@@ -34,6 +34,12 @@
     }
   }
 
+  /* Editor aberto ou algo a perder: arrastar para baixo não recarrega a página (useNoPullToRefresh). */
+  html.no-pull,
+  html.no-pull body {
+    overscroll-behavior-y: none;
+  }
+
   /* Títulos sem palavra sozinha na última linha; parágrafos sem viúvas. */
   h1,
   h2,

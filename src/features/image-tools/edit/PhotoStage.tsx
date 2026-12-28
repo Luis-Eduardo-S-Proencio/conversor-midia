@@ -105,10 +105,26 @@ function Picture({ bitmap, label, size, plan, layer, area }: { bitmap: ImageBitm
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current
-    if (!canvas || bitmap.width === 0) return
-    canvas.width = bitmap.width
-    canvas.height = bitmap.height
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+    if (!canvas) return
+    const draw = () => {
+      if (bitmap.width === 0) return
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+    }
+    draw()
+    // Em segundo plano, o celular apaga o canvas para liberar memória: ao voltar, só o texto por cima era redesenhado.
+    const back = () => {
+      if (document.visibilityState === 'visible') draw()
+    }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('pageshow', back)
+    canvas.addEventListener('contextrestored', draw)
+    return () => {
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('pageshow', back)
+      canvas.removeEventListener('contextrestored', draw)
+    }
   }, [bitmap])
   return (
     <div className="relative" style={size}>
@@ -169,7 +185,7 @@ interface StageItemProps extends Pick<ItemProps, 'name' | 'zoom' | 'selected'> {
   onFocus: () => void
   onPointerDown: (event: PointerEvent) => void
   round?: boolean
-  /** Contorno sempre à vista (áreas escondidas); sem isso, só ao passar o mouse. */
+  /** Do tamanho exato do que tapa (áreas escondidas); sem isso, a área de pegar tem um mínimo. */
   marked?: boolean
   locked?: boolean
   children: ReactNode
@@ -188,7 +204,7 @@ function StageItem({ name, zoom, selected, box, handles = selected, onFocus, onP
         'absolute touch-none',
         locked ? 'cursor-default' : 'cursor-move',
         round && 'rounded-[50%]',
-        selected ? (locked ? 'outline-2 outline-accent outline-dashed' : 'outline-2 outline-accent') : marked ? 'outline-1 outline-fg/70 outline-dashed' : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
+        selected ? (locked ? 'outline-2 outline-accent outline-dashed' : 'outline-2 outline-accent') : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
       )}
       style={boxStyle(box, zoom, marked ? 0 : MIN_TARGET)}
     >

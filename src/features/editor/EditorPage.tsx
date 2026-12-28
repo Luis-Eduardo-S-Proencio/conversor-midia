@@ -33,10 +33,12 @@ interface EditorPageProps {
   dragLabel: string
   dragging: boolean
   announcement: string
+  /** Acima da área de abrir: a edição que ficou de outra visita. */
+  notice?: ReactNode
 }
 
 /** A página de um editor: escolher os arquivos e, com o primeiro aberto, o editor em tela cheia. */
-export function EditorPage({ editor, title, icon, backTo, media, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement }: EditorPageProps) {
+export function EditorPage({ editor, title, icon, backTo, media, input, supported, problems, opened, readingStep, onFiles, pickerButton, buttonLabel, dragLabel, dragging, announcement, notice }: EditorPageProps) {
   const opening = editor === null && opened.length > 0
   const expanded = useDelayedFlag(opening, PANEL_DELAY)
   const wasExpanded = useRef(false)
@@ -64,6 +66,7 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                 </Alert>
               ) : (
                 <>
+                  {editor === null && !opening && notice}
                   {problems.length > 0 && (
                     <Alert variant="error" title="Não foi possível abrir">
                       <ul className="grid gap-1">

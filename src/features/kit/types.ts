@@ -56,6 +56,8 @@ export interface Inspected<I> {
   meta?: readonly MetaItem[]
   /** Miniatura na lista. */
   thumbnail?: Blob
+  /** O que usar no lugar do arquivo daqui em diante (a foto que só abriu reduzida), e o aviso para a pessoa. */
+  replacement?: { blob: Blob; notice: string }
 }
 
 export interface OutputFile {

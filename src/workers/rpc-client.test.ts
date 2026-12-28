@@ -58,6 +58,13 @@ describe('mensagens do Worker para a interface', () => {
     expect(options.onStep).not.toHaveBeenCalled()
   })
 
+  it('com limite de silêncio, o Worker calado vira erro com explicação', async () => {
+    const worker = new FakeWorker()
+    const job = oneShot<Tasks>(() => worker as unknown as Worker)('make', 'a', { silence: 20 })
+    await expect(job).rejects.toThrow(/memória/)
+    expect(worker.terminated).toBe(true)
+  })
+
   it('um Worker por tarefa: cancelar o encerra', async () => {
     const worker = new FakeWorker()
     const controller = new AbortController()

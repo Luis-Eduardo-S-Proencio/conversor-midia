@@ -1,3 +1,5 @@
+import { formatDimensions } from '../format'
+import { UNREADABLE_FILE } from '../local-file'
 import { IMAGE_FORMATS, type ImageFormat } from './formats'
 
 /** Por que um arquivo foi recusado antes de qualquer processamento. */
@@ -11,6 +13,8 @@ export type RejectionReason =
 export const PROCESSING_ERROR_CODES = [
   'decode-failed',
   'tiff-unsupported',
+  'photo-too-heavy',
+  'read-refused',
   'canvas-unavailable',
   'too-large-output',
   'encode-unsupported',
@@ -23,6 +27,12 @@ export const PROCESSING_ERROR_CODES = [
 export type ProcessingErrorCode = (typeof PROCESSING_ERROR_CODES)[number]
 
 export const TIFF_UNSUPPORTED = 'Este TIFF usa um modo de cor ou de compressão não suportado. Salve uma cópia em PNG, JPG ou TIFF comum (RGB, sem compressão, LZW ou ZIP).'
+
+export const PHOTO_TOO_HEAVY = 'Esta foto tem mais pixels do que a memória deste aparelho consegue abrir. Feche outros aplicativos e tente novamente, ou use uma foto menor.'
+
+/** A foto inteira não coube na memória do aparelho. */
+export const reducedNotice = (name: string, width: number, height: number): string =>
+  `${name} é grande demais para a memória deste aparelho e foi aberta em tamanho reduzido (${formatDimensions(width, height)}).`
 
 const ACCEPTED_FORMATS = 'Use JPG, PNG, WEBP, HEIC, AVIF, GIF, BMP ou TIFF.'
 const megapixelFormat = new Intl.NumberFormat('pt-BR', { maximumFractionDigits: 1 })
@@ -51,6 +61,8 @@ export function batchLimitMessage(skipped: number, maxFiles: number): string {
 const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
   'decode-failed': 'Não foi possível ler a imagem. O arquivo pode estar corrompido.',
   'tiff-unsupported': TIFF_UNSUPPORTED,
+  'photo-too-heavy': PHOTO_TOO_HEAVY,
+  'read-refused': UNREADABLE_FILE,
   'too-large-output': 'A imagem ultrapassaria o tamanho máximo que um navegador consegue gerar. Escolha um aumento menor.',
   'canvas-unavailable':
     'Este aparelho não tem memória suficiente para esta imagem. Use um computador ou uma imagem menor.',

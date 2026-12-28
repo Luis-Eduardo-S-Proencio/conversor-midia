@@ -22,6 +22,16 @@ interface SliderProps extends NativeRangeProps {
 
 /** Intervalo máximo entre dois toques para contar como toque duplo. */
 const DOUBLE_TAP_MS = 300
+/** O dedo precisa andar isto para o lado (px) para o controle começar a mexer. */
+const TOUCH_START = 8
+/** Largura da alça (px): o centro dela anda na trilha menos isto. */
+const THUMB = 20
+
+/** O valor mais perto que o controle aceita, sem restos da conta (0,30000000000000004). */
+function snapValue(value: number, min: number, max: number, step: number): number {
+  const decimals = (String(step).split('.')[1] ?? '').length
+  return Math.min(max, Math.max(min, Number((Math.round((value - min) / step) * step + min).toFixed(decimals))))
+}
 
 export function Slider({
   label,
@@ -43,8 +53,60 @@ export function Slider({
   const id = useId()
   const [dragging, setDragging] = useState(false)
   const lastTap = useRef(0)
+  const touch = useRef<{ id: number; x: number; y: number; from: number; active: boolean; last: number } | null>(null)
   const valueText = formatValue(value)
   const fill = max > min ? ((value - min) / (max - min)) * 100 : 0
+
+  /** Encostar guarda o ponto; só um arraste para o lado, de propósito, passa a mexer (a partir do valor de agora). */
+  function handleTouchDown(event: PointerEvent<HTMLElement>) {
+    if (rest.disabled || event.button !== 0) return
+    touch.current = { id: event.pointerId, x: event.clientX, y: event.clientY, from: value, active: false, last: value }
+  }
+
+  function handleTouchMove(event: PointerEvent<HTMLElement>) {
+    const start = touch.current
+    if (!start || start.id !== event.pointerId) return
+    const [dx, dy] = [event.clientX - start.x, event.clientY - start.y]
+    if (!start.active) {
+      if (Math.abs(dx) < TOUCH_START || Math.abs(dx) < Math.abs(dy) * 1.5) return
+      start.active = true
+      // O valor não pula o tanto que o dedo andou até aqui.
+      start.x = event.clientX
+      event.currentTarget.setPointerCapture(event.pointerId)
+      setDragging(true)
+      onPointerDown?.(event as PointerEvent<HTMLInputElement>)
+      return
+    }
+    const track = event.currentTarget.clientWidth - THUMB
+    const next = snapValue(start.from + (track > 0 ? (dx / track) * (max - min) : 0), min, max, step)
+    if (next === start.last) return
+    start.last = next
+    onChange(next)
+  }
+
+  function handleTouchEnd(event: PointerEvent<HTMLElement>) {
+    const start = touch.current
+    touch.current = null
+    if (!start?.active) return
+    setDragging(false)
+    onPointerUp?.(event as PointerEvent<HTMLInputElement>)
+  }
+
+  function handleTouchUp(event: PointerEvent<HTMLElement>) {
+    const start = touch.current
+    if (start && !start.active && Math.hypot(event.clientX - start.x, event.clientY - start.y) < TOUCH_START) noteTap(event.timeStamp)
+    handleTouchEnd(event)
+  }
+
+  function noteTap(now: number) {
+    // Toque duplo detectado à mão: o dblclick não é confiável com toque nos celulares.
+    if (resetTo !== undefined && now - lastTap.current < DOUBLE_TAP_MS) {
+      lastTap.current = 0
+      if (resetTo !== value) onChange(resetTo)
+    } else {
+      lastTap.current = now
+    }
+  }
 
   function handlePointerDown(event: PointerEvent<HTMLInputElement>) {
     setDragging(true)
@@ -53,14 +115,7 @@ export function Slider({
 
   function handlePointerUp(event: PointerEvent<HTMLInputElement>) {
     setDragging(false)
-    // Toque duplo detectado à mão: o dblclick não é confiável com toque nos celulares.
-    const now = event.timeStamp
-    if (resetTo !== undefined && now - lastTap.current < DOUBLE_TAP_MS) {
-      lastTap.current = 0
-      if (resetTo !== value) onChange(resetTo)
-    } else {
-      lastTap.current = now
-    }
+    noteTap(event.timeStamp)
     onPointerUp?.(event)
   }
 
@@ -100,6 +155,18 @@ export function Slider({
             onPointerCancel={handlePointerCancel}
             className="slider"
             style={{ ...style, '--fill': `${fill}%` } as CSSProperties}
+          />
+          {/*
+            No toque, é esta camada que recebe o dedo (a da mídia `pointer: coarse`): o controle do navegador pulava para
+            baixo dele já no encostar, e rolar as opções mudava os ajustes. Aqui, só um arraste para o lado mexe.
+          */}
+          <span
+            aria-hidden="true"
+            className="absolute inset-0 hidden touch-pan-y pointer-coarse:block"
+            onPointerDown={handleTouchDown}
+            onPointerMove={handleTouchMove}
+            onPointerUp={handleTouchUp}
+            onPointerCancel={handleTouchEnd}
           />
           {dragging && (
             // Balão sobre a alça (que tem 20 px: o centro anda de 10 px a 100% − 10 px).

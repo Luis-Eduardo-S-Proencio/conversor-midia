@@ -52,7 +52,7 @@ export type BatchAction =
   | { type: 'added'; files: Array<{ id: string; name: string; size: number }>; overflow: number; limit: number }
   | { type: 'inspected'; id: string; image: InspectedImage }
   /** `width` e `height`: medidas da imagem decodificada, já na posição em que aparece. */
-  | { type: 'previewed'; id: string; thumbnailUrl: string; previewUrl: string; width: number; height: number }
+  | { type: 'previewed'; id: string; thumbnailUrl: string; previewUrl: string; width: number; height: number; notice?: string }
   | { type: 'rejected'; id: string; message: string }
   | { type: 'removed'; id: string }
   | { type: 'queued'; ids: string[] }
@@ -86,6 +86,7 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
     case 'previewed':
       return {
         ...state,
+        ...(action.notice && { notice: [state.notice, action.notice].filter(Boolean).join(' ') }),
         items: state.items.map((item) =>
           item.id === action.id
             ? {

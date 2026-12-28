@@ -2,6 +2,7 @@ import { useEffect } from 'react'
 import { useBlocker } from 'react-router'
 import { isHandingOff } from '../../features/shared/file-handoff'
 import { ConfirmDialog } from '../ui/ConfirmDialog'
+import { useNoPullToRefresh } from '../ui/useNoPullToRefresh'
 
 interface LeaveGuardProps {
   /** Há algo que se perde ao sair (processamento em andamento, edição não salva). */
@@ -30,6 +31,8 @@ export function LeaveGuard({ active, title, description, confirmLabel, cancelLab
   const blocker = useBlocker(
     ({ currentLocation, nextLocation }) => active && (currentLocation.pathname !== nextLocation.pathname || (bySearch && currentLocation.search !== nextLocation.search)) && !(letHandOffThrough && isHandingOff()),
   )
+
+  useNoPullToRefresh(active)
 
   useEffect(() => {
     if (!active) return

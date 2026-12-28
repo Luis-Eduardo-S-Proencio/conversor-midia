@@ -24,6 +24,8 @@ import { useSessionOptions } from '../../editor/session-options'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
 import { useStamp } from '../../editor/useStamp'
+import { useToast } from '../../../components/ui/toast-context'
+import { useSaveDraft } from '../../shared/useDraft'
 import type { InputSpec } from '../../kit/types'
 import { acceptFor } from '../../kit/useKitFiles'
 import type { RunTask } from '../../kit/useRun'
@@ -70,15 +72,27 @@ interface PhotoEditorProps {
   onRemove: (id: string) => void
   /** Exportando: nenhuma foto entra nem sai. */
   onBusy: (busy: boolean) => void
+  /** A edição que voltou de um rascunho. */
+  recovered?: EditorState
+  /** O editor fechou (a última foto saiu): o que voltou não vale para as próximas. */
+  onClose: () => void
 }
 
 /** O editor com pelo menos uma foto aberta. */
-export function PhotoEditor({ photos, files, problems, onDismissProblems, input, onAdd, onRemove, onBusy }: PhotoEditorProps) {
+export function PhotoEditor({ photos, files, problems, onDismissProblems, input, onAdd, onRemove, onBusy, recovered, onClose }: PhotoEditorProps) {
   const [params] = useSearchParams()
   // Um atalho pode pedir a proporção (?proporcao=9:16): as fotos já abrem recortadas nela.
   const [startAspect] = useState(() => parseAspect(params.get('proporcao')))
-  const [state, setState] = useState<EditorState>(EMPTY_STATE)
+  const [state, setState] = useState<EditorState>(recovered ?? EMPTY_STATE)
   const history = useEditHistory(state, setState)
+  const [returned] = useState(recovered !== undefined)
+  useSaveDraft(TOOL.id, files, state, returned || history.canUndo)
+  const toast = useToast()
+  useEffect(() => {
+    if (returned) toast({ message: 'Sua edição foi recuperada.', tone: 'success' })
+  }, [returned, toast])
+  // Só ao desmontar (no modo estrito do desenvolvimento, o estado já foi lido).
+  useEffect(() => () => onClose(), [onClose])
   const [chosenId, setChosenId] = useState<string | null>(null)
   const [scope, setScope] = useState<Scope>('all')
   const [original, setOriginal] = useState(false)
@@ -332,6 +346,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       history={history}
       original={{ active: original, onChange: setOriginal }}
       actions={<ToolMenuButton media="image" />}
+      recovered={returned}
       onPanelChange={handlePanel}
       panelRequest={panelRequest}
       onDelete={deleteSelected}
@@ -339,7 +354,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       preview={
         <div className="flex size-full flex-col gap-2">
           {problems.length > 0 && (
-            <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+            <Alert variant="warning" title="Confira os arquivos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
               <ul className="grid gap-1">
                 {problems.map((text) => (
                   <li key={text}>{text}</li>

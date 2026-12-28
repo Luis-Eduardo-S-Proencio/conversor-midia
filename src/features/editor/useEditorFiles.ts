@@ -43,7 +43,7 @@ export function useEditorFiles<I>({ kind, input, inspect, supported, onSettled }
   const add = useCallback(
     (incoming: File[]) => {
       clearRejected()
-      addFiles(incoming)
+      return addFiles(incoming)
     },
     [clearRejected, addFiles],
   )

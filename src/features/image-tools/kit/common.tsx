@@ -5,6 +5,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { IMAGE_KINDS } from '../../../core/file-kind'
 import { safeBaseName } from '../../../core/file-name'
 import { formatDimensions } from '../../../core/format'
+import { reducedNotice } from '../../../core/image/messages'
 
 import { runImageTool } from '../../../workers/image-tools-client'
 import type { ImageEdit, ImageFormatChoice } from '../../../workers/image-tools.worker'
@@ -18,9 +19,14 @@ export interface ImageInfo {
 
 export const imageInput = (max: number, extra: Partial<InputSpec> = {}): InputSpec => ({ kinds: IMAGE_KINDS, max, noun: { one: 'imagem', many: 'imagens', female: true }, ...extra })
 
-export async function inspectImage(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<ImageInfo>> {
-  const { width, height, thumbnail } = await runImageTool('inspect', { file }, { signal })
-  return { info: { width, height }, meta: [{ label: 'Medidas', value: formatDimensions(width, height) }], thumbnail }
+export async function inspectImage(file: File, _kind: unknown, signal: AbortSignal, onPaper = false): Promise<Inspected<ImageInfo>> {
+  const { width, height, thumbnail, replacement } = await runImageTool('inspect', { file, onPaper }, { signal })
+  return {
+    info: { width, height },
+    meta: [{ label: 'Medidas', value: formatDimensions(width, height) }],
+    thumbnail,
+    ...(replacement && { replacement: { blob: replacement, notice: reducedNotice(file.name, width, height) } }),
+  }
 }
 
 export const imageBase = (file: File) => safeBaseName(file.name, 'imagem')

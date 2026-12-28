@@ -1,0 +1,175 @@
+import { readFileSync, utimesSync, writeFileSync } from 'node:fs'
+import { expect, test, type Page } from '@playwright/test'
+import { fixture } from './image-tool.ts'
+import { errorsOf, watchErrors } from './kit-tool.ts'
+import { centerOf, swipe } from './touch.ts'
+
+// O uso real no celular (28/12/2026): a foto que o Android só entrega uma vez, a aba que ele descarta, o dedo que rola.
+
+test.beforeEach(({ page }, info) => {
+  test.skip(info.project.name !== 'mobile', 'Só no celular.')
+  watchErrors(page)
+})
+
+test.afterEach(({ page }) => {
+  expect(errorsOf(page)).toEqual([])
+})
+
+const preview = (page: Page) => page.getByRole('img', { name: /^Prévia: / })
+const onPhoto = (page: Page, name: string) => page.getByRole('group', { name: 'Foto editada' }).getByRole('button', { name, exact: true })
+const group = (page: Page, name: string) => page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true })
+
+async function openPhoto(page: Page, files: string | string[] = fixture('foto.jpg')) {
+  await page.goto('/imagens/editar')
+  await page.locator('input[type="file"]').first().setInputFiles(files)
+  await expect(preview(page)).toBeAttached({ timeout: 30_000 })
+}
+
+/** Uma cor da prévia, no meio da foto. */
+const previewPixel = (page: Page) =>
+  preview(page).evaluate((element) => {
+    const canvas = element as HTMLCanvasElement
+    return [...(canvas.getContext('2d')?.getImageData(canvas.width >> 1, canvas.height >> 1, 1, 1).data ?? [])]
+  })
+
+async function addRectangle(page: Page) {
+  await group(page, 'Texto e elementos').click()
+  await page.getByRole('button', { name: 'Adicionar retângulo', exact: true }).click()
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(onPhoto(page, 'Retângulo')).toBeVisible()
+}
+
+for (const [name, path] of [['Editar', '/imagens/editar'], ['Converter', '/imagens/converter']] as const) {
+  test(`${name}: a foto que o aparelho recusa depois da primeira leitura continua funcionando`, async ({ page }, info) => {
+    const file = info.outputPath('1000257945.jpg')
+    writeFileSync(file, readFileSync(fixture('foto.jpg')))
+    await page.goto(path)
+    await page.locator('input[type="file"]').first().setInputFiles(file)
+    if (name === 'Editar') await expect(preview(page)).toBeAttached({ timeout: 30_000 })
+    else await expect(page.getByRole('button', { name: /^Converter/ }).last()).toBeEnabled({ timeout: 30_000 })
+    // O arquivo mudou de data no aparelho: daqui em diante o Chrome recusa qualquer leitura do original.
+    utimesSync(file, new Date(0), new Date(0))
+    if (name === 'Converter') {
+      await page.getByRole('button', { name: /^Converter/ }).last().click()
+      await expect(page.getByRole('button', { name: /^Baixar/ }).first()).toBeVisible({ timeout: 30_000 })
+      return
+    }
+    await addRectangle(page)
+    await page.getByRole('button', { name: 'Exportar', exact: true }).click()
+    await page.getByRole('dialog', { name: 'Exportar' }).getByRole('button', { name: 'Exportar', exact: true }).click()
+    await expect(page.getByRole('heading', { name: 'Imagem pronta' })).toBeVisible({ timeout: 30_000 })
+  })
+}
+
+test('a foto volta sozinha quando o celular apaga a imagem da tela em segundo plano', async ({ page }) => {
+  await openPhoto(page)
+  const before = await previewPixel(page)
+  await preview(page).evaluate((element) => {
+    const canvas = element as HTMLCanvasElement
+    canvas.getContext('2d')?.clearRect(0, 0, canvas.width, canvas.height)
+  })
+  expect((await previewPixel(page))[3]).toBe(0)
+  await page.evaluate(() => document.dispatchEvent(new Event('visibilitychange')))
+  await expect.poll(() => previewPixel(page)).toEqual(before)
+})
+
+test('a aba descartada pelo celular volta com a foto e a edição, e sair do editor apaga o rascunho', async ({ page }) => {
+  await openPhoto(page, [fixture('foto.jpg'), fixture('paisagem.png')].slice(0, 1))
+  await addRectangle(page)
+  await page.waitForTimeout(700)
+  page.on('dialog', (dialog) => void dialog.accept())
+  await page.reload()
+  await expect(preview(page)).toBeAttached({ timeout: 30_000 })
+  await expect(page.getByText('Sua edição foi recuperada.').first()).toBeVisible()
+  await expect(onPhoto(page, 'Retângulo')).toBeVisible()
+  // Uma segunda vez, a partir do que voltou.
+  await page.waitForTimeout(4500)
+  await page.reload()
+  await expect(onPhoto(page, 'Retângulo')).toBeVisible({ timeout: 30_000 })
+  await page.waitForTimeout(4500)
+  // O voltar pergunta; descartado, não sobra nada no aparelho.
+  await page.getByRole('button', { name: 'Voltar', exact: true }).click()
+  await page.getByRole('button', { name: 'Descartar', exact: true }).click()
+  await expect(page).toHaveURL(/\/imagens$/)
+  await expect
+    .poll(() =>
+      page.evaluate(
+        () =>
+          new Promise((resolve) => {
+            const request = indexedDB.open('media-tools-rascunhos')
+            request.onsuccess = () => {
+              const all = request.result.transaction(['files', 'states']).objectStore('files').count()
+              all.onsuccess = () => {
+                resolve(all.result)
+                request.result.close()
+              }
+            }
+          }),
+      ),
+    )
+    .toBe(0)
+})
+
+test('em outra aba, a edição que ficou é oferecida, e pode ser descartada', async ({ page, context }) => {
+  await openPhoto(page)
+  await addRectangle(page)
+  await page.waitForTimeout(700)
+  const other = await context.newPage()
+  // Enquanto o editor está aberto, a edição é só dele.
+  await other.goto('/imagens/editar')
+  await expect(other.getByRole('button', { name: 'Selecionar imagens' })).toBeVisible()
+  await other.waitForTimeout(500)
+  await expect(other.getByText('Continuar a edição anterior?')).toHaveCount(0)
+  await page.close()
+  // A aba fechada leva um instante para soltar a edição.
+  await expect(async () => {
+    await other.reload()
+    await expect(other.getByRole('heading', { name: 'Continuar a edição anterior?' })).toBeVisible({ timeout: 2000 })
+  }).toPass({ timeout: 15_000 })
+  await other.getByRole('button', { name: 'Continuar edição' }).click()
+  await expect(onPhoto(other, 'Retângulo')).toBeVisible({ timeout: 30_000 })
+})
+
+test('arrastar para baixo na foto não puxa a página para atualizar', async ({ page }) => {
+  await openPhoto(page)
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none')
+  await group(page, 'Privacidade').click()
+  await page.getByRole('button', { name: 'Fechar', exact: true }).click()
+  const [from, to] = [await centerOf(preview(page), 0.3, 0.2), await centerOf(preview(page), 0.6, 0.9)]
+  await swipe(page, from, to)
+  const area = page.getByRole('button', { name: 'Área 1', exact: true })
+  await expect(area).toBeVisible()
+  // A marca de seleção não fica tracejada em branco quando a área não está escolhida.
+  await page.getByRole('button', { name: 'Concluir' }).click()
+  await expect(area).toHaveCount(0)
+  // Fora do editor, a página volta ao normal.
+  await page.goto('/imagens')
+  expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('auto')
+})
+
+test('rolar os ajustes não mexe neles; arrastar o controle para o lado mexe', async ({ page }) => {
+  await openPhoto(page)
+  await group(page, 'Ajustes').click()
+  const sheet = page.getByRole('dialog', { name: 'Ajustes' })
+  const sliders = sheet.getByRole('slider')
+  await expect(sliders.first()).toBeVisible()
+  await page.waitForTimeout(400)
+  const values = () => sliders.evaluateAll((items) => items.map((item) => (item as HTMLInputElement).value))
+  const before = await values()
+  const scrolled = () => sheet.evaluate((element) => Math.max(...[element, ...element.querySelectorAll('*')].map((item) => item.scrollTop)))
+  const start = await centerOf(sliders.nth(1), 0.8)
+  // Sobe com o dedo em cima do controle, um pouco torto, como o polegar faz.
+  await swipe(page, start, { x: start.x - 14, y: start.y - 160 })
+  expect(await values()).toEqual(before)
+  expect(await scrolled()).toBeGreaterThan(20)
+  // Encostar também não muda.
+  await page.waitForTimeout(500)
+  const box = await centerOf(sliders.nth(1), 0.85)
+  await page.touchscreen.tap(box.x, box.y)
+  expect(await values()).toEqual(before)
+  const thumb = await centerOf(sliders.nth(1))
+  await swipe(page, thumb, { x: thumb.x + 90, y: thumb.y + 6 })
+  const after = await values()
+  expect(Number(after[1])).toBeGreaterThan(Number(before[1]))
+  expect(after.toSpliced(1, 1)).toEqual(before.toSpliced(1, 1))
+})

@@ -13,6 +13,7 @@ import { cx } from '../../components/ui/cx'
 import { Icon } from '../../components/ui/Icon'
 import { ToolIcon } from '../../components/ui/ToolIcon'
 import { useMediaQuery } from '../../components/ui/useMediaQuery'
+import { useNoPullToRefresh } from '../../components/ui/useNoPullToRefresh'
 import { EditorTabs, type EditorTab } from './EditorTabs'
 import { ExportSheet } from './ExportSheet'
 import { panelId, tabId } from './panel-ids'
@@ -55,6 +56,8 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
    * que se está mexendo, a não ser que o pedido diga `force`.
    */
   panelRequest?: PanelRequest
+  /** A edição voltou de um rascunho: sair perde algo mesmo sem nenhum passo novo. */
+  recovered?: boolean
 }
 
 export interface PanelRequest {
@@ -74,8 +77,9 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, onDelete, onNudge }: EditorShellProps) {
+export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, recovered = false, onDelete, onNudge }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
+  useNoPullToRefresh()
   const back = useBack(backTo)
   const baseId = useId()
   const [params] = useSearchParams()
@@ -101,7 +105,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
   }
 
   const busy = exporter.phase === 'processing'
-  const dirty = history.canUndo && exporter.phase !== 'done'
+  const dirty = (history.canUndo || recovered) && exporter.phase !== 'done'
   // No computador há sempre um grupo aberto; no celular, só quando a pessoa abre.
   const active = panels.find((panel) => panel.id === openPanel) ?? (wide ? panels[0] : undefined)
   const sheetOpen = !wide && active !== undefined

@@ -152,6 +152,8 @@ export type Label<O, I = unknown> = string | ((options: O, files: ReadonlyArray<
 export const labelOf = <O, I>(label: Label<O, I>, options: O, files: ReadonlyArray<KitFile<I>> = []): string => (typeof label === 'function' ? label(options, files) : label)
 
 export interface ResultPreviewProps<O, I> {
+  /** Troca um arquivo do resultado por outro, feito na própria prévia. */
+  onReplace: (index: number, blob: Blob) => void
   result: DoneResult
   files: ReadonlyArray<KitFile<I>>
   options: O

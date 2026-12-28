@@ -175,3 +175,14 @@ export function applyCutout(band: Pixels, top: number, height: number, mask: Sub
   }
   return removed
 }
+
+/** Só a transparência: o que a máscara não cobre some da faixa, sem mexer nas cores. */
+export function applyKeep(band: Pixels, top: number, height: number, keep: SubjectMask): void {
+  const { width, data } = band
+  for (let row = 0; row < band.height; row += 1) {
+    for (let x = 0; x < width; x += 1) {
+      const at = (row * width + x) * 4 + 3
+      if (data[at]) data[at] = (data[at] ?? 0) * coverageAt(keep, width, height, x, top + row)
+    }
+  }
+}

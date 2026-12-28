@@ -5,7 +5,7 @@
 import { encodePngStream } from './png-stream'
 import { icoHeader } from '../core/image/encode/ico'
 import { isCropWithin } from '../core/image/crop'
-import { applyCutout, cutoutGuide, guideSize, type SubjectMask } from '../core/image/cutout'
+import { applyCutout, applyKeep, cutoutGuide, guideSize, type SubjectMask } from '../core/image/cutout'
 import { difference, palette, removeBackground, type BackgroundSettings, type PaletteColor } from '../core/image/filters'
 import { IMAGE_LIMITS, inspectImageFile } from '../core/image/inspect'
 import { webpFallbackNote } from '../core/image/messages'
@@ -23,7 +23,8 @@ import { free, surfaceFrom, withPixels, type Surface } from './photo/surface'
 export type ImageFormatChoice = 'same' | 'jpeg' | 'png' | 'webp' | 'avif'
 
 export type ImageEdit =
-  | ({ kind: 'background'; fill: string | null } & BackgroundSettings)
+  /** `keep`: o que a borracha deixou (255) e apagou (0), por cima da separação pela cor. */
+  | ({ kind: 'background'; fill: string | null; keep?: SubjectMask } & BackgroundSettings)
   /** Remover fundo com IA: a máscara vem do Worker do modelo (`background.worker.ts`). */
   | { kind: 'cutout'; mask: SubjectMask; fill: string | null }
   | { kind: 'limit'; side: number }
@@ -47,13 +48,27 @@ const CUTOUT_ROWS = 256
 /** O quadrado da máscara não passa disto (o modelo dá 1024). */
 const MAX_MASK_SIDE = 4096
 
+function checkMask(mask: SubjectMask): void {
+  const valid = mask.data instanceof Uint8Array && Number.isInteger(mask.side) && mask.side > 1 && mask.side <= MAX_MASK_SIDE && mask.data.length === mask.side * mask.side
+  if (!valid) throw new Error('Máscara inválida.')
+}
+
+/** O que a borracha apagou some também da separação pela cor. */
+function eraseMarked({ canvas, context }: Surface, keep: SubjectMask): void {
+  checkMask(keep)
+  for (let top = 0; top < canvas.height; top += CUTOUT_ROWS) {
+    const band = context.getImageData(0, top, canvas.width, Math.min(CUTOUT_ROWS, canvas.height - top))
+    applyKeep(band, top, canvas.height, keep)
+    context.putImageData(band, 0, top)
+  }
+}
+
 /**
  * Recorta pela máscara do modelo: as cores do objeto e do fundo saem de uma cópia reduzida; a foto inteira é tratada
  * em faixas. Devolve quanto da foto virou fundo (de 0 a 1).
  */
 function cutSubject({ canvas, context }: Surface, mask: SubjectMask): number {
-  const valid = mask.data instanceof Uint8Array && Number.isInteger(mask.side) && mask.side > 1 && mask.side <= MAX_MASK_SIDE && mask.data.length === mask.side * mask.side
-  if (!valid) throw new Error('Máscara inválida.')
+  checkMask(mask)
   const size = guideSize(canvas.width, canvas.height)
   const small = createCanvas(size.width, size.height)
   drawScaled(canvas, small.context, { x: 0, y: 0, ...size }, createCanvas)
@@ -83,6 +98,7 @@ async function apply(surface: Surface, edit: ImageEdit, share: number): Promise<
       withPixels(surface, (image) => {
         removed = removeBackground(image, { ...edit, feather: edit.feather * Math.max(0.5, share) })
       })
+      if (edit.keep) eraseMarked(surface, edit.keep)
       if (edit.fill) fillBehind(surface, edit.fill)
       return { surface, removed }
     }

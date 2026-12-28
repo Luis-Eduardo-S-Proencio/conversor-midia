@@ -120,7 +120,7 @@ export function ConvertPage() {
 
   return (
     <VideoToolPage
-      title="Converter vídeo"
+      title={audioOutput ? 'Extrair áudio' : 'Converter vídeo'}
       labels={audioOutput ? AUDIO_OUTPUT_LABELS : CONVERT_LABELS}
       actionIcon={audioOutput ? Music : ArrowLeftRight}
       tool={tool}

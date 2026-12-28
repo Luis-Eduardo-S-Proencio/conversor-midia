@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest'
 import { safeZipPath } from '../zip-path'
 import { checkDigit, makeBarcode } from './barcode'
 import { entropyBits, makePassword, type PasswordOptions } from './password'
-import { convertUnit, formatExact, formatUnit, parseNumber } from './units'
+import { convertUnit, formatExact, formatUnit, parseNumber, QUANTITIES, unitWarning } from './units'
 
 describe('código de barras', () => {
   it('EAN-13: calcula o dígito e monta 95 módulos', () => {
@@ -60,6 +60,23 @@ describe('unidades', () => {
     ['data', 1, 'gib', 'mb', 1073.741824],
   ])('%s: %d %s em %s', (quantity, value, from, to, expected) => {
     expect(convertUnit(quantity, value, from, to)).toBeCloseTo(expected, 6)
+  })
+
+  it('cada grandeza abre num par do dia a dia, que existe nela', () => {
+    for (const { id, units, start } of QUANTITIES) {
+      expect(units.map((unit) => unit.id), id).toEqual(expect.arrayContaining([...start]))
+      expect(start[0], id).not.toBe(start[1])
+    }
+  })
+
+  it('avisa do valor que não existe: abaixo do zero absoluto e medida negativa', () => {
+    expect(unitWarning('temperature', -300, 'c')).toContain('zero absoluto')
+    expect(unitWarning('temperature', -1, 'k')).toContain('zero absoluto')
+    expect(unitWarning('temperature', -273.15, 'c')).toBeNull()
+    expect(unitWarning('temperature', -459.67, 'f')).toBeNull()
+    expect(unitWarning('mass', -2, 'kg')).toContain('negativos')
+    expect(unitWarning('mass', 2, 'kg')).toBeNull()
+    expect(unitWarning('time', -2, 'h')).toBeNull()
   })
 
   it('lê números no jeito brasileiro e no americano, e mostra no brasileiro', () => {

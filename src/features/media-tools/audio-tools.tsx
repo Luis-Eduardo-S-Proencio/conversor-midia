@@ -40,7 +40,19 @@ export const convert: ToolDefinition<ConvertOptions, AudioInfo> = {
       const { blob } = await runMedia('convertAudio', { file: item.file, output: { ...audioOutput(options), mono: options.channels === 'mono' } }, { signal, onProgress: (value) => onProgress((index + value) / files.length) })
       outputs.push({ name: name(item.file, '', options.target), blob })
     }
-    return { files: outputs, zipName: 'audios-convertidos.zip' }
+    const larger = outputs.flatMap(({ blob }, index) => {
+      const before = files[index]?.file.size ?? 0
+      return blob.size > before * 1.1 ? [{ before, after: blob.size }] : []
+    })
+    const [first] = larger
+    const notes = first
+      ? [
+          files.length === 1
+            ? `O arquivo ficou maior que o original (de ${formatBytes(first.before)} para ${formatBytes(first.after)}), sem ganho de qualidade. Para um arquivo menor, escolha uma qualidade mais baixa.`
+            : `${larger.length === 1 ? '1 arquivo ficou maior' : `${larger.length} arquivos ficaram maiores`} que o original, sem ganho de qualidade. Para arquivos menores, escolha uma qualidade mais baixa.`,
+        ]
+      : []
+    return { files: outputs, zipName: 'audios-convertidos.zip', notes: options.target === 'wav' ? [] : notes }
   },
 }
 

@@ -6,7 +6,7 @@ import { UserError } from '../../../core/user-error'
 import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers/document-client'
 import { inspectImage } from '../../image-tools/kit/common'
 import { PdfWorkspace } from '../../kit/PdfWorkspace'
-import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
+import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type RunContext, type RunResult, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { pagesLabel } from '../common'
 import { ConvertResult } from './ConvertResult'
 import { imagePagesProblem, imagesToPdf, officeToPdf, pdfInfoOf, toExcel, toImages, toPowerPoint, toWord, type ConvertInfo, type ConvertSettings } from './conversions'
@@ -303,6 +303,14 @@ function validate(options: ConvertOptions, files: ReadonlyArray<KitFile<ConvertI
 
 const FROM_PDF = { word: toWord, excel: toExcel, powerpoint: toPowerPoint, imagem: toImages } as const
 
+async function convertFiles(context: RunContext<ConvertOptions, ConvertInfo>): Promise<RunResult> {
+  const source = sourceOf(kindsOf(context.files))
+  if (source === 'pdf') return FROM_PDF[context.options.target](context)
+  if (source === 'images') return imagesToPdf(context)
+  if (source === 'docx' || source === 'xlsx' || source === 'pptx') return officeToPdf(source, context)
+  throw new UserError('Converta um tipo de arquivo por vez: um PDF, um documento do Office ou imagens.')
+}
+
 export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
   id: 'pdf-convert',
   title: titleOf,
@@ -340,14 +348,18 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
     return { ...(target && { target, expected: 'pdf' as const }), ...(source && { expected: source }) }
   },
   toAddress: ({ target }) => (target ? ADDRESS[target] : null),
+  // Aberta sem pedir uma conversão, a tela é a geral, e o endereço dela não muda.
+  fileAddress(options, files) {
+    const conversion = options.expected ? conversionOf(options, files) : null
+    return conversion && ADDRESS[conversion]
+  },
   fields,
   validate,
   async run(context) {
-    const source = sourceOf(kindsOf(context.files))
-    if (source === 'pdf') return FROM_PDF[context.options.target](context)
-    if (source === 'images') return imagesToPdf(context)
-    if (source === 'docx' || source === 'xlsx' || source === 'pptx') return officeToPdf(source, context)
-    throw new UserError('Converta um tipo de arquivo por vez: um PDF, um documento do Office ou imagens.')
+    const result = await convertFiles(context)
+    // Um PDF chamado "contrato.docx": o resultado não pode ter o mesmo nome do arquivo de onde veio.
+    const opened = new Set(context.files.map(({ file }) => file.name))
+    return { ...result, files: result.files.map((file) => (opened.has(file.name) ? { ...file, name: file.name.replace(/(\.[^.]*)?$/, '-convertido$1') } : file)) }
   },
   ResultPreview: ConvertResult,
   action: (options, files) => textsOf(options, files).action,

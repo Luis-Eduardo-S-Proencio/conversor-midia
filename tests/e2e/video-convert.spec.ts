@@ -30,9 +30,9 @@ import {
 /** Refazer o vídeo ou o som: com vários navegadores testando ao mesmo tempo, leva mais que o padrão de 5 s. */
 const PROCESS_TIMEOUT = 30_000
 
-async function openTool(page: Page, path = '/videos/converter') {
+async function openTool(page: Page, path = '/videos/converter', heading = 'Converter vídeo') {
   await page.goto(path)
-  await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+  await expect(page.getByRole('heading', { level: 1, name: heading })).toBeVisible()
 }
 
 /** Refazer o vídeo exige decodificador: onde não há, o teste se pula com o motivo. */
@@ -256,7 +256,7 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
 
   /** Abre pelo endereço antigo do Extrair áudio, que leva à saída "Apenas áudio". */
   async function openAudio(page: Page) {
-    await openTool(page, '/videos/extrair-audio')
+    await openTool(page, '/videos/extrair-audio', 'Extrair áudio')
     await expect(page).toHaveURL(/\/videos\/converter\?saida=som$/)
   }
 

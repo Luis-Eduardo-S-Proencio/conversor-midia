@@ -15,6 +15,10 @@ describe('texto corrido', () => {
     expect(transcriptText(segments)).toBe('Bom dia. Tudo bem?\n\nVamos começar.')
   })
 
+  it('o parágrafo que o modelo deixou sem ponto termina com um; pontuação que já existe fica', () => {
+    expect(transcriptText([{ start: 0, end: 2, text: 'Até amanhã' }, { start: 5, end: 6, text: 'Certo?' }, { start: 9, end: 10, text: 'São 10' }])).toBe('Até amanhã.\n\nCerto?\n\nSão 10.')
+  })
+
   it('sem trechos, fica vazio', () => {
     expect(transcriptText([])).toBe('')
   })

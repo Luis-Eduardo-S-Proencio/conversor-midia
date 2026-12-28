@@ -1,7 +1,7 @@
 import { ALL_FORMATS, BufferSource, Input } from 'mediabunny'
 import { expect, test } from '@playwright/test'
 import { makeWav, readWav } from './audio.ts'
-import { action, chooseFiles, errorsOf, loadPdf, makePdf, openTool, process, unzip } from './kit-tool.ts'
+import { action, chooseFiles, documentFixture, documentPayload, errorsOf, loadPdf, makePdf, openTool, process, unzip } from './kit-tool.ts'
 import { OPEN_TIMEOUT, videoFixture } from './video-tool.ts'
 
 // Os defeitos do relatório de QA de 27/12/2026 que não cabem num teste já existente, na ordem do relatório.
@@ -132,6 +132,8 @@ test('Editar áudio: o corte digitado, só com o teclado', async ({ page }) => {
   await expect(page.getByRole('slider', { name: 'Início do trecho', includeHidden: true })).toHaveAttribute('aria-valuetext', '0:01,00')
   await expect(page.getByRole('slider', { name: 'Fim do trecho', includeHidden: true })).toHaveAttribute('aria-valuetext', '0:03,50')
   if (!wide) await page.getByRole('dialog').getByRole('button', { name: 'Fechar', exact: true }).press('Enter')
+  // Enquanto o painel desce, ele ainda cobre a tela, e a tecla não chega ao botão de trás.
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   await page.getByRole('button', { name: 'Remover o trecho' }).press('Enter')
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
   const sheet = page.getByRole('dialog', { name: 'Exportar' })
@@ -192,4 +194,72 @@ test('comprimir vídeo granulado: a estimativa é a que o arquivo cumpre', async
   expect(bytes.length).toBeLessThanOrEqual(buffer.length)
   expect(Math.abs(bytes.length / promised - 1)).toBeLessThan(0.35)
   expect(await new Input({ source: new BufferSource(new Uint8Array(bytes)), formats: ALL_FORMATS }).computeDuration()).toBeCloseTo(2, 1)
+})
+
+test.describe('achados baixos', () => {
+  test('Proteger PDF: senha só com espaços é recusada', async ({ page }) => {
+    await openTool(page, '/documentos/proteger', 'Proteger PDF')
+    await chooseFiles(page, [await makePdf(['Oi'])])
+    const field = page.getByLabel(/^Senha para abrir/).first()
+    await field.fill('    ')
+    await expect(page.getByText('A senha não pode ter apenas espaços.').first()).toBeVisible()
+    await expect(action(page, 'Proteger PDF')).toBeDisabled()
+    await field.fill('a b c d')
+    await page.getByLabel('Repita a senha').fill('a b c d')
+    await expect(action(page, 'Proteger PDF')).toBeEnabled()
+  })
+
+  test('Unidades: par comum ao trocar a grandeza e aviso no valor que não existe', async ({ page }) => {
+    await openTool(page, '/utilitarios/unidades', 'Conversor de unidades')
+    await page.getByLabel('Grandeza').selectOption('mass')
+    await expect(page.getByRole('combobox', { name: 'De', exact: true })).toHaveValue('kg')
+    await expect(page.getByRole('combobox', { name: 'Para', exact: true })).toHaveValue('lb')
+    await page.getByLabel('Grandeza').selectOption('temperature')
+    await page.getByRole('textbox', { name: 'Valor' }).fill('-300')
+    await expect(page.getByText('Esta temperatura não existe: está abaixo do zero absoluto (−273,15 °C).')).toBeVisible()
+    await page.getByRole('textbox', { name: 'Valor' }).fill('-10')
+    await expect(page.getByText(/zero absoluto/)).toHaveCount(0)
+  })
+
+  test('Converter PDF: o endereço segue o arquivo aberto, e recarregar fica na mesma conversão', async ({ page }) => {
+    await openTool(page, '/documentos/converter?para=word', 'PDF para Word')
+    await chooseFiles(page, [documentFixture('relatorio.docx')])
+    await expect(page.getByRole('heading', { level: 1, name: 'Word para PDF' })).toBeVisible({ timeout: 30_000 })
+    await expect(page).toHaveURL(/\?de=word$/)
+    await page.reload()
+    await expect(page.getByRole('heading', { level: 1, name: 'Word para PDF' })).toBeVisible()
+  })
+
+  test('Converter PDF: um PDF chamado .docx não gera um arquivo com o mesmo nome', async ({ page }) => {
+    await openTool(page, '/documentos/converter?para=word', 'PDF para Word')
+    await chooseFiles(page, [{ ...(await documentPayload('relatorio.pdf')), name: 'contrato.docx' }])
+    expect((await process(page, 'Converter para Word')).name).toBe('contrato-convertido.docx')
+  })
+
+  test('Criar ZIP com um arquivo vazio no meio: o vazio é recusado, e o botão funciona com o resto', async ({ page }) => {
+    await openTool(page, '/utilitarios/compactar', 'Compactar e extrair ZIP')
+    await chooseFiles(page, [{ name: 'vazio.txt', mimeType: 'text/plain', buffer: Buffer.alloc(0) }])
+    await expect(page.getByText(/vazio\./).first()).toBeVisible()
+    await expect(action(page, 'Criar ZIP')).toBeDisabled()
+    await chooseFiles(page, [{ name: 'ola.txt', mimeType: 'text/plain', buffer: Buffer.from('olá') }])
+    expect(Object.keys(unzip((await process(page, 'Criar ZIP')).bytes))).toEqual(['ola.txt'])
+  })
+
+  test('Converter áudio: avisa quando o arquivo cresce', async ({ page }) => {
+    await openTool(page, '/audio/converter', 'Converter áudio')
+    // 8 kHz em 8 bits são 64 kbit/s: em MP3, na qualidade padrão, o mesmo som cresce.
+    const data = Buffer.from(Array.from({ length: 24_000 }, (_, index) => 128 + Math.round(60 * Math.sin((2 * Math.PI * 440 * index) / 8000))))
+    const header = Buffer.from(makeWav([]).buffer.subarray(0, 44))
+    header.writeUInt32LE(36 + data.length, 4)
+    header.writeUInt32LE(8000, 24)
+    header.writeUInt32LE(8000, 28)
+    header.writeUInt16LE(1, 32)
+    header.writeUInt16LE(8, 34)
+    header.writeUInt32LE(data.length, 40)
+    await chooseFiles(page, [{ name: 'telefone.wav', mimeType: 'audio/wav', buffer: Buffer.concat([header, data]) }])
+    await expect(action(page, 'Converter')).toBeEnabled({ timeout: 30_000 })
+    const { bytes } = await process(page, 'Converter')
+    expect(bytes.length).toBeGreaterThan(24_044)
+    await expect(page.getByText(/O arquivo ficou maior que o original \(de .+ para .+\), sem ganho de qualidade\./)).toBeVisible()
+  })
 })

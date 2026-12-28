@@ -60,6 +60,9 @@ const restricting = (o: ProtectOptions) => o.mode === 'proteger' && o.restrict
 /** O PDF guarda até 127 bytes da senha (letra com acento ocupa 2): com mais, o arquivo não abriria nem com a senha certa. */
 const MAX_PASSWORD_BYTES = 127
 const tooLong = (password: string) => new TextEncoder().encode(password).length > MAX_PASSWORD_BYTES
+/** Só espaços: parece um campo vazio, e a pessoa não saberia que senha pôs. */
+const blank = (password: string) => password !== '' && password.trim() === ''
+const BLANK_PASSWORD = 'A senha não pode ter apenas espaços.'
 const lengthError = (password: string) => (tooLong(password) ? 'O PDF aceita senhas de até 127 caracteres, e letras com acento contam como dois.' : null)
 
 // Senha sem `maxLength`: ele corta o que foi colado sem avisar, e o arquivo sairia com uma senha que a pessoa não conhece.
@@ -73,7 +76,7 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
       { value: 'desbloquear', label: 'Desbloquear' },
     ],
   },
-  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, when: protecting, error: ({ password }) => lengthError(password) },
+  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, when: protecting, error: ({ password }) => (blank(password) ? BLANK_PASSWORD : lengthError(password)) },
   { type: 'text', key: 'confirm', label: 'Repita a senha', password: true, when: (o) => protecting(o) && o.password !== '' },
   { type: 'toggle', key: 'restrict', label: 'Limitar impressão e edição', when: protecting },
   {
@@ -100,7 +103,7 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
     ],
   },
   { type: 'toggle', key: 'extract', label: 'Permitir copiar texto e imagens', when: restricting },
-  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, when: restricting, error: ({ owner }) => lengthError(owner), hint: 'Permite remover as restrições depois. Se não for informada, uma senha aleatória é usada.' },
+  { type: 'text', key: 'owner', label: 'Senha de dono (opcional)', password: true, when: restricting, error: ({ owner }) => (blank(owner) ? BLANK_PASSWORD : lengthError(owner)), hint: 'Permite remover as restrições depois. Se não for informada, uma senha aleatória é usada.' },
   { type: 'text', key: 'current', label: 'Senha do PDF', password: true, when: (o) => o.mode === 'desbloquear', hint: 'Deixe em branco se o PDF abre sem senha e tem apenas restrições de impressão ou edição.' },
   { type: 'toggle', key: 'authorized', label: 'Tenho autorização para remover a proteção deste arquivo', when: (o) => o.mode === 'desbloquear' },
 ]
@@ -125,6 +128,7 @@ function validate(options: ProtectOptions, [item]: ReadonlyArray<{ info?: Protec
   if (item?.info?.unreadable) return item.info.unreadable
   if (item?.info?.locked) return 'Este PDF já está protegido por senha. Para protegê-lo novamente, remova a senha antes, em Desbloquear.'
   if (options.password === '' && !options.restrict) return 'Escolha uma senha ou limite o que pode ser feito.'
+  if (blank(options.password) || (options.restrict && blank(options.owner))) return BLANK_PASSWORD
   if (options.password !== '' && options.password.length < 4) return 'Use uma senha com pelo menos 4 caracteres.'
   if (tooLong(options.password) || (options.restrict && tooLong(options.owner))) return 'Use uma senha mais curta.'
   if (options.password !== options.confirm && options.password !== '') return 'As duas senhas precisam ser iguais.'

@@ -180,6 +180,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
    * escolha; `null`, nada muda.
    */
   toAddress?: (changes: Partial<O>) => string | null
+  /** O arquivo que abriu mudou a função da tela (um DOCX em "PDF para Word"): o endereço dela, para recarregar no mesmo lugar. */
+  fileAddress?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>

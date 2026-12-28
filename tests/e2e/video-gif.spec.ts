@@ -99,6 +99,9 @@ test.describe('Criar GIF', () => {
     await expect(timeField(page, 'Fim')).toHaveAttribute('aria-invalid', 'true')
     await button(page, 'Criar GIF').click()
     await expect(timeField(page, 'Fim')).toBeFocused()
+    // No celular, o campo e o motivo estão longe do botão: tocar nele traz os dois à vista.
+    await expect(timeField(page, 'Fim')).toBeInViewport()
+    await expect(alert).toBeInViewport()
     await expect(page.getByRole('heading', { name: 'GIF criado' })).toHaveCount(0)
   })
 

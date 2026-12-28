@@ -26,6 +26,8 @@ export function useKitTool<O extends object, I>(tool: ToolDefinition<O, I>) {
   const runControls = useRef<{ isRunning: () => boolean; drop: () => void }>({ isRunning: () => false, drop: () => {} })
 
   const adjustOptions = (files: ReadonlyArray<KitFile<I>>) => {
+    const address = tool.fileAddress?.(optionsRef.current, files.filter((item) => item.status === 'ready'))
+    if (address) replaceSearch(address)
     const adjusted = tool.onFiles?.(files, optionsRef.current)
     if (!adjusted) return
     optionsRef.current = { ...optionsRef.current, ...adjusted }

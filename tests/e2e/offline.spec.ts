@@ -142,7 +142,7 @@ test.describe('Sem internet', () => {
 
     // Converter vídeo na saída "Apenas áudio" (era o Extrair áudio).
     await page.goto('/videos/converter?saida=som')
-    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
     const mp3 = page.getByRole('radio', { name: 'MP3' })
     await expect(mp3).toBeVisible({ timeout: OPEN_TIMEOUT })

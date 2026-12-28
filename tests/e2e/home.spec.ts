@@ -586,7 +586,7 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
 
   test('?formato=mp3 no endereço do Extrair áudio abre o Converter vídeo em "Apenas áudio", com MP3 escolhido', async ({ page }) => {
     await page.goto('/videos/extrair-audio?formato=mp3')
-    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
     await expect(page).toHaveURL(/\/videos\/converter\?formato=mp3&saida=som$/)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
     await expect(page.getByRole('radio', { name: 'Apenas áudio' })).toBeChecked({ timeout: OPEN_TIMEOUT })

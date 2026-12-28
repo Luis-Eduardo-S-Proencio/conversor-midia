@@ -153,8 +153,15 @@ export function useRun({ busyLabel, doneLabel, announce }: RunLabels) {
     announce('Cancelado.')
   }, [stop, announce])
 
+  /** Um arquivo do resultado refeito na prévia dele (a borracha do Remover fundo): os outros ficam. */
+  const replaceFile = useCallback((index: number, blob: Blob) => {
+    const url = URL.createObjectURL(blob)
+    urls.current.push(url)
+    setResult((current) => current && { ...current, files: current.files.map((file, at) => (at === index ? { ...file, blob, url } : file)) })
+  }, [])
+
   /** Lido nos eventos, onde o estado da última renderização pode estar atrasado. */
   const isRunning = useCallback(() => running.current !== null, [])
 
-  return { phase, progress, stage, step, runId, result, error, completedRuns, start, cancel, stop, drop, isRunning }
+  return { phase, progress, stage, step, runId, result, error, completedRuns, start, cancel, stop, drop, isRunning, replaceFile }
 }

@@ -28,7 +28,13 @@ const SECTIONS: readonly LegalSection[] = [
         </p>
         <p>
           Os arquivos ficam só na memória da página enquanto você usa a ferramenta e somem quando você fecha a
-          página, troca de arquivo ou sai da ferramenta. Não são guardados no aparelho nem na internet.
+          página, troca de arquivo ou sai da ferramenta. Não são guardados na internet.
+        </p>
+        <p>
+          A única exceção é o <Strong>rascunho do Editar imagem</Strong>: enquanto você edita, as fotos abertas e o que você
+          fez nelas ficam guardados no navegador, só neste aparelho, para a edição não se perder quando o celular fecha a página
+          em segundo plano. O rascunho não é enviado a ninguém e é apagado quando você sai do editor ou o descarta; se você
+          não voltar, é apagado na próxima vez que abrir o editor depois de 3 dias.
         </p>
         <p>
           Fotos e vídeos refeitos pelas ferramentas saem sem os metadados do original, como data, modelo do aparelho e
@@ -101,15 +107,16 @@ const SECTIONS: readonly LegalSection[] = [
       <>
         <p>
           O Moldak <Strong>não usa cookies</Strong>. No armazenamento do navegador ficam só as informações abaixo,
-          que não saem do seu aparelho nem dizem nada sobre os seus arquivos:
+          que não saem do seu aparelho:
         </p>
         <LegalList>
           <li>a lista das ferramentas que você abriu e quantas vezes, para mostrar no Início as usadas recentemente;</li>
           <li>o tema que você escolheu, claro ou escuro;</li>
-          <li>até você fechar a aba, as opções escolhidas nos editores, como formato e qualidade.</li>
+          <li>até você fechar a aba, as opções escolhidas nos editores, como formato e qualidade;</li>
+          <li>o rascunho do Editar imagem, com as fotos da edição em andamento (veja Seus arquivos).</li>
         </LegalList>
         <p>
-          Para o site abrir mais rápido, o navegador guarda uma cópia dos arquivos do próprio
+          Para o site abrir mais rápido, o navegador guarda também uma cópia dos arquivos do próprio
           site (código, fontes, ícones e os recursos das ferramentas que você usa), <Strong>nunca</Strong> as suas fotos,
           vídeos, sons e documentos.
         </p>
@@ -120,7 +127,7 @@ const SECTIONS: readonly LegalSection[] = [
         <LegalList>
           <li>
             Transcrever áudio: cerca de 92 MB; mais cerca de 8 MB se você pedir para separar quem fala, e mais cerca de
-            240 MB se escolher a precisão alta;
+            240 MB na precisão alta, que já vem escolhida nos computadores;
           </li>
           <li>Remover fundo com inteligência artificial: cerca de 44 MB;</li>
           <li>Melhorar imagem, para ampliar com inteligência artificial: cerca de 5 MB;</li>

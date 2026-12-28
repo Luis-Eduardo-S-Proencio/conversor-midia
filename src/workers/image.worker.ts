@@ -15,6 +15,7 @@ import { OUTPUT_FORMAT_INFO, type OutputFormat } from '../core/image/formats'
 import { isAnimatedGif } from '../core/image/header'
 import { fitsImproved } from '../core/image/improve'
 import type { ProcessingErrorCode } from '../core/image/messages'
+import { isReadFailure } from '../core/local-file'
 import type {
   CollageJob,
   CollageJobPiece,
@@ -33,7 +34,7 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
-import { CanvasError, decodeImage, hasTransparency, tiffPages } from './decode-image'
+import { CanvasError, PhotoTooHeavy, decodeImage, hasTransparency, openPhoto, tiffPages } from './decode-image'
 import { drawScaled, type Area } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { cutOut, improve, improveDetail } from './improve'
@@ -66,14 +67,17 @@ function canEncodeWebp(): Promise<boolean> {
   return webpEncoding
 }
 
-async function decode(file: Blob): Promise<ImageBitmap> {
+/** A falha ao abrir vira o código dela: quem mostra a mensagem é a tela. */
+async function decoding<T>(work: Promise<T>): Promise<T> {
   try {
-    return await decodeImage(file)
+    return await work
   } catch (error) {
     if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
-    throw new JobError(error instanceof UnsupportedTiffError ? 'tiff-unsupported' : 'decode-failed')
+    throw new JobError(error instanceof UnsupportedTiffError ? 'tiff-unsupported' : error instanceof PhotoTooHeavy ? 'photo-too-heavy' : isReadFailure(error) ? 'read-refused' : 'decode-failed')
   }
 }
+
+const decode = (file: Blob): Promise<ImageBitmap> => decoding(decodeImage(file))
 
 interface Surface {
   canvas: OffscreenCanvas
@@ -333,7 +337,7 @@ async function inspected(file: Blob, { canvas, context }: Surface): Promise<Pick
  * prévia, e não da original: reduzir a imagem inteira de novo custaria quase o dobro do tempo.
  */
 async function preview(job: PreviewJob): Promise<PreviewOutput> {
-  const bitmap = await decode(job.file)
+  const { bitmap, replacement } = await decoding(openPhoto(job.file))
   const { width, height } = bitmap
   let large: Surface | undefined
   try {
@@ -342,7 +346,7 @@ async function preview(job: PreviewJob): Promise<PreviewOutput> {
     bitmap.close() // a prévia já tem o que é preciso; libera a imagem decodificada
     const previewBlob = await encode(large.canvas, mimeType, 0.85)
     const thumbnail = await encodeShrunk(large.canvas, job.thumbnailSize, mimeType)
-    return { kind: 'preview', preview: previewBlob, thumbnail, width, height, ...(job.inspect && (await inspected(job.file, large))) }
+    return { kind: 'preview', preview: previewBlob, thumbnail, width, height, ...(job.inspect && (await inspected(job.file, large))), ...(replacement && { replacement }) }
   } finally {
     bitmap.close()
     if (large) release(large.canvas)

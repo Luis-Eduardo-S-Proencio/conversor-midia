@@ -42,7 +42,7 @@ export function normalizeText(text: string): string {
 }
 
 /** Palavras que não dizem o que a pessoa quer fazer. */
-const STOP_WORDS = new Set('a o as os um uma uns umas de do da dos das em no na nos nas para pra por com e ou que se meu minha meus minhas ao aos como quero queria preciso fazer dois duas varios varias este esta esse essa isso mais muito arquivo arquivos'.split(' '))
+const STOP_WORDS = new Set('a o as os um uma uns umas de do da dos das em no na nos nas para pra por com e ou que se meu minha meus minhas ao aos como quero queria preciso fazer dois duas varios varias este esta esse essa isso mais muito arquivo arquivos ferramenta ferramentas'.split(' '))
 
 /** Jeitos diferentes de dizer a mesma coisa, levados a uma palavra só. */
 const SYNONYMS: Record<string, string> = Object.fromEntries(
@@ -187,9 +187,9 @@ export function searchTools(query: string, limit = 12): SearchHit[] {
   const letter = normalizeText(query)
   if (/^[a-z]$/.test(letter)) return searchLetter(letter, limit)
   const terms = [...new Set(searchTerms(query))]
-  if (terms.length === 0) return []
-  // Os nomes dizem "Converter": "conversão" conta como ele também na comparação com o nome inteiro.
-  const phrase = normalizeText(query).replace(/\bconvers(ao|oes)\b/g, 'converter')
+  if (terms.length === 0) return /\bferramentas?\b/.test(letter) ? index.filter(({ hit }) => !hit.feature).slice(0, limit).map(({ hit }) => hit) : []
+  // Os nomes dizem "Converter": "conversão" e "conversor" contam como ele também na comparação com o nome inteiro.
+  const phrase = normalizeText(query).replace(/\bconvers(ao|oes|or|ores)\b/g, 'converter')
   const scored = index.flatMap((entry, order) => {
     let score = 0
     let matched = 0

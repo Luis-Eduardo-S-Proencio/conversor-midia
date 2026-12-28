@@ -59,7 +59,20 @@ export function estimateCompressedBytes(
 /** O resultado não ficou menor: entrega-se o original, intacto. */
 export const keepsOriginal = (resultBytes: number, originalBytes: number) => resultBytes >= originalBytes
 
-export const KEPT_ORIGINAL_VIDEO_NOTE = 'O vídeo já estava bem comprimido, por isso o arquivo original foi mantido, sem alterações.'
+export const KEPT_ORIGINAL_VIDEO_NOTE = 'A versão comprimida não ficou menor que o original, por isso o arquivo original foi mantido, sem alterações.'
+
+/**
+ * A taxa que sai de verdade. Granulado e ruído têm um piso: por mais baixa que seja a taxa pedida, o codificador não
+ * passa dele. O piso é medido num trecho do vídeo, nas medidas originais; diminuir o quadro mistura os pontos e o
+ * derruba mais depressa que a área (medido com ruído puro: 70 Mbit/s em 720p, 17 em 480p e 5 em 360p, o quadrado dela).
+ */
+export function reachableBitrate(bitrate: number, size: Dimensions, source: Dimensions, minVideoBitrate: number | undefined): number {
+  if (minVideoBitrate === undefined) return bitrate
+  return Math.max(bitrate, Math.round(minVideoBitrate * ((size.width * size.height) / (source.width * source.height)) ** 2))
+}
+
+/** Resoluções menores (lado menor) tentadas quando o vídeo não cabe no limite por causa do piso. */
+export const SMALLER_SIDES: readonly number[] = [720, 480, 360]
 
 /** Destino com limite de tamanho (WhatsApp, e-mail, Discord): o arquivo precisa caber em `maxBytes`. */
 export interface SizeTarget {

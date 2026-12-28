@@ -1,4 +1,4 @@
-import { canEncodeAudio } from 'mediabunny'
+import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio } from 'mediabunny'
 import { afterAll, describe, expect, it } from 'vitest'
 import comSomUrl from '../../tests/fixtures/videos/com-som.mov?url'
 import cortadoUrl from '../../tests/fixtures/videos/cortado.mp4?url'
@@ -34,6 +34,30 @@ afterAll(() => client.dispose())
 
 const SLOW = { timeout: 30_000 }
 
+/** Dois segundos de ruído colorido em 640 × 360: nenhum codificador o deixa pequeno. */
+async function noiseVideo(): Promise<Blob> {
+  const output = new Output({ format: new Mp4OutputFormat(), target: new BufferTarget() })
+  const canvas = new OffscreenCanvas(640, 360)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('Sem canvas')
+  const source = new CanvasSource(canvas, { codec: 'avc', quality: new Quality({ bitrate: 20_000_000 }) })
+  output.addVideoTrack(source, { frameRate: 30 })
+  await output.start()
+  const image = context.createImageData(640, 360)
+  const pixels = new Uint32Array(image.data.buffer)
+  let seed = 7
+  for (let frame = 0; frame < 60; frame += 1) {
+    for (let index = 0; index < pixels.length; index += 1) {
+      seed = (Math.imul(seed, 1_664_525) + 1_013_904_223) | 0
+      pixels[index] = seed | 0xff000000
+    }
+    context.putImageData(image, 0, 0)
+    await source.add(frame / 30, 1 / 30)
+  }
+  await output.finalize()
+  return new Blob([output.target.buffer ?? new ArrayBuffer(0)], { type: 'video/mp4' })
+}
+
 const canEncodeAac = () => canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48_000 })
 
 describe('Worker de vídeo: abrir', () => {
@@ -54,6 +78,15 @@ describe('Worker de vídeo: abrir', () => {
     // Som de 96 kbit/s nos vídeos de teste: a taxa medida entra na estimativa de tamanho ao comprimir.
     expect(info.audioBitrate).toBeGreaterThan(80_000)
     expect(info.audioBitrate).toBeLessThan(115_000)
+  })
+
+  it('mede o piso da taxa só em vídeo que não comprime (granulado)', SLOW, async () => {
+    const common = await client.run({ kind: 'inspect', file: await fixtureBlob(detalhadoUrl), checkSizeControl: true })
+    expect(common.info.controlsSize).toBe(true)
+    expect(common.info.minVideoBitrate).toBeUndefined()
+
+    const noise = await client.run({ kind: 'inspect', file: await noiseVideo(), checkSizeControl: true })
+    expect(noise.info.minVideoBitrate).toBeGreaterThan(5_000_000)
   })
 
   it('WEBM e MOV são reconhecidos pelo conteúdo', async () => {

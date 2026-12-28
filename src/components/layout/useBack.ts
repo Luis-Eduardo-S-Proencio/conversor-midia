@@ -1,7 +1,7 @@
 import { useCallback } from 'react'
 import { useLocation, useNavigate } from 'react-router'
 import { setNavDirection } from '../../app/nav-direction'
-import { isDirect } from './direct-state'
+import { closedStepsOf, isDirect } from './direct-state'
 
 /**
  * Voltar da barra superior. Quem chegou navegando dentro do app volta no histórico (para onde
@@ -14,9 +14,10 @@ export function useBack(fallback: string): () => void {
   const navigate = useNavigate()
   const { key, state } = useLocation()
   const direct = key === 'default' || isDirect(state)
+  const steps = 1 + closedStepsOf(state)
   return useCallback(() => {
     setNavDirection('back')
     if (direct) void navigate(fallback, { replace: true, viewTransition: true })
-    else void navigate(-1)
-  }, [navigate, fallback, direct])
+    else void navigate(-steps)
+  }, [navigate, fallback, direct, steps])
 }

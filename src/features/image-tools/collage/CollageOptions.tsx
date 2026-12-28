@@ -1,8 +1,9 @@
-import { CircleAlert, LayoutGrid, Pipette, Plus, Shapes, Shuffle, X } from 'lucide-react'
+import { CircleAlert, LayoutGrid, Plus, Shapes, Shuffle, X } from 'lucide-react'
 import { useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { Shutter } from '../../../components/ui/Shutter'
 import { Button, IconButton } from '../../../components/ui/Button'
+import { ColorField } from '../../../components/ui/ColorField'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
@@ -52,10 +53,6 @@ const TILE =
   'border-border bg-surface-2 text-fg-subtle hover:pointer-fine:border-border-strong hover:pointer-fine:text-fg ' +
   'aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:text-accent forced-colors:aria-checked:outline'
 
-const SWATCH =
-  'grid size-11 justify-self-center place-items-center rounded-full transition-shadow duration-(--dur-2) ' +
-  'aria-checked:ring-2 aria-checked:ring-accent aria-checked:ring-offset-2 aria-checked:ring-offset-surface-1 forced-colors:aria-checked:outline'
-
 /** Desenho do layout na proporção escolhida: os espaços como blocos, como nos apps de colagem. */
 function LayoutThumb({ layout, ratio }: { layout: GridLayout; ratio: CollageRatio }) {
   const frame = frameSize(ratio, 60)
@@ -69,44 +66,8 @@ function LayoutThumb({ layout, ratio }: { layout: GridLayout; ratio: CollageRati
   )
 }
 
-function Swatch({ color }: { color: string }) {
-  return <span className="size-8 rounded-full shadow-1 ring-1 ring-white/25 ring-inset" style={{ backgroundColor: color }} />
-}
-
-/** Cores prontas e "Outra cor", que abre o seletor de cores do aparelho. */
-function ColorChoice({ label, value, onChange }: { label: string; value: string; onChange: (color: string) => void }) {
-  const preset = COLLAGE_COLORS.some((color) => color.value === value)
-  return (
-    <ChoiceGrid
-      label={label}
-      columns={5}
-      value={preset ? value : undefined}
-      onChange={onChange}
-      optionClassName={SWATCH}
-      options={COLLAGE_COLORS.map((color) => ({ value: color.value, name: color.name, content: () => <Swatch color={color.value} /> }))}
-      trailing={
-        <label
-          title="Outra cor"
-          className={`${SWATCH} relative cursor-pointer has-focus-visible:outline-2 has-focus-visible:outline-offset-2 has-focus-visible:outline-accent ${preset ? '' : 'ring-2 ring-accent ring-offset-2 ring-offset-surface-1'}`}
-        >
-          {preset ? (
-            <span className="grid size-8 place-items-center rounded-full border border-border-strong bg-surface-2 text-fg-muted">
-              <Icon icon={Pipette} size="sm" />
-            </span>
-          ) : (
-            <Swatch color={value} />
-          )}
-          <input
-            type="color"
-            value={value}
-            aria-label="Outra cor"
-            onChange={(event) => onChange(event.currentTarget.value)}
-            className="absolute inset-0 size-full cursor-pointer opacity-0"
-          />
-        </label>
-      }
-    />
-  )
+function ColorChoice(props: { label: string; value: string; onChange: (color: string) => void }) {
+  return <ColorField {...props} colors={COLLAGE_COLORS} />
 }
 
 function LayoutTab({ collage }: { collage: Collage }) {

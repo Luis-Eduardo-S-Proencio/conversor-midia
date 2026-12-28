@@ -1,8 +1,7 @@
-import { Check, ClipboardList, FileStack, Hash, Highlighter, Layers, Plus, Signature as SignatureIcon, SlidersHorizontal, Stamp, type LucideIcon } from 'lucide-react'
+import { ClipboardList, FileStack, Hash, Highlighter, Layers, Plus, Signature as SignatureIcon, SlidersHorizontal, Stamp, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HOMES } from '../../../app/catalog/homes'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
-import { Button } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { addElement, duplicatePage, findElement, insertBlank, moveElement, movePage, newEditId, pageSize, projectChanged, projectProblem, removeElement, removePage, startPages, turnPage, updateElement, type EditPage, type PageElement, type PdfProject } from '../../../core/pdf/edit'
 import { safeBaseName } from '../../../core/file-name'
@@ -37,9 +36,9 @@ const NO_FORM = { values: {}, flatten: false }
 /** Numerar páginas e Adicionar marca-d'água: o editor só com aquela marca, já ligada. O grupo tem o nome que vai no endereço. */
 export type EditorFocus = 'numerar' | 'marca-dagua'
 
-const FOCUS: Record<EditorFocus, { stamp: 'numbers' | 'watermark'; title: string; icon: LucideIcon }> = {
-  numerar: { stamp: 'numbers', title: 'Numeração', icon: Hash },
-  'marca-dagua': { stamp: 'watermark', title: 'Marca-d’água', icon: Stamp },
+const FOCUS: Record<EditorFocus, { stamp: 'numbers' | 'watermark'; title: string; icon: LucideIcon; start: string }> = {
+  numerar: { stamp: 'numbers', title: 'Numeração', icon: Hash, start: 'Formato' },
+  'marca-dagua': { stamp: 'watermark', title: 'Marca-d’água', icon: Stamp, start: 'Texto da marca' },
 }
 
 const startStamps = (focus?: EditorFocus): StampChoices => {
@@ -123,7 +122,8 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
   const [original, setOriginal] = useState(false)
   const [drawing, setDrawing] = useState(false)
   const [pen, setPen] = useState<Pen>({ color: MARK_COLOR, line: 2 })
-  const [panelOpen, setPanelOpen] = useState(false)
+  // O que foi copiado fica até sair do editor: dá para colar em outra página.
+  const [copied, setCopied] = useState<PageElement | null>(null)
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const [replacing, setReplacing] = useState<File[] | null>(null)
   const formState = useFormFields(file, info.hasForm)
@@ -176,6 +176,14 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
     setOriginal(false)
   }
 
+  /** Cada colagem anda um pouco a partir da anterior. */
+  function paste(element: PageElement) {
+    const copy = { ...element, id: newEditId('elemento'), x: element.x + 12, y: element.y + 12 }
+    add(copy)
+    setFreshId(null)
+    setCopied(copy)
+  }
+
   const update = (element: PageElement, group?: string) => changePages((current) => updateElement(current, element.id, () => element), group)
 
   function remove(id: string) {
@@ -187,7 +195,7 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
     setSelectedId(id)
     setFreshId(null)
     const element = id === null ? null : findElement(pages, id)?.element
-    // No computador, tocar num item abre os ajustes dele.
+    // Tocar num item abre os ajustes dele.
     if (element) setPanelRequest({ panel: panelOf(element) })
   }
 
@@ -242,7 +250,7 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
 
   /* Grupos */
 
-  const items = { page, size, selectedId, onSelect: select, onAdd: add, onUpdate: update, onRemove: remove, busy, freshId }
+  const items = { page, size, selectedId, onSelect: select, onAdd: add, onUpdate: update, onRemove: remove, copied, onCopy: setCopied, onPaste: paste, busy, freshId }
   const contents: Record<string, ShellPanel['content']> = {
     inserir: <InsertPanel {...items} />,
     marcar: <MarkPanel {...items} drawing={drawing} onDrawing={setDrawing} pen={pen} onPen={setPen} />,
@@ -263,13 +271,19 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
     ),
     'todas-as-paginas': <StampsPanel stamps={project.stamps} total={pages.length} free={free} only={focus && FOCUS[focus].stamp} busy={busy} onChange={(next, group) => change((present) => ({ ...present, stamps: next }), group)} />,
   }
+  /** No celular, na linha de cima da barra. */
+  const formHint = { loading: 'Lendo os campos do formulário…', failed: 'Não foi possível ler os campos deste formulário.', none: 'Este PDF não tem campos de formulário.', ready: undefined }
+  const hints: Record<string, string | undefined> = { marcar: drawing ? 'Arraste sobre a página para desenhar.' : undefined, formulario: formHint[formState.status], paginas: `Página ${index + 1} de ${pages.length}. Toque em uma miniatura para trocar.` }
   const panels = focus
-    ? [{ id: focus as string, title: FOCUS[focus].title, icon: FOCUS[focus].icon, content: contents['todas-as-paginas'] }]
-    : (HOMES.find((home) => home.id === 'pdf-edit')?.panels ?? []).map(({ id, title: name }): ShellPanel => ({ id, title: name, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+    ? [{ id: focus as string, title: FOCUS[focus].title, icon: FOCUS[focus].icon, content: contents['todas-as-paginas'], dock: { start: FOCUS[focus].start } }]
+    : (HOMES.find((home) => home.id === 'pdf-edit')?.panels ?? []).map(({ id, title: name }): ShellPanel => ({ id, title: name, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { hint: hints[id], start: id === 'assinar' ? 'Desenhar' : undefined, hidesFooter: id === 'assinar' } }))
 
   function handlePanel(id: string | null) {
-    setPanelOpen(id !== null)
-    if (id === null) return
+    if (id === null) {
+      setDrawing(false)
+      setSelectedId(null)
+      return
+    }
     // Outro grupo: desenhar acaba, e a escolha de antes só fica se for deste grupo.
     if (id !== 'marcar') setDrawing(false)
     setSelectedId((current) => {
@@ -322,14 +336,6 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
                 onGestureEnd={endGroup}
               />
             </div>
-            {drawing && !panelOpen && !original && (
-              <div className="flex shrink-0 items-center justify-between gap-3">
-                <p className="text-caption font-normal text-fg-muted">Arraste para desenhar.</p>
-                <Button icon={Check} onClick={() => setDrawing(false)}>
-                  Concluir
-                </Button>
-              </div>
-            )}
           </div>
         }
         footer={

@@ -17,6 +17,7 @@ import { imagesInRanges, subtitlesInRanges, type VideoImage, type VideoMark, typ
 import { textsInRanges, type VideoText } from './text'
 import { HOLD_LIMITS, editedDuration, isFreeze, pieceLength, pieceOffsets, sourceAt, tidyPieces, type Edit, type Piece } from './timeline'
 import { TIME_TOLERANCE } from './trim'
+import { zoomsInRanges, type VideoZoom } from './zoom'
 
 export interface VideoSound {
   /** Falso: o som do próprio vídeo sai (Remover áudio). */
@@ -39,6 +40,9 @@ export interface VideoProject {
   color: ColorEffect
   /** Girar e espelhar, recortar e a proporção. */
   frame: VideoFrame
+  /** Trechos aproximados. */
+  zooms: VideoZoom[]
+  nextZoomId: number
   images: VideoImage[]
   nextImageId: number
   subtitles: VideoSubtitles | null
@@ -64,6 +68,8 @@ export const startProject = (clips: readonly VideoClip[]): VideoProject => ({
   nextTextId: 1,
   color: NO_COLOR,
   frame: PLAIN_FRAME,
+  zooms: [],
+  nextZoomId: 1,
   images: [],
   nextImageId: 1,
   subtitles: null,
@@ -137,15 +143,16 @@ const shownRanges = (pieces: readonly Piece[]): TimeRange[] => pieces.map((piece
  * O que se desenha nos pedaços: os textos, as imagens e as legendas que aparecem neles, a cor (se muda algo) e a
  * marca d'água. Sem nada disso, os quadros não são redesenhados.
  */
-export function lookOf(project: Pick<VideoProject, 'texts' | 'color' | 'images' | 'subtitles' | 'mark'>, pieces: readonly Piece[]): VideoLook | undefined {
+export function lookOf(project: Pick<VideoProject, 'texts' | 'color' | 'images' | 'subtitles' | 'mark' | 'zooms'>, pieces: readonly Piece[]): VideoLook | undefined {
   const ranges = shownRanges(pieces)
   const texts = textsInRanges(project.texts, ranges)
   const color = colorMatrix(project.color) ? project.color : undefined
   const images = imagesInRanges(project.images, ranges)
   const subtitles = project.subtitles && subtitlesInRanges(project.subtitles, ranges) ? project.subtitles : undefined
   const mark = project.mark?.text.trim() ? project.mark : undefined
-  if (texts.length === 0 && !color && images.length === 0 && !subtitles && !mark) return undefined
-  return { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }) }
+  const zooms = zoomsInRanges(project.zooms, ranges)
+  if (texts.length === 0 && !color && images.length === 0 && !subtitles && !mark && zooms.length === 0) return undefined
+  return { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }), ...(zooms.length > 0 && { zooms }) }
 }
 
 export interface RenderSound {
@@ -228,6 +235,7 @@ export type ProjectChange =
   | 'rotate'
   | 'crop'
   | 'ratio'
+  | 'zoom'
   | 'images'
   | 'subtitles'
   | 'mark'
@@ -255,6 +263,7 @@ export function projectChanges(project: VideoProject): ProjectChange[] {
   if (look && look.texts.length > 0) changes.push('text')
   if (look?.color) changes.push('color')
   changes.push(...frameChanges(project.frame))
+  if (look?.zooms) changes.push('zoom')
   if (look?.images) changes.push('images')
   if (look?.subtitles) changes.push('subtitles')
   if (look?.mark) changes.push('mark')
@@ -280,6 +289,7 @@ const SUFFIXES: Partial<Record<ProjectChange, string>> = {
   rotate: '-girado',
   crop: '-recortado',
   ratio: '-proporcao',
+  zoom: '-zoom',
   subtitles: '-legendado',
   mark: '-marca',
   mute: '-sem-audio',

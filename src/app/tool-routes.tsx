@@ -3,8 +3,19 @@ import { useLocation, type RouteObject } from 'react-router'
 import { LegacyRedirect } from '../components/layout/LegacyRedirect'
 import type { RouteHandle } from '../components/layout/route-handle'
 import type { AnyTool } from '../features/kit/types'
+import { LoadError } from './load-error'
 import { legacyRedirects } from './tool-addresses'
 import { ALL_TOOLS } from './tool-catalog'
+
+/** O código da ferramenta que não chega (internet parada no meio) não pode deixar a tela carregando para sempre. */
+const LOAD_TIMEOUT_MS = 60_000
+
+function inTime<T>(loading: Promise<T>): Promise<T> {
+  return new Promise((resolve, reject) => {
+    const timer = setTimeout(() => reject(new LoadError()), LOAD_TIMEOUT_MS)
+    loading.then(resolve, (error: unknown) => reject(error instanceof TypeError ? new LoadError() : error)).finally(() => clearTimeout(timer))
+  })
+}
 
 const TOOL = { layout: 'tool' } satisfies RouteHandle
 
@@ -88,7 +99,7 @@ export const TOOL_IDS = Object.keys(LOADERS)
 export const toolRoutes: RouteObject[] = [
   ...ALL_TOOLS.flatMap((tool) => {
     const load = LOADERS[tool.id]
-    return load ? [{ path: tool.to.slice(1), handle: TOOL, lazy: load }] : []
+    return load ? [{ path: tool.to.slice(1), handle: TOOL, lazy: () => inTime(load()) }] : []
   }),
   // Ferramentas que entraram em outra: links salvos, favoritos e recentes continuam funcionando.
   ...legacyRedirects().map(({ from, to }) => ({ path: from.slice(1), handle: TOOL, element: <LegacyRedirect to={to} /> })),

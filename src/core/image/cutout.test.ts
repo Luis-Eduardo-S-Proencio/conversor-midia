@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { applyCutout, coverageAt, cutoutGuide, guideSize, type SubjectMask } from './cutout'
+import { applyCutout, applyKeep, coverageAt, cutoutGuide, guideSize, type SubjectMask } from './cutout'
 import type { Pixels } from './filters'
 
 const RED = [220, 30, 40] as const
@@ -112,3 +112,14 @@ function guideCopy({ width, height, data }: Pixels): Pixels {
       }
   return { width: w, height: h, data: out }
 }
+
+describe('borracha', () => {
+  it('apaga só o que foi marcado, sem mexer nas cores', () => {
+    // Máscara 2 × 2: a metade da direita foi apagada.
+    const keep = { data: new Uint8Array([255, 0, 255, 0]), side: 2 }
+    const band = { width: 8, height: 2, data: new Uint8ClampedArray(8 * 2 * 4).fill(200) }
+    applyKeep(band, 0, 2, keep)
+    expect([...band.data.slice(0, 4)]).toEqual([200, 200, 200, 200])
+    expect([...band.data.slice(7 * 4, 8 * 4)]).toEqual([200, 200, 200, 0])
+  })
+})

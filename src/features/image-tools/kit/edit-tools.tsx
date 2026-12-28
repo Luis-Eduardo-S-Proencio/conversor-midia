@@ -5,6 +5,9 @@ import { backgroundSession } from '../../../workers/background-client'
 import { runImageTool } from '../../../workers/image-tools-client'
 import { bytesToDownload, downloadsFor } from '../../../workers/models/model-store'
 import type { ConfirmRequest, RunContext, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
+import type { ImageEdit } from '../../../workers/image-tools.worker'
+import { CutoutResult } from './CutoutResult'
+import { PICTURE_SIDE, type Retouch } from './RetouchSheet'
 import { EditPreview, FORMAT_DEFAULTS, editTool, imageBase, type FormatOptions, type ImageInfo } from './common'
 
 /* Remover fundo */
@@ -36,6 +39,8 @@ const CUT_STAGE = 'Separando o objeto'
 const byColor = (options: BackgroundOptions) => options.method === 'color'
 const fillOf = (options: BackgroundOptions) => (options.result === 'color' ? options.fill : null)
 
+const colorEdit = (o: BackgroundOptions): ImageEdit & { kind: 'background' } => ({ kind: 'background', tolerance: o.tolerance, connected: o.connected, feather: o.feather, fill: fillOf(o), ...(!o.auto && { color: o.color }) })
+
 const colorTool = editTool<BackgroundOptions>({
   id: 'image-background',
   defaults: { ...FORMAT_DEFAULTS, method: 'ai', auto: true, color: '#ffffff', tolerance: 18, connected: true, feather: 1, result: 'transparent', fill: '#ffffff' },
@@ -66,7 +71,7 @@ const colorTool = editTool<BackgroundOptions>({
     },
     { type: 'color', key: 'fill', label: 'Cor nova', when: (o) => o.result === 'color' },
   ],
-  toEdit: (o) => ({ kind: 'background', tolerance: o.tolerance, connected: o.connected, feather: o.feather, fill: fillOf(o), ...(!o.auto && { color: o.color }) }),
+  toEdit: colorEdit,
   note: (removed) => (removed !== null && removed < 0.03 ? 'Quase nada foi removido: o fundo pode não ser uniforme. Aumente a tolerância ou escolha a cor.' : removed !== null && removed > 0.97 ? 'Quase tudo foi removido: diminua a tolerância.' : null),
   validate: (o) => (o.result === 'transparent' && o.format === 'jpeg' ? 'JPG não tem transparência: escolha PNG, WEBP ou AVIF.' : null),
   suffix: SUFFIX,
@@ -95,6 +100,29 @@ async function confirmDownload(options: BackgroundOptions): Promise<ConfirmReque
   const need = `Para separar o objeto do fundo, este navegador precisa baixar uma vez o modelo de inteligência artificial: ${formatBytes(missing.bytes)}.${missing.bytes > 20_000_000 ? ' Prefira uma rede Wi-Fi.' : ''}`
   const kept = missing.stored ? 'Ele fica guardado no aparelho e não precisará ser baixado novamente.' : 'Este navegador não permite guardar o modelo (talvez seja uma janela anônima): ele será baixado novamente a cada uso.'
   return { title: 'Baixar o modelo de remoção de fundo?', description: `${need} ${kept} Sua foto não é enviada: todo o processamento ocorre no aparelho.`, confirmLabel: 'Baixar e remover', cancelLabel: 'Agora não' }
+}
+
+/** O mesmo arquivo, com outra máscara: é o que a borracha pede. */
+async function resave(file: File, options: BackgroundOptions, edit: ImageEdit): Promise<Blob> {
+  return (await runImageTool('edit', { file, edit, format: options.format, quality: options.quality / 100 })).blob
+}
+
+/** A foto reduzida para a tela da borracha, em formato que todo navegador abre (a original pode ser HEIC). */
+const smallCopy = async (file: Blob, format: 'jpeg' | 'png') => (await runImageTool('edit', { file, edit: { kind: 'limit', side: PICTURE_SIDE }, format, quality: 0.92 })).blob
+
+/** Lado da máscara da borracha no fundo liso (o mesmo da que o modelo dá). */
+const KEEP_SIDE = 1024
+
+/** Pela cor: sai o fundo; a borracha guarda à parte o que apagou, por cima do recorte. */
+async function cutByColor(context: RunContext<BackgroundOptions, ImageInfo>): Promise<RunResult> {
+  const result = await colorTool.run(context)
+  const { files, options } = context
+  const extra = files.map(({ file }, index): Retouch => ({
+    mask: { data: new Uint8Array(KEEP_SIDE * KEEP_SIDE).fill(255), side: KEEP_SIDE },
+    picture: () => smallCopy(result.files[index]?.blob ?? file, 'png'),
+    save: (keep) => resave(file, options, { ...colorEdit(options), keep }),
+  }))
+  return { ...result, extra }
 }
 
 /** O quanto achar o objeto pesa no progresso da etapa (recortar e gravar as fotos levam o resto). */
@@ -136,6 +164,10 @@ async function cutAll({ files, options, signal, onProgress }: RunContext<Backgro
   return {
     files: results,
     zipName: `imagens-${SUFFIX}.zip`,
+    extra: files.flatMap(({ file }, index): Retouch[] => {
+      const mask = masks[index]
+      return mask ? [{ mask, picture: () => smallCopy(file, 'jpeg'), save: (next) => resave(file, options, { kind: 'cutout', mask: next, fill: fillOf(options) }) }] : []
+    }),
     ...(notes.length > 0 && { notes }),
     ...(files.length === 1 && only && { details: [{ label: 'Medidas', value: formatDimensions(only.width, only.height) }] }),
   }
@@ -153,5 +185,6 @@ export const background: ToolDefinition<BackgroundOptions, ImageInfo> = {
   Workspace,
   caveat,
   confirm: confirmDownload,
-  run: (context) => (byColor(context.options) ? colorTool.run(context) : cutAll(context)),
+  ResultPreview: CutoutResult,
+  run: (context) => (byColor(context.options) ? cutByColor(context) : cutAll(context)),
 }

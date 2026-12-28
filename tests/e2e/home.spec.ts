@@ -1,5 +1,6 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { expectPanel, reveal } from './dock.ts'
 import { button, expectNoAxeViolations, fileInput, fixture } from './image-tool.ts'
 import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { HOME_HEADING } from './routes.ts'
@@ -586,7 +587,7 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
 
   test('?formato=mp3 no endereço do Extrair áudio abre o Converter vídeo em "Apenas áudio", com MP3 escolhido', async ({ page }) => {
     await page.goto('/videos/extrair-audio?formato=mp3')
-    await expect(page.getByRole('heading', { level: 1, name: 'Converter vídeo' })).toBeVisible()
+    await expect(page.getByRole('heading', { level: 1, name: 'Extrair áudio' })).toBeVisible()
     await expect(page).toHaveURL(/\/videos\/converter\?formato=mp3&saida=som$/)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4'))
     await expect(page.getByRole('radio', { name: 'Apenas áudio' })).toBeChecked({ timeout: OPEN_TIMEOUT })
@@ -602,8 +603,10 @@ test.describe('ferramenta já ajustada pelo endereço', () => {
     await expect(page.getByRole('heading', { level: 1, name: 'Editar vídeo' })).toBeVisible()
     test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
     await fileInput(page).setInputFiles(videoFixture('quadrantes.mov'))
-    await expect(page.getByRole('radio', { name: '9:16' })).toBeChecked({ timeout: OPEN_TIMEOUT })
+    await expect(page.getByRole('button', { name: 'Exportar', exact: true })).toBeVisible({ timeout: OPEN_TIMEOUT })
+    await expectPanel(page, 'Enquadramento')
+    await expect(await reveal(page.getByRole('radio', { name: '9:16' }))).toBeChecked()
     // 320 × 240 deitado: a área em pé de 9:16 tem a altura inteira.
-    await expect(page.getByRole('textbox', { name: 'Altura' })).toHaveValue('240')
+    await expect(await reveal(page.getByRole('textbox', { name: 'Altura' }))).toHaveValue('240')
   })
 })

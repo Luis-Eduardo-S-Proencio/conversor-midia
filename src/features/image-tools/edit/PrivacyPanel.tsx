@@ -1,6 +1,7 @@
 import { Info, Plus, Trash2 } from 'lucide-react'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { DockSelection } from '../../../components/ui/dock'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
@@ -39,15 +40,17 @@ export function PrivacyPanel({ edit, plan, changeContent, selectedId, onSelect, 
       </div>
       <PickList label="Áreas ocultas" items={regions.map((region, index) => ({ id: region.id, name: `Área ${index + 1}` }))} selectedId={selectedId} onSelect={onSelect} onRemove={onRemove} />
       {selected && (
-        <section aria-label="Ajustes da área" className="grid gap-4">
-          <SegmentedControl label="Como ocultar" options={MODES} value={selected.mode} columns={3} onChange={(mode) => update({ ...selected, mode })} />
-          {selected.mode === 'solid' && <ColorField label="Cor" value={selected.color} onChange={(color) => update({ ...selected, color }, 'cor')} />}
-          <Toggle label="Formato oval" checked={selected.ellipse} onChange={(ellipse) => update({ ...selected, ellipse })} />
-          <PlaceFields plan={plan} box={regionBox(plan, selected)} onMove={(to, group) => update(moveRegionTo(plan, selected, to), group)} onResize={(box, group) => update({ ...selected, ...regionFromBox(plan, box) }, group)} />
-          <Button variant="danger" icon={Trash2} onClick={() => onRemove(selected.id)} className="justify-self-start">
-            Excluir área
-          </Button>
-        </section>
+        <DockSelection id={selected.id} name={`Área ${regions.indexOf(selected) + 1}`}>
+          <section aria-label="Ajustes da área" className="grid gap-4">
+            <SegmentedControl label="Como ocultar" options={MODES} value={selected.mode} columns={3} onChange={(mode) => update({ ...selected, mode })} />
+            {selected.mode === 'solid' && <ColorField label="Cor" value={selected.color} onChange={(color) => update({ ...selected, color }, 'cor')} />}
+            <Toggle label="Formato oval" checked={selected.ellipse} onChange={(ellipse) => update({ ...selected, ellipse })} />
+            <PlaceFields plan={plan} box={regionBox(plan, selected)} onMove={(to, group) => update(moveRegionTo(plan, selected, to), group)} onResize={(box, group) => update({ ...selected, ...regionFromBox(plan, box) }, group)} />
+            <Button variant="danger" icon={Trash2} onClick={() => onRemove(selected.id)} className="justify-self-start">
+              Excluir área
+            </Button>
+          </section>
+        </DockSelection>
       )}
       {regions.some((region) => region.mode !== 'solid') && <Slider label="Intensidade" value={strength} formatValue={(value) => `${value}%`} onChange={(value) => changeContent({ strength: value }, 'strength')} />}
       <p className="flex gap-2 text-xs text-fg-subtle">

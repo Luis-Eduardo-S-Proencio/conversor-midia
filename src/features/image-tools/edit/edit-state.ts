@@ -76,6 +76,18 @@ export function orient(state: EditorState, photos: readonly PhotoRef[], id: stri
   return { shared: scope === 'all' ? { ...state.shared, orientation: applyStep(state.shared.orientation, step) } : state.shared, photos: next }
 }
 
+/**
+ * A edição que voltou de um rascunho, com as fotos nos identificadores novos (`ids`: do antigo para o novo). Os
+ * próximos elementos continuam a contagem: um número repetido confundiria dois deles.
+ */
+export function recoverState(state: EditorState, ids: ReadonlyMap<string, string>): EditorState {
+  const photos = Object.fromEntries(Object.entries(state.photos).flatMap(([id, photo]) => (ids.has(id) ? [[ids.get(id), photo]] : [])))
+  for (const { elements, regions } of Object.values(state.photos)) {
+    for (const { id } of [...elements, ...regions]) lastId = Math.max(lastId, Number(/\d+$/.exec(id)?.[0] ?? 0))
+  }
+  return { ...state, photos }
+}
+
 let lastId = 0
 
 /** Identificador de um elemento ou área novos. */

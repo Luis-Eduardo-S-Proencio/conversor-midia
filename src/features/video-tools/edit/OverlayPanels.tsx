@@ -1,8 +1,10 @@
-import { Captions, ImagePlus, X } from 'lucide-react'
+import { Captions, Image as ImageIcon, ImagePlus, X } from 'lucide-react'
 import { useId, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { DockChip, DockOnly, DockOption, DockSelection } from '../../../components/ui/dock'
+import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
@@ -81,25 +83,27 @@ function ImageCard({ image, marked, onChange, onRemove, disabled }: Omit<ImagesS
       <Slider label="Tamanho da imagem" min={IMAGE_LIMITS.scale.min} max={IMAGE_LIMITS.scale.max} value={image.scale} resetTo={IMAGE_DEFAULTS.scale} formatValue={ofWidth} disabled={disabled} onChange={(scale) => change({ scale }, 'tamanho')} />
       <Slider label="Opacidade da imagem" min={IMAGE_LIMITS.opacity.min} max={IMAGE_LIMITS.opacity.max} value={image.opacity} resetTo={IMAGE_DEFAULTS.opacity} formatValue={percent} disabled={disabled} onChange={(opacity) => change({ opacity }, 'opacidade')} />
       <Field label="Posição da imagem">{(control) => <Select {...control} options={PLACES} value={image.place} disabled={disabled} onChange={(place) => change({ place: place as OverlayPlace })} />}</Field>
-      <div className="grid gap-2">
-        <SegmentedControl
-          label="Quando aparece"
-          options={SHOWN_CHOICES(marked !== null)}
-          value={image.range ? 'part' : 'all'}
-          disabled={disabled}
-          onChange={(value) => change({ range: value === 'all' ? null : (marked ?? image.range) })}
-        />
-        {image.range ? (
-          <div className="flex flex-wrap items-center justify-between gap-2">
-            <span className="text-sm text-fg-muted tabular-nums">{`De ${rangeLabel(image.range)} do original`}</span>
-            <Button variant="ghost" disabled={disabled || !marked} onClick={() => marked && change({ range: marked })}>
-              Usar a parte selecionada
-            </Button>
-          </div>
-        ) : (
-          !marked && <Caption>Para exibir apenas em um trecho, toque em um segmento na barra e ajuste as alças.</Caption>
-        )}
-      </div>
+      <DockOption label="Quando aparece">
+        <div className="grid gap-2">
+          <SegmentedControl
+            label="Quando aparece"
+            options={SHOWN_CHOICES(marked !== null)}
+            value={image.range ? 'part' : 'all'}
+            disabled={disabled}
+            onChange={(value) => change({ range: value === 'all' ? null : (marked ?? image.range) })}
+          />
+          {image.range ? (
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <span className="text-sm text-fg-muted tabular-nums">{`De ${rangeLabel(image.range)} do original`}</span>
+              <Button variant="ghost" disabled={disabled || !marked} onClick={() => marked && change({ range: marked })}>
+                Usar a parte selecionada
+              </Button>
+            </div>
+          ) : (
+            !marked && <Caption>Para exibir apenas em um trecho, toque em um segmento na barra e ajuste as alças.</Caption>
+          )}
+        </div>
+      </DockOption>
     </section>
   )
 }
@@ -109,10 +113,15 @@ export function ImagesSection({ images, marked, onAdd, onChange, onRemove, disab
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState('')
   const full = images.length >= IMAGE_LIMITS.maxImages
+  // Na barra do celular, uma de cada vez: a tocada ou, sem escolha, a última que entrou.
+  const dock = useDock()
+  const [openId, setOpenId] = useState<number>()
+  const shown = images.find((image) => image.id === openId) ?? images.at(-1)
 
   async function choose(files: File[]) {
     setError('')
     setOpening(true)
+    setOpenId(undefined)
     try {
       for (const file of files.slice(0, IMAGE_LIMITS.maxImages - images.length)) onAdd({ ...(await readImage(file)), ...IMAGE_DEFAULTS, range: null })
       if (files.length > IMAGE_LIMITS.maxImages - images.length) setError(`O limite é de ${IMAGE_LIMITS.maxImages} imagens por vídeo.`)
@@ -126,7 +135,13 @@ export function ImagesSection({ images, marked, onAdd, onChange, onRemove, disab
   return (
     <div className="grid gap-4">
       <Caption>Um logotipo ou uma figura sobre o vídeo. Imagens PNG com fundo transparente têm o melhor resultado.</Caption>
-      {images.map((image) => (
+      {dock && shown && (
+        <DockSelection id={String(shown.id)} name={shown.name}>
+          <ImageCard image={shown} marked={marked} onChange={onChange} onRemove={onRemove} disabled={disabled} />
+        </DockSelection>
+      )}
+      {dock && images.length > 1 && images.map((image) => <DockChip key={image.id} label={image.name} icon={ImageIcon} aria-pressed={image === shown} onClick={() => setOpenId(image.id)} />)}
+      {!dock && images.map((image) => (
         <ImageCard key={image.id} image={image} marked={marked} onChange={onChange} onRemove={onRemove} disabled={disabled} />
       ))}
       <FilePickerButton accept={acceptOf(IMAGE_KINDS)} icon={ImagePlus} loading={opening} disabled={disabled || full} className="justify-self-start" onFiles={(files) => void choose(files)}>
@@ -169,6 +184,8 @@ interface SubtitlesSectionProps {
   disabled: boolean
 }
 
+const countCues = (count: number) => (count === 1 ? '1 legenda' : `${count} legendas`)
+
 /** Legendas de um arquivo SRT ou VTT, gravadas nos quadros (era Adicionar legendas). */
 export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSectionProps) {
   const [opening, setOpening] = useState(false)
@@ -202,12 +219,13 @@ export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSec
         <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
           <Icon icon={Captions} size="sm" className="text-fg-subtle" />
           <span className="min-w-0 flex-1 truncate text-sm text-fg">{subtitles.name}</span>
-          <span className="text-caption font-normal text-fg-subtle tabular-nums">{subtitles.cues.length === 1 ? '1 legenda' : `${subtitles.cues.length} legendas`}</span>
+          <span className="text-caption font-normal text-fg-subtle tabular-nums">{countCues(subtitles.cues.length)}</span>
           <IconButton icon={X} size="sm" label="Remover as legendas" disabled={disabled} tooltipAlign="end" onClick={() => onChange(() => null)} />
         </div>
       ) : (
         <Caption>Grave as legendas de um arquivo SRT ou VTT no próprio vídeo, para que apareçam em qualquer reprodutor.</Caption>
       )}
+      <DockOnly>{subtitles && <p data-dock-keep="" className="text-fg-muted">{`${countCues(subtitles.cues.length)} de ${subtitles.name}`}</p>}</DockOnly>
       {picker(subtitles ? 'Trocar o arquivo' : 'Escolher SRT ou VTT')}
       {error && (
         <p role="alert" className="text-sm text-danger">

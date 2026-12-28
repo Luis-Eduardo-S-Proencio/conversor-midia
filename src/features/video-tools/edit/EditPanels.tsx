@@ -1,9 +1,11 @@
-import { ArrowLeft, ArrowRight, Film, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
+import { ArrowLeft, ArrowRight, ClipboardPaste, Film, Plus, Type, Undo2, VolumeX, X, type LucideIcon } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Shutter } from '../../../components/ui/Shutter'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
+import { DockChip, DockFolder, DockOnly, DockOption } from '../../../components/ui/dock'
+import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
@@ -27,13 +29,15 @@ import { TextPanel } from './TextPanel'
 const seconds = (value: number) => `${value.toLocaleString('pt-BR')} s`
 const rangeLabel = ({ start, end }: TimeRange) => `${formatTime(start)} a ${formatTime(end)}`
 
-export function Section({ title, children }: { title: string; children: ReactNode }) {
-  return (
+/** `folder`: na barra do celular, um botão com as opções da seção dentro (sem ele, elas ficam direto na barra). */
+export function Section({ title, folder, children }: { title: string; folder?: LucideIcon; children: ReactNode }) {
+  const section = (
     <section className="grid gap-4 border-t border-border pt-5 first:border-t-0 first:pt-0">
       <h3 className="text-label text-fg">{title}</h3>
       {children}
     </section>
   )
+  return folder ? <DockFolder title={title} icon={folder}>{section}</DockFolder> : section
 }
 
 export const Caption = ({ children }: { children: ReactNode }) => <p className="text-caption font-normal text-fg-subtle">{children}</p>
@@ -133,10 +137,12 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             {(control) => <Input {...control} value={split.points} placeholder="1:30 3:00" autoComplete="off" disabled={disabled} onChange={(event) => onSplit({ points: event.currentTarget.value })} />}
           </Field>
         )}
-        {splitProblem && <p className="text-sm text-danger">{splitProblem}</p>}
+        {splitProblem && <p data-dock-keep="" className="text-sm text-danger">{splitProblem}</p>}
       </Section>
 
       <Section title={many ? 'Vídeos' : 'Vídeo aberto'}>
+        <DockOption label="Vídeos" autoOpen={problems.length > 0}>
+          <div className="grid gap-4">
         {problems.length > 0 && (
           <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
             <ul className="grid gap-1">
@@ -164,6 +170,8 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             </li>
           ))}
         </ul>
+          </div>
+        </DockOption>
         <Caption>Os vídeos adicionados entram no fim, completos. Para alterar a ordem, selecione o segmento na barra e use Mover para trás ou Mover para a frente. O arquivo final segue o formato e as medidas do primeiro vídeo reproduzido.</Caption>
         <div className="flex flex-wrap gap-2">
           {add}
@@ -221,20 +229,28 @@ export function SpeedPanel({ cut, selected, scope, onScope, onSpeed }: SpeedPane
     <div className="grid gap-5">
       <SegmentedControl label="Vale para" options={SCOPES} value={scope} onChange={onScope} />
       {scope === 'piece' && !piece ? (
-        <Caption>Toque em um segmento na barra para selecioná-lo. Para alterar apenas uma parte, divida o vídeo antes.</Caption>
+        <DockOption label="Velocidade">
+          <Caption>Toque em um segmento na barra para selecioná-lo. Para alterar apenas uma parte, divida o vídeo antes.</Caption>
+        </DockOption>
       ) : piece && isFreeze(piece) ? (
-        <Caption>Um quadro parado não tem velocidade. A duração dele é definida no grupo Edição.</Caption>
+        <DockOption label="Velocidade">
+          <Caption>Um quadro parado não tem velocidade. A duração dele é definida no grupo Edição.</Caption>
+        </DockOption>
       ) : (
-        <ChoiceGrid
-          label="Velocidade"
-          columns={4}
-          value={current === null ? undefined : String(current)}
-          onChange={(value) => onSpeed(Number(value))}
-          optionClassName={CHIP}
-          options={SPEEDS.map((option) => ({ value: String(option), name: speedLabel(option), content: () => speedLabel(option) }))}
-        />
+        <DockOption label="Velocidade">
+          <div className="grid gap-3">
+          <ChoiceGrid
+            label="Velocidade"
+            columns={4}
+            value={current === null ? undefined : String(current)}
+            onChange={(value) => onSpeed(Number(value))}
+            optionClassName={CHIP}
+            options={SPEEDS.map((option) => ({ value: String(option), name: speedLabel(option), content: () => speedLabel(option) }))}
+          />
+          <p className="text-sm text-fg-muted tabular-nums">{summary}</p>
+          </div>
+        </DockOption>
       )}
-      {summary && <p className="text-sm text-fg-muted tabular-nums">{summary}</p>}
       <Caption>Abaixo de 1×, câmera lenta; acima, acelerado. Os quadros parados mantêm a duração definida.</Caption>
     </div>
   )
@@ -295,34 +311,40 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
 
       <Section title="Silenciar trechos">
         {silenceBlocked ? (
-          <Caption>{silenceBlocked}</Caption>
+          <DockOption label="Silenciar trechos">
+            <Caption>{silenceBlocked}</Caption>
+          </DockOption>
         ) : (
           <>
             <Button icon={VolumeX} className="justify-self-start" disabled={disabled || !marked} onClick={() => marked && onSound((current) => addSilence(current, marked, duration))}>
               Silenciar a parte selecionada
             </Button>
-            <div className="grid gap-2">
-              <Field label="Trechos" hint="Contados no vídeo editado, como na barra. Separe com ponto e vírgula." error={rangesError || undefined}>
-                {(control) => <Input {...control} value={ranges} placeholder="0:10-0:15; 1:02-1:04" autoComplete="off" disabled={disabled} onChange={(event) => setRanges(event.currentTarget.value)} />}
-              </Field>
-              <Button className="justify-self-start" disabled={disabled || ranges.trim() === ''} onClick={silenceTyped}>
-                Silenciar os trechos
-              </Button>
-            </div>
+            <DockOption label="Silenciar trechos">
+              <div className="grid gap-2">
+                <Field label="Trechos" hint="Contados no vídeo editado, como na barra. Separe com ponto e vírgula." error={rangesError || undefined}>
+                  {(control) => <Input {...control} value={ranges} placeholder="0:10-0:15; 1:02-1:04" autoComplete="off" disabled={disabled} onChange={(event) => setRanges(event.currentTarget.value)} />}
+                </Field>
+                <Button className="justify-self-start" disabled={disabled || ranges.trim() === ''} onClick={silenceTyped}>
+                  Silenciar os trechos
+                </Button>
+              </div>
+            </DockOption>
             <SegmentedControl label="Substituir por" options={BEEP_CHOICES} value={sound.beep ? 'beep' : 'silence'} disabled={disabled} onChange={(value) => onSound((current) => ({ ...current, beep: value === 'beep' }))} />
           </>
         )}
         {sound.silences.length > 0 && (
-          <ul aria-label="Trechos silenciados" className="grid gap-2">
-            {sound.silences.map((range) => (
-              <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
-                <span className="text-sm text-fg tabular-nums">{`${rangeLabel(range)} do original`}</span>
-                <Button variant="ghost" icon={Undo2} aria-label={`Restaurar o áudio de ${rangeLabel(range)}`} disabled={disabled} onClick={() => onSound((current) => removeSilence(current, range, duration))}>
-                  Restaurar
-                </Button>
-              </li>
-            ))}
-          </ul>
+          <DockOption label="Trechos silenciados">
+            <ul aria-label="Trechos silenciados" className="grid gap-2">
+              {sound.silences.map((range) => (
+                <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+                  <span className="text-sm text-fg tabular-nums">{`${rangeLabel(range)} do original`}</span>
+                  <Button variant="ghost" icon={Undo2} aria-label={`Restaurar o áudio de ${rangeLabel(range)}`} disabled={disabled} onClick={() => onSound((current) => removeSilence(current, range, duration))}>
+                    Restaurar
+                  </Button>
+                </li>
+              ))}
+            </ul>
+          </DockOption>
         )}
         {canSilence && <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação.</Caption>}
       </Section>
@@ -344,14 +366,18 @@ interface TextsPanelProps {
   onChange: (id: number, change: (text: VideoText) => VideoText) => void
   onTime: (id: number, edge: 'start' | 'end', sourceTime: number) => void
   onDuplicate: (id: number) => void
+  /** Copiar e colar, na barra do celular: colar põe o texto no ponto da linha. */
+  copiedId: number | undefined
+  onCopy: (id: number) => void
+  onPaste?: () => void
   onDelete: (id: number) => void
   onClose: () => void
   disabled: boolean
 }
 
-export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChange, onTime, onDuplicate, onDelete, onClose, disabled }: TextsPanelProps) {
-  if (selected) {
-    return (
+export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChange, onTime, onDuplicate, copiedId, onCopy, onPaste, onDelete, onClose, disabled }: TextsPanelProps) {
+  const dock = useDock()
+  const open = selected && (
       <TextPanel
         key={selected.id}
         text={selected}
@@ -359,37 +385,49 @@ export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChang
         onChange={(change) => onChange(selected.id, change)}
         onTime={(edge, time) => onTime(selected.id, edge, time)}
         onDuplicate={() => onDuplicate(selected.id)}
+        copied={copiedId === selected.id}
+        onCopy={() => onCopy(selected.id)}
+        onPaste={onPaste}
         onDelete={() => onDelete(selected.id)}
         onClose={onClose}
         disabled={disabled}
       />
-    )
-  }
+  )
+  // Na barra do celular, o texto aberto fica na linha de cima, e o resto continua na de baixo.
+  if (open && !dock) return open
   return (
     <div className="grid gap-5">
+      {open}
       <Button icon={Plus} className="justify-self-start" disabled={disabled} onClick={onAdd}>
         Novo texto
       </Button>
+      {onPaste && !selected && (
+        <DockOnly>
+          <DockChip label="Colar" icon={ClipboardPaste} disabled={disabled} onClick={onPaste} />
+        </DockOnly>
+      )}
       <Caption>O texto é inserido na posição da linha, com duração de 3 s. Arraste o texto no vídeo para mudar a posição e as extremidades do bloco, na barra, para definir quando ele aparece.</Caption>
       {texts.length > 0 && (
-        <ul aria-label="Textos" className="grid gap-2">
-          {texts.map((text) => (
-            <li key={text.id}>
-              <button
-                type="button"
-                disabled={disabled}
-                onClick={() => onOpen(text.id)}
-                className="flex min-h-11 w-full items-center gap-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-left transition-colors duration-(--dur-2) hover:pointer-fine:bg-surface-hover disabled:opacity-50"
-              >
-                <Icon icon={Type} size="sm" className="text-fg-subtle" />
-                <span className="grid min-w-0">
-                  <span className="truncate text-sm text-fg">{text.text.trim() || 'sem texto'}</span>
-                  <span className="text-caption font-normal text-fg-subtle tabular-nums">{`De ${rangeLabel(text)} do original`}</span>
-                </span>
-              </button>
-            </li>
-          ))}
-        </ul>
+        <DockOption label="Textos">
+          <ul aria-label="Textos" className="grid gap-2">
+            {texts.map((text) => (
+              <li key={text.id}>
+                <button
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => onOpen(text.id)}
+                  className="flex min-h-11 w-full items-center gap-3 rounded-md border border-border bg-surface-2 px-3 py-2 text-left transition-colors duration-(--dur-2) hover:pointer-fine:bg-surface-hover disabled:opacity-50"
+                >
+                  <Icon icon={Type} size="sm" className="text-fg-subtle" />
+                  <span className="grid min-w-0">
+                    <span className="truncate text-sm text-fg">{text.text.trim() || 'sem texto'}</span>
+                    <span className="text-caption font-normal text-fg-subtle tabular-nums">{`De ${rangeLabel(text)} do original`}</span>
+                  </span>
+                </button>
+              </li>
+            ))}
+          </ul>
+        </DockOption>
       )}
     </div>
   )

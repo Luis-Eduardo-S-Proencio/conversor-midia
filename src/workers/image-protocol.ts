@@ -110,6 +110,8 @@ export interface PreviewOutput {
   pages?: number
   /** Só com `inspect`, no GIF. */
   animated?: boolean
+  /** A foto só abriu reduzida: esta cópia toma o lugar do arquivo. */
+  replacement?: Blob
 }
 
 export interface ProbeOutput {

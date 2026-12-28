@@ -62,6 +62,12 @@ describe('runDocumentJob', () => {
     expect(await job).toEqual(OUTPUT)
   })
 
+  it('Worker que morre calado (memória do celular) não deixa a tela carregando para sempre', async () => {
+    const { worker, job } = start({ silence: 20 })
+    await expect(job).rejects.toMatchObject({ code: 'stalled' })
+    expect(worker.terminated).toBe(true)
+  })
+
   it('erro do Worker vira erro com código', async () => {
     const { worker, job } = start()
     worker.reply({ type: 'error', code: 'password' })

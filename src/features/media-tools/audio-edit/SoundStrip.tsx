@@ -27,7 +27,7 @@ export function SoundStrip({ sounds, currentId, onSelect, onMove, onRemove, onAd
   const current = ready[index]
   const many = ready.length > 1
   return (
-    <div className="flex items-center gap-2 px-2 py-1.5 lg:px-3">
+    <div data-dock-yields="" className="flex items-center gap-2 px-2 py-1.5 lg:px-3">
       <div role="group" aria-label="Áudios abertos" className="flex min-w-0 flex-1 gap-1.5 overflow-x-auto p-1 [scrollbar-width:none]">
         {sounds.map((sound, position) => {
           const shown = sound.id === currentId

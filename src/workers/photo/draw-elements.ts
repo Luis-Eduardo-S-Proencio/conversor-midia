@@ -8,7 +8,7 @@ import type { Surface } from './surface'
 const loadFont = textFontLoader((globalThis as { fonts?: FontFaceSet }).fonts)
 
 export async function drawElements({ context }: Surface, plan: FramePlan, elements: readonly PhotoElement[]): Promise<void> {
-  for (const font of new Set(elements.flatMap((item) => (item.kind === 'text' ? [item.font] : [])))) await loadFont(font)
+  for (const item of elements) if (item.kind === 'text') await loadFont({ font: item.font, bold: item.bold, italic: item.italic })
   paintElements(context, plan, elements)
 }
 

@@ -1,6 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { PDFArray, PDFDict, PDFDocument, PDFName, PDFRawStream, decodePDFRawStream, degrees, type PDFPage } from '@cantoo/pdf-lib'
 import { expect, test, type Locator, type Page } from '@playwright/test'
+import { expectPanel, isWide, openPanel, openSection, panel, reveal } from './dock.ts'
 import { OPS, getDocument } from 'pdfjs-dist/legacy/build/pdf.mjs'
 import { expectNoAxeViolations, fixture } from './image-tool.ts'
 import { chooseFiles, documentFixture, documentPayload, errorsOf, loadPdf, makePdf, openTool, pdfText, watchErrors, type Downloaded, type Payload } from './kit-tool.ts'
@@ -17,7 +18,6 @@ test.afterEach(({ page }) => {
 })
 
 const EXPORT_TIMEOUT = 60_000
-const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 const stage = (page: Page, number: number) => page.getByRole('group', { name: `Página ${number}`, exact: true })
 const strip = (page: Page) => page.getByRole('group', { name: 'Páginas do PDF' })
 const exportSheet = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
@@ -30,38 +30,22 @@ async function openEditor(page: Page, file: Payload, path = '/documentos/editar'
   await expect(stage(page, 1)).toBeVisible({ timeout: 30_000 })
 }
 
-/** O grupo aberto: painel ao lado no computador, folha por baixo no celular e no tablet. */
-const panel = (page: Page, name: string): Locator => (isWide(page) ? page.getByRole('tabpanel', { name, exact: true }) : page.getByRole('dialog', { name, exact: true }))
 
-async function openPanel(page: Page, name: string): Promise<Locator> {
-  if (isWide(page)) await page.getByRole('tab', { name, exact: true }).click()
-  else {
-    await closePanel(page)
-    await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true }).click()
-  }
-  await expect(panel(page, name)).toBeVisible()
-  return panel(page, name)
-}
-
-/** No celular, fecha a folha do grupo; no computador, o painel fica. */
-async function closePanel(page: Page) {
-  if (isWide(page)) return
-  const sheet = page.getByRole('dialog')
-  if ((await sheet.count()) === 0) return
-  await sheet.getByRole('button', { name: 'Fechar', exact: true }).click()
-  await expect(sheet).toHaveCount(0)
+/** Como assinar: uma escolha do painel; na barra do celular, um botão para cada jeito. */
+async function signBy(sign: Locator, way: 'Desenhar' | 'Digitar') {
+  if (isWide(sign.page())) return sign.getByRole('radio', { name: way }).click()
+  const chip = sign.getByRole('button', { name: way, exact: true })
+  if ((await chip.getAttribute('aria-expanded')) === 'false') await chip.click()
 }
 
 /** Mostra uma página pela faixa de baixo. */
 async function showPage(page: Page, number: number) {
-  await closePanel(page)
   await strip(page).getByRole('button', { name: new RegExp(`^Mostrar a página ${number}\\b`) }).click()
   await expect(stage(page, number)).toBeVisible()
 }
 
 /** Exporta e baixa o PDF. Fecha a folha no fim. */
 async function exportPdf(page: Page): Promise<Downloaded> {
-  await closePanel(page)
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
   const sheet = exportSheet(page)
   await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
@@ -75,7 +59,6 @@ async function exportPdf(page: Page): Promise<Downloaded> {
 
 /** O motivo de exportar estar desligado. */
 async function expectExportBlocked(page: Page, reason: string) {
-  await closePanel(page)
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
   const sheet = exportSheet(page)
   await expect(sheet.getByRole('button', { name: 'Exportar', exact: true })).toBeDisabled()
@@ -125,14 +108,13 @@ test.describe('inserir, marcar e assinar', () => {
     await openEditor(page, await makePdf(['Original']))
     const insert = await openPanel(page, 'Inserir')
     await insert.getByRole('button', { name: 'Adicionar texto' }).click()
-    await insert.getByRole('textbox', { name: 'Texto', exact: true }).fill('Olá, ação')
+    await (await reveal(insert.getByRole('textbox', { name: 'Texto', exact: true }))).fill('Olá, ação')
     await insert.getByRole('button', { name: 'Adicionar retângulo' }).click()
     await insert.getByRole('button', { name: 'Adicionar comentário' }).click()
-    await insert.getByRole('textbox', { name: 'Comentário', exact: true }).fill('Revisar')
-    await expect(insert.getByRole('list', { name: 'Itens desta página' }).getByRole('listitem')).toHaveCount(3)
+    await (await reveal(insert.getByRole('textbox', { name: 'Comentário', exact: true }))).fill('Revisar')
+    await expect((await reveal(insert.getByRole('list', { name: 'Itens desta página' }))).getByRole('listitem')).toHaveCount(3)
     const mark = await openPanel(page, 'Marcar')
     await mark.getByRole('button', { name: 'Adicionar destaque' }).click()
-    await closePanel(page)
     for (const name of ['Texto: Olá, ação', 'Retângulo', 'Comentário', 'Destaque']) await expect(stage(page, 1).getByRole('button', { name, exact: true })).toBeVisible()
 
     const { name, bytes } = await exportPdf(page)
@@ -149,14 +131,13 @@ test.describe('inserir, marcar e assinar', () => {
     const insert = await openPanel(page, 'Inserir')
     await insert.getByRole('button', { name: 'Adicionar seta' }).click()
     const direction = insert.getByRole('radiogroup', { name: 'Direção' })
-    await expect(direction.getByRole('radio', { name: 'Para cima e para a direita' })).toBeChecked()
-    await direction.getByRole('radio', { name: 'Para baixo e para a esquerda' }).click()
-    await expect(direction.getByRole('radio', { name: 'Para baixo e para a esquerda' })).toBeChecked()
+    await expect(await reveal(direction.getByRole('radio', { name: 'Para cima e para a direita' }))).toBeChecked()
+    await (await reveal(direction.getByRole('radio', { name: 'Para baixo e para a esquerda' }))).click()
+    await expect(await reveal(direction.getByRole('radio', { name: 'Para baixo e para a esquerda' }))).toBeChecked()
     await insert.getByRole('button', { name: 'Adicionar linha' }).click()
     const slope = insert.getByRole('radiogroup', { name: 'Inclinação' })
-    await expect(slope.getByRole('radio', { name: 'Subindo' })).toBeChecked()
-    await slope.getByRole('radio', { name: 'Descendo' }).click()
-    await closePanel(page)
+    await expect(await reveal(slope.getByRole('radio', { name: 'Subindo' }))).toBeChecked()
+    await (await reveal(slope.getByRole('radio', { name: 'Descendo' }))).click()
 
     const { bytes } = await exportPdf(page)
     // A seta é o traço e as duas pontas, que saem da ponta dela; depois vem a linha. No PDF, y cresce para cima.
@@ -173,9 +154,8 @@ test.describe('inserir, marcar e assinar', () => {
   test('o teclado move e apaga; desfazer e refazer, pelos botões e pelo teclado', async ({ page }) => {
     await openEditor(page, await makePdf(['Original']), '/documentos/editar?painel=marcar')
     const mark = panel(page, 'Marcar')
-    await expect(mark).toBeVisible()
+    await expectPanel(page, 'Marcar')
     await mark.getByRole('button', { name: 'Adicionar cobertura' }).click()
-    await closePanel(page)
     const item = stage(page, 1).getByRole('button', { name: 'Cobertura' })
     const before = await item.boundingBox()
     await item.focus()
@@ -230,18 +210,18 @@ test.describe('inserir, marcar e assinar', () => {
   test('Assinar PDF: abre na assinatura; o nome digitado e o desenho vão para a página', async ({ page }) => {
     await openEditor(page, await makePdf(['Contrato'], 'contrato.pdf'), '/documentos/assinar', 'Assinar PDF')
     const sign = panel(page, 'Assinar')
-    await expect(sign).toBeVisible()
+    await expectPanel(page, 'Assinar')
     await expectExportBlocked(page, 'Coloque a assinatura na página antes de exportar.')
 
     await openPanel(page, 'Assinar')
-    await sign.getByRole('radio', { name: 'Digitar' }).click()
+    await signBy(sign, 'Digitar')
     await sign.getByRole('button', { name: 'Colocar na página' }).click()
     await expect(sign.getByRole('alert')).toHaveText('Digite o nome.')
-    await sign.getByLabel('Nome', { exact: true }).fill('Ana Souza')
+    await (await reveal(sign.getByLabel('Nome', { exact: true }))).fill('Ana Souza')
     await sign.getByRole('button', { name: 'Colocar na página' }).click()
     await expect(stage(page, 1).getByRole('button', { name: 'Assinatura', exact: true })).toBeVisible()
 
-    await sign.getByRole('radio', { name: 'Desenhar' }).click()
+    await signBy(sign, 'Desenhar')
     const pad = await sign.getByRole('img', { name: 'Área para desenhar a assinatura' }).boundingBox()
     if (!pad) throw new Error('sem a área de desenhar')
     await page.mouse.move(pad.x + 30, pad.y + pad.height / 2)
@@ -250,7 +230,7 @@ test.describe('inserir, marcar e assinar', () => {
     await page.mouse.move(pad.x + pad.width - 30, pad.y + pad.height / 2, { steps: 6 })
     await page.mouse.up()
     await sign.getByRole('button', { name: 'Colocar na página' }).click()
-    await expect(sign.getByRole('list', { name: 'Assinaturas desta página' }).getByRole('listitem')).toHaveCount(2)
+    await expect((await reveal(sign.getByRole('list', { name: 'Assinaturas desta página' }))).getByRole('listitem')).toHaveCount(2)
 
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('contrato-assinado.pdf')
@@ -268,9 +248,9 @@ test.describe('formulário', () => {
     await chooseFiles(page, [await formPdf()])
     const form = panel(page, 'Formulário')
     await expect(form.getByRole('region', { name: 'Campos do formulário' })).toBeVisible({ timeout: 30_000 })
-    await form.getByLabel('nome', { exact: true }).fill('João da Silva')
-    await form.getByRole('switch', { name: 'aceito' }).check()
-    await form.getByLabel('estado', { exact: true }).selectOption('RJ')
+    await (await reveal(form.getByLabel('nome', { exact: true }))).fill('João da Silva')
+    await (await reveal(form.getByRole('switch', { name: 'aceito' }))).check()
+    await (await reveal(form.getByLabel('estado', { exact: true }))).selectOption('RJ')
     const filled = await exportPdf(page)
     expect(filled.name).toBe('ficha-preenchido.pdf')
     const fields = (await loadPdf(filled.bytes)).getForm()
@@ -279,7 +259,7 @@ test.describe('formulário', () => {
     expect(fields.getDropdown('estado').getSelected()).toEqual(['RJ'])
 
     await openPanel(page, 'Formulário')
-    await form.getByRole('switch', { name: 'Bloquear as respostas' }).check()
+    await (await reveal(form.getByRole('switch', { name: 'Bloquear as respostas' }))).check()
     const locked = await exportPdf(page)
     expect((await loadPdf(locked.bytes)).getForm().getFields()).toHaveLength(0)
     expect((await pdfText(locked.bytes))[0]).toContain('João da Silva')
@@ -287,7 +267,7 @@ test.describe('formulário', () => {
 
   test('PDF sem campos: o grupo explica, e o resto do editor funciona', async ({ page }) => {
     await openEditor(page, await makePdf(['Sem campos']), '/documentos/editar?painel=formulario')
-    await expect(panel(page, 'Formulário').getByText('Este PDF não tem campos de formulário')).toBeVisible()
+    await expect(await reveal(panel(page, 'Formulário').getByText('Este PDF não tem campos de formulário'))).toBeVisible()
   })
 })
 
@@ -299,17 +279,16 @@ test.describe('em todas as páginas', () => {
     await openTool(page, '/documentos/cabecalho-rodape', 'Editar PDF')
     await expect(page).toHaveURL(/\/documentos\/editar\?painel=todas-as-paginas$/)
     await chooseFiles(page, [await save(source, 'girada.pdf')])
-    const all = panel(page, 'Em todas as páginas')
-    const numbers = all.getByRole('region', { name: 'Números nas páginas' })
-    await numbers.getByRole('switch', { name: 'Numerar as páginas' }).check()
-    await numbers.getByLabel('Formato').selectOption('page-n-total')
-    const header = all.getByRole('region', { name: 'Cabeçalho e rodapé' })
-    await header.getByRole('switch', { name: 'Adicionar cabeçalho e rodapé' }).check()
-    await header.getByLabel('Superior, no centro').fill('Relatório {arquivo}')
-    await header.getByLabel('Inferior, à direita').fill('{pagina}/{total}')
-    const watermark = all.getByRole('region', { name: 'Marca-d’água' })
-    await watermark.getByRole('switch', { name: 'Adicionar marca-d’água' }).check()
-    await watermark.getByLabel('Texto da marca').fill('RASCUNHO ção')
+    const numbers = await openSection(page, 'Em todas as páginas', 'Números nas páginas')
+    await (await reveal(numbers.getByRole('switch', { name: 'Numerar as páginas' }))).check()
+    await (await reveal(numbers.getByLabel('Formato'))).selectOption('page-n-total')
+    const header = await openSection(page, 'Em todas as páginas', 'Cabeçalho e rodapé')
+    await (await reveal(header.getByRole('switch', { name: 'Adicionar cabeçalho e rodapé' }))).check()
+    await (await reveal(header.getByLabel('Superior, no centro'))).fill('Relatório {arquivo}')
+    await (await reveal(header.getByLabel('Inferior, à direita'))).fill('{pagina}/{total}')
+    const watermark = await openSection(page, 'Em todas as páginas', 'Marca-d’água')
+    await (await reveal(watermark.getByRole('switch', { name: 'Adicionar marca-d’água' }))).check()
+    await (await reveal(watermark.getByLabel('Texto da marca'))).fill('RASCUNHO ção')
 
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('girada-editado.pdf')
@@ -323,7 +302,7 @@ test.describe('em todas as páginas', () => {
   test('cabeçalho sem texto não deixa exportar, com o motivo', async ({ page }) => {
     await openEditor(page, await makePdf(['A']), '/documentos/cabecalho-rodape')
     await expect(page).toHaveURL(/\/documentos\/editar\?painel=todas-as-paginas$/)
-    await panel(page, 'Em todas as páginas').getByRole('switch', { name: 'Adicionar cabeçalho e rodapé' }).check()
+    await (await reveal(panel(page, 'Em todas as páginas').getByRole('switch', { name: 'Adicionar cabeçalho e rodapé' }))).check()
     await expectExportBlocked(page, 'Cabeçalho e rodapé: digite pelo menos um texto.')
   })
 
@@ -332,11 +311,12 @@ test.describe('em todas as páginas', () => {
     await openEditor(page, await makePdf(['A', 'B']), '/documentos/marca-dagua', 'Adicionar marca-d’água')
     await expect(page).toHaveURL(/\/documentos\/editar\?painel=marca-dagua$/)
     const watermark = panel(page, 'Marca-d’água')
-    await watermark.getByRole('radio', { name: 'Imagem' }).click()
-    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), watermark.getByRole('button', { name: 'Escolher imagem' }).click()])
+    await (await reveal(watermark.getByRole('radio', { name: 'Imagem' }))).click()
+    const choose = await reveal(watermark.getByRole('button', { name: 'Escolher imagem' }))
+    const [chooser] = await Promise.all([page.waitForEvent('filechooser'), choose.click()])
     await chooser.setFiles(fixture('quadrantes.png'))
-    await expect(watermark.getByText('quadrantes.png', { exact: true })).toBeVisible()
-    await watermark.getByRole('switch', { name: 'Atrás do conteúdo' }).check()
+    await expect(await reveal(watermark.getByText('quadrantes.png', { exact: true }))).toBeVisible()
+    await (await reveal(watermark.getByRole('switch', { name: 'Atrás do conteúdo' }))).check()
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('teste-marca.pdf')
     const doc = await loadPdf(bytes)
@@ -346,8 +326,8 @@ test.describe('em todas as páginas', () => {
   test('marca-d’água de texto só nas páginas pedidas, sem mexer no texto do documento', async ({ page }) => {
     await openEditor(page, await makePdf(['Cláusula 1', 'Cláusula 2', 'Cláusula 3']), '/documentos/editar?painel=marca-dagua', 'Adicionar marca-d’água')
     const watermark = panel(page, 'Marca-d’água')
-    await watermark.getByLabel('Texto da marca').fill('RASCUNHO')
-    await watermark.getByLabel('Páginas').fill('2-')
+    await (await reveal(watermark.getByLabel('Texto da marca'))).fill('RASCUNHO')
+    await (await reveal(watermark.getByLabel('Páginas'))).fill('2-')
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('teste-marca.pdf')
     const pages = await pdfText(bytes)
@@ -358,12 +338,12 @@ test.describe('em todas as páginas', () => {
   test('numerar: formato escrito pela pessoa, sem a primeira página e a partir de outro número', async ({ page }) => {
     await openEditor(page, await makePdf(['A', 'B', 'C']), '/documentos/numerar', 'Numerar páginas')
     const numbers = panel(page, 'Numeração')
-    await numbers.getByLabel('Formato').selectOption('custom')
-    await numbers.getByLabel('Texto da numeração').fill('Folha {pagina} de {total}')
-    await numbers.getByRole('switch', { name: 'Não numerar a primeira página' }).check()
-    await numbers.getByLabel('Primeiro número').fill('5')
-    await numbers.getByLabel('Primeiro número').blur()
-    await expect(numbers.getByText('A página 2 recebe o número 5.')).toBeVisible()
+    await (await reveal(numbers.getByLabel('Formato'))).selectOption('custom')
+    await (await reveal(numbers.getByLabel('Texto da numeração'))).fill('Folha {pagina} de {total}')
+    await (await reveal(numbers.getByRole('switch', { name: 'Não numerar a primeira página' }))).check()
+    await (await reveal(numbers.getByLabel('Primeiro número'))).fill('5')
+    await (await reveal(numbers.getByLabel('Primeiro número'))).blur()
+    await expect(await reveal(numbers.getByText('A página 2 recebe o número 5.'))).toBeVisible()
     const { name, bytes } = await exportPdf(page)
     expect(name).toBe('teste-numerado.pdf')
     expect((await pdfText(bytes)).map((text) => /Folha \d de \d/.exec(text)?.[0])).toEqual([undefined, 'Folha 5 de 6', 'Folha 6 de 6'])
@@ -371,7 +351,8 @@ test.describe('em todas as páginas', () => {
 
   test('numerar: onde o rodapé já tem algo, o número muda de lugar e a pessoa é avisada', async ({ page }) => {
     await openEditor(page, await documentPayload('relatorio.pdf'), '/documentos/editar?painel=numerar', 'Numerar páginas')
-    await expect(panel(page, 'Numeração').getByText('a distância da borda mudou para não cobrir o conteúdo')).toBeVisible({ timeout: 30_000 })
+    if (!isWide(page)) await expect(page.getByRole('button', { name: 'Aviso', exact: true })).toBeVisible({ timeout: 30_000 })
+    await expect(await reveal(panel(page, 'Numeração').getByText('a distância da borda mudou para não cobrir o conteúdo'))).toBeVisible({ timeout: 30_000 })
   })
 })
 
@@ -380,14 +361,14 @@ test.describe('páginas', () => {
     await openEditor(page, await makePdf(['P1', 'P2', 'P3']))
     const insert = await openPanel(page, 'Inserir')
     await insert.getByRole('button', { name: 'Adicionar texto' }).click()
-    await insert.getByRole('textbox', { name: 'Texto', exact: true }).fill('Nota')
+    await (await reveal(insert.getByRole('textbox', { name: 'Texto', exact: true }))).fill('Nota')
 
     const pages = await openPanel(page, 'Páginas')
     await pages.getByRole('button', { name: 'Girar à direita' }).click()
     await pages.getByRole('button', { name: 'Duplicar' }).click()
-    await expect(pages.getByRole('heading', { name: 'Página 2 de 4' })).toBeVisible()
+    await expect(await reveal(pages.getByText('Página 2 de 4'))).toBeVisible()
     await pages.getByRole('button', { name: 'Para a frente' }).click()
-    await expect(pages.getByRole('heading', { name: 'Página 3 de 4' })).toBeVisible()
+    await expect(await reveal(pages.getByText('Página 3 de 4'))).toBeVisible()
     await showPage(page, 4)
     await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Nova página' }).click()
     await expect(strip(page).getByRole('button', { name: 'Mostrar a página 5, em branco' })).toBeVisible()
@@ -427,13 +408,13 @@ test.describe('o editor', () => {
   test('tudo numa exportação só: texto, giro, formulário e números; com as páginas mudadas, o formulário continua formulário', async ({ page }) => {
     await openEditor(page, await formPdf())
     const form = await openPanel(page, 'Formulário')
-    await form.getByLabel('nome', { exact: true }).fill('Ana')
+    await (await reveal(form.getByLabel('nome', { exact: true }))).fill('Ana')
     const insert = await openPanel(page, 'Inserir')
     await insert.getByRole('button', { name: 'Adicionar texto' }).click()
-    await insert.getByRole('textbox', { name: 'Texto', exact: true }).fill('Aprovado')
+    await (await reveal(insert.getByRole('textbox', { name: 'Texto', exact: true }))).fill('Aprovado')
     await showPage(page, 2)
     await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Girar à esquerda' }).click()
-    await (await openPanel(page, 'Em todas as páginas')).getByRole('switch', { name: 'Numerar as páginas' }).check()
+    await (await reveal((await openPanel(page, 'Em todas as páginas')).getByRole('switch', { name: 'Numerar as páginas' }))).check()
 
     const kept = await exportPdf(page)
     expect(kept.name).toBe('ficha-editado.pdf')
@@ -457,8 +438,7 @@ test.describe('o editor', () => {
     await openEditor(page, await makePdf(['P1', 'P2']))
     await (await openPanel(page, 'Inserir')).getByRole('button', { name: 'Adicionar texto' }).click()
     await (await openPanel(page, 'Páginas')).getByRole('button', { name: 'Girar à direita' }).click()
-    await (await openPanel(page, 'Em todas as páginas')).getByRole('switch', { name: 'Numerar as páginas' }).check()
-    await closePanel(page)
+    await (await reveal((await openPanel(page, 'Em todas as páginas')).getByRole('switch', { name: 'Numerar as páginas' }))).check()
     const undo = page.getByRole('button', { name: 'Desfazer' })
     for (let step = 0; step < 3; step += 1) await undo.click()
     await expect(undo).toBeDisabled()
@@ -478,7 +458,6 @@ test.describe('o editor', () => {
   test('o original mostra a página sem as mudanças', async ({ page }) => {
     await openEditor(page, await makePdf(['P1']))
     await (await openPanel(page, 'Inserir')).getByRole('button', { name: 'Adicionar retângulo' }).click()
-    await closePanel(page)
     const original = page.getByRole('button', { name: 'Original' })
     await original.click()
     await expect(original).toHaveAttribute('aria-pressed', 'true')
@@ -490,7 +469,6 @@ test.describe('o editor', () => {
   test('trocar de PDF com mudanças pede confirmação', async ({ page }) => {
     await openEditor(page, await makePdf(['P1'], 'a.pdf'))
     await (await openPanel(page, 'Inserir')).getByRole('button', { name: 'Adicionar texto' }).click()
-    await closePanel(page)
     const replace = async (file: Payload) => {
       const [chooser] = await Promise.all([page.waitForEvent('filechooser'), page.getByRole('button', { name: 'Trocar PDF' }).click()])
       await chooser.setFiles(file)
@@ -503,7 +481,7 @@ test.describe('o editor', () => {
     await confirm.getByRole('button', { name: 'Trocar' }).click()
     await expect(strip(page).getByRole('button')).toHaveCount(2, { timeout: 30_000 })
     await expect(stage(page, 1).getByRole('button')).toHaveCount(0)
-    await expect(page.getByText('b.pdf').first()).toBeVisible()
+    await expect(await reveal(page.getByText('b.pdf').first())).toBeVisible()
   })
 
   test('cancelar no meio volta às opções, e a tentativa seguinte funciona', async ({ page }, testInfo) => {
@@ -511,11 +489,11 @@ test.describe('o editor', () => {
     const long = await makePdf(Array.from({ length: 400 }, (_, index) => `P${index + 1}`), 'longo.pdf')
     await openEditor(page, long, '/documentos/editar?painel=todas-as-paginas')
     const all = panel(page, 'Em todas as páginas')
-    await all.getByRole('switch', { name: 'Numerar as páginas' }).check()
-    await all.getByRole('switch', { name: 'Adicionar marca-d’água' }).check()
+    await (await reveal(all.getByRole('switch', { name: 'Numerar as páginas' }))).check()
+    await (await reveal(all.getByRole('switch', { name: 'Adicionar marca-d’água' }))).check()
     // A marca pequena, repetida na página toda: muitas por página, para a exportação demorar o bastante.
-    await all.getByRole('radio', { name: 'Em toda a página' }).click()
-    await all.getByRole('slider', { name: 'Tamanho da marca' }).fill('5')
+    await (await reveal(all.getByRole('radio', { name: 'Em toda a página' }))).click()
+    await (await reveal(all.getByRole('slider', { name: 'Tamanho da marca' }))).fill('5')
     await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     const sheet = exportSheet(page)
     await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()
@@ -579,31 +557,30 @@ test.describe('o editor', () => {
     // Cada item num lugar: itens empilhados (que a pessoa pode criar) deixam pouca área livre ao de baixo, e o
     // equivalente deles, com alvo de 44 px, é a lista de itens do grupo (exceção do WCAG 2.5.8).
     await insert.getByRole('button', { name: 'Adicionar texto' }).click()
-    await insert.getByRole('slider', { name: 'Posição vertical' }).fill('15')
+    await (await reveal(insert.getByRole('slider', { name: 'Posição vertical' }))).fill('15')
     await check('Inserir, com o texto')
     await insert.getByRole('button', { name: 'Adicionar retângulo' }).click()
     await check('Inserir, com a forma')
     await insert.getByRole('button', { name: 'Adicionar seta' }).click()
-    await insert.getByRole('slider', { name: 'Posição vertical' }).fill('30')
+    await (await reveal(insert.getByRole('slider', { name: 'Posição vertical' }))).fill('30')
     await check('Inserir, com a seta')
     const mark = await openPanel(page, 'Marcar')
     await mark.getByRole('button', { name: 'Desenhar', exact: true }).click()
     await check('Marcar, desenhando')
     await mark.getByRole('button', { name: 'Desenhar', exact: true }).click()
     await mark.getByRole('button', { name: 'Adicionar cobertura' }).click()
-    await mark.getByRole('slider', { name: 'Posição vertical' }).fill('80')
+    await (await reveal(mark.getByRole('slider', { name: 'Posição vertical' }))).fill('80')
     await check('Marcar, com a cobertura')
     const sign = await openPanel(page, 'Assinar')
-    await sign.getByRole('radio', { name: 'Digitar' }).click()
+    await signBy(sign, 'Digitar')
     await check('Assinar')
     await openPanel(page, 'Formulário')
     await check('Formulário')
     await openPanel(page, 'Páginas')
     await check('Páginas')
     const all = await openPanel(page, 'Em todas as páginas')
-    for (const name of ['Numerar as páginas', 'Adicionar cabeçalho e rodapé', 'Adicionar marca-d’água']) await all.getByRole('switch', { name }).check()
+    for (const name of ['Numerar as páginas', 'Adicionar cabeçalho e rodapé', 'Adicionar marca-d’água']) await (await reveal(all.getByRole('switch', { name }))).check()
     await check('Em todas as páginas')
-    await closePanel(page)
     await check('sem grupo aberto')
     await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     await expect(exportSheet(page)).toBeVisible()
@@ -614,7 +591,7 @@ test.describe('o editor', () => {
     watchErrors(page)
     await page.goto('/documentos/editar')
     test.skip(await hasOffscreenCanvas(page), 'só onde falta o OffscreenCanvas (WebKit do Playwright no Windows)')
-    await expect(page.getByText('Navegador sem suporte')).toBeVisible()
+    await expect(await reveal(page.getByText('Navegador sem suporte'))).toBeVisible()
     await expectNoAxeViolations(page)
   })
 })

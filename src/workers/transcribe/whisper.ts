@@ -5,12 +5,15 @@
  * depois da marca `<|startofprev|>`, como se fosse o texto ouvido antes, e não sai no resultado.
  */
 import type { WhisperTokenizer } from '@huggingface/transformers'
-import { WHISPER_RATE, type WindowChunk } from '../../core/audio/transcript'
+import { WHISPER_RATE, isStuck, type WindowChunk } from '../../core/audio/transcript'
 import type { ModelPack } from '../../core/models'
 import type { Transformers } from './engine'
 
 /** O que o Whisper lembra de texto anterior: no máximo metade das 448 posições do decodificador, menos uma. */
 const MAX_PROMPT_TOKENS = 223
+
+/** Na segunda escuta, nenhuma sequência deste tamanho se repete: é o que tira o modelo do laço. */
+const NO_REPEAT = 3
 
 interface WhisperConfig {
   decoder_start_token_id: number
@@ -78,18 +81,26 @@ export async function loadWhisper(transformers: Transformers, pack: ModelPack): 
       const hint = words.trim() === '' ? [] : tokenizer.encode(` ${words.trim()}`, { add_special_tokens: false }).slice(-MAX_PROMPT_TOKENS)
       const prefix = [...(hint.length > 0 ? [startOfPrevious, ...hint] : []), config.decoder_start_token_id, languageToken, transcribeTask]
       // O modelo marca o começo de cada frase enquanto escreve: o progresso anda dentro da janela, não só no fim dela.
-      const streamer = new WhisperTextStreamer(tokenizer, { skip_prompt: true, callback_function: () => {}, on_chunk_start: onTime, time_precision: timePrecision })
-      const output = (await model.generate({
-        inputs: await featuresOf(samples),
-        decoder_input_ids: prefix,
-        return_timestamps: true,
-        num_frames: Math.floor(samples.length / hop),
-        streamer,
-      } as never)) as { tolist: () => Array<Array<bigint | number>> }
-      // A saída começa pelo que entrou (a lista e as marcas de começo); só o que vem depois foi ouvido.
-      const tokens = (output.tolist()[0] ?? []).map(Number).slice(prefix.length)
-      const [, decoded] = tokenizer._decode_asr([{ tokens: tokens.map(BigInt), stride: [samples.length / WHISPER_RATE, 0, 0] }], { time_precision: timePrecision, return_timestamps: true, force_full_sequences: false }) as [string, { chunks?: DecodedChunk[] }]
-      return (decoded.chunks ?? []).map((chunk) => ({ start: chunk.timestamp[0], end: chunk.timestamp[1], text: chunk.text }))
+      const newStreamer = () => new WhisperTextStreamer(tokenizer, { skip_prompt: true, callback_function: () => {}, on_chunk_start: onTime, time_precision: timePrecision })
+      const inputs = await featuresOf(samples)
+      const listen = async (extra: object = {}): Promise<WindowChunk[]> => {
+        const output = (await model.generate({
+          inputs,
+          decoder_input_ids: prefix,
+          return_timestamps: true,
+          num_frames: Math.floor(samples.length / hop),
+          streamer: newStreamer(),
+          ...extra,
+        } as never)) as { tolist: () => Array<Array<bigint | number>> }
+        // A saída começa pelo que entrou (a lista e as marcas de começo); só o que vem depois foi ouvido.
+        const tokens = (output.tolist()[0] ?? []).map(Number).slice(prefix.length)
+        const [, decoded] = tokenizer._decode_asr([{ tokens: tokens.map(BigInt), stride: [samples.length / WHISPER_RATE, 0, 0] }], { time_precision: timePrecision, return_timestamps: true, force_full_sequences: false }) as [string, { chunks?: DecodedChunk[] }]
+        return (decoded.chunks ?? []).map((chunk) => ({ start: chunk.timestamp[0], end: chunk.timestamp[1], text: chunk.text }))
+      }
+      const heard = await listen()
+      // Voz fraca ou com chiado prende o modelo numa repetição, e o resto da janela se perde: ele ouve de novo, sem poder
+      // repetir. Medido com fala real (FLEURS pt_br) longe do microfone: de 97% para 30% das palavras erradas.
+      return isStuck(heard.map(({ text }) => text).join(' ')) ? listen({ no_repeat_ngram_size: NO_REPEAT }) : heard
     },
   }
 }

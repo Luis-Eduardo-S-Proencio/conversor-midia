@@ -127,7 +127,7 @@ export function EditorDemoPage() {
             id: 'ajuda',
             title: 'Sobre o casco',
             icon: Info,
-            content: <p className="text-secondary text-fg-muted">Cada grupo do editor é um painel: no computador, ao lado da prévia; no celular, numa folha que sobe de baixo.</p>,
+            content: <p className="text-secondary text-fg-muted">Cada grupo do editor é um painel: no computador, ao lado da prévia; no celular, na barra de baixo, sem cobrir a prévia.</p>,
           },
         ]}
         exporter={exporter}

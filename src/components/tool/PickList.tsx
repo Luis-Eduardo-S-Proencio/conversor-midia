@@ -1,6 +1,7 @@
 import { Trash2 } from 'lucide-react'
 import type { MouseEvent } from 'react'
 import { IconButton } from '../ui/Button'
+import { DockOption } from '../ui/dock'
 
 interface PickListProps {
   label: string
@@ -24,20 +25,22 @@ export function PickList({ label, items, selectedId, selectedIds = selectedId ==
     onSelect(selectedIds.length === 1 && selectedIds[0] === id ? null : id)
   }
   return (
-    <ul aria-label={label} className="grid max-h-56 gap-px overflow-y-auto rounded-md border border-border bg-border">
-      {items.map(({ id, name }) => (
-        <li key={id} className="flex items-center bg-surface-2 pr-1">
-          <button
-            type="button"
-            aria-pressed={selectedIds.includes(id)}
-            onClick={(event) => pick(id, event)}
-            className="min-h-11 min-w-0 flex-1 truncate px-3 text-left text-sm text-fg-muted focus-visible:-outline-offset-2 aria-pressed:font-semibold aria-pressed:text-accent"
-          >
-            {name}
-          </button>
-          <IconButton icon={Trash2} label={`Excluir ${name}`} tooltipAlign="end" onClick={() => onRemove(id)} />
-        </li>
-      ))}
-    </ul>
+    <DockOption label={label}>
+      <ul aria-label={label} className="grid max-h-56 gap-px overflow-y-auto rounded-md border border-border bg-border">
+        {items.map(({ id, name }) => (
+          <li key={id} className="flex items-center bg-surface-2 pr-1">
+            <button
+              type="button"
+              aria-pressed={selectedIds.includes(id)}
+              onClick={(event) => pick(id, event)}
+              className="min-h-11 min-w-0 flex-1 truncate px-3 text-left text-sm text-fg-muted focus-visible:-outline-offset-2 aria-pressed:font-semibold aria-pressed:text-accent"
+            >
+              {name}
+            </button>
+            <IconButton icon={Trash2} label={`Excluir ${name}`} tooltipAlign="end" onClick={() => onRemove(id)} />
+          </li>
+        ))}
+      </ul>
+    </DockOption>
   )
 }

@@ -1,4 +1,6 @@
 import { useId, type ReactNode } from 'react'
+import { DockSwitch } from './dock'
+import { useDock } from './dock-context'
 
 interface ToggleProps {
   label: ReactNode
@@ -11,6 +13,8 @@ interface ToggleProps {
 /** Liga e desliga, como nos ajustes do sistema. A linha inteira é o alvo do toque. */
 export function Toggle({ label, checked, onChange, hint, disabled = false }: ToggleProps) {
   const hintId = useId()
+  const dock = useDock()
+  if (dock) return <DockSwitch label={typeof label === 'string' ? label : 'Opção'} checked={checked} disabled={disabled} hint={hint} onChange={onChange} />
   return (
     <div className="grid gap-1">
       <label className="flex min-h-11 cursor-pointer items-center justify-between gap-4 text-sm font-medium text-fg has-disabled:cursor-not-allowed has-disabled:opacity-50">

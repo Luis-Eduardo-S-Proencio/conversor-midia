@@ -43,6 +43,29 @@ describe('Comprimir vídeo, modo Até X MB', () => {
   })
 })
 
+describe('Comprimir vídeo com muito granulado', () => {
+  // Medido num vídeo de ruído puro: em 720p, o codificador não passa de 70 Mbit/s, por menor que seja a taxa pedida.
+  const noise: CompressSource = { width: 1280, height: 720, duration: 8, originalBytes: 13.5 * MB, audioBitrate: null, codec: 'avc', format: 'mp4', controlsSize: true, minVideoBitrate: 13_000_000 }
+
+  it('a estimativa conta com o que o codificador alcança, e não promete 90% a menos', () => {
+    const plan = compressionPlan(noise, { ...choices, level: 'strong' })
+    expect(plan.detailed).toBe(true)
+    expect(plan.estimate?.bytes).toBeGreaterThan(noise.originalBytes * 0.9)
+    expect(plan.estimate?.worthIt).toBe(false)
+  })
+
+  it('até X MB: diminui a resolução até caber', () => {
+    const plan = compressionPlan(noise, { ...choices, mode: 'size', size: 'custom', megabytes: '5' })
+    expect(plan.size.height).toBe(480)
+    expect(plan.estimate?.bytes).toBeLessThanOrEqual(5 * MB)
+    expect(plan.blocked).toBeUndefined()
+  })
+
+  it('até X MB: se nem em 360p cabe, diz antes de começar', () => {
+    expect(compressionPlan(noise, { ...choices, mode: 'size', size: 'custom', megabytes: '0,5' }).blocked).toBe('too-detailed')
+  })
+})
+
 describe('Comprimir vídeo, modo Resolução (era Mudar resolução)', () => {
   it('diminui para a escolhida, com a taxa limitada à do original e o nome de antes', () => {
     const plan = compressionPlan(video, { ...choices, mode: 'resolution', resolution: 480 })

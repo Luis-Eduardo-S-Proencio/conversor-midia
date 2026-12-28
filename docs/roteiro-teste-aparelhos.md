@@ -48,9 +48,9 @@ Marque ✔ ou ✘ e anote o que estranhar.
 16. Foto grande (24 MP ou mais): mexa em Exposição arrastando o controle. A prévia acompanha o dedo? Exporte e anote o tempo. Se faltar memória, a mensagem explica.
 17. Em "Recorte e giro", toque em "Direita": a prévia gira na hora. A foto exportada aparece girada na galeria e em outros apps.
 18. Uma selfie espelhada: "Horizontal" desfaz o espelho, e o texto que aparecer na foto fica legível. Com 5 fotos e "Todas as fotos", todas giram; com "Só esta", só a da tela.
-19. Abra Recorte, escolha 1:1, feche a folha e arraste um canto com o dedo: a área muda e a tela não rola junto. Toque em "Concluir": a foto aparece quadrada.
-20. Em Texto e elementos, adicione um texto, escreva, feche a folha e arraste o texto com o dedo; puxe a alça para aumentar. Ponha uma seta e mova as pontas. Toque em "Desenhar", feche a folha e desenhe com o dedo.
-21. Em Privacidade, feche a folha e arraste sobre um rosto: a área fica escondida. Depois recorte e gire: a tarja continua sobre o rosto, e no arquivo também.
+19. Abra Recorte e tamanho, escolha 1:1 e arraste um canto com o dedo: a área muda e a tela não rola junto. Toque em "Voltar", na barra: a foto aparece quadrada.
+20. Em Texto e elementos, adicione um texto, escreva na própria foto e arraste-o com o dedo; puxe a alça para aumentar. Adicione uma seta e mova as pontas. Toque em "Desenhar" e desenhe com o dedo.
+21. Em Privacidade, arraste sobre um rosto: a área fica escondida. Depois recorte e gire: a tarja continua sobre o rosto, e no arquivo também.
 22. Ponha um filtro, cantos redondos e uma marca d'água, toque em "Original" (o olho) e volte, desfaça dois passos e refaça um. Exporte: tudo sai junto, numa vez só. Ao voltar sem exportar, a tela pede confirmação.
 
 **Editar vídeo** (`/videos/editar`; era o Cortar trecho, e o endereço antigo `/videos/cortar` leva para cá)
@@ -382,3 +382,19 @@ PDF em hebraico ou árabe (opcional): ordem certa? ___ · lado certo? ___
 PDF com fórmulas (opcional): equações inteiras e nítidas? ___ · alguma sumiu ou virou letras soltas? ___
 Prints ou gravação de tela dos problemas
 ```
+
+**Correções de 28/12/2026** (de preferência em um celular simples, além do seu)
+
+1. Editar imagem: escolha uma foto da câmera direto da galeria. Ela abre, e continua aberta depois de alguns minutos.
+2. No meio da edição, vá para outro app pesado (câmera, jogo) e volte. A foto e a edição continuam lá; se a página recarregou, a edição volta sozinha.
+3. Puxe a foto para baixo com o dedo: a página não recarrega. Role os ajustes: nenhum valor muda.
+4. Adicione um texto, toque nele e digite na própria foto. Toque em Copiar: o botão vira Colar. Toque nele: a cópia aparece, e o botão volta a ser Copiar. Use também Excluir.
+5. Bordas: com moldura, arraste a foto e use dois dedos para ampliar dentro dela.
+6. Remover fundo: no resultado, "Apagar ou restaurar partes", com o dedo e com dois dedos para ampliar.
+7. Editar vídeo: adicione um áudio gravado no celular (gravador ou WhatsApp) e grave um pelo microfone.
+8. Editar vídeo, Enquadramento, Zoom: adicione um zoom, mude a duração e exporte.
+9. Converter para Word: um PDF de verdade termina ou mostra uma mensagem; nunca fica carregando sem fim.
+10. Transcrever áudio: a mesma gravação na precisão Normal e na Alta. Anote o tempo e os erros de cada uma.
+11. Barra de edição (Editar imagem, Editar vídeo, Editar PDF, Assinar PDF e Editar áudio): abra cada grupo. A barra de baixo troca pelas opções, nada cobre a prévia, e "Voltar" traz os grupos. Com o teclado aberto, o texto que está sendo digitado continua à vista? Repita com o celular deitado.
+12. Cores e textos do Editar imagem: adicione um texto e, na linha de opções, toque em Estilos, Letra, Cor (cores prontas, a roda e o conta-gotas), Contorno, Sombra, Fundo e Curvar. A roda acompanha o dedo sem a página rolar? Todas as letras aparecem diferentes? Exporte e confira se a foto salva está igual à tela, com texto curvo e com sombra.
+13. Ainda no Editar imagem, com um texto selecionado: Escrever, Copiar (que vira Colar) e Excluir ficam sobre a foto, sem cobrir o que você está editando?

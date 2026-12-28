@@ -139,7 +139,12 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
   const operation = operationOf(kit, label(tool.busyLabel), { subject: subjectOf(kit.ready.map((item) => item.file.name), noun), hint })
   const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
-  const { unsaved, markSaved } = useUnsavedResult(done && result.files.length > 0 && !tool.disposableResult)
+  const { unsaved, markSaved, markChanged } = useUnsavedResult(done && result.files.length > 0 && !tool.disposableResult)
+
+  function handleReplace(index: number, blob: Blob) {
+    kit.replaceFile(index, blob)
+    markChanged()
+  }
 
   async function bundle() {
     setZipping(true)
@@ -283,12 +288,12 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   </div>
 
                   {kit.notice && (
-                    <Alert variant="warning" title="Alguns arquivos não foram abertos" live={false}>
+                    <Alert variant="warning" title="Confira os arquivos" live={false}>
                       {kit.notice}
                     </Alert>
                   )}
 
-                  {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} /> : <ResultView result={result} />)}
+                  {done && (ResultPreview ? <ResultPreview result={result} files={kit.ready} options={kit.options} onReplace={handleReplace} /> : <ResultView result={result} />)}
                   {/* Com chave, trocar a ordem não desmonta a área de trabalho (as miniaturas seriam desenhadas de novo). */}
                   {tool.fileListFirst ? [fileList, workspace] : [workspace, fileList]}
                 </div>

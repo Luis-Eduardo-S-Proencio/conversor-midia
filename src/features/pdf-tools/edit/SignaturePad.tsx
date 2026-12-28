@@ -1,7 +1,10 @@
-import { Eraser } from 'lucide-react'
-import { useEffect, useRef, useState, type PointerEvent } from 'react'
+import { Eraser, Image as ImageIcon, PenLine, Type } from 'lucide-react'
+import { useCallback, useEffect, useRef, useState, type PointerEvent } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { Button } from '../../../components/ui/Button'
+import { cx } from '../../../components/ui/cx'
+import { DockOption } from '../../../components/ui/dock'
+import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
@@ -75,12 +78,19 @@ async function typedSignature(text: string, color: string): Promise<Signature | 
 
 /** Criar a assinatura: desenhar com o dedo ou o mouse, digitar o nome ou usar uma imagem. */
 export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
+  const dock = useDock()
   const [mode, setMode] = useState<Mode>('draw')
   const [color, setColor] = useState(COLORS[0]?.value ?? '#000000')
   const [text, setText] = useState('')
   const [strokes, setStrokes] = useState<Point[][]>([])
-  const [error, setError] = useState('')
+  const [failure, setFailure] = useState<{ of: Mode; text: string } | null>(null)
+  // Na barra do celular, a área só existe com Desenhar aberto: ao entrar, os traços são desenhados de novo.
   const canvas = useRef<HTMLCanvasElement>(null)
+  const [pad, setPad] = useState<HTMLCanvasElement | null>(null)
+  const attach = useCallback((element: HTMLCanvasElement | null) => {
+    canvas.current = element
+    setPad(element)
+  }, [])
   const drawing = useRef(false)
 
   useEffect(() => {
@@ -101,40 +111,109 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       else context.lineTo(x, y)
       context.stroke()
     }
-  }, [strokes, color, mode])
+  }, [strokes, color, pad])
 
   const pointOf = (event: PointerEvent<HTMLCanvasElement>): Point => {
     const box = event.currentTarget.getBoundingClientRect()
     return [event.clientX - box.left, event.clientY - box.top]
   }
 
-  function finish(signature: Signature | null) {
+  function finish(of: Mode, signature: Signature | null) {
     if (!signature) {
-      setError('Não foi possível criar a assinatura. Tente de outra forma.')
+      setFailure({ of, text: 'Não foi possível criar a assinatura. Tente de outra forma.' })
       return
     }
     setStrokes([])
     setText('')
-    setError('')
+    setFailure(null)
     onDone(signature)
   }
 
-  async function apply() {
-    if (mode === 'draw') {
+  async function apply(kind: Mode) {
+    if (kind === 'draw') {
       const ink = cropInk(strokes)
-      if (!ink) setError('Desenhe a assinatura na área branca.')
-      else finish({ kind: 'ink', color, ...ink })
-    } else if (text.trim() === '') setError('Digite o nome.')
-    else finish(await typedSignature(text.trim(), color))
+      if (!ink) setFailure({ of: 'draw', text: 'Desenhe a assinatura na área branca.' })
+      else finish('draw', { kind: 'ink', color, ...ink })
+    } else if (text.trim() === '') setFailure({ of: 'type', text: 'Digite o nome.' })
+    else finish('type', await typedSignature(text.trim(), color))
   }
 
   async function pickImage([file]: File[]) {
     if (!file) return
     try {
-      finish({ kind: 'image', blob: file, ...(await imageSize(file)) })
+      finish('image', { kind: 'image', blob: file, ...(await imageSize(file)) })
     } catch {
-      setError('Não foi possível ler esta imagem.')
+      setFailure({ of: 'image', text: 'Não foi possível ler esta imagem.' })
     }
+  }
+
+  const area = (
+    <canvas
+      ref={attach}
+      role="img"
+      aria-label="Área para desenhar a assinatura"
+      className={cx(dock ? 'h-28' : 'h-48', 'w-full touch-none rounded-lg border border-border-strong bg-paper')}
+      onPointerDown={(event) => {
+        event.currentTarget.setPointerCapture(event.pointerId)
+        drawing.current = true
+        const point = pointOf(event)
+        setStrokes((current) => [...current, [point]])
+      }}
+      onPointerMove={(event) => {
+        if (!drawing.current) return
+        const point = pointOf(event)
+        setStrokes((current) => [...current.slice(0, -1), [...(current.at(-1) ?? []), point]])
+      }}
+      onPointerUp={() => {
+        drawing.current = false
+      }}
+      onPointerCancel={() => {
+        drawing.current = false
+      }}
+    />
+  )
+  const eraseButton = (
+    <Button variant="ghost" icon={Eraser} disabled={disabled || strokes.length === 0} onClick={() => setStrokes([])} className="justify-self-start">
+      Apagar
+    </Button>
+  )
+  const nameField = (
+    <Field label="Nome">{(control) => <Input {...control} value={text} maxLength={60} autoComplete="name" onChange={(event) => setText(event.currentTarget.value)} />}</Field>
+  )
+  const errorText = failure && (
+    <p role="alert" className="text-sm text-danger">
+      {failure.text}
+    </p>
+  )
+
+  if (dock) {
+    const place = (kind: Mode) => (
+      <Button disabled={disabled} onClick={() => void apply(kind)}>
+        Colocar na página
+      </Button>
+    )
+    return (
+      <>
+        <DockOption label="Desenhar" icon={PenLine} disabled={disabled}>
+          {area}
+          <div className="flex justify-between gap-2">
+            {eraseButton}
+            {place('draw')}
+          </div>
+          {failure?.of === 'draw' && errorText}
+        </DockOption>
+        <DockOption label="Digitar" icon={Type} disabled={disabled}>
+          {nameField}
+          {place('type')}
+          {failure?.of === 'type' && errorText}
+        </DockOption>
+        <FilePickerButton icon={ImageIcon} accept={acceptOf(['png', 'jpeg', 'webp'])} multiple={false} disabled={disabled} onFiles={(files) => void pickImage(files)}>
+          Imagem
+        </FilePickerButton>
+        <SegmentedControl label="Cor" options={COLORS} value={color} onChange={setColor} />
+        {failure?.of === 'image' && errorText}
+      </>
+    )
   }
 
   return (
@@ -142,37 +221,11 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       <SegmentedControl label="Como assinar" options={MODES} value={mode} onChange={setMode} columns={3} />
       {mode === 'draw' && (
         <>
-          <canvas
-            ref={canvas}
-            role="img"
-            aria-label="Área para desenhar a assinatura"
-            className="h-48 w-full touch-none rounded-lg border border-border-strong bg-paper"
-            onPointerDown={(event) => {
-              event.currentTarget.setPointerCapture(event.pointerId)
-              drawing.current = true
-              const point = pointOf(event)
-              setStrokes((current) => [...current, [point]])
-            }}
-            onPointerMove={(event) => {
-              if (!drawing.current) return
-              const point = pointOf(event)
-              setStrokes((current) => [...current.slice(0, -1), [...(current.at(-1) ?? []), point]])
-            }}
-            onPointerUp={() => {
-              drawing.current = false
-            }}
-            onPointerCancel={() => {
-              drawing.current = false
-            }}
-          />
-          <Button variant="ghost" icon={Eraser} disabled={disabled || strokes.length === 0} onClick={() => setStrokes([])} className="justify-self-start">
-            Apagar
-          </Button>
+          {area}
+          {eraseButton}
         </>
       )}
-      {mode === 'type' && (
-        <Field label="Nome">{(control) => <Input {...control} value={text} maxLength={60} autoComplete="name" onChange={(event) => setText(event.currentTarget.value)} />}</Field>
-      )}
+      {mode === 'type' && nameField}
       {mode !== 'image' && <SegmentedControl label="Cor" options={COLORS} value={color} onChange={setColor} />}
       {mode === 'image' && (
         <div className="grid gap-2">
@@ -184,15 +237,11 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       )}
       {mode !== 'image' && (
         // Secundário: o rosa da tela é o Exportar, no alto (dois botões principais na mesma vista confundiam).
-        <Button variant="secondary" disabled={disabled} onClick={() => void apply()}>
+        <Button variant="secondary" disabled={disabled} onClick={() => void apply(mode)}>
           Colocar na página
         </Button>
       )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
+      {errorText}
       <p className="text-xs text-fg-subtle">Esta é uma assinatura visual, sem certificado digital (ICP-Brasil). A imagem fica apenas neste aparelho.</p>
     </section>
   )

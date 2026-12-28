@@ -1,8 +1,10 @@
 import { useCallback, useEffect, useMemo, useReducer, useRef, useState } from 'react'
 import { detectFileKind, type FileKind } from '../../../core/file-kind'
 import type { SourceFormat } from '../../../core/image/formats'
-import { checkPixels, inspectImageFile, type Inspection } from '../../../core/image/inspect'
-import { batchLimitMessage, processingErrorMessage, rejectionMessage, type RejectionReason } from '../../../core/image/messages'
+import { checkPixels, inspectImageFile } from '../../../core/image/inspect'
+import { batchLimitMessage, processingErrorMessage, reducedNotice, rejectionMessage, type RejectionReason } from '../../../core/image/messages'
+import { keepFile } from '../../../core/local-file'
+import { UserError } from '../../../core/user-error'
 import { uniqueFileNames } from '../../../core/image/output-name'
 import { ImageJobError, createImageWorkerClient, isAbortError, type ImageWorkerClient } from '../../../workers/image-client'
 import { useHandedOffFiles } from '../../shared/file-handoff'
@@ -122,7 +124,7 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
     }
   }, [releaseAll])
 
-  const prepare = useCallback(async (id: string, file: File): Promise<PrepareResult> => {
+  const prepare = useCallback(async (id: string, chosen: File): Promise<PrepareResult> => {
     const controller = new AbortController()
     preparing.current.set(id, controller)
     try {
@@ -131,18 +133,18 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
         dispatch({ type: 'rejected', id, message: rejectionMessage(reason) })
         return 'rejected'
       }
-      const headerless = await headerlessFormat(file)
+      const file = await keepFile(chosen, { signal: controller.signal })
+      if (controller.signal.aborted) return 'cancelled'
+      files.current.set(id, file)
+      let headerless = await headerlessFormat(file)
       if (controller.signal.aborted) return 'cancelled'
       if (!headerless) {
-        let inspection: Inspection
-        try {
-          inspection = await inspectImageFile(file)
-        } catch {
-          inspection = { ok: false, reason: { code: 'corrupt' } } // arquivo ilegível (ex.: removido do disco)
-        }
+        const inspection = await inspectImageFile(file)
         if (controller.signal.aborted) return 'cancelled'
-        if (!inspection.ok) return reject(inspection.reason)
-        dispatch({ type: 'inspected', id, image: inspection.image })
+        if (inspection.ok) dispatch({ type: 'inspected', id, image: inspection.image })
+        else if (inspection.reason.code !== 'corrupt') return reject(inspection.reason)
+        // Cabeçalho fora do comum (câmeras e apps de edição): quem diz se a imagem abre é o navegador, logo abaixo.
+        else headerless = (await detectFileKind(file)) as SourceFormat
       }
 
       const worker = client.current
@@ -161,12 +163,14 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
       const thumbnailUrl = URL.createObjectURL(output.thumbnail)
       const previewUrl = URL.createObjectURL(output.preview)
       objectUrls.current.set(id, [thumbnailUrl, previewUrl])
-      dispatch({ type: 'previewed', id, thumbnailUrl, previewUrl, width: output.width, height: output.height })
+      const { width, height, replacement } = output
+      if (replacement) files.current.set(id, new File([replacement], file.name, { type: replacement.type }))
+      dispatch({ type: 'previewed', id, thumbnailUrl, previewUrl, width, height, ...(replacement && { notice: reducedNotice(file.name, width, height) }) })
       return 'ready'
     } catch (error) {
       if (isAbortError(error)) return 'cancelled'
       files.current.delete(id)
-      dispatch({ type: 'rejected', id, message: processingErrorMessage(errorCode(error)) })
+      dispatch({ type: 'rejected', id, message: error instanceof UserError ? error.message : processingErrorMessage(errorCode(error)) })
       return 'rejected'
     } finally {
       preparing.current.delete(id)

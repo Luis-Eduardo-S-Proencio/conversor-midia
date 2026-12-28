@@ -54,7 +54,10 @@ export const TEXT_LIMITS = {
 /** A fonte do app; no Worker, a mesma, carregada do próprio site. Sem ela, a do sistema. */
 export const TEXT_FONT_FAMILY = '"Inter Variable", "Inter", system-ui, sans-serif'
 
-export type TextFontId = 'inter' | 'cursiva' | 'classica' | 'maquina' | 'redonda' | 'condensada' | 'caneta'
+export type TextFontId =
+  | 'inter' | 'cursiva' | 'classica' | 'maquina' | 'redonda' | 'condensada' | 'caneta'
+  // De 28/12/2026, a pedido.
+  | 'simples' | 'leve' | 'jornal' | 'moderna' | 'impacto' | 'alta' | 'letreiro' | 'praia' | 'convite' | 'pincel' | 'quadrinhos' | 'revista' | 'videogame' | 'cinema' | 'terror' | 'anos-70' | 'cartaz'
 
 export interface TextFont {
   id: TextFontId
@@ -62,7 +65,7 @@ export interface TextFont {
   /** Nome da família registrada (FontFace) e a lista com a reserva, para o canvas. */
   face: string
   family: string
-  /** Peso do único arquivo da fonte; a do app é variável e usa o peso de cada estilo. */
+  /** Peso do arquivo usado no vídeo e nas marcas; a do app é variável e usa o peso de cada estilo. */
   weight?: number
 }
 
@@ -75,6 +78,23 @@ export const TEXT_FONTS: readonly TextFont[] = [
   { id: 'redonda', name: 'Redonda', face: 'Fredoka', family: '"Fredoka", system-ui, sans-serif', weight: 600 },
   { id: 'condensada', name: 'Estreita', face: 'Bebas Neue', family: '"Bebas Neue", Impact, sans-serif', weight: 400 },
   { id: 'caneta', name: 'Caneta', face: 'Caveat', family: '"Caveat", cursive', weight: 700 },
+  { id: 'simples', name: 'Simples', face: 'Arimo', family: '"Arimo", Arial, sans-serif', weight: 700 },
+  { id: 'leve', name: 'Leve', face: 'Carlito', family: '"Carlito", Calibri, sans-serif', weight: 700 },
+  { id: 'jornal', name: 'Jornal', face: 'Tinos', family: '"Tinos", "Times New Roman", serif', weight: 700 },
+  { id: 'moderna', name: 'Moderna', face: 'Montserrat', family: '"Montserrat", sans-serif', weight: 700 },
+  { id: 'impacto', name: 'Impacto', face: 'Anton', family: '"Anton", Impact, sans-serif', weight: 400 },
+  { id: 'alta', name: 'Alta', face: 'Oswald', family: '"Oswald", Impact, sans-serif', weight: 700 },
+  { id: 'letreiro', name: 'Letreiro', face: 'Lobster', family: '"Lobster", cursive', weight: 400 },
+  { id: 'praia', name: 'Praia', face: 'Pacifico', family: '"Pacifico", cursive', weight: 400 },
+  { id: 'convite', name: 'Convite', face: 'Great Vibes', family: '"Great Vibes", cursive', weight: 400 },
+  { id: 'pincel', name: 'Pincel', face: 'Permanent Marker', family: '"Permanent Marker", cursive', weight: 400 },
+  { id: 'quadrinhos', name: 'Quadrinhos', face: 'Bangers', family: '"Bangers", Impact, sans-serif', weight: 400 },
+  { id: 'revista', name: 'Revista', face: 'Abril Fatface', family: '"Abril Fatface", Georgia, serif', weight: 400 },
+  { id: 'videogame', name: 'Videogame', face: 'Press Start 2P', family: '"Press Start 2P", monospace', weight: 400 },
+  { id: 'cinema', name: 'Cinema', face: 'Cinzel', family: '"Cinzel", Georgia, serif', weight: 700 },
+  { id: 'terror', name: 'Terror', face: 'Creepster', family: '"Creepster", cursive', weight: 400 },
+  { id: 'anos-70', name: 'Anos 70', face: 'Righteous', family: '"Righteous", sans-serif', weight: 400 },
+  { id: 'cartaz', name: 'Cartaz', face: 'Amatic SC', family: '"Amatic SC", cursive', weight: 700 },
 ]
 
 export function fontOf(id: TextFontId | undefined): TextFont {

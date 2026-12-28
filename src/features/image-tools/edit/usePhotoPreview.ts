@@ -101,5 +101,19 @@ export function usePhotoPreview(file: File, edit: PhotoEdit, detail = 0): PhotoP
 
   useEffect(() => renderer.current?.draw(edit, side), [file, edit, side])
 
+  // A imagem pronta também mora na placa de vídeo, que o celular esvazia em segundo plano: ao voltar, sai outra.
+  useEffect(() => {
+    let hidden = false
+    const change = () => {
+      if (document.visibilityState === 'hidden') hidden = true
+      else if (hidden) {
+        hidden = false
+        renderer.current?.draw(edit, side)
+      }
+    }
+    document.addEventListener('visibilitychange', change)
+    return () => document.removeEventListener('visibilitychange', change)
+  }, [edit, side])
+
   return preview
 }

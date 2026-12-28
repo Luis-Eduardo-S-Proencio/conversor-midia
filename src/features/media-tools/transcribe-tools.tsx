@@ -24,6 +24,9 @@ interface TranscribeOptions {
   words: string
 }
 
+/** Tela de toque (celular e tablet), ou computador com pouca memória: a precisão alta não cabe com folga. */
+const LIGHT_DEVICE = matchMedia('(pointer: coarse)').matches || ((navigator as { deviceMemory?: number }).deviceMemory ?? 8) < 8
+
 const DOWNLOAD_STAGE = 'Baixando os modelos'
 const TRANSCRIBE_STAGE = 'Transcrevendo'
 
@@ -111,7 +114,9 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   id: 'audio-transcribe',
   input: audioInput(1),
   inspect: inspectAudio,
-  defaults: { language: 'pt', precision: 'normal', speakers: false, words: '' },
+  // No computador, a alta: em falas reais, erra pouco mais da metade das palavras que a normal erra. No celular, a
+  // memória dela (1,4 GB) derrubaria a página em muitos aparelhos: fica à escolha da pessoa.
+  defaults: { language: 'pt', precision: LIGHT_DEVICE ? 'normal' : 'high', speakers: false, words: '' },
   fields: [
     {
       type: 'select',
@@ -131,8 +136,8 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
       ],
       hint: ({ precision }) =>
         precision === 'high'
-          ? `Mais precisa, principalmente em gravações difíceis, mas leva cerca de ${HIGH_SLOWER} mais tempo, usa mais memória e exige um modelo maior (${formatBytes(HIGH_BYTES)} no total).`
-          : 'Adequada para a maioria das gravações, e mais rápida.',
+          ? `Erra bem menos palavras, principalmente em gravações difíceis, mas leva cerca de ${HIGH_SLOWER} mais tempo, usa mais memória e exige um modelo maior (${formatBytes(HIGH_BYTES)} no total).`
+          : `Mais rápida e leve, para falas claras e próximas do microfone. Para gravações difíceis, use a Alta${LIGHT_DEVICE ? ', se o aparelho tiver memória para ela' : ''}.`,
     },
     {
       type: 'toggle',

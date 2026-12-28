@@ -6,44 +6,18 @@
 import { lengthInContent, pointInContent, sizeInContent, type DrawElement, type FramePlan, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../core/image/photo-edit'
 import type { Dimensions } from '../../core/image/resize'
 import { fontOf } from '../../core/video/text'
+import { paintText } from './paint-text'
 import { stampCenter, stampSize, tileCenters } from '../../core/image/watermark'
 
 export type Context2D = CanvasRenderingContext2D | OffscreenCanvasRenderingContext2D
 
 const radians = (degrees: number) => (degrees * Math.PI) / 180
 
-function paintText(context: Context2D, plan: FramePlan, item: TextElement): void {
-  const size = lengthInContent(plan, item.size)
-  const font = fontOf(item.font)
+function placeText(context: Context2D, plan: FramePlan, item: TextElement): void {
   const center = pointInContent(plan, item.x, item.y)
   context.translate(center.x, center.y)
   context.rotate(radians(item.rotation))
-  context.font = `${font.weight ?? (item.bold ? 800 : 500)} ${size}px ${font.family}`
-  context.textBaseline = 'middle'
-  context.textAlign = item.align
-  const lines = item.text.split('\n')
-  const step = size * 1.2
-  const widest = Math.max(...lines.map((line) => context.measureText(line).width))
-  const left = -widest / 2
-  if (item.background) {
-    const pad = size * 0.35
-    context.fillStyle = item.background
-    context.beginPath()
-    context.roundRect(left - pad, (-lines.length * step) / 2 - pad * 0.4, widest + pad * 2, lines.length * step + pad * 0.8, size * 0.2)
-    context.fill()
-  }
-  const x = item.align === 'left' ? left : item.align === 'right' ? -left : 0
-  for (const [index, line] of lines.entries()) {
-    const y = (index - (lines.length - 1) / 2) * step
-    if (item.outline) {
-      context.strokeStyle = item.outline
-      context.lineWidth = size * 0.14
-      context.lineJoin = 'round'
-      context.strokeText(line, x, y)
-    }
-    context.fillStyle = item.color
-    context.fillText(line, x, y)
-  }
+  paintText(context, item, lengthInContent(plan, item.size))
 }
 
 function paintShape(context: Context2D, plan: FramePlan, item: ShapeElement): void {
@@ -127,7 +101,7 @@ export function paintElements(context: Context2D, plan: FramePlan, elements: rea
   for (const item of elements) {
     context.save()
     context.globalAlpha = item.opacity
-    if (item.kind === 'text') paintText(context, plan, item)
+    if (item.kind === 'text') placeText(context, plan, item)
     else if (item.kind === 'draw') paintStroke(context, plan, item)
     else if ('x1' in item) paintLine(context, plan, item)
     else paintShape(context, plan, item)

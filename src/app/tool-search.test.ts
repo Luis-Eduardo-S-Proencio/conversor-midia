@@ -70,6 +70,17 @@ describe('pesquisa de ferramentas', () => {
     expect(first('conversão de vídeo')).toBe('video-convert')
   })
 
+  it('"conversor" também: as quatro de converter e a de unidades, que tem a palavra no nome', () => {
+    expect(top('conversor', 5)).toEqual(expect.arrayContaining(['pdf-convert', 'image-convert', 'video-convert', 'audio-convert', 'util-units']))
+    expect(first('conversor de unidades')).toBe('util-units')
+    expect(first('conversor de áudio')).toBe('audio-convert')
+  })
+
+  it('"ferramenta" sozinha mostra ferramentas, e no meio da frase não atrapalha', () => {
+    expect(searchTools('ferramenta').length).toBeGreaterThan(0)
+    expect(first('ferramentas para comprimir pdf')).toBe('pdf-compress')
+  })
+
   it('acentos, maiúsculas e plural não importam', () => {
     expect(first('VIDEOS UNIR')).toBe('video-join')
     expect(top('página número')).toContain('pdf-numbers')

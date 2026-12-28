@@ -144,6 +144,25 @@ export function collapseRepeats(text: string): string {
   return words.join(' ')
 }
 
+/** Repetições seguidas que só o modelo preso faz: uma pessoa repete uma palavra três ou quatro vezes, não seis. */
+const STUCK_REPEATS = 6
+
+/**
+ * O modelo se prendeu num laço nesta janela ("20.20.1.1.1.1…", "e aí e aí e aí…"): além de escrever o que ninguém disse,
+ * ele deixou de ouvir o resto dela. Olha também dentro das "palavras": a repetição de números sai toda grudada.
+ */
+export function isStuck(text: string): boolean {
+  const words = comparable(text).split(' ')
+  for (let size = 1; size <= LOOP_LONGEST; size += 1) {
+    let same = 0
+    for (let at = size; at < words.length; at += 1) {
+      same = words[at] === words[at - size] ? same + 1 : 0
+      if (same >= size * (STUCK_REPEATS - 1)) return true
+    }
+  }
+  return false
+}
+
 /**
  * Frases que o Whisper escreve sem ninguém dizer, aprendidas das legendas de vídeos da internet: créditos de legenda
  * (nunca são fala) e despedidas de vídeo (só descartadas quando quase não há fala debaixo delas).

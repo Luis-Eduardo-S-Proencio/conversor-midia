@@ -7,6 +7,7 @@ import {
   appendSegments,
   collapseRepeats,
   heardSpeech,
+  isStuck,
   phantomKind,
   settleWindow,
   transcribeWindows,
@@ -39,6 +40,16 @@ async function* inBlocks(seconds: number, size = 4096): AsyncGenerator<Float32Ar
   const total = Math.round(seconds * RATE)
   for (let at = 0; at < total; at += size) yield new Float32Array(Math.min(size, total - at))
 }
+
+describe('modelo preso num laço', () => {
+  it('percebe a repetição, também a grudada; quem repete ao falar não conta', () => {
+    expect(isStuck('O placar foi 20.20.1.1.1.1.1.1.1.1')).toBe(true)
+    expect(isStuck('e aí e aí e aí e aí e aí e aí e aí')).toBe(true)
+    expect(isStuck('Não, não, não, não! Eu disse que não.')).toBe(false)
+    expect(isStuck('Ligue para 11 4002 8922, repito, 11 4002 8922.')).toBe(false)
+    expect(isStuck('')).toBe(false)
+  })
+})
 
 describe('limites, idioma e lista de nomes', () => {
   it('janelas de 30 s a 16 kHz', () => {

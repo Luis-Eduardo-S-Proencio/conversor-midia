@@ -1,5 +1,5 @@
 import { Combine, FileOutput, FileStack, FileX, RotateCw, SquareSplitHorizontal, type LucideIcon } from 'lucide-react'
-import { useMemo } from 'react'
+import { useMemo, useState } from 'react'
 import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { Select } from '../../../components/ui/Select'
@@ -67,21 +67,34 @@ const boardOf = (options: OrganizeOptions, files: ReadonlyArray<KitFile<PdfInfo>
 /** Marcar escrevendo as posições ("1-3, 5"), além de tocar nas miniaturas. */
 function PagesField({ items, selection, busy, onChange }: { items: readonly BoardItem[]; selection: 'keep' | 'remove'; busy: boolean; onChange: (items: BoardItem[]) => void }) {
   const written = useMemo(() => formatPages(selectedPositions(items)), [items])
+  // O que está sendo digitado, enquanto combina com a seleção: tocar numa miniatura volta a mostrar a seleção.
+  const [draft, setDraft] = useState<{ text: string; written: string } | null>(null)
+  const text = draft && draft.written === written ? draft.text : written
+  const result = text.trim() === '' ? null : parsePages(text, items.length)
+
+  function type(next: string) {
+    const pages = next.trim() === '' ? [] : parsePages(next, items.length)
+    // Pela metade ("1-", "1,"), a seleção acompanha o que já dá para entender; inválido, fica a de antes.
+    const chosen = Array.isArray(pages) ? selectPositions(items, new Set()) : pages.ok ? selectPositions(items, new Set(pages.pages)) : null
+    setDraft({ text: next, written: chosen ? formatPages(selectedPositions(chosen)) : written })
+    if (chosen) onChange(chosen)
+  }
+
   return (
-    <Field label={selection === 'keep' ? 'Páginas a extrair' : 'Páginas a excluir'} hint="Toque nas miniaturas ou informe as páginas, como 1-3, 5, 8-.">
+    <Field
+      label={selection === 'keep' ? 'Páginas a extrair' : 'Páginas a excluir'}
+      hint="Toque nas miniaturas ou informe as páginas, como 1-3, 5, 8-."
+      error={result && !result.ok ? result.message : undefined}
+    >
       {(control) => (
         <Input
           {...control}
-          key={written}
-          defaultValue={written}
+          value={text}
           disabled={busy}
           autoComplete="off"
-          onBlur={(event) => {
-            const text = event.currentTarget.value
-            const result = parsePages(text, items.length)
-            if (text.trim() === '') onChange(selectPositions(items, new Set()))
-            else if (result.ok) onChange(selectPositions(items, new Set(result.pages)))
-          }}
+          onChange={(event) => type(event.currentTarget.value)}
+          // Ao sair, a escrita arrumada ("1-3, 5"); a inválida fica, com o motivo embaixo.
+          onBlur={() => result?.ok !== false && setDraft(null)}
         />
       )}
     </Field>

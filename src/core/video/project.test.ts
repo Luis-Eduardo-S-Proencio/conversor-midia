@@ -32,7 +32,7 @@ import { freezeAt, movePiece, removeSelection, selectPiece, splitAt, updatePiece
 const clip = (duration = 10, extra: Partial<VideoClip> = {}): VideoClip => ({ id: 'a', name: 'a.mp4', duration, width: 320, height: 240, hasAudio: true, ...extra })
 
 /** O que se desenha, sem imagens, legendas nem marca. */
-const drawn = (texts: ReturnType<typeof newText>[], color = NO_COLOR) => ({ texts, color, images: [], subtitles: null, mark: null })
+const drawn = (texts: ReturnType<typeof newText>[], color = NO_COLOR) => ({ texts, color, images: [], subtitles: null, mark: null, zooms: [] })
 
 const piece = (start: number, end: number, extra: Partial<Piece> = {}): Piece => ({ id: 1, start, end, speed: 1, reverse: false, ...extra })
 
@@ -303,6 +303,13 @@ describe('enquadramento, imagens, legendas e marca d’água', () => {
     expect(outputSuffix(projectChanges({ ...project, mark: MARK_DEFAULTS }))).toBe('-marca')
     const subtitles = { ...SUBTITLE_DEFAULTS, name: 'fala.srt', cues: [{ start: 1, end: 2, text: 'Oi' }] }
     expect(outputSuffix(projectChanges({ ...project, subtitles }))).toBe('-legendado')
+  })
+
+  it('zoom: só o que cai num trecho que fica vai ao Worker, e o nome do arquivo diz', () => {
+    const zoom = { id: 1, start: 7, end: 9, scale: 2, x: 0.5, y: 0.5 }
+    expect(lookOf({ ...drawn([]), zooms: [zoom] }, [piece(0, 5)])).toBeUndefined()
+    expect(lookOf({ ...drawn([]), zooms: [zoom] }, [piece(6, 10)])).toEqual({ texts: [], zooms: [zoom] })
+    expect(outputSuffix(projectChanges({ ...startProject([clip()]), zooms: [zoom] }))).toBe('-zoom')
   })
 
   it('legendas e imagens só entram nos trechos que ficam; a marca vale para o vídeo todo', () => {

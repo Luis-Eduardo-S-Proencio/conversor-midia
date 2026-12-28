@@ -15,6 +15,9 @@ const tidy = (text: string) => text.replace(/\s+/g, ' ').trim()
 export const speakerCount = (segments: readonly Segment[]) => new Set(segments.flatMap((segment) => (segment.speaker === undefined ? [] : [segment.speaker]))).size
 
 /** O texto corrido: um parágrafo a cada pausa de 2 s ou mais e a cada troca de quem fala, que abre o parágrafo com o nome. */
+/** O modelo às vezes esquece o ponto da última frase do parágrafo. */
+const ended = (text: string) => text.replace(/[\p{L}\p{N}]$/u, '$&.')
+
 export function transcriptText(segments: readonly Segment[]): string {
   const paragraphs: Array<{ speaker?: number; texts: string[] }> = []
   let previous: Segment | undefined
@@ -23,7 +26,7 @@ export function transcriptText(segments: readonly Segment[]): string {
     paragraphs.at(-1)?.texts.push(segment.text)
     previous = segment
   }
-  return paragraphs.map(({ speaker, texts }) => `${speaker === undefined ? '' : `${speakerName(speaker)}: `}${texts.join(' ')}`).join('\n\n')
+  return paragraphs.map(({ speaker, texts }) => `${speaker === undefined ? '' : `${speakerName(speaker)}: `}${ended(texts.join(' '))}`).join('\n\n')
 }
 
 /** Uma legenda: até duas linhas de até 42 letras, o padrão de legibilidade das legendas de TV e streaming. */

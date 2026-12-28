@@ -285,7 +285,7 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
     }
   }, [fileA, fileB, options.threshold])
   if (!a.url || !b.url || !first || !second) return <BusyNote>Abrindo as imagens…</BusyNote>
-  const percent = result ? (result.share * 100).toLocaleString('pt-BR', { maximumFractionDigits: result.share < 0.01 ? 3 : 1 }) : null
+  const percent = result ? shareLabel(result.share) : null
   return (
     <div className="grid gap-4">
       <SegmentedControl
@@ -317,12 +317,18 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
       {view === 'difference' && (result ? <img src={result.url} alt="Diferenças em destaque" className="mx-auto max-h-[55dvh] max-w-full rounded-lg border border-border object-contain" /> : <p className="text-sm text-fg-muted">Comparando…</p>)}
       {result && (
         <p role="status" className="text-sm text-fg-muted">
-          {result.share === 0 ? 'As imagens são iguais.' : `${percent}% dos pixels são diferentes.`}
+          {result.share === 0 ? 'As imagens são iguais.' : `${percent} dos pixels são diferentes.`}
           {!result.sameSize && ' As medidas são diferentes: a segunda imagem foi ajustada à primeira para a comparação.'}
         </p>
       )}
     </div>
   )
+}
+
+/** "12,3%", "0,11%" ou, abaixo do que se lê, "Menos de 0,01%". */
+function shareLabel(share: number): string {
+  if (share > 0 && share < 0.0001) return 'Menos de 0,01%'
+  return `${(share * 100).toLocaleString('pt-BR', { maximumFractionDigits: share < 0.01 ? 2 : 1 })}%`
 }
 
 export const compare: ToolDefinition<CompareOptions, ImageInfo> = {
@@ -338,7 +344,7 @@ export const compare: ToolDefinition<CompareOptions, ImageInfo> = {
   async run({ files: [first, second], options, signal }): Promise<RunResult> {
     if (!first || !second) throw new Error('Faltam imagens')
     const { blob, share } = await runImageTool('compare', { a: first.file, b: second.file, threshold: options.threshold }, { signal })
-    return { files: [{ name: `${imageBase(first.file)}-diferencas.png`, blob }], details: [{ label: 'Diferença', value: `${(share * 100).toLocaleString('pt-BR', { maximumFractionDigits: 2 })}% dos pixels` }] }
+    return { files: [{ name: `${imageBase(first.file)}-diferencas.png`, blob }], details: [{ label: 'Diferença', value: `${shareLabel(share)} dos pixels` }] }
   },
 }
 

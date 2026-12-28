@@ -1,5 +1,7 @@
 import { useCallback, useRef, useState } from 'react'
 import { detectFileKind, type FileKind } from '../../core/file-kind'
+import { keepFile } from '../../core/local-file'
+import { userMessage } from '../../core/user-error'
 import { describeMedia, planOpening, type ChosenMedia, type MediaKind } from '../../core/media-kind'
 
 /** Arquivos abertos numa tela de entrada (Início, Imagens, Vídeos), à espera da ferramenta escolhida. */
@@ -12,12 +14,8 @@ export interface OpenedMedia {
 }
 
 async function readMedia(file: File): Promise<ChosenMedia & { formatLabel?: string }> {
-  try {
-    const fileKind = await detectFileKind(file)
-    return { name: file.name, kind: null, fileKind, ...describeMedia(fileKind) }
-  } catch {
-    return { name: file.name, kind: null } // arquivo ilegível (ex.: apagado depois de escolhido): vira "não é imagem nem vídeo"
-  }
+  const fileKind = await detectFileKind(file)
+  return { name: file.name, kind: null, fileKind, ...describeMedia(fileKind) }
 }
 
 /**
@@ -31,7 +29,9 @@ export function useOpenMedia() {
 
   const open = useCallback((incoming: File[]) => {
     const current = ++request.current
-    void Promise.all(incoming.map(readMedia)).then((detected) => {
+    // Copiados ao escolher: o Android pode recusar as leituras seguintes, já na ferramenta (ver `local-file.ts`).
+    const reading = Promise.all(incoming.map((file) => keepFile(file))).then(async (files) => ({ files, detected: await Promise.all(files.map(readMedia)) }))
+    void reading.then(({ files, detected }) => {
       if (current !== request.current) return // outro arquivo foi escolhido no meio da leitura
       const plan = planOpening(detected)
       if (!plan.ok) {
@@ -40,7 +40,12 @@ export function useOpenMedia() {
         return
       }
       setError('')
-      setOpened({ kind: plan.kind, files: incoming, formatLabel: detected[0]?.formatLabel ?? '', fileKind: detected[0]?.fileKind ?? 'unknown' })
+      setOpened({ kind: plan.kind, files, formatLabel: detected[0]?.formatLabel ?? '', fileKind: detected[0]?.fileKind ?? 'unknown' })
+    }, (failure: unknown) => {
+      if (current !== request.current) return
+      if (import.meta.env.DEV) console.error(failure)
+      setOpened(null)
+      setError(userMessage(failure))
     })
   }, [])
 

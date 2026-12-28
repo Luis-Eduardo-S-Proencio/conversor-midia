@@ -110,8 +110,10 @@ function inFrame(picture: Surface, edit: PhotoEdit, plan: FramePlan): Surface {
   if (picture.canvas.width === content.width && picture.canvas.height === content.height) return picture
   const frame = createCanvas(content.width, content.height)
   const { context } = frame
-  if (edit.size.fit === 'contain') {
-    context.fillStyle = edit.size.color
+  const banded = edit.size.mode === 'social' && edit.size.fit !== 'cover'
+  // Reduzida dentro da moldura, a sobra é da cor dela.
+  if (!banded || edit.size.fit === 'contain') {
+    context.fillStyle = banded ? edit.size.color : edit.border.color
     context.fillRect(0, 0, content.width, content.height)
   } else {
     const small = createCanvas(96, Math.max(1, Math.round((96 * content.height) / content.width)))

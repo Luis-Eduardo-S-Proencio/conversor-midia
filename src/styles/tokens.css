@@ -406,13 +406,7 @@
   }
 }
 
-/* Celular deitado (a regra de `short`, no toque): cabeçalho mais baixo, e a largura do painel ao lado da prévia nos editores. */
-@media (height < 30rem) and (width >= 35rem) {
-  :root {
-    --sheet-side: min(24rem, 50vw);
-  }
-}
-
+/* Celular deitado (a regra de `short`, no toque): cabeçalho mais baixo. */
 @media (pointer: coarse) and (height < 30rem) and (width >= 35rem) {
   :root {
     --header-h: 52px;

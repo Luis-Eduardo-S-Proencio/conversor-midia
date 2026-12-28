@@ -7,6 +7,7 @@ import { Icon } from '../../components/ui/Icon'
 import { useToast } from '../../components/ui/toast-context'
 import { makeBarcode, type BarcodeKind } from '../../core/util/barcode'
 import { entropyBits, makePassword, strengthLabel, type PasswordOptions } from '../../core/util/password'
+import { QR_MOST_DIGITS, emailProblem, phoneProblem, qrProblem, qrText, tooLongMessage, wifiPasswordProblem, type QrContent } from '../../core/util/qr'
 import { UserError } from '../../core/user-error'
 import type { RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
 
@@ -35,53 +36,17 @@ async function svgToPng(svg: string, width: number, height: number): Promise<Blo
 
 /* QR Code */
 
-type QrKind = 'link' | 'text' | 'wifi' | 'contact' | 'email' | 'phone' | 'whatsapp'
-
-interface QrOptions {
-  kind: QrKind
-  text: string
-  ssid: string
-  password: string
-  security: 'WPA' | 'WEP' | 'nopass'
-  name: string
-  phone: string
-  email: string
-  subject: string
-  company: string
-  level: 'L' | 'M' | 'Q' | 'H'
+interface QrOptions extends QrContent {
   foreground: string
   background: string
   size: string
-}
-
-const escapeWifi = (text: string) => text.replace(/([\\;,:"])/g, '\\$1')
-const escapeCard = (text: string) => text.replace(/([\\;,])/g, '\\$1')
-const digits = (text: string) => text.replace(/\D/g, '')
-
-function qrText(o: QrOptions): string {
-  switch (o.kind) {
-    case 'link':
-      return o.text.trim() === '' || /^[a-z][a-z0-9+.-]*:/i.test(o.text.trim()) ? o.text.trim() : `https://${o.text.trim()}`
-    case 'wifi':
-      return o.ssid.trim() === '' ? '' : `WIFI:T:${o.security};S:${escapeWifi(o.ssid)};${o.security === 'nopass' ? '' : `P:${escapeWifi(o.password)};`};`
-    case 'contact':
-      return o.name.trim() === '' ? '' : ['BEGIN:VCARD', 'VERSION:3.0', `N:${escapeCard(o.name)}`, `FN:${escapeCard(o.name)}`, ...(o.company ? [`ORG:${escapeCard(o.company)}`] : []), ...(o.phone ? [`TEL:${o.phone}`] : []), ...(o.email ? [`EMAIL:${o.email}`] : []), 'END:VCARD'].join('\n')
-    case 'email':
-      return o.email.trim() === '' ? '' : `mailto:${o.email.trim()}${o.subject ? `?subject=${encodeURIComponent(o.subject)}` : ''}`
-    case 'phone':
-      return digits(o.phone) === '' ? '' : `tel:${o.phone.trim().startsWith('+') ? '+' : ''}${digits(o.phone)}`
-    case 'whatsapp':
-      return digits(o.phone) === '' ? '' : `https://wa.me/${digits(o.phone)}${o.text ? `?text=${encodeURIComponent(o.text)}` : ''}`
-    default:
-      return o.text
-  }
 }
 
 const QUIET = 4
 
 function qrSvg(o: QrOptions): { svg: string; side: number } | null {
   const text = qrText(o)
-  if (text === '') return null
+  if (text === '' || text.length > QR_MOST_DIGITS) return null
   let data: boolean[][]
   try {
     data = encode(text, { ecc: o.level, border: 0 }).data
@@ -105,7 +70,7 @@ function SvgImage({ svg, alt, className }: { svg: string; alt: string; className
 }
 
 function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
-  const result = useMemo(() => qrSvg(options), [options])
+  const result = useMemo(() => (qrProblem(options) ? null : qrSvg(options)), [options])
   return (
     // Vazio, o quadro fica baixo no celular: alto, empurrava o campo do conteúdo para fora da tela.
     <div className={`grid place-items-center rounded-lg border border-border bg-bg p-6 ${result ? 'min-h-80' : 'min-h-28 md:min-h-80'}`}>
@@ -117,7 +82,7 @@ function QrWorkspace({ options }: WorkspaceProps<QrOptions, unknown>) {
           <span aria-hidden="true" className="grid size-12 place-items-center rounded-lg bg-surface-3 text-fg-subtle max-md:hidden">
             <Icon icon={QrCode} size="lg" />
           </span>
-          <p className="max-w-xs text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O conteúdo é grande demais para um QR Code.'}</p>
+          <p className="max-w-xs text-sm text-fg-muted">{qrText(options) === '' ? 'Preencha o conteúdo para ver o QR Code.' : 'O QR Code será exibido aqui quando o conteúdo estiver correto.'}</p>
         </div>
       )}
     </div>
@@ -128,6 +93,9 @@ function contrastProblem(o: QrOptions): string | null {
   const luma = (hex: string) => [1, 3, 5].reduce((sum, from, index) => sum + (Number.parseInt(hex.slice(from, from + 2), 16) / 255) * ([0.2126, 0.7152, 0.0722][index] ?? 0), 0)
   return luma(o.background) - luma(o.foreground) < 0.35 ? 'Use cores com mais contraste (código escuro sobre fundo claro): com as cores atuais, os celulares podem não conseguir ler o código.' : null
 }
+
+/** O aviso de tamanho, no campo do texto: nada é cortado nem some do código sem a pessoa saber. */
+const lengthError = (o: QrOptions) => (qrText(o) !== '' && !qrSvg(o) ? tooLongMessage(o) : null)
 
 export const qr: ToolDefinition<QrOptions, unknown> = {
   id: 'util-qr',
@@ -150,10 +118,10 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
         { value: 'phone', label: 'Telefone' },
       ],
     },
-    { type: 'text', key: 'text', label: 'Endereço', placeholder: 'exemplo.com.br', maxLength: 1500, when: (o) => o.kind === 'link' },
-    { type: 'text', key: 'text', label: 'Texto', multiline: true, maxLength: 1500, when: (o) => o.kind === 'text' },
-    { type: 'text', key: 'ssid', label: 'Nome da rede', maxLength: 64, when: (o) => o.kind === 'wifi' },
-    { type: 'text', key: 'password', label: 'Senha da rede', maxLength: 128, when: (o) => o.kind === 'wifi' && o.security !== 'nopass' },
+    { type: 'text', key: 'text', label: 'Endereço', placeholder: 'exemplo.com.br', error: lengthError, when: (o) => o.kind === 'link' },
+    { type: 'text', key: 'text', label: 'Texto', multiline: true, error: lengthError, when: (o) => o.kind === 'text' },
+    { type: 'text', key: 'ssid', label: 'Nome da rede', error: lengthError, when: (o) => o.kind === 'wifi' },
+    { type: 'text', key: 'password', label: 'Senha da rede', error: wifiPasswordProblem, when: (o) => o.kind === 'wifi' && o.security !== 'nopass' },
     {
       type: 'segmented',
       key: 'security',
@@ -166,12 +134,12 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
         { value: 'nopass', label: 'Sem senha' },
       ],
     },
-    { type: 'text', key: 'name', label: 'Nome', maxLength: 80, when: (o) => o.kind === 'contact' },
-    { type: 'text', key: 'company', label: 'Empresa', maxLength: 80, when: (o) => o.kind === 'contact' },
-    { type: 'text', key: 'phone', label: 'Telefone', placeholder: '+55 11 99999-9999', maxLength: 30, when: (o) => o.kind === 'contact' || o.kind === 'phone' || o.kind === 'whatsapp', hint: ({ kind }) => (kind === 'whatsapp' ? 'Informe com o código do país e o DDD.' : undefined) },
-    { type: 'text', key: 'email', label: 'E-mail', maxLength: 120, when: (o) => o.kind === 'contact' || o.kind === 'email' },
-    { type: 'text', key: 'subject', label: 'Assunto', maxLength: 120, when: (o) => o.kind === 'email' },
-    { type: 'text', key: 'text', label: 'Mensagem', maxLength: 500, when: (o) => o.kind === 'whatsapp' },
+    { type: 'text', key: 'name', label: 'Nome', error: lengthError, when: (o) => o.kind === 'contact' },
+    { type: 'text', key: 'company', label: 'Empresa', when: (o) => o.kind === 'contact' },
+    { type: 'text', key: 'phone', label: 'Telefone', placeholder: '+55 11 99999-9999', error: phoneProblem, when: (o) => o.kind === 'contact' || o.kind === 'phone' || o.kind === 'whatsapp', hint: ({ kind }) => (kind === 'whatsapp' ? 'Informe com o código do país e o DDD.' : undefined) },
+    { type: 'text', key: 'email', label: 'E-mail', error: (o) => emailProblem(o) ?? (o.kind === 'email' ? lengthError(o) : null), when: (o) => o.kind === 'contact' || o.kind === 'email' },
+    { type: 'text', key: 'subject', label: 'Assunto', when: (o) => o.kind === 'email' },
+    { type: 'text', key: 'text', label: 'Mensagem', error: lengthError, when: (o) => o.kind === 'whatsapp' },
     { type: 'color', key: 'foreground', label: 'Cor do código' },
     { type: 'color', key: 'background', label: 'Cor do fundo' },
     {
@@ -196,13 +164,13 @@ export const qr: ToolDefinition<QrOptions, unknown> = {
       ],
     },
   ],
-  validate: (o) => (qrText(o) === '' ? 'Preencha o conteúdo.' : qrSvg(o) ? contrastProblem(o) : 'O conteúdo é grande demais para um QR Code.'),
+  validate: (o) => qrProblem(o) ?? (qrSvg(o) ? contrastProblem(o) : 'Reduza o conteúdo para gerar o QR Code.'),
   action: 'Gerar QR Code',
   busyLabel: 'Gerando',
   doneLabel: 'QR Code pronto',
   async run({ options }): Promise<RunResult> {
     const result = qrSvg(options)
-    if (!result) throw new UserError('O conteúdo é grande demais para um QR Code.')
+    if (!result) throw new UserError(tooLongMessage(options))
     // Múltiplo exato de módulos: bordas nítidas, sem cinza.
     const side = Math.max(1, Math.round(Number(options.size) / result.side)) * result.side
     return {
@@ -263,6 +231,8 @@ function barcodeError(options: BarcodeOptions): string | null {
   return result.ok ? null : result.message
 }
 
+const RETAIL: readonly BarcodeKind[] = ['ean13', 'ean8', 'upca']
+
 export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
   id: 'util-barcode',
   disposableResult: true,
@@ -283,12 +253,13 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
         { value: 'itf', label: 'ITF (caixas, ITF-14)' },
       ],
     },
-    { type: 'text', key: 'text', label: 'Conteúdo', maxLength: 80, error: barcodeError, hint: ({ kind }) => (kind === 'ean13' ? '12 números (o 13º é calculado) ou os 13.' : kind === 'ean8' ? '7 números (o 8º é calculado) ou os 8.' : kind === 'upca' ? '11 números (o 12º é calculado) ou os 12.' : undefined) },
+    { type: 'text', key: 'text', label: 'Conteúdo', error: barcodeError, hint: ({ kind }) => (kind === 'ean13' ? '12 números (o 13º é calculado) ou os 13.' : kind === 'ean8' ? '7 números (o 8º é calculado) ou os 8.' : kind === 'upca' ? '11 números (o 12º é calculado) ou os 12.' : undefined) },
     { type: 'toggle', key: 'showText', label: 'Exibir o conteúdo abaixo das barras' },
     { type: 'slider', key: 'height', label: 'Altura das barras', min: 20, max: 120, step: 5 },
     { type: 'slider', key: 'scale', label: 'Tamanho', min: 1, max: 10, format: (v) => `${v}×` },
   ],
-  caveat: 'Para comercializar um produto, o código EAN precisa ser registrado na GS1.',
+  // Só os códigos de produto; Code 128, Code 39 e ITF são de uso livre.
+  caveat: ({ kind }) => (RETAIL.includes(kind) ? 'Para comercializar um produto, o código precisa ser registrado na GS1.' : ''),
   validate(options) {
     if (options.text.trim() === '') return 'Digite o conteúdo.'
     return barcodeError(options) === null ? null : 'Corrija o conteúdo para gerar o código.'

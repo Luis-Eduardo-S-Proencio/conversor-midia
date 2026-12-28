@@ -1,11 +1,14 @@
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, Copy, FilePlus2, Highlighter, Image as ImageIcon, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, Type, type LucideIcon } from 'lucide-react'
-import { useEffect, useId, useRef, useState } from 'react'
+import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, ClipboardPaste, Copy, FilePlus2, Highlighter, Image as ImageIcon, Info, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
+import { useCallback, useEffect, useId, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { PickList } from '../../../components/tool/PickList'
 import { Alert } from '../../../components/ui/Alert'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { CopyPasteChip } from '../../../components/ui/CopyPasteChip'
+import { DockChip, DockFolder, DockOnly, DockOption, DockSelection, NotInDock } from '../../../components/ui/dock'
+import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
@@ -83,10 +86,14 @@ export interface ItemsProps {
   onAdd: (element: PageElement) => void
   onUpdate: (element: PageElement, group?: string) => void
   onRemove: (id: string) => void
+  /** O que foi copiado, para colar nesta página ou em outra. */
+  copied: PageElement | null
+  onCopy: (element: PageElement) => void
+  onPaste: (element: PageElement) => void
   busy: boolean
 }
 
-interface ItemFieldsProps extends Pick<ItemsProps, 'size' | 'busy'> {
+interface ItemFieldsProps extends Pick<ItemsProps, 'size' | 'busy' | 'copied' | 'onCopy' | 'onPaste'> {
   item: PageElement
   onUpdate: (element: PageElement, group?: string) => void
   onRemove: () => void
@@ -96,13 +103,18 @@ interface ItemFieldsProps extends Pick<ItemsProps, 'size' | 'busy'> {
 }
 
 /** Ajustes do item escolhido; lugar e tamanho também sem arrastar (WCAG 2.5.7). */
-function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }: ItemFieldsProps) {
+function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRemove, onDuplicate, fresh }: ItemFieldsProps) {
+  const docked = useDock() !== null
   const area = useRef<HTMLTextAreaElement>(null)
-  // No celular, não: o teclado subiria por cima da folha.
+  // Na barra do celular, quem abre Escrever (sozinho, no item novo) dá o foco.
   useEffect(() => {
-    if (!fresh || !matchMedia('(pointer: fine)').matches) return
+    if (!fresh || docked || !matchMedia('(pointer: fine)').matches) return
     area.current?.focus()
     area.current?.select()
+  }, [fresh, docked])
+  const writing = useCallback((element: HTMLTextAreaElement | null) => {
+    element?.focus({ preventScroll: true })
+    if (fresh) element?.select()
   }, [fresh])
 
   const set = (changes: object, group?: string) => {
@@ -110,14 +122,28 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
     onUpdate(next.kind === 'text' ? fitText(next) : next, group && `${item.id}-${group}`)
   }
   const ratio = item.width / Math.max(1, item.height)
+  // Na barra do celular, a cor vem logo no começo, junto de Copiar e Excluir.
+  const colorField =
+    item.kind === 'text' || item.kind === 'highlight' || item.kind === 'cover' ? (
+      <ColorField label="Cor" value={item.color} disabled={busy} onChange={(color) => set({ color }, 'cor')} />
+    ) : 'stroke' in item ? (
+      <ColorField label="Cor do traço" value={item.stroke} disabled={busy} onChange={(stroke) => set({ stroke }, 'traco')} />
+    ) : null
 
   return (
     <section aria-label="Ajustes do item" className="grid scroll-mt-2 gap-4">
       {(item.kind === 'text' || item.kind === 'note') && (
-        <Field label={item.kind === 'text' ? 'Texto' : 'Comentário'}>
-          {(control) => <TextArea {...control} ref={area} rows={2} value={item.text} disabled={busy} maxLength={2000} onChange={(event) => set({ text: event.currentTarget.value }, 'texto')} />}
-        </Field>
+        <DockOption label="Escrever" autoOpen={fresh}>
+          <Field label={item.kind === 'text' ? 'Texto' : 'Comentário'}>
+            {(control) => <TextArea {...control} ref={docked ? writing : area} rows={2} value={item.text} disabled={busy} maxLength={2000} onChange={(event) => set({ text: event.currentTarget.value }, 'texto')} />}
+          </Field>
+        </DockOption>
       )}
+      <DockOnly>
+        {colorField}
+        <CopyPasteChip copied={copied?.id === item.id} disabled={busy} onCopy={() => onCopy(item)} onPaste={() => onPaste(item)} />
+        <DockChip label="Excluir" icon={Trash2} danger disabled={busy} onClick={onRemove} />
+      </DockOnly>
       {item.kind === 'text' && (
         <>
           <Field label="Letra">{(control) => <Select {...control} options={FAMILIES} value={item.family} disabled={busy} onChange={(family) => set({ family })} />}</Field>
@@ -126,10 +152,10 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
           <Toggle label="Itálico" checked={item.italic} disabled={busy} onChange={(italic) => set({ italic })} />
         </>
       )}
-      {(item.kind === 'text' || item.kind === 'highlight' || item.kind === 'cover') && <ColorField label="Cor" value={item.color} disabled={busy} onChange={(color) => set({ color }, 'cor')} />}
+      <NotInDock>{'stroke' in item ? null : colorField}</NotInDock>
       {'stroke' in item && (
         <>
-          <ColorField label="Cor do traço" value={item.stroke} disabled={busy} onChange={(stroke) => set({ stroke }, 'traco')} />
+          <NotInDock>{colorField}</NotInDock>
           <Slider label="Espessura" min={0.5} max={20} step={0.5} value={item.line} disabled={busy} formatValue={points} onChange={(line) => set({ line }, 'espessura')} />
         </>
       )}
@@ -157,6 +183,7 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
         </>
       )}
       {item.kind === 'cover' && <p className="text-xs text-fg-subtle">A cobertura apenas oculta o conteúdo visualmente: o texto continua no arquivo. Não use para ocultar dados sigilosos.</p>}
+      <NotInDock>
       <div className="flex flex-wrap gap-2">
         <Button size="sm" icon={Copy} disabled={busy} onClick={onDuplicate}>
           Duplicar
@@ -165,17 +192,18 @@ function ItemFields({ item, size, busy, onUpdate, onRemove, onDuplicate, fresh }
           Excluir
         </Button>
       </div>
+      </NotInDock>
     </section>
   )
 }
 
 /** A lista do que este grupo pôs na página e os ajustes do escolhido. */
-function PageItems({ panel, label, page, size, selectedId, onSelect, onAdd, onUpdate, onRemove, busy, freshId }: ItemsProps & { panel: ItemPanel; label: string; freshId: string | null }) {
+function PageItems({ panel, label, page, size, selectedId, onSelect, onAdd, onUpdate, onRemove, copied, onCopy, onPaste, busy, freshId }: ItemsProps & { panel: ItemPanel; label: string; freshId: string | null }) {
   const settings = useRef<HTMLDivElement>(null)
   const mine = page.elements.filter((element) => panelOf(element) === panel)
   const selected = mine.find((element) => element.id === selectedId)
 
-  // Os ajustes do que acabou de entrar ficam à vista: na folha do celular, estariam abaixo da dobra.
+  // Os ajustes do que acabou de entrar ficam à vista, mesmo com a lista comprida.
   useEffect(() => {
     if (freshId !== null && freshId === selectedId) settings.current?.scrollIntoView({ block: 'start' })
   }, [freshId, selectedId])
@@ -183,19 +211,29 @@ function PageItems({ panel, label, page, size, selectedId, onSelect, onAdd, onUp
   return (
     <>
       <PickList label={label} items={mine.map((element) => ({ id: element.id, name: itemName(element, page.elements) }))} selectedId={selected?.id ?? null} onSelect={onSelect} onRemove={onRemove} />
+      {copied && !selected && panelOf(copied) === panel && (
+        <DockOnly>
+          <DockChip label="Colar" icon={ClipboardPaste} disabled={busy} onClick={() => onPaste(copied)} />
+        </DockOnly>
+      )}
       {selected && (
-        <div ref={settings} className="scroll-mt-2">
-          <ItemFields
-            key={selected.id}
-            item={selected}
-            size={size}
-            busy={busy}
-            fresh={freshId === selected.id}
-            onUpdate={onUpdate}
-            onRemove={() => onRemove(selected.id)}
-            onDuplicate={() => onAdd({ ...selected, id: newEditId('elemento'), x: selected.x + 12, y: selected.y + 12 })}
-          />
-        </div>
+        <DockSelection id={selected.id} name={itemName(selected, page.elements)}>
+          <div ref={settings} className="scroll-mt-2">
+            <ItemFields
+              key={selected.id}
+              item={selected}
+              size={size}
+              busy={busy}
+              fresh={freshId === selected.id}
+              copied={copied}
+              onCopy={onCopy}
+              onPaste={onPaste}
+              onUpdate={onUpdate}
+              onRemove={() => onRemove(selected.id)}
+              onDuplicate={() => onAdd({ ...selected, id: newEditId('elemento'), x: selected.x + 12, y: selected.y + 12 })}
+            />
+          </div>
+        </DockSelection>
       )}
     </>
   )
@@ -280,10 +318,7 @@ export function MarkPanel(props: ItemsProps & { freshId: string | null; drawing:
       </div>
       {drawing && (
         <section aria-label="Caneta" className="grid gap-4">
-          <p className="text-caption font-normal text-fg-subtle">
-            <span className="lg:hidden">Feche este painel e arraste sobre a página para desenhar.</span>
-            <span className="max-lg:hidden">Arraste sobre a página para desenhar.</span>
-          </p>
+          <p className="text-caption font-normal text-fg-subtle">Arraste sobre a página para desenhar.</p>
           <ColorField label="Cor da caneta" value={pen.color} onChange={(color) => onPen({ ...pen, color })} />
           <Slider label="Espessura da caneta" min={0.5} max={20} step={0.5} value={pen.line} formatValue={points} onChange={(line) => onPen({ ...pen, line })} />
         </section>
@@ -573,11 +608,13 @@ function FreeNote({ free: { margins, blocked } }: { free: FreeMargins }) {
   const moved = Object.keys(margins).length
   if (moved === 0 && blocked.length === 0) return null
   return (
-    <Alert variant={blocked.length > 0 ? 'warning' : 'info'} title={blocked.length > 0 ? 'Falta espaço para o número' : 'Número ajustado'}>
-      {blocked.length > 0
-        ? `${blocked.length === 1 ? 'Na' : 'Nas'} ${positionsText(blocked)} não há espaço livre nesta posição, e o número fica sobre o conteúdo. Escolha outra posição ou um tamanho menor.`
-        : `${moved === 1 ? 'Em 1 página' : `Em ${moved} páginas`}, a distância da borda mudou para não cobrir o conteúdo.`}
-    </Alert>
+    <DockOption label="Aviso" icon={blocked.length > 0 ? TriangleAlert : Info} autoOpen={blocked.length > 0}>
+      <Alert variant={blocked.length > 0 ? 'warning' : 'info'} title={blocked.length > 0 ? 'Falta espaço para o número' : 'Número ajustado'}>
+        {blocked.length > 0
+          ? `${blocked.length === 1 ? 'Na' : 'Nas'} ${positionsText(blocked)} não há espaço livre nesta posição, e o número fica sobre o conteúdo. Escolha outra posição ou um tamanho menor.`
+          : `${moved === 1 ? 'Em 1 página' : `Em ${moved} páginas`}, a distância da borda mudou para não cobrir o conteúdo.`}
+      </Alert>
+    </DockOption>
   )
 }
 
@@ -586,7 +623,8 @@ export function StampsPanel({ stamps, onChange, busy, total, free, only }: Stamp
   const change = <K extends StampKey>(key: K, changes: Partial<StampChoices[K]>) => onChange({ ...stamps, [key]: { ...stamps[key], ...changes } }, `${key}-${Object.keys(changes).join()}`)
   return (
     <div className="grid gap-6">
-      {SECTIONS.filter(({ key }) => only === undefined || key === only).map(({ key, title }) => (
+      {SECTIONS.filter(({ key }) => only === undefined || key === only).map(({ key, title }) => {
+        const section = (
         <section key={key} aria-label={title} className="grid gap-4">
           {only === undefined && <h3 className="text-label font-semibold text-fg">{title}</h3>}
           {key === 'numbers' && stamps.numbers.on && stamps.numbers.avoid && <FreeNote free={free} />}
@@ -594,7 +632,15 @@ export function StampsPanel({ stamps, onChange, busy, total, free, only }: Stamp
           {key === 'header' && <OptionFields fields={HEADER_FIELDS} options={stamps.header} disabled={busy} onChange={(changes) => change('header', changes)} />}
           {key === 'watermark' && <OptionFields fields={without(WATERMARK_FIELDS, only !== undefined)} options={stamps.watermark} disabled={busy} onChange={(changes) => change('watermark', changes)} />}
         </section>
-      ))}
+        )
+        return only === undefined ? (
+          <DockFolder key={key} title={title}>
+            {section}
+          </DockFolder>
+        ) : (
+          section
+        )
+      })}
     </div>
   )
 }

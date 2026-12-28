@@ -54,6 +54,9 @@ async function downloadOne(page: Page, name: string): Promise<Uint8Array> {
   return new Uint8Array(await readFile(await file.path()))
 }
 
+/** Os testes usam a precisão Normal (92 MB); a alta, padrão no computador, baixa 256 MB. */
+const normalPrecision = (page: Page) => page.getByRole('radio', { name: 'Normal' }).click()
+
 const resultText = async (page: Page) => plain(await page.getByLabel('Texto do resultado').inputValue())
 
 /** As opções não dependem da largura da tela: no Chromium do computador e no Firefox basta. */
@@ -63,6 +66,10 @@ test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT
   const requests = watchRequests(page)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-curta.wav')])
+  // No computador, a alta precisão já vem escolhida; na tela de toque, a normal, que cabe na memória.
+  const touch = await page.evaluate(() => matchMedia('(pointer: coarse)').matches)
+  await expect(page.getByRole('radio', { name: touch ? 'Normal' : 'Alta' })).toBeChecked()
+  await normalPrecision(page)
   // O tamanho dos modelos e a memória aparecem antes de começar.
   await expect(page.getByText(/os modelos de transcrição \(91,7 MB\).*800 MB de memória/).first()).toBeVisible()
   await expect(page.getByLabel('Idioma da fala')).toHaveValue('pt')
@@ -106,6 +113,7 @@ test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT
   const before = requests.filter((url) => url.includes('/modelos/')).length
   await action(page, 'Escolher outro áudio').click()
   await chooseFiles(page, [await speech('fala-curta.wav')])
+  await normalPrecision(page)
   await action(page, 'Transcrever').click()
   await waitResult(page)
   await expect(dialog(page)).toHaveCount(0)
@@ -120,6 +128,7 @@ test('"Agora não" não baixa nada', async ({ page }) => {
   const requests = watchRequests(page)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-curta.wav')])
+  await normalPrecision(page)
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Agora não' }).click()
   await expect(dialog(page)).toHaveCount(0)
@@ -130,6 +139,7 @@ test('"Agora não" não baixa nada', async ({ page }) => {
 test('cancelar no meio para a transcrição e deixa começar de novo', async ({ page }) => {
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-longa.wav')])
+  await normalPrecision(page)
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
   await expect(page.getByRole('progressbar', { name: 'Transcrevendo' }).filter({ visible: true })).toBeVisible({ timeout: RUN_TIMEOUT })
@@ -141,6 +151,7 @@ test('cancelar no meio para a transcrição e deixa começar de novo', async ({ 
 test('emenda as janelas de 30 s: a frase da borda sai uma vez, inteira', async ({ page }) => {
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-longa.wav')])
+  await normalPrecision(page)
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
   await waitResult(page)
@@ -155,6 +166,7 @@ test('separar quem fala: cada pessoa com o nome no texto e nas legendas', async 
   onlyOnce(testInfo.project.name)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('dialogo.wav')])
+  await normalPrecision(page)
   await page.getByRole('switch', { name: 'Separar quem fala' }).check()
   await expect(page.getByText(/os modelos de transcrição \(91,7 MB, mais 7,8 MB para separar quem fala\)/).first()).toBeVisible()
   await action(page, 'Transcrever').click()
@@ -182,6 +194,7 @@ test('"Detectar automaticamente" mostra o idioma, e a lista de nomes ajuda a esc
   onlyOnce(testInfo.project.name)
   await openTool(page, '/audio/transcrever', 'Transcrever áudio')
   await chooseFiles(page, [await speech('fala-ingles.wav')])
+  await normalPrecision(page)
   await page.getByLabel('Idioma da fala').selectOption('auto')
   await expect(page.getByText('O idioma é identificado pela primeira fala e aplicado à gravação inteira.')).toBeVisible()
   await action(page, 'Transcrever').click()
@@ -192,6 +205,7 @@ test('"Detectar automaticamente" mostra o idioma, e a lista de nomes ajuda a esc
 
   await action(page, 'Escolher outro áudio').click()
   await chooseFiles(page, [await speech('nomes.wav')])
+  await normalPrecision(page)
   await page.getByLabel('Idioma da fala').selectOption('pt')
   await page.getByLabel('Nomes e palavras difíceis (opcional)').fill('Kwiatkowski, Guarapuava, Wenceslau Pereira')
   await action(page, 'Transcrever').click()
@@ -208,6 +222,7 @@ test('vídeo aberto no Início: "Transcrever vídeo" leva o vídeo, e som sem fa
   await page.getByRole('dialog', { name: 'O que fazer com este arquivo?' }).getByRole('link', { name: /^Transcrever vídeo/ }).click()
   await expect(page.getByRole('heading', { level: 1, name: 'Transcrever áudio', exact: true })).toBeVisible()
   await expect(page.getByText('segundos.mp4', { exact: true }).first()).toBeVisible()
+  await normalPrecision(page)
   await action(page, 'Transcrever').click()
   await dialog(page).getByRole('button', { name: 'Baixar e transcrever' }).click()
   // O som do vídeo de teste é um apito: o detector de fala não deixa o modelo escrever nada.

@@ -1,16 +1,20 @@
-import { createMemoryRouter, RouterProvider } from 'react-router'
+import { createMemoryRouter, RouterProvider, useLocation } from 'react-router'
 import { afterEach, beforeEach, describe, expect, it } from 'vitest'
 import { page, userEvent } from 'vitest/browser'
 import { render } from 'vitest-browser-react'
 import { ToastProvider } from '../../components/ui/Toast'
+import { overlaysOf } from '../../components/ui/useBackDismiss'
 import { EditorDemoPage } from '../../pages/EditorDemoPage'
 
 // O casco pelo editor de exemplo da vitrine, que o usa por inteiro.
 
+/** Os passos de painel que a tela já conhece: o voltar só pode ser tocado depois disso. */
+const Steps = () => <output aria-label="Passos abertos" className="fixed top-0">{overlaysOf(useLocation().state).length}</output>
+
 function open(initialEntries: string[] = ['/_design/editor']) {
   const router = createMemoryRouter(
     [
-      { path: '/_design/editor', element: <EditorDemoPage /> },
+      { path: '/_design/editor', element: <><EditorDemoPage /><Steps /></> },
       { path: '/_design', element: <h1>Vitrine</h1> },
     ],
     { initialEntries },
@@ -240,40 +244,54 @@ describe('casco do editor no celular', () => {
     expect(screen.getByRole('dialog').elements()).toHaveLength(0)
     const groups = screen.getByRole('group', { name: 'Grupos de edição' })
     expect(Math.round(groups.element().getBoundingClientRect().bottom)).toBe(780)
-    await expect.element(groups.getByRole('button', { name: 'Ajustes' })).toHaveAttribute('aria-expanded', 'false')
+    await expect.element(groups.getByRole('button', { name: 'Ajustes' })).toBeVisible()
     expect(document.documentElement.scrollWidth).toBe(360)
   })
 
-  it('o grupo sobe numa folha, com a prévia à vista na metade de cima', async () => {
+  it('o grupo troca a barra de baixo pelas opções dele, sem nada por cima da prévia', async () => {
     const screen = await open().screenPromise
     await screen.getByRole('button', { name: 'Ajustes' }).click()
-    const sheet = screen.getByRole('dialog', { name: 'Ajustes' })
-    await expect.element(sheet).toBeVisible()
-    const panel = sheet.element().getBoundingClientRect()
-    expect(panel.height).toBeLessThanOrEqual(780 * 0.48 + 1)
-    expect(card(screen).element().getBoundingClientRect().bottom).toBeLessThanOrEqual(780 * 0.52 + 1)
-    // O fundo não escurece: a cor que se vê é a que sai.
-    expect(getComputedStyle(sheet.element(), '::backdrop').backgroundColor).toBe('rgba(0, 0, 0, 0)')
+    const bar = screen.getByRole('group', { name: 'Ajustes' })
+    await expect.element(bar).toBeVisible()
+    expect(screen.getByRole('dialog').elements()).toHaveLength(0)
+    expect(screen.getByRole('group', { name: 'Grupos de edição' }).elements()).toHaveLength(0)
 
-    await sheet.getByRole('slider', { name: /Cantos/ }).fill('60')
+    await bar.getByRole('button', { name: /Cantos/ }).click()
+    const slider = screen.getByRole('slider', { name: /Cantos/ })
+    await expect.element(slider).toBeVisible()
+    // As duas linhas, juntas, e a prévia inteira acima delas.
+    const line = document.querySelector('[data-dock-control]')?.parentElement?.getBoundingClientRect()
+    expect(line?.bottom).toBeCloseTo(bar.element().getBoundingClientRect().top, 0)
+    expect(card(screen).element().getBoundingClientRect().bottom).toBeLessThanOrEqual((line?.top ?? 0) + 1)
+    expect(line?.top).toBeGreaterThan(780 * 0.7)
+
+    await slider.fill('60')
     expect(corners(screen)).toBe('60')
     await userEvent.keyboard('{Control>}z{/Control}')
     expect(corners(screen)).toBe('24')
   })
 
-  it('o voltar do navegador fecha a folha sem sair do editor', async () => {
+  it('Voltar, na barra, traz os grupos de novo, e o foco fica no que estava aberto', async () => {
+    const screen = await open().screenPromise
+    await screen.getByRole('button', { name: 'Ajustes' }).click()
+    await screen.getByRole('button', { name: 'Voltar aos grupos' }).click()
+    await expect.element(screen.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name: 'Ajustes' })).toHaveFocus()
+  })
+
+  it('o voltar do navegador sai do grupo sem sair do editor', async () => {
     const { router, screenPromise } = open(['/_design', '/_design/editor'])
     const screen = await screenPromise
     await screen.getByRole('button', { name: 'Texto' }).click()
-    const sheet = screen.getByRole('dialog', { name: 'Texto' })
-    await expect.element(sheet).toBeVisible()
+    const bar = screen.getByRole('group', { name: 'Texto' })
+    await expect.element(bar).toBeVisible()
+    await expect.element(screen.getByLabelText('Passos abertos')).toHaveTextContent('1')
     await router.navigate(-1)
-    await expect.element(sheet).not.toBeInTheDocument()
+    await expect.element(bar).not.toBeInTheDocument()
     await expect.element(screen.getByRole('region', { name: 'Prévia' })).toBeVisible()
   })
 
-  it('?painel= já abre a folha do grupo', async () => {
+  it('?painel= já abre o grupo', async () => {
     const screen = await open(['/_design/editor?painel=texto']).screenPromise
-    await expect.element(screen.getByRole('dialog', { name: 'Texto' })).toBeVisible()
+    await expect.element(screen.getByRole('group', { name: 'Texto' })).toBeVisible()
   })
 })

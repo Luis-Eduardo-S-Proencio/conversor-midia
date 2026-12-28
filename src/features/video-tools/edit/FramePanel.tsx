@@ -3,6 +3,7 @@ import { useId, useState } from 'react'
 import { CropOptions } from '../../../components/tool/CropOptions'
 import { Button } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { DockOption } from '../../../components/ui/dock'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Tabs } from '../../../components/ui/Tabs'
 import { aspectRatio, editField, fieldsOf, validateCropFields, type AspectChoice, type CropField, type CropFields } from '../../../core/crop-fields'
@@ -13,8 +14,9 @@ import type { Dimensions } from '../../../core/image/resize'
 import { MIN_VIDEO_CROP_SIDE, encodableSize } from '../../../core/video/crop'
 import { FRAME_FILLS, FRAME_RATIOS, cropFraction, cropPixels, type FrameFill, type FrameRatio, type VideoFrame } from '../../../core/video/frame'
 import { Caption } from './EditPanels'
+import { ZoomPanel, type ZoomPanelProps } from './ZoomPanel'
 
-export type FrameTab = 'crop' | 'ratio'
+export type FrameTab = 'crop' | 'ratio' | 'zoom'
 
 interface StepButton {
   step: OrientationStep
@@ -54,6 +56,7 @@ interface FramePanelProps {
   onTurn: (step: OrientationStep) => void
   /** Medidas do arquivo que sai. */
   output: Dimensions
+  zoom: Omit<ZoomPanelProps, 'disabled'>
   disabled: boolean
 }
 
@@ -144,10 +147,12 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
         <SegmentedControl<FrameRatio> label="Proporção" columns={3} options={RATIO_OPTIONS} value={frame.ratio} disabled={disabled} onChange={(ratio) => onFrame((current) => ({ ...current, ratio }))} />
         {hint && <Caption>{hint}</Caption>}
       </div>
-      <div className="grid gap-2">
-        <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
-        <Caption>{FILL_HINTS[frame.fill]}</Caption>
-      </div>
+      <DockOption label="Preenchimento">
+        <div className="grid gap-2">
+          <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
+          <Caption>{FILL_HINTS[frame.fill]}</Caption>
+        </div>
+      </DockOption>
       {frame.fill === 'color' && <ColorField label="Cor do fundo" value={frame.color} disabled={disabled} onChange={(color) => onFrame((current) => ({ ...current, color }), 'cor-fundo')} />}
       <dl className="flex items-baseline justify-between gap-3 text-sm">
         <dt className="text-fg-muted">Medidas do arquivo</dt>
@@ -158,7 +163,7 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
   )
 }
 
-/** Enquadramento: girar e espelhar, recortar (Recorte e giro) e mudar a proporção, com o que sobra em volta. */
+/** Enquadramento: girar e espelhar, recortar (Recorte e giro), mudar a proporção, com o que sobra em volta, e zoom em trechos. */
 export function FramePanel(props: FramePanelProps) {
   return (
     <Tabs<FrameTab>
@@ -168,6 +173,7 @@ export function FramePanel(props: FramePanelProps) {
       items={[
         { value: 'crop', label: 'Recorte e giro', content: <CropTab {...props} /> },
         { value: 'ratio', label: 'Proporção', content: <RatioTab {...props} /> },
+        { value: 'zoom', label: 'Zoom', content: <ZoomPanel {...props.zoom} disabled={props.disabled} /> },
       ]}
     />
   )

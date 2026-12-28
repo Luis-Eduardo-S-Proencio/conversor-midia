@@ -56,6 +56,8 @@ export interface Inspected<I> {
   meta?: readonly MetaItem[]
   /** Miniatura na lista. */
   thumbnail?: Blob
+  /** O que usar no lugar do arquivo daqui em diante (a foto que só abriu reduzida), e o aviso para a pessoa. */
+  replacement?: { blob: Blob; notice: string }
 }
 
 export interface OutputFile {
@@ -150,6 +152,8 @@ export type Label<O, I = unknown> = string | ((options: O, files: ReadonlyArray<
 export const labelOf = <O, I>(label: Label<O, I>, options: O, files: ReadonlyArray<KitFile<I>> = []): string => (typeof label === 'function' ? label(options, files) : label)
 
 export interface ResultPreviewProps<O, I> {
+  /** Troca um arquivo do resultado por outro, feito na própria prévia. */
+  onReplace: (index: number, blob: Blob) => void
   result: DoneResult
   files: ReadonlyArray<KitFile<I>>
   options: O
@@ -176,6 +180,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
    * escolha; `null`, nada muda.
    */
   toAddress?: (changes: Partial<O>) => string | null
+  /** O arquivo que abriu mudou a função da tela (um DOCX em "PDF para Word"): o endereço dela, para recarregar no mesmo lugar. */
+  fileAddress?: (options: O, files: ReadonlyArray<KitFile<I>>) => string | null
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>

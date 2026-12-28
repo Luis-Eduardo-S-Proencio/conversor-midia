@@ -1,12 +1,12 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type Page } from '@playwright/test'
+import { isWide, openPanel, reveal } from './dock.ts'
 import { expectNoAxeViolations } from './image-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 // O casco dos editores, pelo editor de exemplo da vitrine: o mesmo que os editores de verdade usam.
 
 const PATH = '/_design/editor'
-const isWide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
 
 /** Erros do console e da página: nenhum é esperado. */
 function trackErrors(page: Page): string[] {
@@ -14,22 +14,6 @@ function trackErrors(page: Page): string[] {
   page.on('pageerror', (error) => errors.push(error.message))
   page.on('console', (message) => message.type() === 'error' && errors.push(message.text()))
   return errors
-}
-
-async function openPanel(page: Page, name: string) {
-  if (isWide(page)) {
-    await page.getByRole('tab', { name }).click()
-    await expect(page.getByRole('tabpanel', { name })).toBeVisible()
-    return
-  }
-  await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name }).click()
-  await expect(page.getByRole('dialog', { name })).toBeVisible()
-}
-
-async function closePanel(page: Page) {
-  if (isWide(page)) return
-  await page.getByRole('dialog').getByRole('button', { name: 'Fechar' }).click()
-  await expect(page.getByRole('dialog')).toHaveCount(0)
 }
 
 test.describe('casco dos editores', () => {
@@ -61,11 +45,9 @@ test.describe('casco dos editores', () => {
   test('editar em dois grupos, desfazer e refazer', async ({ page }) => {
     await page.goto(PATH)
     await openPanel(page, 'Texto')
-    await page.getByRole('textbox', { name: 'Texto do cartão' }).fill('Olá')
-    await closePanel(page)
+    await (await reveal(page.getByRole('textbox', { name: 'Texto do cartão' }))).fill('Olá')
     await openPanel(page, 'Ajustes')
-    await page.getByRole('slider', { name: /Cantos/ }).fill('0')
-    await closePanel(page)
+    await (await reveal(page.getByRole('slider', { name: /Cantos/ }))).fill('0')
 
     const card = page.getByRole('img', { name: 'Cartão: Olá' })
     await expect(card.locator('rect')).toHaveAttribute('rx', '0')
@@ -81,20 +63,19 @@ test.describe('casco dos editores', () => {
 
   test('com o grupo aberto: a prévia continua à vista, sem violações nem rolagem lateral', async ({ page }) => {
     await page.goto(`${PATH}?painel=ajustes`)
-    await expect(page.getByRole('slider', { name: /Cantos/ })).toBeVisible()
+    await expect(await reveal(page.getByRole('slider', { name: /Cantos/ }))).toBeVisible()
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
     const card = await page.getByRole('img', { name: 'Cartão: Exemplo', includeHidden: true }).boundingBox()
-    const sheet = isWide(page) ? null : await page.getByRole('dialog').boundingBox()
+    const bar = isWide(page) ? null : await page.locator('[data-dock-control]').locator('..').boundingBox()
     if (!card) throw new Error('prévia ausente')
     expect(card.height).toBeGreaterThan(100)
-    if (sheet) expect(card.y + card.height).toBeLessThanOrEqual(sheet.y + 1)
+    if (bar) expect(card.y + card.height).toBeLessThanOrEqual(bar.y + 1)
   })
 
   test('exportar: o resultado e o arquivo com todas as edições', async ({ page }) => {
     await page.goto(`${PATH}?painel=texto`)
-    await page.getByRole('textbox', { name: 'Texto do cartão' }).fill('Olá <b>')
-    await closePanel(page)
+    await (await reveal(page.getByRole('textbox', { name: 'Texto do cartão' }))).fill('Olá <b>')
     await page.getByRole('button', { name: 'Exportar' }).click()
     const sheet = page.getByRole('dialog', { name: 'Exportar' })
     await sheet.getByRole('button', { name: 'Exportar' }).click()
@@ -141,9 +122,8 @@ test.describe('casco dos editores', () => {
     await expect(page).toHaveURL(/\/_design\/editor$/)
 
     await openPanel(page, 'Ajustes')
-    await page.getByRole('slider', { name: /Cantos/ }).fill('0')
-    await closePanel(page)
-    await page.getByRole('button', { name: 'Voltar' }).click()
+    await (await reveal(page.getByRole('slider', { name: /Cantos/ }))).fill('0')
+    await page.getByRole('button', { name: 'Voltar', exact: true }).click()
     const guard = page.getByRole('alertdialog', { name: 'Descartar a edição?' })
     await expect(guard).toBeVisible()
     await guard.getByRole('button', { name: 'Descartar' }).click()

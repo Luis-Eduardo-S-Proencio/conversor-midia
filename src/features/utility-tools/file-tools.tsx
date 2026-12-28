@@ -9,7 +9,7 @@ import { Select } from '../../components/ui/Select'
 import { FILE_KINDS, detectFileKind, type FileKind } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { mediaKindOf } from '../../core/media-kind'
-import { QUANTITIES, convertUnit, formatExact, formatUnit, parseNumber } from '../../core/util/units'
+import { QUANTITIES, convertUnit, formatExact, formatUnit, parseNumber, unitWarning } from '../../core/util/units'
 import { UserError, isAbort } from '../../core/user-error'
 import { formatTime } from '../../core/video/time'
 import { runImageTool } from '../../workers/image-tools-client'
@@ -313,7 +313,7 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
             value={options.quantity}
             onChange={(id) => {
               const next = QUANTITIES.find((item) => item.id === id)
-              onChange({ quantity: id, from: next?.units[0]?.id ?? '', to: next?.units[2]?.id ?? next?.units[1]?.id ?? '' })
+              if (next) onChange({ quantity: id, from: next.start[0], to: next.start[1] })
             }}
           />
         )}
@@ -321,7 +321,7 @@ function UnitsWorkspace({ options, onChange }: WorkspaceProps<UnitOptions, unkno
       <div className="grid items-end gap-4 sm:grid-cols-[minmax(0,1fr)_auto_minmax(0,1fr)]">
         <div className="grid gap-3">
           <Field label="De">{(control) => <Select {...control} options={units} value={options.from} onChange={(from) => onChange({ from })} />}</Field>
-          <Field label="Valor" error={options.value.trim() !== '' && value === null ? 'Digite um número.' : undefined}>
+          <Field label="Valor" error={options.value.trim() !== '' && value === null ? 'Digite um número.' : undefined} hint={(value !== null && unitWarning(options.quantity, value, options.from)) || undefined}>
             {(control) => <Input {...control} inputMode="decimal" autoComplete="off" value={options.value} onChange={(event) => onChange({ value: event.currentTarget.value })} />}
           </Field>
         </div>

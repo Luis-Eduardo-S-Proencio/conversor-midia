@@ -12,6 +12,7 @@ import { NEUTRAL_LOOK, lookMatrix, type PhotoLook } from './look'
 import { UPRIGHT, isUpright, orientedDimensions, type Orientation, type OrientationStep } from './orientation'
 import type { Dimensions } from './resize'
 import { ORIGINAL_SIZE, placeInSize, type SizeEdit } from './size-edit'
+import { measuredText } from './text-shape'
 
 interface Rect {
   x: number
@@ -42,6 +43,26 @@ export interface TextElement {
   align: 'left' | 'center' | 'right'
   outline: string | null
   background: string | null
+  /* Aparência de 28/12/2026: sem o campo, vale o comum (`TEXT_LOOK`), como nos textos de antes. */
+  italic?: boolean
+  underline?: boolean
+  strike?: boolean
+  /** Tudo em maiúsculas, sem mudar o que foi escrito. */
+  upper?: boolean
+  /** Espaço a mais entre as letras e altura da linha, em vezes o tamanho da letra. */
+  spacing?: number
+  leading?: number
+  /** De −1 (arco para baixo) a 1 (para cima). */
+  curve?: number
+  /** A segunda cor: as letras vão de `color` até ela, da esquerda para a direita. */
+  gradient?: string | null
+  /** Só o contorno (na cor dele ou, sem ele, na do texto). */
+  hollow?: boolean
+  outlineWidth?: number
+  /** Desfoque e distância em vezes o tamanho da letra; sem distância, um brilho em volta. */
+  shadow?: { color: string; blur: number; distance: number } | null
+  backgroundOpacity?: number
+  backgroundRadius?: number
   rotation: number
   opacity: number
   /** Travado no lugar: na prévia, só se escolhe (não se arrasta). */
@@ -104,6 +125,15 @@ export interface BorderEdit {
   color: string
 }
 
+/** A foto dentro da moldura: quanto é ampliada e onde fica no espaço que sobra (ou falta) em volta dela. */
+export interface Framing {
+  /** 1 é a foto como o recorte e o tamanho a deixam; menor que 1, sobra moldura em volta. */
+  zoom: number
+  /** De 0 (a borda esquerda ou de cima da foto encosta na da moldura) a 1 (a direita ou a de baixo). */
+  x: number
+  y: number
+}
+
 export interface WatermarkEdit {
   on: boolean
   mark: 'text' | 'image'
@@ -148,6 +178,8 @@ export interface PhotoContent {
   /** Intensidade do mosaico e do desfoque das áreas, de 0 a 100. */
   strength: number
   elements: readonly PhotoElement[]
+  /** Só vale com moldura ou cantos. */
+  framing: Framing
 }
 
 export interface PhotoEdit extends SharedEdit, PhotoContent {}
@@ -158,7 +190,11 @@ export const NO_WATERMARK: WatermarkEdit = { on: false, mark: 'text', text: '© 
 
 export const NEUTRAL_SHARED: SharedEdit = { orientation: UPRIGHT, size: ORIGINAL_SIZE, look: NEUTRAL_LOOK, blur: 0, watermark: NO_WATERMARK, border: NO_BORDER }
 
-export const NEUTRAL_CONTENT: PhotoContent = { crop: null, regions: [], strength: 50, elements: [] }
+export const CENTERED: Framing = { zoom: 1, x: 0.5, y: 0.5 }
+
+export const FRAMING_ZOOM = { min: 0.2, max: 4 } as const
+
+export const NEUTRAL_CONTENT: PhotoContent = { crop: null, regions: [], strength: 50, elements: [], framing: CENTERED }
 
 export const NEUTRAL_EDIT: PhotoEdit = { ...NEUTRAL_SHARED, ...NEUTRAL_CONTENT }
 
@@ -172,15 +208,49 @@ export interface FramePlan {
   /** O quadro (sem a moldura) e onde a parte da foto entra nele. */
   content: Dimensions
   picture: Rect
-  /** Moldura: espessura, raio dos cantos de dentro, a parte do quadro que fica e onde ele começa no arquivo. */
-  border: { line: number; radius: number; inner: Dimensions; x: number; y: number } | null
+  /**
+   * Moldura: espessura, raio dos cantos de dentro, a parte do quadro que fica e onde ele começa no arquivo. `room`: o
+   * espaço livre em volta da foto dentro dela (negativo quando a foto passa da moldura).
+   */
+  border: { line: number; radius: number; inner: Dimensions; x: number; y: number; room: { x: number; y: number } } | null
   output: Dimensions
 }
 
-const borderApplies = ({ shape, width }: BorderEdit) => shape !== 'rect' || width > 0
+export const borderApplies = ({ shape, width }: BorderEdit) => shape !== 'rect' || width > 0
+
+/** De um lado: que parte da foto aparece na moldura e onde ela entra. */
+function framedSide(start: number, length: number, picture: number, inner: number, zoom: number, place: number) {
+  const scaled = picture * zoom
+  const offset = (inner - scaled) * place
+  const from = Math.round(Math.max(0, offset))
+  const size = Math.max(1, Math.round(Math.min(inner, offset + scaled)) - from)
+  const first = Math.round((Math.max(0, -offset) / scaled) * length)
+  const count = Math.min(length - first, Math.max(1, Math.round((size / scaled) * length)))
+  return { crop: { start: start + first, length: count }, picture: { start: from, length: size } }
+}
+
+/** Ampliada ou fora do meio, o quadro passa a ser o de dentro da moldura, e a foto entra nele já na parte que aparece. */
+function moveInFrame({ crop, picture }: Pick<FramePlan, 'crop' | 'picture'>, inner: Dimensions, { zoom, x, y }: Framing): Pick<FramePlan, 'crop' | 'content' | 'picture'> {
+  const across = framedSide(crop.x, crop.width, picture.width, inner.width, zoom, x)
+  const down = framedSide(crop.y, crop.height, picture.height, inner.height, zoom, y)
+  return {
+    crop: { x: across.crop.start, y: down.crop.start, width: across.crop.length, height: down.crop.length },
+    content: inner,
+    picture: { x: across.picture.start, y: down.picture.start, width: across.picture.length, height: down.picture.length },
+  }
+}
+
+const clampTo = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
+
+/** A foto arrastada (px do arquivo) e ampliada dentro da moldura; sem espaço numa direção, ela não anda nela. */
+export function dragInFrame(plan: FramePlan, from: Framing, dx: number, dy: number, factor = 1): Framing {
+  const room = plan.border?.room
+  const place = (value: number, moved: number, space: number) => (Math.abs(space) < 1 ? value : clampTo(value + moved / space, 0, 1))
+  return { zoom: clampTo(from.zoom * factor, FRAMING_ZOOM.min, FRAMING_ZOOM.max), x: room ? place(from.x, dx, room.x) : from.x, y: room ? place(from.y, dy, room.y) : from.y }
+}
 
 /** `source`: medidas da foto decodificada, antes do giro. */
-export function framePlan(source: Dimensions, edit: Pick<PhotoEdit, 'orientation' | 'crop' | 'size' | 'border'>): FramePlan {
+export function framePlan(source: Dimensions, edit: Pick<PhotoEdit, 'orientation' | 'crop' | 'size' | 'border'> & Partial<Pick<PhotoEdit, 'framing'>>): FramePlan {
   const oriented = orientedDimensions(source, edit.orientation)
   const { crop, content, picture } = placeInSize(edit.crop ?? fullCrop(oriented), edit.size)
   if (!borderApplies(edit.border)) return { oriented, crop, content, picture, border: null, output: content }
@@ -189,12 +259,14 @@ export function framePlan(source: Dimensions, edit: Pick<PhotoEdit, 'orientation
   const line = Math.round((side * width) / 100)
   const inner = shape === 'circle' ? { width: side, height: side } : content
   const corner = { rect: 0, rounded: (side * radius) / 100, circle: side / 2 }[shape]
+  const framing = edit.framing ?? CENTERED
+  const centered = framing.zoom === 1 && framing.x === 0.5 && framing.y === 0.5
+  const placed = centered ? { crop, content, picture } : moveInFrame({ crop, picture }, inner, framing)
+  const room = { x: inner.width - picture.width * framing.zoom, y: inner.height - picture.height * framing.zoom }
   return {
     oriented,
-    crop,
-    content,
-    picture,
-    border: { line, radius: corner, inner, x: line - Math.floor((content.width - inner.width) / 2), y: line - Math.floor((content.height - inner.height) / 2) },
+    ...placed,
+    border: { line, radius: corner, inner, x: line - Math.floor((placed.content.width - inner.width) / 2), y: line - Math.floor((placed.content.height - inner.height) / 2), room },
     output: { width: inner.width + line * 2, height: inner.height + line * 2 },
   }
 }
@@ -230,7 +302,7 @@ export function scalePlan(plan: FramePlan, scale: number): FramePlan {
     ...plan,
     content: size(plan.content),
     picture: { ...place(plan.picture), ...size(plan.picture) },
-    border: plan.border && inner && { line, radius: plan.border.radius * scale, inner, ...place(plan.border) },
+    border: plan.border && inner && { line, radius: plan.border.radius * scale, inner, ...place(plan.border), room: { x: plan.border.room.x * scale, y: plan.border.room.y * scale } },
     output: inner ? { width: inner.width + line * 2, height: inner.height + line * 2 } : size(plan.output),
   }
 }
@@ -280,10 +352,15 @@ export const lengthForContent = (plan: FramePlan, share: number): number => (sha
 /** O inverso: quanto do lado menor do quadro esta medida ocupa. */
 export const shareOfContent = (plan: FramePlan, fraction: number): number => lengthInContent(plan, fraction) / Math.min(plan.content.width, plan.content.height)
 
-/** Área de pegar o texto, em pixels do quadro: estimada sem medir a fonte. */
-export function textBox(plan: FramePlan, { text, size }: Pick<TextElement, 'text' | 'size'>): Dimensions {
-  const letter = lengthInContent(plan, size)
-  const lines = text.split('\n')
+/** Área de pegar o texto, em pixels do quadro: medida na fonte, com uma folga; onde não dá para medir, estimada. */
+export function textBox(plan: FramePlan, shape: Pick<TextElement, 'text' | 'size'> & Partial<TextElement>): Dimensions {
+  const letter = lengthInContent(plan, shape.size)
+  const measured = shape.font === undefined ? null : measuredText({ ...shape, font: shape.font, bold: shape.bold ?? false, align: shape.align ?? 'center' }, letter)
+  if (measured) {
+    const pad = letter * (shape.background ? 0.7 : 0.3)
+    return { width: measured.width + pad, height: measured.height + (shape.background ? letter * 0.28 : 0) }
+  }
+  const lines = shape.text.split('\n')
   return { width: Math.max(1, ...lines.map((line) => line.length)) * letter * 0.58, height: lines.length * letter * 1.2 }
 }
 
@@ -348,6 +425,11 @@ function turnCrop(crop: CropRect, size: Dimensions, step: OrientationStep): Crop
   }
 }
 
+function turnFraming({ zoom, x, y }: Framing, step: OrientationStep): Framing {
+  const [turnedX, turnedY] = TURN[step](x, y)
+  return { zoom, x: turnedX, y: turnedY }
+}
+
 /** `oriented`: medidas da foto antes deste giro. */
 export function turnContent<C extends PhotoContent>(content: C, oriented: Dimensions, step: OrientationStep): C {
   return {
@@ -355,6 +437,7 @@ export function turnContent<C extends PhotoContent>(content: C, oriented: Dimens
     crop: content.crop && turnCrop(content.crop, oriented, step),
     regions: content.regions.map((region) => turnRect(region, step)),
     elements: content.elements.map((element) => turnElement(element, step)),
+    framing: turnFraming(content.framing, step),
   }
 }
 

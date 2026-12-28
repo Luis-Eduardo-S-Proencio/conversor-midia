@@ -158,7 +158,15 @@ const SECTIONS: readonly LegalSection[] = [
   {
     id: 'interface',
     title: 'Fontes e ícones da interface',
-    content: <p>As fontes Inter, Dancing Script, Playfair Display, Courier Prime, Fredoka, Bebas Neue e Caveat usam a licença OFL, e os ícones Lucide, a licença ISC.</p>,
+    content: (
+      <p>
+        As fontes Inter, Abril Fatface, Amatic SC, Anton, Bangers, Bebas Neue, Caveat, Cinzel, Courier Prime, Creepster, Dancing Script, Fredoka, Great Vibes, Lobster, Montserrat, Oswald, Pacifico, Playfair Display, Press Start 2P e Righteous usam a licença OFL; a Permanent Marker, a licença Apache 2.0; e os ícones Lucide, a licença ISC:{' '}
+        <a href="/licencas/textos.txt" className={LEGAL_LINK}>
+          textos das licenças destas fontes
+        </a>
+        .
+      </p>
+    ),
   },
 ]
 

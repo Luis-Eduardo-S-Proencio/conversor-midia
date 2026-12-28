@@ -1,13 +1,15 @@
 import { ZoomIn, ZoomOut } from 'lucide-react'
-import { useEffect, useLayoutEffect, useRef, useState, type PointerEvent, type ReactNode } from 'react'
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type PointerEvent, type ReactNode } from 'react'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { IconButton } from '../../../components/ui/Button'
 import { cx } from '../../../components/ui/cx'
-import { lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type HideRegion, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { dragInFrame, lengthInContent, pointFromOutput, watermarkApplies, type FramePlan, type Framing, type HideRegion, type LineElement, type PhotoElement, type ShapeElement, type TextElement, type WatermarkEdit } from '../../../core/image/photo-edit'
 import { CORNERS, boxCorner, elementBox, elementName, guidesFor, lineEnd, moveElementTo, moveElementsBy, moveEnd, moveRegionTo, regionBox, regionFromBox, resizeBox, scaleText, shapeFromBox, snapToGuides, turnBy, type Box, type Corner, type Guides, type Point } from '../../../core/image/photo-elements'
 import type { Dimensions } from '../../../core/image/resize'
 import { placeFromCenter, stampCenter, stampSize, type Stamp } from '../../../core/image/watermark'
+import { ColorPickArea, ColorPickNote } from './ColorPicker'
 import { ElementLayer, type LayerArea } from './ElementLayer'
+import { TextOnPhoto } from './TextOnPhoto'
 import type { WatermarkArt } from './useWatermarkArt'
 
 /** `view`: só mostra; `select`: mexer nos elementos; `hide`: marcar áreas; `draw`: desenhar; `crop`: recortar. */
@@ -57,6 +59,18 @@ interface PhotoStageProps {
   onAddStroke: (points: number[]) => void
   /** Soltou o dedo ou o botão: a próxima mudança é outro passo de desfazer. */
   onGestureEnd: () => void
+  /** O texto que está sendo escrito na própria foto. */
+  writingId?: string | null
+  /** O que se faz com o selecionado, num canto da foto (no celular). */
+  overlay?: ReactNode
+  /** Conta-gotas ligado: o próximo toque na foto entrega a cor daquele ponto. */
+  picker?: (color: string) => void
+  onPicked?: () => void
+  onWrite?: (id: string) => void
+  onWriteEnd?: () => void
+  /** Com a moldura aberta: arrastar o fundo move a foto dentro dela, e a pinça a amplia (no lugar do zoom da tela). */
+  framing?: Framing
+  onFraming?: (framing: Framing) => void
   /** A área de recorte em volta da foto, no modo de recortar. */
   renderCrop: (picture: ReactNode) => ReactNode
   /** Maior lado em que a foto aparece, em px do aparelho: com zoom, a prévia precisa de mais detalhe. */
@@ -105,10 +119,26 @@ function Picture({ bitmap, label, size, plan, layer, area }: { bitmap: ImageBitm
   const ref = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const canvas = ref.current
-    if (!canvas || bitmap.width === 0) return
-    canvas.width = bitmap.width
-    canvas.height = bitmap.height
-    canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+    if (!canvas) return
+    const draw = () => {
+      if (bitmap.width === 0) return
+      canvas.width = bitmap.width
+      canvas.height = bitmap.height
+      canvas.getContext('2d')?.drawImage(bitmap, 0, 0)
+    }
+    draw()
+    // Em segundo plano, o celular apaga o canvas para liberar memória: ao voltar, só o texto por cima era redesenhado.
+    const back = () => {
+      if (document.visibilityState === 'visible') draw()
+    }
+    document.addEventListener('visibilitychange', back)
+    window.addEventListener('pageshow', back)
+    canvas.addEventListener('contextrestored', draw)
+    return () => {
+      document.removeEventListener('visibilitychange', back)
+      window.removeEventListener('pageshow', back)
+      canvas.removeEventListener('contextrestored', draw)
+    }
   }, [bitmap])
   return (
     <div className="relative" style={size}>
@@ -125,7 +155,7 @@ function Picture({ bitmap, label, size, plan, layer, area }: { bitmap: ImageBitm
  */
 type Gesture =
   /** `toggle`: escolhendo vários, um toque sem arrastar põe ou tira o elemento da escolha. */
-  | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides; group: readonly PhotoElement[]; toggle: boolean }
+  | { kind: 'move'; element: PhotoElement; box: Box; from: Point; guides: Guides; group: readonly PhotoElement[]; toggle: boolean; write: boolean }
   | { kind: 'resize'; element: PhotoElement; box: Box; corner: Corner; from: Point; grip: Point }
   | { kind: 'rotate'; element: TextElement | ShapeElement; box: Box; from: Point }
   | { kind: 'end'; element: LineElement; end: 1 | 2; grip: Point }
@@ -134,6 +164,7 @@ type Gesture =
   | { kind: 'mark-rotate'; mark: WatermarkEdit; box: Box; from: Point }
   | { kind: 'move-region'; region: HideRegion; box: Box; from: Point }
   | { kind: 'resize-region'; region: HideRegion; box: Box; corner: Corner; grip: Point }
+  | { kind: 'frame'; framing: Framing; from: Point }
   | { kind: 'area'; from: Point }
   | { kind: 'stroke' }
 
@@ -169,7 +200,7 @@ interface StageItemProps extends Pick<ItemProps, 'name' | 'zoom' | 'selected'> {
   onFocus: () => void
   onPointerDown: (event: PointerEvent) => void
   round?: boolean
-  /** Contorno sempre à vista (áreas escondidas); sem isso, só ao passar o mouse. */
+  /** Do tamanho exato do que tapa (áreas escondidas); sem isso, a área de pegar tem um mínimo. */
   marked?: boolean
   locked?: boolean
   children: ReactNode
@@ -188,7 +219,7 @@ function StageItem({ name, zoom, selected, box, handles = selected, onFocus, onP
         'absolute touch-none',
         locked ? 'cursor-default' : 'cursor-move',
         round && 'rounded-[50%]',
-        selected ? (locked ? 'outline-2 outline-accent outline-dashed' : 'outline-2 outline-accent') : marked ? 'outline-1 outline-fg/70 outline-dashed' : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
+        selected ? (locked ? 'outline-2 outline-accent outline-dashed' : 'outline-2 outline-accent') : 'outline-1 outline-transparent outline-dashed hover:pointer-fine:outline-fg/70',
       )}
       style={boxStyle(box, zoom, marked ? 0 : MIN_TARGET)}
     >
@@ -237,7 +268,7 @@ function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group,
       return
     }
     // Escolhendo vários, arrastar ainda move (o grupo, se ele está nele); só o toque parado escolhe.
-    if (!element.locked) return onBegin(event, (from) => ({ kind: 'move', element, box, from, guides: guides(), group: group(), toggle: picking }))
+    if (!element.locked) return onBegin(event, (from) => ({ kind: 'move', element, box, from, guides: guides(), group: group(), toggle: picking, write: primary && element.kind === 'text' && !picking }))
     // Travado: só escolhe (e o toque não chega à foto, que tiraria a escolha).
     event.stopPropagation()
     onSelect(element.id)
@@ -310,7 +341,7 @@ function resizeMark(plan: FramePlan, { mark, stamp, box, from, proportion }: Ext
  * arrastar. Elementos e marca são desenhados na hora pela camada (`ElementLayer`): arrastar não espera o Worker, e cada
  * mudança vai ao estado no máximo uma vez por quadro da tela.
  */
-export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, selectedIds, picking, pen, onSelect, onToggle, onElement, onElements, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail }: PhotoStageProps) {
+export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, regions, selectedId, selectedIds, picking, pen, onSelect, onToggle, onElement, onElements, onWatermark, onRegion, onAddRegion, onAddStroke, onGestureEnd, renderCrop, onDetail, writingId = null, overlay, picker, onPicked, onWrite, onWriteEnd, framing, onFraming }: PhotoStageProps) {
   const { ref, room } = useRoom()
   const stage = useRef<HTMLDivElement>(null)
   const scroller = useRef<HTMLDivElement>(null)
@@ -320,7 +351,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const panning = useRef<{ x: number; y: number; left: number; top: number } | null>(null)
   // Toque: os dedos na área e, com dois, a pinça (distância e zoom do começo e o ponto da foto entre os dedos).
   const touches = useRef(new Map<number, { x: number; y: number }>())
-  const pinch = useRef<{ distance: number; view: number; fx: number; fy: number } | null>(null)
+  const pinch = useRef<{ distance: number; view: number; fx: number; fy: number; middle: Point; framing?: Framing } | null>(null)
+  // O texto tocado sem arrastar: o clique que vem em seguida abre a escrita (só nele o iPhone sobe o teclado).
+  const tappedText = useRef<string | null>(null)
   const hovering = useRef(false)
   const [spaceDown, setSpaceDown] = useState(false)
   const [panActive, setPanActive] = useState(false)
@@ -471,13 +504,18 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     for (const id of touches.current.keys()) if (!area.hasPointerCapture(id)) area.setPointerCapture(id)
     const points = fingers()
     const middle = middleOf(points)
-    pinch.current = { distance: Math.max(1, spread(points)), view, fx: (middle.x - box.left) / box.width, fy: (middle.y - box.top) / box.height }
+    pinch.current = { distance: Math.max(1, spread(points)), view, fx: (middle.x - box.left) / box.width, fy: (middle.y - box.top) / box.height, middle, framing }
   }
 
   /** A foto cresce com a distância entre os dedos, e o ponto que estava entre eles segue o meio deles (também move). */
   function movePinch(start: NonNullable<typeof pinch.current>) {
     const points = fingers()
     const middle = middleOf(points)
+    if (start.framing) {
+      const from = start.framing
+      schedule(() => onFraming?.(dragInFrame(plan, from, (middle.x - start.middle.x) / zoom, (middle.y - start.middle.y) / zoom, spread(points) / start.distance)))
+      return
+    }
     const next = clamp((start.view * spread(points)) / start.distance, 1, maxMagnify)
     anchor.current = { fx: start.fx, fy: start.fy, x: middle.x, y: middle.y }
     if (Math.round(fit.width * next) === size.width) applyAnchor()
@@ -531,7 +569,13 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     noteTap(event)
     if (pinch.current) {
       event.stopPropagation()
-      if (touches.current.size < 2) pinch.current = null
+      if (touches.current.size < 2) {
+        if (pinch.current.framing) {
+          flush()
+          onGestureEnd()
+        }
+        pinch.current = null
+      }
       return
     }
     if (!panning.current) return
@@ -541,7 +585,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   }
 
   const placeholder = error ? <p className="max-w-text text-center text-secondary text-danger">{error}</p> : <BusyNote>Abrindo a prévia…</BusyNote>
-  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={layer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
+  // Escrevendo num texto curvo, ele fica reto: o cursor não acompanha um arco.
+  const bent = mode === 'select' && layer.elements.some((element) => element.id === writingId && element.kind === 'text' && element.curve)
+  const shownLayer = useMemo(() => (bent ? { ...layer, elements: layer.elements.map((element) => (element.id === writingId ? { ...element, curve: 0 } : element)) } : layer), [bent, layer, writingId])
+  const picture = bitmap && room.width > 0 ? <Picture bitmap={bitmap} label={label} size={size} plan={plan} layer={shownLayer} area={view > 1 ? (shownArea ?? undefined) : undefined} /> : null
 
   function pointOf(event: PointerEvent): Point {
     const rect = stage.current?.getBoundingClientRect()
@@ -622,6 +669,11 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
 
   function handleDown(event: PointerEvent) {
     if (event.button !== 0 || busy()) return
+    if (mode === 'select' && framing) {
+      onSelect(null)
+      begin(event, (from) => ({ kind: 'frame', framing, from }))
+      return
+    }
     if (mode === 'select' && isSecondTap(event)) {
       event.stopPropagation()
       toggleZoom({ x: event.clientX, y: event.clientY })
@@ -704,6 +756,9 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
       case 'resize-region':
         schedule(() => onRegion({ ...current.region, ...regionFromBox(plan, resizeBox(current.box, current.corner, plus(to, current.grip))) }))
         break
+      case 'frame':
+        schedule(() => onFraming?.(dragInFrame(plan, current.framing, to.x - current.from.x, to.y - current.from.y)))
+        break
       case 'area': {
         const end = { x: Math.min(plan.output.width, Math.max(0, to.x)), y: Math.min(plan.output.height, Math.max(0, to.y)) }
         setDraft({ area: { x: (current.from.x + end.x) / 2, y: (current.from.y + end.y) / 2, width: Math.abs(end.x - current.from.x), height: Math.abs(end.y - current.from.y), rotation: 0 } })
@@ -733,6 +788,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
     }
     setDraft({})
     if (current.kind === 'move' && current.toggle && !pressed.current.dragging) onToggle(current.element.id)
+    if (current.kind === 'move' && current.write && !pressed.current.dragging && event?.type === 'pointerup') tappedText.current = current.element.id
     onGestureEnd()
   }
 
@@ -742,6 +798,8 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
   const groupOf = (id: string) => () => (selectedIds.includes(id) ? elements.filter((element) => element.id !== id && selectedIds.includes(element.id) && !element.locked) : [])
 
   const percent = Math.round(zoom * 100)
+  const writing = elements.find((element) => element.id === writingId)
+  const endPick = useCallback(() => onPicked?.(), [onPicked])
 
   return (
     <div ref={ref} className="relative size-full">
@@ -775,13 +833,20 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
               onPointerMove={handleMove}
               onPointerUp={handleUp}
               onPointerCancel={handleUp}
-              className={cx('relative select-none focus:outline-none', (mode === 'hide' || mode === 'draw') && 'cursor-crosshair touch-none')}
+              onClick={() => {
+                const id = tappedText.current
+                tappedText.current = null
+                if (id !== null) onWrite?.(id)
+              }}
+              className={cx('relative select-none focus:outline-none', (mode === 'hide' || mode === 'draw') && 'cursor-crosshair touch-none', mode === 'select' && framing && 'cursor-grab')}
               style={size}
             >
               {picture}
               {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={selectedIds.includes(element.id)} primary={element.id === selectedId && selectedIds.length < 2} group={groupOf(element.id)} picking={picking} onToggle={onToggle} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
               {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
               {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
+              {mode === 'select' && writing?.kind === 'text' && <TextOnPhoto key={writing.id} element={writing} plan={plan} zoom={zoom} onChange={onElement} onEnd={() => onWriteEnd?.()} />}
+              {bitmap && picker && <ColorPickArea bitmap={bitmap} onPick={picker} onEnd={endPick} />}
               {snapped.x !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-y-0 w-px bg-accent" style={{ left: snapped.x * zoom }} />}
               {snapped.y !== null && <span aria-hidden="true" className="pointer-events-none absolute inset-x-0 h-px bg-accent" style={{ top: snapped.y * zoom }} />}
               {draft.area && <div className="pointer-events-none absolute border-2 border-accent bg-accent-soft" style={boxStyle(draft.area, zoom)} />}
@@ -794,8 +859,10 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
           )}
         </div>
       </div>
+      {picture && !picker && overlay}
+      {picture && picker && <ColorPickNote onEnd={endPick} />}
       {picture && mode !== 'crop' && (
-        <div role="group" aria-label="Zoom" className="absolute right-2 bottom-2 z-10 flex items-center gap-0.5 rounded-full border border-border bg-surface p-0.5 shadow-sm">
+        <div role="group" aria-label="Zoom" className="absolute right-2 bottom-2 z-10 max-[22rem]:right-0 flex items-center gap-0.5 rounded-full border border-border bg-surface-1 p-0.5 shadow-sm">
           <IconButton icon={ZoomOut} label="Diminuir zoom" tooltipSide="above" disabled={view <= 1} onClick={() => zoomStep(-1)} className="rounded-full" />
           <button type="button" aria-label={`Zoom de ${percent}%. Ajustar à tela`} disabled={view <= 1} onClick={() => zoomTo(1)} className="pressable h-11 min-w-14 rounded-full px-2 text-secondary font-medium tabular-nums text-fg hover:bg-surface-hover disabled:text-fg-muted disabled:hover:bg-transparent">
             {percent}%

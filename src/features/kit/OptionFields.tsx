@@ -3,6 +3,7 @@ import { useState } from 'react'
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { IconButton } from '../../components/ui/Button'
 import { ColorField } from '../../components/ui/ColorField'
+import { DockOption } from '../../components/ui/dock'
 import { Field } from '../../components/ui/Field'
 import { Icon } from '../../components/ui/Icon'
 import { Input } from '../../components/ui/Input'
@@ -83,26 +84,28 @@ function FileField({ label, button, kinds, value, hint, disabled, onChange }: Fi
     } else setError(`Escolha um arquivo ${kindList(kinds)}.`)
   }
   return (
-    <div className="grid gap-2">
-      <p className="text-sm font-medium text-fg">{label}</p>
-      {value ? (
-        <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
-          <Icon icon={Paperclip} size="sm" className="text-fg-subtle" />
-          <span className="min-w-0 flex-1 truncate text-sm text-fg">{value.name}</span>
-          <IconButton icon={X} size="sm" label={`Remover ${value.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onChange(null)} />
-        </div>
-      ) : (
-        <FilePickerButton accept={acceptOf(kinds)} multiple={false} disabled={disabled} onFiles={(files) => void pick(files)}>
-          {button}
-        </FilePickerButton>
-      )}
-      {error && (
-        <p role="alert" className="text-sm text-danger">
-          {error}
-        </p>
-      )}
-      {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
-    </div>
+    <DockOption label={label}>
+      <div className="grid gap-2">
+        <p className="text-sm font-medium text-fg">{label}</p>
+        {value ? (
+          <div className="flex items-center gap-2 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
+            <Icon icon={Paperclip} size="sm" className="text-fg-subtle" />
+            <span className="min-w-0 flex-1 truncate text-sm text-fg">{value.name}</span>
+            <IconButton icon={X} size="sm" label={`Remover ${value.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onChange(null)} />
+          </div>
+        ) : (
+          <FilePickerButton accept={acceptOf(kinds)} multiple={false} disabled={disabled} onFiles={(files) => void pick(files)}>
+            {button}
+          </FilePickerButton>
+        )}
+        {error && (
+          <p role="alert" className="text-sm text-danger">
+            {error}
+          </p>
+        )}
+        {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
+      </div>
+    </DockOption>
   )
 }
 
@@ -128,10 +131,12 @@ export function OptionFields<O extends object>({ fields, options, onChange, disa
         switch (field.type) {
           case 'segmented':
             return (
-              <div key={field.key} className="grid gap-2">
-                <SegmentedControl label={field.label} options={field.options} value={String(value)} columns={field.columns} disabled={disabled} onChange={(next) => set(field.key, next)} />
-                {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
-              </div>
+              <DockOption key={field.key} label={field.label}>
+                <div className="grid gap-2">
+                  <SegmentedControl label={field.label} options={field.options} value={String(value)} columns={field.columns} disabled={disabled} onChange={(next) => set(field.key, next)} />
+                  {hint && <p className="text-xs text-fg-subtle">{hint}</p>}
+                </div>
+              </DockOption>
             )
           case 'select':
             return (

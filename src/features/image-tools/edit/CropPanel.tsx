@@ -3,6 +3,7 @@ import { useId, useState, type ReactNode } from 'react'
 import { CropOptions } from '../../../components/tool/CropOptions'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
+import { DockOption } from '../../../components/ui/dock'
 import { Field } from '../../../components/ui/Field'
 import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
@@ -191,14 +192,20 @@ function SizeTabContent({ edit: { size }, plan, changeShared, scope }: CropPanel
       {size.mode === 'percent' && (
         <Slider label="Novo tamanho" value={size.percent} min={PERCENT_RANGE.min} max={PERCENT_RANGE.max} step={PERCENT_RANGE.step} formatValue={(value) => `${value}%`} hint="Porcentagem da largura e da altura." onChange={(percent) => change({ percent })} />
       )}
-      {size.mode === 'pixels' && <PixelFields size={size} onChange={change} />}
+      {size.mode === 'pixels' && (
+        <DockOption label="Medidas em pixels" autoOpen>
+          <PixelFields size={size} onChange={change} />
+        </DockOption>
+      )}
       {size.mode === 'social' && (
         <>
           <Field label="Destino da publicação">{(control) => <Select {...control} options={PRESET_OPTIONS} value={size.preset} onChange={(preset) => change({ preset })} />}</Field>
-          <div className="grid gap-2">
-            <SegmentedControl label="Enquadramento" columns={3} options={FITS} value={size.fit} onChange={(fit) => change({ fit })} />
-            <p className="text-xs text-fg-subtle">{FIT_HINTS[size.fit]}</p>
-          </div>
+          <DockOption label="Enquadramento">
+            <div className="grid gap-2">
+              <SegmentedControl label="Enquadramento" columns={3} options={FITS} value={size.fit} onChange={(fit) => change({ fit })} />
+              <p className="text-xs text-fg-subtle">{FIT_HINTS[size.fit]}</p>
+            </div>
+          </DockOption>
           {size.fit === 'contain' && <ColorField label="Cor do fundo" value={size.color} onChange={(color) => change({ color })} />}
         </>
       )}

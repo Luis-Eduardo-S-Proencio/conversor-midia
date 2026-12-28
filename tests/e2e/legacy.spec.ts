@@ -28,6 +28,7 @@ const OWN_NAMES = new Map([
   ['/documentos/powerpoint-para-pdf', 'PowerPoint para PDF'],
   ['/documentos/pdf-para-imagem', 'PDF para imagem'],
   ['/documentos/imagens-para-pdf', 'Imagens para PDF'],
+  ['/videos/extrair-audio', 'Extrair áudio'],
 ])
 
 test('as 89 ferramentas de antes têm endereço: o próprio ou o da que ficou com a função', () => {

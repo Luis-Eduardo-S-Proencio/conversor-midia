@@ -382,3 +382,16 @@ PDF em hebraico ou árabe (opcional): ordem certa? ___ · lado certo? ___
 PDF com fórmulas (opcional): equações inteiras e nítidas? ___ · alguma sumiu ou virou letras soltas? ___
 Prints ou gravação de tela dos problemas
 ```
+
+**Correções de 28/12/2026** (de preferência em um celular simples, além do seu)
+
+1. Editar imagem: escolha uma foto da câmera direto da galeria. Ela abre, e continua aberta depois de alguns minutos.
+2. No meio da edição, vá para outro app pesado (câmera, jogo) e volte. A foto e a edição continuam lá; se a página recarregou, a edição volta sozinha.
+3. Puxe a foto para baixo com o dedo: a página não recarrega. Role os ajustes: nenhum valor muda.
+4. Adicione um texto, toque nele e digite na própria foto. Use Copiar, Colar e Excluir na barra de baixo.
+5. Bordas: com moldura, arraste a foto e use dois dedos para ampliar dentro dela.
+6. Remover fundo: no resultado, "Apagar ou restaurar partes", com o dedo e com dois dedos para ampliar.
+7. Editar vídeo: adicione um áudio gravado no celular (gravador ou WhatsApp) e grave um pelo microfone.
+8. Editar vídeo, Enquadramento, Zoom: adicione um zoom, mude a duração e exporte.
+9. Converter para Word: um PDF de verdade termina ou mostra uma mensagem; nunca fica carregando sem fim.
+10. Transcrever áudio: a mesma gravação na precisão Normal e na Alta. Anote o tempo e os erros de cada uma.

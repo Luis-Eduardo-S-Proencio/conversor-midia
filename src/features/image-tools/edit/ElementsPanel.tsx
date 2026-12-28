@@ -302,7 +302,7 @@ function ElementsTabContent(props: ElementsPanelProps) {
 
   const actions = (
     <>
-      <CopyPasteChip paste={copied} onCopy={onCopy} onPaste={onPasteChosen} />
+      <CopyPasteChip copied={copied} onCopy={onCopy} onPaste={onPasteChosen} />
       <DockChip label="Excluir" icon={Trash2} danger onClick={() => onRemoveMany(selectedIds)} />
     </>
   )

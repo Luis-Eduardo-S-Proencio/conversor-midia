@@ -60,13 +60,15 @@ test('celular: o texto novo se escreve na foto, e a barra copia, cola e exclui',
   expect((await text.boundingBox())?.y).toBeGreaterThan((before?.y ?? 0) + 25)
   await expect(field).toHaveCount(0)
 
-  // Um botão só: copiado, "Copiar" vira "Colar", e cola quantas vezes a pessoa quiser.
+  // Um botão só: copiado, "Copiar" vira "Colar"; colado, volta a ser "Copiar".
   await expect(bar(page, 'Colar')).toHaveCount(0)
   await bar(page, 'Copiar').tap()
   await expect(bar(page, 'Copiar')).toHaveCount(0)
   await expect(page.getByRole('status').filter({ hasText: 'Copiado. O botão agora é Colar.' })).toBeAttached()
   await bar(page, 'Colar').tap()
   await expect(text).toHaveCount(2)
+  await expect(bar(page, 'Colar')).toHaveCount(0)
+  await bar(page, 'Copiar').tap()
   await bar(page, 'Colar').tap()
   await expect(text).toHaveCount(3)
   await bar(page, 'Excluir').tap()

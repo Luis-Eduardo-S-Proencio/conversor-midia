@@ -227,7 +227,7 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
           {input(writing)}
         </DockOption>
         {colors}
-        <CopyPasteChip paste={copied} disabled={disabled} onCopy={onCopy} onPaste={() => onPaste?.()} />
+        <CopyPasteChip copied={copied} disabled={disabled} onCopy={onCopy} onPaste={() => onPaste?.()} />
         <DockChip label="Excluir" icon={Trash2} danger disabled={disabled} onClick={onDelete} />
         {styles}
         {fonts}

@@ -141,7 +141,7 @@ function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRem
       )}
       <DockOnly>
         {colorField}
-        <CopyPasteChip paste={copied?.id === item.id} disabled={busy} onCopy={() => onCopy(item)} onPaste={() => onPaste(item)} />
+        <CopyPasteChip copied={copied?.id === item.id} disabled={busy} onCopy={() => onCopy(item)} onPaste={() => onPaste(item)} />
         <DockChip label="Excluir" icon={Trash2} danger disabled={busy} onClick={onRemove} />
       </DockOnly>
       {item.kind === 'text' && (

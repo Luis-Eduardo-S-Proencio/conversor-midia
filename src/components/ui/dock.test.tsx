@@ -110,9 +110,15 @@ describe('Copiar e Colar em um botão só', () => {
   function Sample({ onPaste }: { onPaste: () => void }) {
     const [copied, setCopied] = useState('')
     const [selected, setSelected] = useState('a')
+    const paste = () => {
+      // Como nos editores: a cópia colada fica selecionada e vale como a última copiada.
+      setCopied('cópia')
+      setSelected('cópia')
+      onPaste()
+    }
     return (
       <>
-        <CopyPasteChip paste={copied === selected} onCopy={() => setCopied(selected)} onPaste={onPaste} />
+        <CopyPasteChip copied={copied === selected} onCopy={() => setCopied(selected)} onPaste={paste} />
         <button type="button" onClick={() => setSelected('b')}>
           Outro item
         </button>
@@ -120,17 +126,26 @@ describe('Copiar e Colar em um botão só', () => {
     )
   }
 
-  it('copiado, vira Colar, cola quantas vezes a pessoa quiser e volta a Copiar com outro item', async () => {
+  it('copiado, vira Colar; ao colar, volta a Copiar, e a cópia pode ser copiada de novo', async () => {
     const onPaste = vi.fn()
     const screen = await render(<Sample onPaste={onPaste} />)
     await screen.getByRole('button', { name: 'Copiar' }).click()
     await expect.element(screen.getByRole('status')).toHaveTextContent('Copiado. O botão agora é Colar.')
     const paste = screen.getByRole('button', { name: 'Colar' })
     await paste.click()
+    await expect.element(paste).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('status')).toHaveTextContent('Colado. O botão voltou a ser Copiar.')
+    await screen.getByRole('button', { name: 'Copiar' }).click()
     await paste.click()
     expect(onPaste).toHaveBeenCalledTimes(2)
+  })
+
+  it('copiado, com outro item selecionado, volta a Copiar', async () => {
+    const screen = await render(<Sample onPaste={() => {}} />)
+    await screen.getByRole('button', { name: 'Copiar' }).click()
+    await expect.element(screen.getByRole('button', { name: 'Colar' })).toBeVisible()
     await screen.getByRole('button', { name: 'Outro item' }).click()
     await expect.element(screen.getByRole('button', { name: 'Copiar' })).toBeVisible()
-    await expect.element(paste).not.toBeInTheDocument()
+    await expect.element(screen.getByRole('button', { name: 'Colar' })).not.toBeInTheDocument()
   })
 })

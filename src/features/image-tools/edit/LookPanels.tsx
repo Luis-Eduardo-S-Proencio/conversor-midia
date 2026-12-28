@@ -1,9 +1,10 @@
 import { RotateCcw } from 'lucide-react'
 import { FilterGrid } from '../../../components/tool/FilterGrid'
 import { Button } from '../../../components/ui/Button'
+import { ColorField } from '../../../components/ui/ColorField'
 import { Slider } from '../../../components/ui/Slider'
 import { NEUTRAL_ADJUSTMENTS, isAdjusted, type AdjustmentKey, type PhotoLook } from '../../../core/image/look'
-import type { BorderEdit } from '../../../core/image/photo-edit'
+import { CENTERED, FRAMING_ZOOM, borderApplies, type BorderEdit } from '../../../core/image/photo-edit'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
 import type { PanelContext } from './panel-context'
@@ -71,6 +72,30 @@ const BORDER_FIELDS: readonly FieldSpec<BorderEdit>[] = [
   { type: 'note', text: 'Cantos arredondados exigem transparência: no formato original, JPG é salvo em PNG. Ao salvar em JPG, os cantos ficam brancos.', when: ({ shape }) => shape !== 'rect' },
 ]
 
-export function BorderPanel({ edit: { border }, changeShared }: PanelContext) {
-  return <OptionFields fields={BORDER_FIELDS} options={border} disabled={false} onChange={(changes) => changeShared({ border: { ...border, ...changes } }, `border-${Object.keys(changes).join()}`)} />
+export function BorderPanel({ edit: { border, framing }, changeShared, changeContent }: PanelContext) {
+  const moved = framing.zoom !== CENTERED.zoom || framing.x !== CENTERED.x || framing.y !== CENTERED.y
+  // Reduzida, a foto deixa aparecer a cor da moldura mesmo sem espessura.
+  const shown = framing.zoom < 1 && border.width === 0
+  return (
+    <div className="grid gap-5">
+      <OptionFields fields={BORDER_FIELDS} options={border} disabled={false} onChange={(changes) => changeShared({ border: { ...border, ...changes } }, `border-${Object.keys(changes).join()}`)} />
+      {borderApplies(border) && (
+        <section aria-label="Foto na moldura" className="grid gap-4">
+          {shown && <ColorField label="Cor em volta da foto" value={border.color} onChange={(color) => changeShared({ border: { ...border, color } }, 'border-color')} />}
+          <Slider label="Zoom da foto" min={FRAMING_ZOOM.min * 100} max={FRAMING_ZOOM.max * 100} resetTo={100} value={Math.round(framing.zoom * 100)} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, zoom: value / 100 } }, 'framing-zoom')} />
+          <Slider label="Posição horizontal da foto" value={Math.round(framing.x * 100)} resetTo={50} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, x: value / 100 } }, 'framing-x')} />
+          <Slider label="Posição vertical da foto" value={Math.round(framing.y * 100)} resetTo={50} formatValue={percent} onChange={(value) => changeContent({ framing: { ...framing, y: value / 100 } }, 'framing-y')} />
+          <p className="text-caption font-normal text-fg-subtle">
+            <span className="lg:hidden">Ou feche este painel e use os dedos na foto: um para mover, dois para ampliar ou reduzir.</span>
+            <span className="max-lg:hidden">Ou arraste a foto para mover.</span>
+          </p>
+          {moved && (
+            <Button onClick={() => changeContent({ framing: CENTERED })} className="justify-self-start">
+              Centralizar a foto
+            </Button>
+          )}
+        </section>
+      )}
+    </div>
+  )
 }

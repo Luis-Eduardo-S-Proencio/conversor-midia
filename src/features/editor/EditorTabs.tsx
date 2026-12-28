@@ -55,7 +55,7 @@ function useHiddenSides(strip: RefObject<HTMLDivElement | null>, enabled: boolea
 }
 
 /** Celular deitado: uma coluna à esquerda da prévia e da barra de baixo (a grade do EditorShell), que rola se faltar altura. */
-const SIDE = 'short:col-start-1 short:row-span-2 short:row-start-2 short:w-24 short:flex-col short:overflow-x-hidden short:overflow-y-auto short:border-t-0 short:border-r'
+export const SIDE = 'short:col-start-1 short:row-span-2 short:row-start-2 short:w-24 short:flex-col short:overflow-x-hidden short:overflow-y-auto short:border-t-0 short:border-r'
 
 /** Os grupos do editor: coluna de abas no computador (setas trocam) e faixa que rola no celular. */
 export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsProps) {

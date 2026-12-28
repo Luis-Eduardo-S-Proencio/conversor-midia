@@ -17,6 +17,7 @@ import { useNoPullToRefresh } from '../../components/ui/useNoPullToRefresh'
 import { EditorTabs, type EditorTab } from './EditorTabs'
 import { ExportSheet } from './ExportSheet'
 import { panelId, tabId } from './panel-ids'
+import { SelectionBar, type SelectionBarProps } from './SelectionBar'
 import type { EditHistory } from './useEditHistory'
 import { useEditorShortcuts, type EditorShortcuts } from './useEditorShortcuts'
 import type { Exporter } from './useExport'
@@ -25,7 +26,7 @@ export interface ShellPanel extends EditorTab {
   content: ReactNode
 }
 
-interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'> {
+interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge' | 'onCopy' | 'onPaste'> {
   /** "Editar imagem": o h1 da tela. */
   title: string
   /** O da função aberta (Numerar páginas); sem ele, o da ferramenta. */
@@ -56,18 +57,21 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge'>
    * que se está mexendo, a não ser que o pedido diga `force`.
    */
   panelRequest?: PanelRequest
+  /** No celular, no lugar da barra de grupos: o que fazer com o que está selecionado na prévia. */
+  selectionBar?: SelectionBarProps
   /** A edição voltou de um rascunho: sair perde algo mesmo sem nenhum passo novo. */
   recovered?: boolean
 }
 
 export interface PanelRequest {
-  panel: string
+  /** `null`: fecha a folha no celular (no computador, o grupo continua). */
+  panel: string | null
   /** Abre também no celular: o que foi tocado só continua nele (escrever num texto novo). */
   force?: boolean
 }
 
 /** Painel ao lado da prévia a partir daqui; abaixo, ele sobe como folha. */
-const WIDE = '(min-width: 64rem)'
+export const WIDE = '(min-width: 64rem)'
 
 const LEAVE_BUSY = { title: 'Parar a exportação?', description: 'A exportação ainda não terminou. Se sair agora, ela é cancelada.', confirmLabel: 'Sair e cancelar', cancelLabel: 'Continuar aqui' }
 const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você mudou ainda não foi exportado e se perde ao sair.', confirmLabel: 'Descartar', cancelLabel: 'Continuar editando' }
@@ -77,7 +81,7 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, abrindo numa folha que deixa a prévia à vista); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, recovered = false, onDelete, onNudge }: EditorShellProps) {
+export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, selectionBar, recovered = false, onDelete, onNudge, onCopy, onPaste }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
   useNoPullToRefresh()
   const back = useBack(backTo)
@@ -101,7 +105,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
   const [seenRequest, setSeenRequest] = useState(panelRequest)
   if (panelRequest !== seenRequest) {
     setSeenRequest(panelRequest)
-    if (panelRequest && (wide || panelRequest.force)) setOpenPanel(panelRequest.panel)
+    if (panelRequest && (panelRequest.panel === null ? !wide : wide || panelRequest.force)) setOpenPanel(panelRequest.panel)
   }
 
   const busy = exporter.phase === 'processing'
@@ -127,7 +131,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
     history.redo()
     setSpoken('Refeito.')
   }
-  useEditorShortcuts({ undo, redo, onDelete, onNudge }, { enabled: !exporting, openDialogs: sheetOpen ? 1 : 0 })
+  useEditorShortcuts({ undo, redo, onDelete, onNudge, onCopy, onPaste }, { enabled: !exporting, openDialogs: sheetOpen ? 1 : 0 })
 
   const tabs = <EditorTabs tabs={panels} active={active?.id ?? null} onSelect={setOpenPanel} baseId={baseId} wide={wide} />
 
@@ -181,7 +185,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
         )}
       </div>
       {footer && <div className={cx('shrink-0 border-t border-border bg-surface-1', !wide && 'short:col-start-2 short:row-start-3 short:min-w-0 short:pointer-coarse:max-h-[55dvh] short:pointer-coarse:overflow-y-auto')}>{footer}</div>}
-      {!wide && tabs}
+      {!wide && (selectionBar && !sheetOpen ? <SelectionBar {...selectionBar} /> : tabs)}
 
       {!wide && <PanelSheet panel={active} onClose={() => setOpenPanel(null)} />}
       <ExportSheet open={exporting} onClose={() => setExporting(false)} exporter={exporter} options={exportOptions} blocker={exportBlocker} />

@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { applyStep, orientedDimensions, type Orientation, type OrientationStep } from './orientation'
-import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, PREVIEW_MAX_PIXELS, framePlan, isUntouched, lengthForContent, pointFromOutput, pointInContent, previewScale, previewSourceShare, scalePlan, shareOfContent, turnContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type TextElement } from './photo-edit'
+import { CENTERED, NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, PREVIEW_MAX_PIXELS, contentInOutput, dragInFrame, framePlan, isUntouched, lengthForContent, pointFromOutput, pointInContent, previewScale, previewSourceShare, scalePlan, shareOfContent, turnContent, uncropped, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type TextElement } from './photo-edit'
 import { NEUTRAL_LOOK } from './look'
 import { ORIGINAL_SIZE } from './size-edit'
 
@@ -76,18 +76,58 @@ describe('plano do arquivo', () => {
   })
 })
 
+describe('foto dentro da moldura', () => {
+  const circle = { ...NO_BORDER, shape: 'circle', width: 10 } as const
+
+  it('no meio e sem zoom, o plano é o de sempre', () => {
+    expect(framePlan(SOURCE, edit({ border: circle, framing: CENTERED }))).toEqual(framePlan(SOURCE, { ...edit({ border: circle }), framing: undefined }))
+  })
+
+  it('sem moldura, não muda nada', () => {
+    expect(framePlan(SOURCE, edit({ framing: { zoom: 2, x: 0, y: 0 } }))).toEqual(framePlan(SOURCE, edit()))
+  })
+
+  it('encostada à esquerda, o círculo mostra a esquerda da foto', () => {
+    const plan = framePlan(SOURCE, edit({ border: circle, framing: { zoom: 1, x: 0, y: 0.5 } }))
+    expect(plan).toMatchObject({ crop: { x: 0, y: 0, width: 300, height: 300 }, content: { width: 300, height: 300 }, picture: { x: 0, y: 0, width: 300, height: 300 }, output: { width: 360, height: 360 } })
+  })
+
+  it('ampliada, mostra uma parte menor, do mesmo tamanho no arquivo', () => {
+    const plan = framePlan(SOURCE, edit({ border: { ...NO_BORDER, width: 10 }, framing: { zoom: 2, x: 1, y: 1 } }))
+    expect(plan).toMatchObject({ crop: { x: 200, y: 150, width: 200, height: 150 }, picture: { x: 0, y: 0, ...SOURCE }, output: { width: 460, height: 360 } })
+  })
+
+  it('reduzida, a foto aparece inteira com sobra em volta', () => {
+    const plan = framePlan(SOURCE, edit({ border: { ...NO_BORDER, width: 10 }, framing: { zoom: 0.5, x: 0, y: 1 } }))
+    expect(plan).toMatchObject({ crop: { x: 0, y: 0, ...SOURCE }, picture: { x: 0, y: 150, width: 200, height: 150 }, content: SOURCE })
+  })
+
+  it('arrastar leva a foto com o dedo, nos dois sentidos, até a beirada', () => {
+    for (const zoom of [0.5, 2]) {
+      const start = { zoom, x: 0.5, y: 0.5 }
+      const border = { ...NO_BORDER, width: 10 }
+      const plan = framePlan(SOURCE, edit({ border, framing: start }))
+      const at = (framing: typeof start) => contentInOutput(framePlan(SOURCE, edit({ border, framing })), pointInContent(framePlan(SOURCE, edit({ border, framing })), 0.5, 0.5).x, 0).x
+      expect(at(dragInFrame(plan, start, 40, 0)) - at(start)).toBeCloseTo(40, 0)
+      expect(dragInFrame(plan, start, 9999, 0).x).toBe(zoom < 1 ? 1 : 0)
+    }
+  })
+})
+
 describe('girar e espelhar', () => {
   const content: PhotoContent = {
     crop: { x: 10, y: 20, width: 100, height: 50 },
     regions: [region()],
     strength: 50,
     elements: [text(), { id: 's', kind: 'rect', x: 0.3, y: 0.4, width: 0.2, height: 0.1, color: '#ff0000', filled: true, thickness: 0.01, rotation: 30, opacity: 1 }, { id: 'l', kind: 'arrow', x1: 0.1, y1: 0.2, x2: 0.6, y2: 0.7, color: '#ff0000', thickness: 0.01, opacity: 1 }, { id: 'd', kind: 'draw', points: [0.1, 0.2, 0.3, 0.4], color: '#ff0000', thickness: 0.01, opacity: 1 }],
+    framing: { zoom: 2, x: 0.2, y: 0.1 },
   }
 
   it('à direita: recorte, áreas e elementos vão para onde a foto foi', () => {
     const turned = turnContent(content, SOURCE, 'rotate-right')
     // Canto de baixo à esquerda da área (10, 70) vira o de cima à esquerda: (300 − 70, 10).
     expect(turned.crop).toEqual({ x: 230, y: 10, width: 50, height: 100 })
+    expect(turned.framing).toEqual({ zoom: 2, x: 0.9, y: 0.2 })
     expect(turned.regions[0]).toMatchObject({ y: 0.1, width: expect.closeTo(0.1), height: expect.closeTo(0.3) })
     expect(turned.regions[0]?.x).toBeCloseTo(0.7)
     expect(turned.elements[0]).toMatchObject({ x: 0.5, y: 0.25, rotation: 10 })

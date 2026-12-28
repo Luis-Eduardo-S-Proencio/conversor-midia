@@ -1,4 +1,4 @@
-import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, BoxSelect, BringToFront, Circle, Copy, ListChecks, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
+import { AlignCenterHorizontal, AlignCenterVertical, AlignEndHorizontal, AlignEndVertical, AlignStartHorizontal, AlignStartVertical, ArrowUpRight, BoxSelect, BringToFront, Circle, ClipboardPaste, Copy, ListChecks, Lock, Pencil, SendToBack, Slash, Square, Trash2, Type, type LucideIcon } from 'lucide-react'
 import { useEffect, useRef, useState, type ReactNode } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ColorField } from '../../../components/ui/ColorField'
@@ -197,6 +197,8 @@ interface ElementsPanelProps extends PanelContext {
   onRemove: (id: string) => void
   onRemoveMany: (ids: readonly string[]) => void
   onDuplicate: (ids: readonly string[]) => void
+  /** Há algo copiado para colar. */
+  onPaste?: () => void
   onLayer: (id: string, move: LayerMove) => void
   drawing: boolean
   onDrawing: (drawing: boolean) => void
@@ -240,7 +242,7 @@ export function ElementsPanel(props: ElementsPanelProps) {
 }
 
 function ElementsTabContent(props: ElementsPanelProps) {
-  const { edit, plan, selectedId, selectedIds, onSelect, picking, onPicking, onToggle, onSelectAll, onAlign, onAdd, onUpdate, onRemove, onRemoveMany, onDuplicate, onLayer, drawing, onDrawing, pen, onPen, scope } = props
+  const { edit, plan, selectedId, selectedIds, onSelect, picking, onPicking, onToggle, onSelectAll, onAlign, onAdd, onUpdate, onRemove, onRemoveMany, onDuplicate, onPaste, onLayer, drawing, onDrawing, pen, onPen, scope } = props
   const [focusKey, setFocusKey] = useState<string | null>(null)
   const settings = useRef<HTMLElement>(null)
   const { elements } = edit
@@ -278,6 +280,11 @@ function ElementsTabContent(props: ElementsPanelProps) {
         <Button icon={Pencil} aria-pressed={drawing} onClick={() => onDrawing(!drawing)} className="px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent">
           Desenhar
         </Button>
+        {onPaste && (
+          <Button icon={ClipboardPaste} onClick={onPaste} className="px-2">
+            Colar
+          </Button>
+        )}
       </div>
 
       {drawing && (

@@ -135,6 +135,7 @@ test('arrastar para baixo na foto não puxa a página para atualizar', async ({ 
   expect(await page.evaluate(() => getComputedStyle(document.documentElement).overscrollBehaviorY)).toBe('none')
   await group(page, 'Privacidade').click()
   await page.getByRole('button', { name: 'Fechar', exact: true }).click()
+  await expect(page.getByRole('dialog')).toHaveCount(0)
   const [from, to] = [await centerOf(preview(page), 0.3, 0.2), await centerOf(preview(page), 0.6, 0.9)]
   await swipe(page, from, to)
   const area = page.getByRole('button', { name: 'Área 1', exact: true })

@@ -37,6 +37,9 @@ async function openPanel(page: Page, name: string) {
     return
   }
   await closePanel(page)
+  // Com algo selecionado, a barra mostra o que fazer com ele; o voltar traz os grupos.
+  const back = page.getByRole('button', { name: 'Voltar aos grupos' })
+  if (await back.isVisible()) await back.click()
   await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible()
 }

@@ -7,6 +7,9 @@ export interface EditorShortcuts {
   onDelete?: () => void
   /** Move o que está selecionado: −1, 0 ou 1 em cada eixo; com Shift, 10. */
   onNudge?: (dx: number, dy: number) => void
+  /** Ctrl+C e Ctrl+V com algo da prévia; sem isso, as teclas ficam com o navegador. */
+  onCopy?: () => void
+  onPaste?: () => void
 }
 
 const ARROWS: Readonly<Record<string, readonly [number, number]>> = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }
@@ -33,11 +36,18 @@ export function useEditorShortcuts(shortcuts: EditorShortcuts, { enabled, openDi
     function handleKey(event: KeyboardEvent) {
       if (event.defaultPrevented || event.altKey || document.querySelectorAll('dialog[open]').length > openDialogs) return
       const target = event.target instanceof Element ? event.target : null
-      const { undo, redo, onDelete, onNudge } = current.current
+      const { undo, redo, onDelete, onNudge, onCopy, onPaste } = current.current
       const key = event.key.toLowerCase()
 
       if (event.ctrlKey || event.metaKey) {
         if (target?.closest(TEXT_INPUT)) return
+        const clipboard = key === 'c' ? onCopy : key === 'v' ? onPaste : undefined
+        // Um trecho da página selecionado: quem copia é o navegador.
+        if (clipboard && !(key === 'c' && getSelection()?.toString())) {
+          event.preventDefault()
+          clipboard()
+          return
+        }
         const redoing = key === 'y' || (key === 'z' && event.shiftKey)
         if (!redoing && key !== 'z') return
         event.preventDefault()

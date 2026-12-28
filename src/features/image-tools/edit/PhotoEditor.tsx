@@ -1,4 +1,4 @@
-import { Check, Crop, EyeOff, Frame, SlidersHorizontal, Sparkles, Type, X, type LucideIcon } from 'lucide-react'
+import { Check, ClipboardPaste, Copy, Crop, EyeOff, Frame, PenLine, SlidersHorizontal, Sparkles, Trash2, Type, X, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useMemo, useRef, useState, type SetStateAction } from 'react'
 import { useSearchParams } from 'react-router'
 import { HOMES } from '../../../app/catalog/homes'
@@ -11,15 +11,17 @@ import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Select } from '../../../components/ui/Select'
 import { Slider } from '../../../components/ui/Slider'
+import { useMediaQuery } from '../../../components/ui/useMediaQuery'
 import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import { centeredAspectCrop, fullCrop, isFullCrop, type CropRect } from '../../../core/image/crop'
 import { orientedDimensions, type OrientationStep } from '../../../core/image/orientation'
-import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
-import { PEN_SHARE, alignElements, duplicateElement, elementBox, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
+import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, borderApplies, framePlan, lengthForContent, uncropped, watermarkApplies, watermarkProblem, type HideRegion, type PhotoContent, type PhotoEdit, type PhotoElement, type SharedEdit, type WatermarkEdit } from '../../../core/image/photo-edit'
+import { PEN_SHARE, alignElements, duplicateElement, elementBox, elementName, moveElementTo, moveElementsBy, moveLayer, moveRegionTo, regionBox, type AlignEdge, type LayerMove } from '../../../core/image/photo-elements'
 import { ORIGINAL_SIZE, sizeProblem } from '../../../core/image/size-edit'
 import type { ImageFormatChoice } from '../../../workers/image-tools.worker'
-import { EditorShell, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
+import { EditorShell, WIDE, type PanelRequest, type ShellPanel } from '../../editor/EditorShell'
+import type { SelectionBarProps } from '../../editor/SelectionBar'
 import { useSessionOptions } from '../../editor/session-options'
 import { useEditHistory } from '../../editor/useEditHistory'
 import { useExport } from '../../editor/useExport'
@@ -108,6 +110,10 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   const [panelOpen, setPanelOpen] = useState(false)
   const [focusPanel, setFocusPanel] = useState<string | null>(null)
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
+  const wide = useMediaQuery(WIDE)
+  const [writingId, setWritingId] = useState<string | null>(null)
+  // O que foi copiado fica até sair do editor: dá para colar em outra foto.
+  const [copied, setCopied] = useState<readonly PhotoElement[]>([])
   const [cropTab, setCropTab] = useState<CropTab>('crop')
   const [aspect, setAspect] = useState<{ id: string; choice: AspectChoice }>()
   const [drawing, setDrawing] = useState(false)
@@ -138,8 +144,8 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   const stageEdit = useMemo(() => (original ? NEUTRAL_EDIT : mode === 'crop' ? uncropped(edit) : edit), [original, mode, edit])
   // O Worker refaz só a foto; elementos e marca d'água são desenhados na tela, na hora (ElementLayer). Mexer neles
   // não muda esta receita, então não pede outra prévia ao Worker.
-  const { orientation, size: sizeEdit, look, blur, border, crop, regions, strength } = stageEdit
-  const baseEdit = useMemo<PhotoEdit>(() => ({ orientation, size: sizeEdit, look, blur, border, crop, regions, strength, elements: [], watermark: NO_WATERMARK }), [orientation, sizeEdit, look, blur, border, crop, regions, strength])
+  const { orientation, size: sizeEdit, look, blur, border, crop, regions, strength, framing } = stageEdit
+  const baseEdit = useMemo<PhotoEdit>(() => ({ orientation, size: sizeEdit, look, blur, border, crop, regions, strength, framing, elements: [], watermark: NO_WATERMARK }), [orientation, sizeEdit, look, blur, border, crop, regions, strength, framing])
   const [detail, setDetail] = useState(0)
   const { bitmap, shown, error } = usePhotoPreview(photo.file, baseEdit, detail)
   const art = useWatermarkArt(stageEdit.watermark, stageEdit.elements)
@@ -165,6 +171,28 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   function addElement(element: PhotoElement) {
     changePhoto(({ elements }) => ({ elements: [...elements, element] }))
     setSelectedId(element.id)
+    // No celular, o texto novo se escreve na própria foto: a folha sai da frente.
+    if (element.kind === 'text' && !wide) {
+      setPanelRequest({ panel: null })
+      setWritingId(element.id)
+    }
+  }
+
+  /** Terminou de escrever na foto; sem nenhuma letra, o texto sai. */
+  function endWriting() {
+    setWritingId(null)
+    endGroup()
+    const written = edit.elements.find(({ id }) => id === writingId)
+    if (written?.kind === 'text' && written.text.trim() === '') remove(written.id)
+  }
+
+  function paste() {
+    // Cada colagem anda um pouco a partir da anterior.
+    const copies = copied.map((element) => duplicateElement(plan, element, nextId()))
+    if (copies.length === 0) return
+    changePhoto(({ elements }) => ({ elements: [...elements, ...copies] }))
+    setCopied(copies)
+    choose(copies.map(({ id }) => id))
   }
 
   function addRegion(area: Pick<HideRegion, 'x' | 'y' | 'width' | 'height'>) {
@@ -175,6 +203,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
   }
 
   function remove(id: string) {
+    setWritingId(null)
     if (id === WATERMARK_ID) {
       updateWatermark({ ...edit.watermark, on: false })
       setSelectedId(null)
@@ -295,6 +324,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
         onRemove={remove}
         onRemoveMany={removeMany}
         onDuplicate={duplicate}
+        onPaste={copied.length > 0 ? paste : undefined}
         onLayer={reorder}
         scope={scopeField}
       />
@@ -335,7 +365,36 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
     setSelectedId(null)
   }
 
-  const hint = panelOpen ? undefined : MODE_HINTS[mode]
+  const framed = mode === 'select' && focusPanel === 'bordas' && borderApplies(edit.border)
+  const hint = panelOpen ? undefined : framed ? 'Arraste para mover a foto. Com dois dedos, amplie ou reduza.' : MODE_HINTS[mode]
+
+  function selectionBar(): SelectionBarProps | undefined {
+    const onBack = () => setSelectedId(null)
+    const remover = { label: 'Excluir', icon: Trash2, danger: true, onClick: () => (grouped ? removeMany(selectedIds) : remove(selectedId ?? '')) }
+    const adjust = (panel: string) => ({ label: 'Ajustar', icon: SlidersHorizontal, onClick: () => setPanelRequest({ panel, force: true }) })
+    const region = edit.regions.findIndex(({ id }) => id === selectedId)
+    if (mode === 'hide' && region >= 0) return { name: `Área ${region + 1}`, onBack, actions: [adjust('privacidade'), remover] }
+    if (mode !== 'select') return undefined
+    if (selectedId === WATERMARK_ID) return { name: 'Marca d’água', onBack, actions: [adjust('texto'), remover] }
+    const [element] = chosen
+    if (!element) return undefined
+    return {
+      name: grouped ? `${chosen.length} elementos` : elementName(element, edit.elements),
+      onBack,
+      actions: [
+        ...(!grouped && element.kind === 'text' ? [{ label: 'Escrever', icon: PenLine, onClick: () => setWritingId(element.id) }] : []),
+        adjust('texto'),
+        { label: 'Copiar', icon: Copy, onClick: () => copy() },
+        { label: 'Colar', icon: ClipboardPaste, disabled: copied.length === 0, onClick: paste },
+        remover,
+      ],
+    }
+  }
+
+  function copy() {
+    setCopied(chosen)
+    toast({ message: chosen.length > 1 ? 'Elementos copiados.' : 'Elemento copiado.', tone: 'success' })
+  }
   const gestureKey = useRef(0)
 
   return (
@@ -351,6 +410,9 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
       panelRequest={panelRequest}
       onDelete={deleteSelected}
       onNudge={canNudge ? nudge : undefined}
+      onCopy={mode === 'select' && chosen.length > 0 ? copy : undefined}
+      onPaste={mode === 'select' && copied.length > 0 ? paste : undefined}
+      selectionBar={selectionBar()}
       preview={
         <div className="flex size-full flex-col gap-2">
           {problems.length > 0 && (
@@ -383,6 +445,11 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
               onElements={(list) => updateElements(list, `gesto-${gestureKey.current}`)}
               onWatermark={(next) => updateWatermark(next, `gesto-${gestureKey.current}`)}
               onDetail={setDetail}
+              writingId={writingId}
+              onWrite={setWritingId}
+              onWriteEnd={endWriting}
+              framing={framed ? edit.framing : undefined}
+              onFraming={(next) => changePhoto({ framing: next }, `gesto-${gestureKey.current}`)}
               onRegion={(next) => updateRegion(next, `gesto-${gestureKey.current}`)}
               onAddRegion={addRegion}
               onAddStroke={(points) => changePhoto(({ elements }) => ({ elements: [...elements, { id: nextId(), kind: 'draw', points, ...pen }] }))}

@@ -61,6 +61,10 @@ test('celular: o texto novo se escreve na foto, e a barra copia, cola e exclui',
 
   await expect(bar(page, 'Colar')).toBeDisabled()
   await bar(page, 'Copiar').tap()
+  // O aviso fica acima da barra: "Colar" continua ao alcance.
+  const notice = await page.getByText('Elemento copiado.').boundingBox()
+  const paste = await bar(page, 'Colar').boundingBox()
+  expect((notice?.y ?? 0) + (notice?.height ?? 999)).toBeLessThan(paste?.y ?? 0)
   await bar(page, 'Colar').tap()
   await expect(text).toHaveCount(2)
   await bar(page, 'Excluir').tap()

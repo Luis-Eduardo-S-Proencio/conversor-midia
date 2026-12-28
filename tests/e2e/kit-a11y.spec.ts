@@ -71,7 +71,7 @@ const CASES: readonly Case[] = [
   { path: '/documentos/ocr?modo=texto', heading: 'OCR e extrair conteúdo', action: 'Extrair texto', files: async () => [await makePdf(['Texto para extrair'])] },
   { path: '/audio/converter', heading: 'Converter áudio', action: 'Converter', files: async () => [makeWav([[440, 1]])] },
   { path: '/audio/comprimir', heading: 'Comprimir áudio', action: 'Comprimir', files: async () => [makeWav([[440, 1]])] },
-  { path: '/audio/transcrever', heading: 'Transcrever áudio', action: 'Transcrever', confirm: 'Baixar e transcrever', files: async () => [await speech('fala-curta.wav')] },
+  { path: '/audio/transcrever', heading: 'Transcrever áudio', action: 'Transcrever', confirm: 'Baixar e transcrever', files: async () => [await speech('fala-curta.wav')], fill: (page) => page.getByRole('radio', { name: 'Normal' }).click() },
   { path: '/utilitarios/qr-code', heading: 'Gerador de QR Code', action: 'Gerar QR Code', fill: (page) => page.getByLabel('Endereço').fill('exemplo.com.br') },
   { path: '/utilitarios/codigo-de-barras', heading: 'Código de barras', action: 'Gerar código', fill: (page) => page.getByLabel('Conteúdo', { exact: true }).fill('590123412345') },
   { path: '/utilitarios/senhas', heading: 'Gerador de senhas', action: 'Salvar em TXT' },

@@ -9,6 +9,9 @@ export async function swipe(page: Page, from: { x: number; y: number }, to: { x:
     await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [{ x: from.x + (to.x - from.x) * share, y: from.y + (to.y - from.y) * share }] })
     await page.waitForTimeout(12)
   }
+  // O dedo para antes de soltar, como quem põe algo no lugar: solto em movimento, o navegador ignora o toque seguinte.
+  await session.send('Input.dispatchTouchEvent', { type: 'touchMove', touchPoints: [to] })
+  await page.waitForTimeout(120)
   await session.send('Input.dispatchTouchEvent', { type: 'touchEnd', touchPoints: [] })
   await session.detach()
 }

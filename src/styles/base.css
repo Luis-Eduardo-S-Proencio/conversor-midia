@@ -108,6 +108,14 @@
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
 
+/* Nos editores do celular, a barra de baixo tem o que se usa em seguida ("Copiar" e logo "Colar"): o aviso fica acima dela.
+   Com o celular deitado, ela vai para o lado e nada muda. */
+@media (width < 64rem) and (not ((height < 30rem) and (width >= 35rem))) {
+  :root:has([data-editor-bar]) {
+    --toast-lift: 3.75rem;
+  }
+}
+
 /*
  * Ladrilho de ícone no tom (ToolIcon com `tone`): fundo neutro (surface-3), o
  * ícone na cor dela e um fio interno neutro, que define o contorno.

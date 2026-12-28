@@ -5,6 +5,7 @@
 import { colorMatrix, sanitizeColor, type ColorEffect } from './effects'
 import { sanitizeImages, sanitizeMark, sanitizeSubtitles, type VideoImage, type VideoMark, type VideoSubtitles } from './overlays'
 import { sanitizeTexts, type VideoText } from './text'
+import { sanitizeZooms, type VideoZoom } from './zoom'
 
 export interface VideoLook {
   texts: VideoText[]
@@ -13,11 +14,13 @@ export interface VideoLook {
   images?: VideoImage[]
   subtitles?: VideoSubtitles
   mark?: VideoMark
+  /** Trechos aproximados (só a imagem do vídeo). */
+  zooms?: VideoZoom[]
 }
 
 /** Há algo a desenhar nos quadros (o vídeo precisa ser refeito). */
 export const hasLook = (look: VideoLook | undefined): look is VideoLook =>
-  Boolean(look && (look.texts.length > 0 || (look.color && colorMatrix(look.color)) || (look.images?.length ?? 0) > 0 || look.subtitles || look.mark))
+  Boolean(look && (look.texts.length > 0 || (look.color && colorMatrix(look.color)) || (look.images?.length ?? 0) > 0 || look.subtitles || look.mark || (look.zooms?.length ?? 0) > 0))
 
 /** As fontes que o desenho usa (para carregar antes). */
 export const lookFonts = (look: VideoLook) => [...new Set([...look.texts.map((text) => text.font ?? 'inter'), ...(look.subtitles ? [look.subtitles.font] : []), ...(look.mark ? [look.mark.font] : [])])]
@@ -30,6 +33,7 @@ export function sanitizeLook(look: VideoLook | undefined, duration: number): Vid
   const images = sanitizeImages(look.images, duration)
   const subtitles = sanitizeSubtitles(look.subtitles)
   const mark = sanitizeMark(look.mark)
-  const result: VideoLook = { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }) }
+  const zooms = sanitizeZooms(look.zooms, duration)
+  const result: VideoLook = { texts, ...(color && { color }), ...(images.length > 0 && { images }), ...(subtitles && { subtitles }), ...(mark && { mark }), ...(zooms.length > 0 && { zooms }) }
   return hasLook(result) ? result : undefined
 }

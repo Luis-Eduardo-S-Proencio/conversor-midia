@@ -29,6 +29,7 @@ import { saveBlocker } from '../../../core/video/save-check'
 import { FRAMES_DEFAULTS, coverTime, frameTimes, type CoverChoice, type FramesChoice } from '../../../core/video/stills'
 import { TEXT_LIMITS, newText, setTextEdge, type VideoText } from '../../../core/video/text'
 import { formatTime } from '../../../core/video/time'
+import { ZOOM_LIMITS, newZoom, zoomAt, type VideoZoom } from '../../../core/video/zoom'
 import {
   canRemoveSelection,
   canSplitAt,
@@ -73,6 +74,7 @@ import { FrameStage } from './FrameStage'
 import { OverlayLayer } from './OverlayLayer'
 import { ImagesSection, MarkSection, SubtitlesSection } from './OverlayPanels'
 import { TextLayer } from './TextLayer'
+import { ZoomLayer } from './ZoomLayer'
 import { TextButton } from './TextPanel'
 import { TARGET_QUERIES, ZOOM_LEVELS, initialZoom, type ExportTarget } from './settings'
 import { useProjectPlayer } from './useProjectPlayer'
@@ -154,12 +156,13 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const [marked, setMarked] = useState<Selection>()
   const [textId, setTextId] = useState<number>()
   const [musicId, setMusicId] = useState<number>()
+  const [zoomId, setZoomId] = useState<number>()
   const [original, setOriginal] = useState(false)
   const [zoom, setZoom] = useState<number>(ZOOM_LEVELS[0])
   const [speedScope, setSpeedScope] = useState<SpeedScope>('all')
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const [activePanel, setActivePanel] = useState<string | null>(null)
-  const [frameTab, setFrameTab] = useState<FrameTab>(() => (params.get('aba') === 'proporcao' ? 'ratio' : 'crop'))
+  const [frameTab, setFrameTab] = useState<FrameTab>(() => ({ proporcao: 'ratio', zoom: 'zoom' } as const)[params.get('aba') ?? ''] ?? 'crop')
   const [aspect, setAspect] = useState<AspectChoice>(startAspect ?? 'free')
   const [spoken, setSpoken] = useState('')
   /** Tempo falado ao leitor de tela depois de mover a linha pelas setas (quando a pessoa para de apertar). */
@@ -181,7 +184,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const hintId = useId()
   const lookFilterId = `${filterIdBase(useId())}-look`
 
-  const { clips, cut, texts, color, sound, frame } = project
+  const { clips, cut, texts, color, sound, frame, zooms } = project
   const { pieces } = cut
   const edges = useMemo(() => projectEdges({ clips }), [clips])
   const duration = edges.at(-1) ?? 0
@@ -208,6 +211,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const selectedIndex = selection ? pieces.findIndex((piece) => piece.id === selection.id) : -1
   const selectedPiece = pieces[selectedIndex]
   const selectedText = texts.find((text) => text.id === textId)
+  const selectedZoom = zooms.find((item) => item.id === zoomId)
   const selectedMusic = sound.music.find((music) => music.id === musicId)
   const preview = useVideoPreview(queue, edges, pieces)
 
@@ -391,6 +395,35 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     changeFrame((current) => ({ ...current, crop: next }), 'recorte-area')
   }
 
+  /* Zoom em trechos */
+
+  /** A velocidade do pedaço em que o zoom começa: a duração que a pessoa escolhe é a do vídeo editado. */
+  const speedAt = (at: number) => pieces.find((piece) => !isFreeze(piece) && at >= piece.start - 1e-6 && at < piece.end)?.speed ?? 1
+
+  /** Escolher um zoom leva a linha ao meio dele, onde a aproximação aparece inteira. */
+  function selectZoom(item: VideoZoom | undefined) {
+    endGroup()
+    setZoomId(item?.id)
+    if (item && !(sourceNow >= item.start && sourceNow < item.end)) scrub(editedTimeAt(pieces, (item.start + item.end) / 2))
+  }
+
+  function addZoom() {
+    player.pause()
+    const item = newZoom(project.nextZoomId, sourceNow, duration, ZOOM_LIMITS.defaultDuration * speedAt(sourceNow))
+    change((present) => ({ ...present, zooms: [...present.zooms, item], nextZoomId: present.nextZoomId + 1 }))
+    setZoomId(item.id)
+    scrub(editedTimeAt(pieces, (item.start + item.end) / 2))
+    say(`Zoom de ${formatTime(item.start)} a ${formatTime(item.end)} do vídeo original.`)
+  }
+
+  const changeZoom = (id: number, update: (item: VideoZoom) => VideoZoom, group?: string) => change((present) => ({ ...present, zooms: present.zooms.map((item) => (item.id === id ? update(item) : item)) }), group && `zoom-${id}-${group}`)
+
+  function removeZoom(id: number) {
+    change((present) => ({ ...present, zooms: present.zooms.filter((item) => item.id !== id) }))
+    setZoomId(undefined)
+    say('Zoom excluído.')
+  }
+
   /* Cor, som e divisão */
 
   const changeColor = (update: (current: ColorEffect) => ColorEffect, key?: string) => change((present) => ({ ...present, color: update(present.color) }), key === undefined ? undefined : `cor-${key}`)
@@ -563,6 +596,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         onFrame={changeFrame}
         onTurn={turn}
         output={output}
+        zoom={{ zooms, selected: selectedZoom, onSelect: (id) => selectZoom(zooms.find((item) => item.id === id)), onAdd: addZoom, onChange: changeZoom, onRemove: removeZoom, sourceTime: sourceNow, duration, speed: selectedZoom ? speedAt(selectedZoom.start) : 1 }}
         disabled={busy}
       />
     ),
@@ -576,6 +610,9 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const cropping = !original && activePanel === 'enquadramento' && frameTab === 'crop'
   const stageFrame = original ? PLAIN_FRAME : cropping ? { ...frame, crop: null, ratio: 'original' as const } : frame
   const stageOutput = original || cropping ? (shownClip ? framedSize(shownClip, stageFrame) : output) : output
+  const zoomNow = original || cropping ? null : zoomAt(zooms, sourceNow)
+  // Escolhido e à vista, com o grupo aberto ou a folha do celular fechada: arrastar o vídeo muda a parte ampliada.
+  const zoomDrag = selectedZoom && zoomNow && !busy && frameTab === 'zoom' && (activePanel === 'enquadramento' || activePanel === null) && sourceNow >= selectedZoom.start && sourceNow < selectedZoom.end ? selectedZoom : undefined
   const matrix = original ? null : colorMatrix(color)
   const zoomIndex = ZOOM_LEVELS.findIndex((level) => level === zoom)
   const canSplit = !original && canSplitAt(cut, shown)
@@ -613,6 +650,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                 frame={stageFrame}
                 output={stageOutput}
                 view={view}
+                zoom={zoomNow}
                 label={(clip) => `Vídeo ${clip.name}, ${original ? 'original' : 'editado'}`}
                 attachMain={player.attachMain}
                 attachReversed={player.attachReversed}
@@ -630,6 +668,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                   ) : (
                     !original && (
                       <>
+                        {zoomDrag && <ZoomLayer rect={rect} zoom={zoomDrag} onMove={(next) => changeZoom(next.id, () => next, 'arrastar')} onEnd={endGroup} onTap={togglePlay} />}
                         <OverlayLayer rect={rect} sourceTime={sourceNow} images={project.images} />
                         <TextLayer rect={rect} texts={texts} sourceTime={sourceNow} selectedId={selectedText?.id} onSelect={openText} onMove={(id, x, y) => changeText(id, (text) => ({ ...text, x, y }))} disabled={busy} />
                         <OverlayLayer rect={rect} sourceTime={sourceNow} subtitles={project.subtitles} mark={project.mark} />
@@ -641,6 +680,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
             </div>
             {failed && <p className="shrink-0 text-sm text-fg-muted">{`Este navegador não consegue exibir ${failed.name}, mas você ainda pode editá-lo pela barra abaixo.`}</p>}
             {cropping && <Caption>Arraste a área e os cantos sobre o vídeo. Feche o grupo para ver o resultado.</Caption>}
+            {zoomDrag && <Caption>Arraste o vídeo para escolher a parte ampliada.</Caption>}
             {reverseStatus &&
               !original &&
               (preview.reverseProgress !== null ? (
@@ -691,6 +731,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               silences={original ? [] : sound.silences}
               splits={original ? [] : splitMarks}
               texts={original ? [] : texts}
+              zooms={original ? [] : zooms}
               selectedTextId={selectedText?.id}
               onSelectText={openText}
               onTextEdge={(id, edge, at) => changeText(id, (text) => setTextEdge(text, edge, at, duration))}

@@ -13,8 +13,9 @@ import type { Dimensions } from '../../../core/image/resize'
 import { MIN_VIDEO_CROP_SIDE, encodableSize } from '../../../core/video/crop'
 import { FRAME_FILLS, FRAME_RATIOS, cropFraction, cropPixels, type FrameFill, type FrameRatio, type VideoFrame } from '../../../core/video/frame'
 import { Caption } from './EditPanels'
+import { ZoomPanel, type ZoomPanelProps } from './ZoomPanel'
 
-export type FrameTab = 'crop' | 'ratio'
+export type FrameTab = 'crop' | 'ratio' | 'zoom'
 
 interface StepButton {
   step: OrientationStep
@@ -54,6 +55,7 @@ interface FramePanelProps {
   onTurn: (step: OrientationStep) => void
   /** Medidas do arquivo que sai. */
   output: Dimensions
+  zoom: Omit<ZoomPanelProps, 'disabled'>
   disabled: boolean
 }
 
@@ -158,7 +160,7 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
   )
 }
 
-/** Enquadramento: girar e espelhar, recortar (Recorte e giro) e mudar a proporção, com o que sobra em volta. */
+/** Enquadramento: girar e espelhar, recortar (Recorte e giro), mudar a proporção, com o que sobra em volta, e zoom em trechos. */
 export function FramePanel(props: FramePanelProps) {
   return (
     <Tabs<FrameTab>
@@ -168,6 +170,7 @@ export function FramePanel(props: FramePanelProps) {
       items={[
         { value: 'crop', label: 'Recorte e giro', content: <CropTab {...props} /> },
         { value: 'ratio', label: 'Proporção', content: <RatioTab {...props} /> },
+        { value: 'zoom', label: 'Zoom', content: <ZoomPanel {...props.zoom} disabled={props.disabled} /> },
       ]}
     />
   )

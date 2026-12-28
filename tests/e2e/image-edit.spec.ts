@@ -37,10 +37,17 @@ async function openPanel(page: Page, name: string) {
     return
   }
   await closePanel(page)
-  // Com algo selecionado, a barra mostra o que fazer com ele; o voltar traz os grupos.
+  // Com algo selecionado, a barra mostra o que fazer com ele: Ajustar abre o painel dele, e o voltar traz os grupos.
+  const groups = page.getByRole('group', { name: 'Grupos de edição' })
   const back = page.getByRole('button', { name: 'Voltar aos grupos' })
+  await expect(back.or(groups)).toBeVisible()
+  if ((await back.isVisible()) && ['Texto e elementos', 'Privacidade'].includes(name)) {
+    await page.getByRole('button', { name: 'Ajustar', exact: true }).click()
+    await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible()
+    return
+  }
   if (await back.isVisible()) await back.click()
-  await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name, exact: true }).click()
+  await groups.getByRole('button', { name, exact: true }).click()
   await expect(page.getByRole('dialog', { name, exact: true })).toBeVisible()
 }
 
@@ -419,8 +426,10 @@ test.describe('texto e elementos', () => {
     const image = await makeImage(page, { width: 600, height: 400 })
     await openEditor(page, [image], '?painel=texto')
     await page.getByRole('button', { name: 'Adicionar texto' }).click()
+    // No celular, a folha sai sozinha, e o texto se escreve na foto.
+    if (!isWide(page)) await expect(page.getByRole('dialog')).toHaveCount(0)
     await page.getByRole('textbox', { name: 'Texto', exact: true }).fill('OI')
-    await closePanel(page)
+    if (!isWide(page)) await page.keyboard.press('Escape')
     const item = page.getByRole('group', { name: 'Foto editada' }).getByRole('button', { name: 'Texto: OI', exact: true })
     const before = await item.boundingBox()
     await item.focus()
@@ -531,7 +540,7 @@ test.describe('texto e elementos', () => {
     await expect.poll(blueInLayer).toBeGreaterThan(30)
 
     // Os controles do painel mostram o mesmo: a marca escolhida abre os ajustes dela.
-    if (!isWide(page)) await page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name: 'Texto e elementos', exact: true }).click()
+    if (!isWide(page)) await openPanel(page, 'Texto e elementos')
     await expect(page.getByRole('slider', { name: 'Inclinação' })).toHaveValue('-90')
     await expect(page.getByRole('slider', { name: 'Posição horizontal' })).toHaveValue('0')
     await expect(page.getByRole('slider', { name: 'Posição vertical' })).toHaveValue('0')
@@ -813,10 +822,10 @@ test.describe('o editor', () => {
     await expectNoAxeViolations(page)
     await input.setInputFiles([fixture('vazio.png'), fixture('foto.jpg')])
     await expect(preview(page, 'foto.jpg')).toBeVisible()
-    await expect(page.getByRole('alert')).toContainText('vazio.png: O arquivo está vazio.')
+    await expect(page.getByRole('status').filter({ hasText: 'vazio.png: O arquivo está vazio.' })).toBeVisible()
     await expectNoAxeViolations(page)
     await page.getByRole('button', { name: 'Fechar aviso' }).click()
-    await expect(page.getByRole('alert')).toHaveCount(0)
+    await expect(page.getByText('vazio.png: O arquivo está vazio.')).toHaveCount(0)
   })
 
   test('pôr e tirar fotos: a que chega recebe o que vale para todas; sem nenhuma, volta ao começo', async ({ page }) => {
@@ -916,6 +925,11 @@ test.describe('o editor', () => {
         for (const item of ['texto', 'retângulo', 'seta']) {
           await page.getByRole('button', { name: `Adicionar ${item}` }).click()
           await check(`${name}: ${item}`)
+          // No celular, o texto novo já se escreve na foto, sem o painel: ele volta pela barra.
+          if (!isWide(page) && item === 'texto') {
+            await page.keyboard.press('Escape')
+            await openPanel(page, name)
+          }
           // Um de cada vez: sobrepostos, um tapa parte do outro (a lista do painel é o outro jeito de pegar).
           await page.getByRole('button', { name: /^Excluir (texto|elemento)$/ }).click()
         }

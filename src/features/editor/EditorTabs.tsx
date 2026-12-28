@@ -79,6 +79,7 @@ export function EditorTabs({ tabs, active, onSelect, baseId, wide }: EditorTabsP
     <div
       ref={strip}
       role={wide ? 'tablist' : 'group'}
+      data-editor-bar={wide ? undefined : ''}
       aria-label="Grupos de edição"
       aria-orientation={wide ? 'vertical' : undefined}
       className={wide ? 'flex w-24 flex-col gap-1 overflow-y-auto border-r border-border bg-bg-subtle p-2' : cx('flex overflow-x-auto border-t border-border px-1 pb-[env(safe-area-inset-bottom)] [scrollbar-width:none]', SIDE, hidden && FADE[hidden])}

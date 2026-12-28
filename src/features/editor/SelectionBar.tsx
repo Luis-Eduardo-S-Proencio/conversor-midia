@@ -24,6 +24,7 @@ export function SelectionBar({ name, actions, onBack }: SelectionBarProps) {
   return (
     <div
       role="group"
+      data-editor-bar=""
       aria-label={`Ações: ${name}`}
       // Escrevendo num texto, tocar aqui não tira o foco dele: o teclado sairia e a barra mudaria de lugar sob o dedo.
       onMouseDown={(event) => event.preventDefault()}

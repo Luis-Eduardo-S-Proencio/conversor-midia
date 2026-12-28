@@ -2,6 +2,7 @@ import { expect, test, type FileChooser, type Locator, type Page } from '@playwr
 import { makeWav } from './audio.ts'
 import { button, download, expectNoAxeViolations, fileInput, fixture, pixelAt } from './image-tool.ts'
 import { unzip, type Downloaded } from './kit-tool.ts'
+import { centerOf, swipe } from './touch.ts'
 import {
   OPEN_TIMEOUT,
   UNSUPPORTED_DECODING,
@@ -1029,6 +1030,52 @@ test.describe('Editar vídeo: enquadramento', () => {
     expect(await frameColors(page, result.bytes, 0.5, [[60, 80], [180, 80], [60, 240], [180, 240]])).toEqual(['blue', 'red', 'yellow', 'green'])
   })
 
+  test('zoom em um trecho: aproxima pelo tempo escolhido e volta ao normal, na prévia e no arquivo', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mov')
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await frame.getByRole('tab', { name: 'Zoom' }).click()
+    await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
+    await frame.getByRole('slider', { name: 'Duração' }).fill('0.6')
+    await frame.getByRole('slider', { name: 'Aproximação' }).fill('4')
+    await frame.getByRole('slider', { name: 'Posição horizontal' }).fill('0')
+    await frame.getByRole('slider', { name: 'Posição vertical' }).fill('0')
+
+    const result = await exportVideo(page)
+    expect(result.name).toBe('quadrantes-zoom.mov')
+    const corners: Array<[number, number]> = [[40, 30], [280, 30], [40, 210], [280, 210]]
+    expect(await frameColors(page, result.bytes, 0.3, corners)).toEqual(['red', 'red', 'red', 'red'])
+    expect(await frameColors(page, result.bytes, 0.8, corners)).toEqual(['red', 'green', 'blue', 'yellow'])
+  })
+
+  test('zoom: arrastar o vídeo com o dedo ou o mouse leva a parte ampliada; excluir volta ao normal', async ({ page }, testInfo) => {
+    test.skip(!['desktop', 'mobile'].includes(testInfo.project.name), 'o gesto é conferido no toque e no mouse do Chromium')
+    await openWithDecoding(page)
+    await load(page, 'quadrantes.mov')
+    await openPanel(page, 'Enquadramento')
+    const frame = panel(page, 'Enquadramento')
+    await frame.getByRole('tab', { name: 'Zoom' }).click()
+    await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
+    await closePanel(page)
+    const video = page.getByLabel('Vídeo quadrantes.mov, editado', { exact: true })
+    await expect(page.getByText('Arraste o vídeo para escolher a parte ampliada.')).toBeVisible()
+    const before = await video.boundingBox()
+    const from = await centerOf(page.locator('.absolute.cursor-grab'))
+    if (testInfo.project.name === 'mobile') await swipe(page, from, { x: from.x + 40, y: from.y + 20 })
+    else {
+      await page.mouse.move(from.x, from.y)
+      await page.mouse.down()
+      await page.mouse.move(from.x + 40, from.y + 20, { steps: 5 })
+      await page.mouse.up()
+    }
+    await expect.poll(async () => ((await video.boundingBox())?.x ?? 0) - (before?.x ?? 0)).toBeGreaterThan(30)
+    await openPanel(page, 'Enquadramento')
+    await expect(frame.getByRole('slider', { name: 'Posição horizontal' })).not.toHaveValue('50')
+    await frame.getByRole('button', { name: 'Excluir zoom', exact: true }).click()
+    await expect(frame.getByRole('list', { name: 'Zooms do vídeo' })).toHaveCount(0)
+  })
+
   test('proporção 9:16 com cor em volta: quadro em pé, par, com o vídeo inteiro no meio e o som copiado', async ({ page }) => {
     await openWithDecoding(page)
     await load(page)
@@ -1230,6 +1277,9 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
         await group.getByRole('tab', { name: 'Proporção' }).click()
         await group.getByRole('radio', { name: '9:16' }).click()
         await group.getByRole('radio', { name: 'Cor', exact: true }).click()
+        await check('Proporção')
+        await group.getByRole('tab', { name: 'Zoom' }).click()
+        await group.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
       }
       await check(name)
     }

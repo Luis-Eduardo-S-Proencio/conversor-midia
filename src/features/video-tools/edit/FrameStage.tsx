@@ -3,6 +3,7 @@ import { cx } from '../../../components/ui/cx'
 import type { Dimensions } from '../../../core/image/resize'
 import type { VideoClip } from '../../../core/video/clips'
 import { contentBox, frameMatrix, framedSize, leavesRoom, type VideoFrame } from '../../../core/video/frame'
+import { zoomMatrix, type VideoZoom } from '../../../core/video/zoom'
 import type { PlayerView } from './project-player'
 
 /** Onde o quadro do vídeo aparece na prévia, em pixels da tela, dentro da área dela. */
@@ -168,6 +169,8 @@ interface FrameStageProps {
   /** Medidas do quadro mostrado (as do arquivo, na edição). */
   output: Dimensions
   view: PlayerView
+  /** A aproximação deste instante. */
+  zoom?: Pick<VideoZoom, 'scale' | 'x' | 'y'> | null
   /** "Vídeo praia.mp4, editado". */
   label: (clip: VideoClip) => string
   attachMain: (id: string, element: HTMLVideoElement | null) => void
@@ -185,7 +188,7 @@ interface FrameStageProps {
  * recortado e encaixado nas medidas do arquivo pela mesma conta do Worker, com o fundo borrado ou a cor onde
  * sobra espaço. Tudo em pixels do arquivo, reduzido pelo CSS ao tamanho da tela.
  */
-export function FrameStage({ clips, frame, output, view, label, attachMain, attachReversed, onUnplayable, onClick, filter, children }: FrameStageProps) {
+export function FrameStage({ clips, frame, output, view, zoom, label, attachMain, attachReversed, onUnplayable, onClick, filter, children }: FrameStageProps) {
   const { area, rect } = useStageRect(output)
   const mains = useRef(new Map<string, HTMLVideoElement>())
   const reversed = useRef<HTMLVideoElement | null>(null)
@@ -221,7 +224,7 @@ export function FrameStage({ clips, frame, output, view, label, attachMain, atta
         className={cx('absolute overflow-hidden bg-bg', !rect && 'invisible')}
         style={rect ? { left: rect.left, top: rect.top, width: rect.width, height: rect.height } : undefined}
       >
-        <div className="absolute top-0 left-0 origin-top-left" style={{ width: output.width, height: output.height, transform: `scale(${scale})`, filter }}>
+        <div className="absolute top-0 left-0 origin-top-left" style={{ width: output.width, height: output.height, transform: `scale(${scale})${zoom ? ` ${cssMatrix(zoomMatrix(zoom, output))}` : ''}`, filter }}>
           {room && current && (frame.fill === 'blur' ? <BlurBackdrop clip={current} frame={frame} output={output} source={source} /> : <div aria-hidden="true" className="absolute inset-0" style={{ background: frame.color }} />)}
           {clips.map(({ clip, file }, index) => (
             <ClipVideo

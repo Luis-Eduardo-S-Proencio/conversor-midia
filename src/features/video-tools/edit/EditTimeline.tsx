@@ -83,6 +83,8 @@ interface EditTimelineProps {
   splits?: readonly number[]
   /** Textos sobre o vídeo, como blocos numa faixa embaixo da barra. */
   texts: readonly VideoText[]
+  /** Trechos aproximados (do original): um traço no alto da barra. */
+  zooms: readonly TimeRange[]
   selectedTextId?: number
   onSelectText: (id: number) => void
   onTextEdge: (id: number, edge: Edge, sourceTime: number) => void
@@ -117,6 +119,7 @@ export function EditTimeline({
   silences = [],
   splits = [],
   texts,
+  zooms,
   selectedTextId,
   onSelectText,
   onTextEdge,
@@ -369,6 +372,17 @@ export function EditTimeline({
               style={{ left: pad + range.start * pixelsPerSecond, width: Math.max(2, (range.end - range.start) * pixelsPerSecond), top: STRIP_HEIGHT - 6, height: 4 }}
             />
           ))}
+
+          {zooms
+            .flatMap((range) => editedSpans(pieces, range))
+            .map((range) => (
+              <span
+                key={range.start}
+                aria-hidden="true"
+                className="pointer-events-none absolute z-10 rounded-full bg-accent"
+                style={{ left: pad + range.start * pixelsPerSecond, width: Math.max(2, (range.end - range.start) * pixelsPerSecond), top: 2, height: 4 }}
+              />
+            ))}
 
           {splits.map((point) => (
             <span

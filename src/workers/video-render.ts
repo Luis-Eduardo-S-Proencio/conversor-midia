@@ -54,6 +54,7 @@ import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas } from '.
 import { createTimeStretcher } from '../core/video/time-stretch'
 import { editedDuration, isFreeze, pieceLength, pieceOffsets, sourceTimeAt, type Piece } from '../core/video/timeline'
 import { TIME_TOLERANCE } from '../core/video/trim'
+import { zoomAt, zoomMatrix } from '../core/video/zoom'
 import { PcmWriter, openAudio, readAllPcm, readPcm, type OpenedAudio } from './media/pcm'
 import { textFontLoader } from './text-font-files'
 import {
@@ -221,6 +222,9 @@ function framePainter(context: OffscreenCanvasRenderingContext2D, size: Dimensio
     const smallBox = contentBox(content, small, 'cover')
     const smallPlace = frameMatrix(source, frame, smallBox)
     return (sample, sourceTime) => {
+      const zoom = zoomAt(look?.zooms ?? [], sourceTime)
+      context.save()
+      if (zoom) context.setTransform(...zoomMatrix(zoom, size))
       if (room) {
         if (frame.fill === 'blur' && blur) {
           blur.setTransform(1, 0, 0, 1, smallBox.x, smallBox.y)
@@ -238,6 +242,7 @@ function framePainter(context: OffscreenCanvasRenderingContext2D, size: Dimensio
       context.translate(box.x, box.y)
       context.transform(...place)
       sample.draw(context, 0, 0, source.width, source.height)
+      context.restore()
       context.restore()
       if (matrix) {
         const image = context.getImageData(0, 0, size.width, size.height)

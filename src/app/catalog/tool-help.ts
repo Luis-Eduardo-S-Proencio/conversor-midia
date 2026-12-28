@@ -13,7 +13,7 @@ export const TOOL_HELP: Readonly<Record<string, string>> = {
   'image-favicon': 'Transforme uma imagem no ícone que aparece na aba do navegador. São gerados todos os tamanhos necessários para sites e aplicativos.',
   'image-compare': 'Veja o que mudou entre duas imagens. Compare com uma divisória, lado a lado ou com as diferenças em destaque.',
 
-  'video-edit': 'Corte, divida e una vídeos, altere a velocidade e troque o áudio. Adicione textos, legendas, imagens e efeitos, com prévia antes de salvar.',
+  'video-edit': 'Corte, divida e una vídeos, altere a velocidade e troque o áudio. Adicione textos, legendas, imagens, efeitos e zoom, com prévia antes de salvar.',
   'video-convert': 'Mude o formato do vídeo para MP4, MOV, WEBM ou MKV. Se preferir, extraia apenas o áudio, em um arquivo de música.',
   'video-compress': 'Deixe o vídeo mais leve para enviar ou guardar. Escolha a qualidade ou informe o tamanho máximo do arquivo, como o limite do WhatsApp ou do e-mail.',
   'video-gif': 'Transforme um trecho de até 15 segundos do vídeo em uma imagem animada, pronta para enviar em conversas ou publicar em sites.',

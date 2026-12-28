@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, fileInput, fixture, openImageTool } from './image-tool.ts'
+import { button, fileInput, fixture, openImageTool, sideBySide } from './image-tool.ts'
 import { OPEN_TIMEOUT, UNSUPPORTED_DECODING, canDecodeVideo, videoFixture } from './video-tool.ts'
 
 // Depois de processar, a pessoa vê como ficou (e o original, para comparar) antes de baixar.
@@ -23,10 +23,17 @@ test.describe('Ver como ficou', () => {
     await expect.poll(() => naturalSize(page, 'Pré-visualização de foto.jpg')).toEqual([64, 48])
     await expect(page.getByRole('img', { name: 'Resultado: foto.png' })).toHaveCount(0)
 
-    // "Ver como ficou", no painel do resultado, volta ao resultado e leva o foco até a escolha.
-    await button(page, 'Ver resultado').click()
+    // Com o painel abaixo da prévia, "Ver resultado" sobe até ela, volta ao resultado e leva o foco até a escolha.
+    // Lado a lado (1024 px ou mais), o resultado já está à vista: o botão não aparece.
+    if (sideBySide(page)) {
+      await expect(button(page, 'Ver resultado')).toBeHidden()
+      await page.getByRole('radio', { name: 'Resultado' }).click()
+    } else {
+      await button(page, 'Ver resultado').click()
+      await expect(page.getByRole('radio', { name: 'Resultado' })).toBeFocused()
+      await expect(page.getByRole('radio', { name: 'Resultado' })).toBeInViewport()
+    }
     await expect(page.getByRole('radio', { name: 'Resultado' })).toBeChecked()
-    await expect(page.getByRole('radio', { name: 'Resultado' })).toBeFocused()
     await expect(page.getByRole('img', { name: 'Resultado: foto.png' })).toBeVisible()
 
     // Mudar as opções descarta o resultado: a comparação some e a prévia volta a ser a de antes de processar.

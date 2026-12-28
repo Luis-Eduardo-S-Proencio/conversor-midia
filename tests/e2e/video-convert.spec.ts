@@ -1,5 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
-import { button, download, expectNoAxeViolations, fileInput } from './image-tool.ts'
+import { button, download, expectNoAxeViolations, fileInput, sideBySide } from './image-tool.ts'
 import { errorsOf, watchErrors } from './kit-tool.ts'
 import {
   OPEN_TIMEOUT,
@@ -314,7 +314,11 @@ test.describe('Converter vídeo: saída Apenas áudio (era Extrair áudio)', () 
     await page.getByRole('radio', { name: 'Original' }).click()
     await expect(plays ? page.locator('video') : page.getByText('Este navegador não consegue exibir este vídeo.')).toBeVisible()
     await expect(page.locator('audio')).toHaveCount(0)
-    await button(page, 'Ouvir resultado').click()
+    // Lado a lado, o resultado já está à vista, e "Ouvir resultado" não aparece.
+    if (sideBySide(page)) {
+      await expect(button(page, 'Ouvir resultado')).toBeHidden()
+      await page.getByRole('radio', { name: 'Resultado' }).click()
+    } else await button(page, 'Ouvir resultado').click()
     await expect(plays ? page.locator('audio') : page.getByText(UNPLAYABLE_AUDIO)).toBeVisible()
 
     const result = await download(page, button(page, 'Baixar áudio'))

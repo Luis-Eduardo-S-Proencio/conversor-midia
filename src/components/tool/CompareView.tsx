@@ -21,7 +21,7 @@ interface CompareViewProps {
   overlay?: ReactNode
   /** Muda a cada resultado novo: a vista volta para "Resultado". */
   resultKey: string
-  /** Para levar a pessoa até aqui (ex.: botão "Ver resultado" no painel do resultado). */
+  /** Para levar a pessoa até aqui (ex.: botão "Ver resultado", no painel do resultado, quando ele fica abaixo da prévia). */
   containerRef?: Ref<HTMLDivElement>
 }
 

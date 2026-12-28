@@ -203,8 +203,9 @@ export function ImageToolPage({
                 {summary.hasResults ? (
                   <>
                     <BatchResult items={items} labels={labels} headingRef={resultHeading} hideSizes={hideSizes} onRetry={onStart} />
+                    {/* Só com a prévia acima do painel: lado a lado, o resultado já está à vista e o botão não faria nada. */}
                     {singleResult && (
-                      <Button icon={Eye} onClick={showResult}>
+                      <Button icon={Eye} onClick={showResult} className="lg:hidden">
                         Ver resultado
                       </Button>
                     )}

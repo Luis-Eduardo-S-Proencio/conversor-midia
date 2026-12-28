@@ -1,6 +1,6 @@
 import { expect, test, type Page } from '@playwright/test'
 import { decodeGif } from '../../src/test/format-readers'
-import { button, download, expectNoAxeViolations, fileInput } from './image-tool.ts'
+import { button, download, expectNoAxeViolations, fileInput, sideBySide } from './image-tool.ts'
 import {
   OPEN_TIMEOUT,
   UNSUPPORTED_DECODING,
@@ -72,6 +72,12 @@ test.describe('Criar GIF', () => {
 
     await expect(page.getByRole('status')).toHaveText('GIF criado. Pronto para baixar.')
     await expect(page.getByRole('img', { name: 'Resultado: segundos.gif' })).toBeVisible()
+    // "Ver resultado" só existe com o GIF fora da vista (painel abaixo da prévia), e leva até ele.
+    if (sideBySide(page)) await expect(button(page, 'Ver resultado')).toBeHidden()
+    else {
+      await button(page, 'Ver resultado').click()
+      await expect(page.getByRole('img', { name: 'Resultado: segundos.gif' })).toBeInViewport({ ratio: 0.9 })
+    }
     await button(page, 'Pausar animação').click()
     await expect(page.getByRole('img', { name: 'Resultado (pausado): segundos.gif' })).toBeVisible()
     await expect(button(page, 'Reproduzir animação')).toBeVisible()

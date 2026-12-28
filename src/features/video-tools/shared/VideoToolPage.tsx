@@ -256,7 +256,8 @@ export function VideoToolPage({
                     {/* Som e GIF não se comparam ao vídeo de onde saíram: a ferramenta mostra o tamanho nos detalhes. */}
                     {(labels.output ?? 'video') === 'video' && <ResultSummary beforeBytes={state.file.size} afterBytes={state.result.size} />}
                     {resultDetails}
-                    <Button icon={labels.output === 'audio' ? Headphones : Eye} onClick={showResult}>
+                    {/* Só com a prévia acima do painel: lado a lado, o resultado já está à vista e o botão não faria nada. */}
+                    <Button icon={labels.output === 'audio' ? Headphones : Eye} onClick={showResult} className="lg:hidden">
                       {texts.view}
                     </Button>
                   </div>

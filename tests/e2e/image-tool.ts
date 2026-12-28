@@ -26,6 +26,9 @@ export const fileInput = (page: Page) => page.locator('input[type="file"]').firs
 /** Só o botão visível: as ações existem no painel (desktop) e na barra fixa (celular). */
 export const button = (page: Page, name: string) => page.getByRole('button', { name, exact: true })
 
+/** Prévia e painel lado a lado (a partir de 1024 px)? Abaixo disso, o painel fica embaixo da prévia. */
+export const sideBySide = (page: Page) => (page.viewportSize()?.width ?? 0) >= 1024
+
 export async function download(page: Page, trigger: Locator) {
   const [file] = await Promise.all([page.waitForEvent('download'), trigger.click()])
   return { name: file.suggestedFilename(), bytes: new Uint8Array(await readFile(await file.path())) }

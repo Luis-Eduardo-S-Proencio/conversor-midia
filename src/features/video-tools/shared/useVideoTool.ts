@@ -186,7 +186,8 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
         const url = URL.createObjectURL(chosen)
         sourceUrl.current = url
         setState((current) => (current.fileId === fileId ? { ...current, phase: 'ready', info, sourceUrl: url } : current))
-        setAnnouncement(`Vídeo pronto para ${purposeOf(currentLabels.current)}.`)
+        const now = currentLabels.current
+        setAnnouncement(now.output === 'audio' && !info.hasAudio ? 'Vídeo aberto. Ele não tem áudio para extrair.' : `Vídeo pronto para ${purposeOf(now)}.`)
       } catch (error) {
         if (isAbortError(error) || stale()) return
         reject(errorMessage(error, input.labels))

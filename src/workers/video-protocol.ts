@@ -186,6 +186,11 @@ export interface VideoInfo {
    * ao menos no Playwright, ignora a taxa no H.264). Só vem quando pedido em `checkSizeControl`.
    */
   controlsSize?: boolean
+  /**
+   * A menor taxa (bits por segundo, nas medidas do original) a que o codificador chegou num trecho deste vídeo,
+   * quando não alcança a pedida: imagem com muito granulado ou ruído. Só vem com `checkSizeControl`.
+   */
+  minVideoBitrate?: number
 }
 
 export interface InspectOutput {

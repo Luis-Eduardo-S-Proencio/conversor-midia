@@ -23,7 +23,7 @@ import {
 // numa taxa baixa: no nível Leve, o resultado não fica menor e o original é mantido. "quadrantes.webm" (640 × 480,
 // 1 s, com som) e "quadrantes.mkv" (320 × 240, H.264 e AAC, com título e localização) têm os quadrantes;
 // "segundos.mp4" (320 × 240, 4 s a 30 quadros por segundo) troca de cor a cada segundo.
-const KEPT_ORIGINAL = 'O vídeo já estava bem comprimido, por isso o arquivo original foi mantido, sem alterações.'
+const KEPT_ORIGINAL = 'A versão comprimida não ficou menor que o original, por isso o arquivo original foi mantido, sem alterações.'
 
 /** Comprimir refaz o vídeo: com vários navegadores testando ao mesmo tempo, leva mais que o padrão de 5 s. */
 const PROCESS_TIMEOUT = 30_000

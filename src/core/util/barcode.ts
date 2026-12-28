@@ -132,6 +132,7 @@ const ITF = ['nnwwn', 'wnnnw', 'nwnnw', 'wwnnn', 'nnwnw', 'wnwnn', 'nwwnn', 'nnn
 
 function itf(text: string): BarcodeResult {
   if (!/^\d+$/.test(text)) return fail('O ITF aceita apenas números.')
+  if (text.length > 80) return fail('Use até 80 números.')
   if (text.length % 2 !== 0) return fail('O ITF precisa de uma quantidade par de números (o ITF-14 tem 14).')
   let modules = '1010'
   for (let at = 0; at < text.length; at += 2) {

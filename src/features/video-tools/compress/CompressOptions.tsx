@@ -83,9 +83,11 @@ export function LevelOptions({ level, onLevelChange, plan, originalBytes, disabl
       <Estimate plan={plan} originalBytes={originalBytes} />
       {plan.estimate && !plan.estimate.worthIt && (
         <Note icon={TriangleAlert} tone="text-warning">
-          {level === 'strong'
-            ? 'Este vídeo já está bem comprimido: a redução deve ser pequena ou nenhuma.'
-            : 'Neste nível, o tamanho quase não diminui, porque o vídeo já está bem comprimido. Experimente um nível mais forte.'}
+          {plan.detailed
+            ? `Este vídeo tem muito granulado ou ruído, que quase não comprime. ${level === 'strong' ? 'Em "Resolução", uma medida menor reduz mais.' : 'Experimente um nível mais forte.'}`
+            : level === 'strong'
+              ? 'Este vídeo já está bem comprimido: a redução deve ser pequena ou nenhuma.'
+              : 'Neste nível, o tamanho quase não diminui, porque o vídeo já está bem comprimido. Experimente um nível mais forte.'}
         </Note>
       )}
     </div>
@@ -118,6 +120,11 @@ export function SizeOptions({ choices, onChange, plan, originalBytes, disabled }
         </Field>
       )}
       {!invalid && <Estimate plan={plan} originalBytes={originalBytes} />}
+      {plan.blocked === 'too-detailed' && plan.target && (
+        <Note icon={TriangleAlert} tone="text-warning">
+          {`Este vídeo tem muito granulado ou ruído, que quase não comprime, e não cabe em ${formatBytes(plan.target.maxBytes)}. Escolha um tamanho maior ou corte um trecho no Editar vídeo.`}
+        </Note>
+      )}
       {plan.blocked === 'too-long' && plan.target && (
         <Note icon={TriangleAlert} tone="text-warning">
           {`Este vídeo é longo demais para caber em ${formatBytes(plan.target.maxBytes)} com qualidade aceitável. Corte um trecho no Editar vídeo e comprima o resultado.`}

@@ -25,10 +25,11 @@ import {
 import { GIF_END, GIF_MAX_COLORS, GifFrameEncoder, gifHeader } from '../core/image/encode/gif'
 import { ColorHistogram, buildPalette } from '../core/image/encode/quantize'
 import { AUDIO_FORMATS, REENCODED_AUDIO_BITRATE, copyableAudioFormat, type AudioFormat } from '../core/video/audio'
-import { COMPRESS_FRAME_RATES } from '../core/video/compress'
+import { COMPRESS_FRAME_RATES, compressedVideoBitrate } from '../core/video/compress'
 import { VIDEO_MODES, convertActions } from '../core/video/convert'
 import { encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
+import type { Dimensions } from '../core/image/resize'
 import { GIF_FRAME_RATES, MAX_GIF_SECONDS, gifDelays, gifFrameTimes, gifPaletteTimes } from '../core/video/gif'
 import { TIME_TOLERANCE } from '../core/video/trim'
 import {
@@ -47,6 +48,7 @@ import {
   throttled,
   toJobError,
   transcodeOptions,
+  type OpenedVideo,
   type ProgressReporter,
 } from './video-common'
 import { frames, render, reversePreview } from './video-render'
@@ -134,6 +136,32 @@ function controlsSize(codec: VideoCodec): Promise<boolean> {
   return check
 }
 
+/** Trecho gravado para medir o piso da taxa, em segundos. */
+const SAMPLE_SECONDS = 1
+/** Só vale medir quando o original gasta muito mais que o normal por ponto (bits por segundo e por pixel). */
+const DENSE_BITS_PER_PIXEL = 6
+/** O trecho começa com um quadro inteiro, que pesa: só passar do dobro da taxa pedida conta como piso. */
+const FLOOR_RATIO = 2
+
+/**
+ * O codificador chega à taxa pedida neste vídeo? Granulado e ruído não comprimem: sem medir, a tela prometia 90% a
+ * menos e entregava o original. Grava um segundo do meio na taxa do nível Forte; `undefined` quando ele chega perto.
+ */
+async function leastVideoBitrate(opened: OpenedVideo, size: Dimensions, duration: number, sourceBitrate: number): Promise<number | undefined> {
+  if (sourceBitrate < DENSE_BITS_PER_PIXEL * size.width * size.height) return undefined
+  try {
+    const bitrate = compressedVideoBitrate(size, 'strong', opened.format)
+    const seconds = Math.min(SAMPLE_SECONDS, duration)
+    const start = (duration - seconds) / 2
+    const sample = await convert(opened, { trim: { start, end: start + seconds }, video: await transcodeOptions(opened, { size, bitrate }), audio: { discard: true } }, () => {})
+    const reached = Math.round((sample.size * 8) / seconds)
+    return reached > bitrate * FLOOR_RATIO ? reached : undefined
+  } catch (error) {
+    if (import.meta.env.DEV) console.error(error)
+    return undefined // sem a medida, vale a estimativa comum
+  }
+}
+
 /** Quadros lidos para medir os quadros por segundo (4 s a 30 qps): basta para a média, sem ler o vídeo inteiro. */
 const FRAME_RATE_PACKETS = 120
 
@@ -164,6 +192,7 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
     // Recodificam o som: remover partes (emendas) e o corte exato de WEBM (o formato não começa antes do zero).
     const canTranscodeAudio = !audio || reencodable[format].audio
     const probeCodec = job.checkSizeControl && canTranscodeVideo ? await getFirstEncodableVideoCodec(TRANSCODE_CODECS[format], PROBE_SIZE) : null
+    const sized = probeCodec !== null && (await controlsSize(probeCodec))
     return {
       kind: 'inspect',
       info: {
@@ -187,7 +216,7 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
         rotated: (await video.getRotation()) !== 0,
         reencodable,
         extraTracks,
-        ...(job.checkSizeControl && { controlsSize: probeCodec !== null && (await controlsSize(probeCodec)) }),
+        ...(job.checkSizeControl && { controlsSize: sized, ...(sized && { minVideoBitrate: await leastVideoBitrate(opened, even, duration, (job.file.size * 8) / duration) }) }),
       },
     }
   } catch (error) {

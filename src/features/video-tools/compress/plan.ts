@@ -11,6 +11,8 @@ import {
   compressedVideoBitrate,
   estimateCompressedBytes,
   planForTarget,
+  reachableBitrate,
+  SMALLER_SIDES,
   type AdvancedChoice,
   type CompressionLevel,
   type SizeEstimate,
@@ -33,6 +35,8 @@ export interface CompressSource {
   format: VideoFormat
   /** O codificador respeita a taxa pedida: só então um tamanho estimado é prometido fora dos modos de comprimir. */
   controlsSize: boolean
+  /** O piso medido num trecho, quando o codificador não alcança a taxa pedida (muito granulado). */
+  minVideoBitrate?: number
 }
 
 /** As escolhas da pessoa, de todos os modos: trocar de modo não apaga o que foi escolhido nos outros. */
@@ -63,13 +67,21 @@ export interface CompressionPlan {
   suffix: string
   /** Se o resultado não ficar menor, entrega-se o original (Nível e Até X MB, como no Comprimir de antes). */
   keepSmaller: boolean
+  /** O codificador não alcança a taxa pedida neste vídeo (muito granulado): a estimativa já conta com isso. */
+  detailed?: boolean
   /** Por que não dá para começar, quando não dá (a tela explica onde for preciso). */
-  blocked?: 'too-long' | 'invalid-size' | 'no-change' | 'low-resolution'
+  blocked?: 'too-long' | 'too-detailed' | 'invalid-size' | 'no-change' | 'low-resolution'
 }
 
 const sourceSize = ({ width, height }: CompressSource): Dimensions => ({ width, height })
 const sourceBytes = ({ duration, originalBytes, audioBitrate }: CompressSource) => ({ duration, originalBytes, audioBitrate })
 const original = (source: CompressSource) => ({ original: sourceSize(source), ...sourceBytes(source), codec: source.codec })
+
+/** O tamanho que deve sair, com a taxa a que o codificador chega neste vídeo. */
+function expected(source: CompressSource, size: Dimensions, bitrate: number): Pick<CompressionPlan, 'detailed'> & { estimate: SizeEstimate } {
+  const reached = reachableBitrate(bitrate, size, source, source.minVideoBitrate)
+  return { estimate: estimateCompressedBytes(sourceBytes(source), reached), ...(reached > bitrate && { detailed: true }) }
+}
 
 /** O limite do modo "Até X MB"; `null` com um tamanho escrito que não vale. */
 export function sizeTarget({ size, megabytes }: Pick<CompressChoices, 'size' | 'megabytes'>): SizeTarget | null {
@@ -90,14 +102,23 @@ export function compressionPlan(source: CompressSource, choices: CompressChoices
     case 'level': {
       const size = compressedSize(sourceSize(source), choices.level)
       const bitrate = compressedVideoBitrate(size, choices.level, format)
-      return { size, bitrate, estimate: estimateCompressedBytes(sourceBytes(source), bitrate), suffix: COMPRESS_SUFFIX, keepSmaller: true }
+      return { size, bitrate, ...expected(source, size, bitrate), suffix: COMPRESS_SUFFIX, keepSmaller: true }
     }
     case 'size': {
       const target = sizeTarget(choices)
       // Tamanho escrito que não vale: o plano do nível só ocupa o lugar, com o botão desligado.
       if (!target) return { ...compressionPlan(source, { ...choices, mode: 'level' }), blocked: 'invalid-size' }
-      const { size, bitrate, fits } = planForTarget({ ...sourceBytes(source), size: sourceSize(source), codec: source.codec }, target, format)
-      return { size, bitrate, estimate: estimateCompressedBytes(sourceBytes(source), bitrate), target, suffix: COMPRESS_SUFFIX, keepSmaller: true, ...(!fits && { blocked: 'too-long' as const }) }
+      const planFor = (limit: SizeTarget) => {
+        const { fits, ...plan } = planForTarget({ ...sourceBytes(source), size: sourceSize(source), codec: source.codec }, limit, format)
+        return { ...plan, ...expected(source, plan.size, plan.bitrate), fits }
+      }
+      const first = planFor(target)
+      const within = (plan: typeof first) => plan.estimate.bytes <= target.maxBytes
+      // Muito granulado: uma resolução menor pode caber no limite que a primeira não alcança.
+      const smaller = !first.detailed || within(first) ? [] : SMALLER_SIDES.filter((side) => side < Math.min(first.size.width, first.size.height)).map((side) => planFor({ ...target, maxShortSide: side }))
+      const { fits, ...plan } = smaller.find(within) ?? smaller.at(-1) ?? first
+      const blocked = !fits ? ('too-long' as const) : plan.detailed && plan.estimate.bytes > target.maxBytes ? ('too-detailed' as const) : undefined
+      return { ...plan, target, suffix: COMPRESS_SUFFIX, keepSmaller: true, ...(blocked && { blocked }) }
     }
     case 'resolution': {
       const resolution = chosenResolution(sourceSize(source), choices.resolution)
@@ -105,19 +126,17 @@ export function compressionPlan(source: CompressSource, choices: CompressChoices
       if (!resolution) return { size: fitShortSide(sourceSize(source), null), bitrate: 0, suffix: '', keepSmaller: false, blocked: 'low-resolution' }
       const size = resizedSize(sourceSize(source), resolution)
       const bitrate = resizedVideoBitrate(original(source), size, format)
-      const estimate = source.controlsSize ? estimateCompressedBytes(sourceBytes(source), bitrate) : undefined
-      return { size, bitrate, ...(estimate && { estimate }), resolution, suffix: resolutionSuffix(resolution), keepSmaller: false }
+      return { size, bitrate, ...(source.controlsSize && expected(source, size, bitrate)), resolution, suffix: resolutionSuffix(resolution), keepSmaller: false }
     }
     case 'advanced': {
       const { advanced } = choices
       const size = fitShortSide(sourceSize(source), null)
       const bitrate = advanced.customBitrate ? advanced.bitrateKbps * 1000 : resizedVideoBitrate(original(source), size, format)
-      const estimate = advanced.customBitrate && source.controlsSize ? estimateCompressedBytes(sourceBytes(source), bitrate) : undefined
       return {
         size,
         bitrate,
         ...(advanced.frameRate !== null && { frameRate: advanced.frameRate }),
-        ...(estimate && { estimate }),
+        ...(advanced.customBitrate && source.controlsSize && expected(source, size, bitrate)),
         suffix: ADVANCED_SUFFIX,
         keepSmaller: false,
         ...(advancedProblem(advanced) && { blocked: 'no-change' as const }),

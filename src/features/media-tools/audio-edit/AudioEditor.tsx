@@ -241,7 +241,7 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   /* Grupos */
 
   const contents: Record<string, ShellPanel['content']> = {
-    cortes: <CutsPanel project={project} change={changeProject} name={current.file.name} cuts={cuts} onRestore={restore} count={ordered.length} splitProblem={problemOfSplit} />,
+    cortes: <CutsPanel selection={selection} duration={duration} onSelection={(range) => setMarked({ id: current.id, range })} locked={busy} project={project} change={changeProject} name={current.file.name} cuts={cuts} onRestore={restore} count={ordered.length} splitProblem={problemOfSplit} />,
     volume: <VolumePanel project={project} change={changeProject} normalized={measuredHere && planned ? planned.gain : null} />,
     velocidade: <SpeedPanel project={project} change={changeProject} duration={plan.tracks.reduce((sum, item) => sum + item.duration, 0)} />,
     limpeza: <CleanPanel project={project} change={changeProject} pauses={measuredHere && planned ? planned.silence : null} />,

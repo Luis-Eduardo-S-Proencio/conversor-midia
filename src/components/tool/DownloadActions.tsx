@@ -77,7 +77,7 @@ export function DownloadActions({ getFiles, bundle, downloadLabel = 'Baixar', si
 
   return (
     <div className="grid gap-2">
-      <div className={cx('grid gap-2', inline ? 'grid-cols-[minmax(0,1fr)_auto]' : !stacked && 'sm:flex sm:flex-wrap')}>
+      <div className={cx('grid gap-2', inline ? showShare && 'grid-cols-[minmax(0,1fr)_auto]' : !stacked && 'sm:flex sm:flex-wrap')}>
         <Button variant="primary" size={size} block={stacked || inline} icon={Download} loading={busy} onClick={() => void handleDownload()}>
           {downloadLabel}
         </Button>

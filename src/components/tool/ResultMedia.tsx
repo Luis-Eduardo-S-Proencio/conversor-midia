@@ -54,20 +54,17 @@ export function ResultAudio({ src, name }: ResultMediaProps) {
   )
 }
 
-/**
- * O GIF gerado, animado, com um botão para pausar: o que se move sozinho por mais de 5 s precisa poder
- * parar (WCAG 2.2.2). Com "reduzir movimento" ligado no sistema, já começa parado. Parado, mostra o
- * primeiro quadro, que é o que o navegador desenha de uma imagem animada num canvas.
- * Use com `key={src}` para recomeçar a cada resultado.
- */
-export function ResultGif({ src, name }: ResultMediaProps) {
-  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
-  const [choice, setChoice] = useState<boolean>()
+interface GifImageProps extends ResultMediaProps {
+  playing: boolean
+  className: string
+}
+
+/** O GIF, animado ou parado no primeiro quadro. O botão de pausar fica com quem o usa. */
+export function GifImage({ src, name, playing, className }: GifImageProps) {
   const [failed, setFailed] = useState(false)
   const [size, setSize] = useState<{ width: number; height: number }>()
   const image = useRef<HTMLImageElement>(null)
   const still = useRef<HTMLCanvasElement>(null)
-  const playing = choice ?? !reducedMotion
 
   useEffect(() => {
     const canvas = still.current
@@ -77,21 +74,35 @@ export function ResultGif({ src, name }: ResultMediaProps) {
   }, [playing, size])
 
   if (failed) return <Unviewable>Este navegador não consegue exibir este GIF. Baixe o arquivo para ver o resultado.</Unviewable>
-  const fitted = 'max-h-[50dvh] w-auto max-w-full object-contain'
+  return (
+    <>
+      <img
+        ref={image}
+        src={src}
+        alt={`Resultado: ${name}`}
+        onLoad={(event) => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
+        onError={() => setFailed(true)}
+        className={cx(className, !playing && 'hidden')}
+      />
+      {!playing && size && <canvas ref={still} width={size.width} height={size.height} role="img" aria-label={`Resultado (pausado): ${name}`} className={className} />}
+    </>
+  )
+}
+
+/**
+ * O GIF gerado, animado, com um botão para pausar: o que se move sozinho por mais de 5 s precisa poder
+ * parar (WCAG 2.2.2). Com "reduzir movimento" ligado no sistema, já começa parado. Parado, mostra o
+ * primeiro quadro, que é o que o navegador desenha de uma imagem animada num canvas.
+ * Use com `key={src}` para recomeçar a cada resultado.
+ */
+export function ResultGif({ src, name }: ResultMediaProps) {
+  const reducedMotion = useMediaQuery('(prefers-reduced-motion: reduce)')
+  const [choice, setChoice] = useState<boolean>()
+  const playing = choice ?? !reducedMotion
   return (
     <div className="grid gap-3">
       <div className="grid min-h-48 place-items-center overflow-hidden rounded-lg border border-border bg-bg p-3">
-        <img
-          ref={image}
-          src={src}
-          alt={`Resultado: ${name}`}
-          onLoad={(event) => setSize({ width: event.currentTarget.naturalWidth, height: event.currentTarget.naturalHeight })}
-          onError={() => setFailed(true)}
-          className={cx(fitted, !playing && 'hidden')}
-        />
-        {!playing && size && (
-          <canvas ref={still} width={size.width} height={size.height} role="img" aria-label={`Resultado (pausado): ${name}`} className={fitted} />
-        )}
+        <GifImage src={src} name={name} playing={playing} className="max-h-[50dvh] w-auto max-w-full object-contain" />
       </div>
       <Button variant="ghost" icon={playing ? Pause : Play} onClick={() => setChoice(!playing)} className="justify-self-start">
         {playing ? 'Pausar animação' : 'Reproduzir animação'}

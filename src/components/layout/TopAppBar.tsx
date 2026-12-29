@@ -15,6 +15,8 @@ interface TopAppBarProps {
   icon?: LucideIcon
   /** Para onde o voltar leva quem abriu a tela por um link direto (o "pai" lógico). */
   backTo: string
+  /** Embaixo do título: o arquivo aberto, nas telas que ocupam a janela inteira (Criar GIF). */
+  detail?: string
   /** O que convém saber antes de usar (limites da conversão): no "?", depois da explicação. */
   note?: string
   /** Ações opcionais à direita (ex.: trocar de ferramenta). */
@@ -27,7 +29,7 @@ interface TopAppBarProps {
  * o título (o h1 da tela), o "?" que explica a ferramenta e ações à direita. Fixa no alto; ganha fundo translúcido e
  * borda só depois que a página rola.
  */
-export function TopAppBar({ title, icon, backTo, note, actions, className }: TopAppBarProps) {
+export function TopAppBar({ title, icon, backTo, detail, note, actions, className }: TopAppBarProps) {
   const back = useBack(backTo)
   const scrolled = useScrolled()
   const tool = toolByPath(useLocation().pathname)
@@ -46,7 +48,14 @@ export function TopAppBar({ title, icon, backTo, note, actions, className }: Top
         <BackButton onClick={back} className="mr-2 max-[22rem]:mr-1.5" />
         {tool && <ToolIcon icon={icon ?? tool.icon} tone={tool.media} size="sm" appOnPhone />}
         {/* Até duas linhas: em tela estreita, um nome longo (Remover linhas duplicadas) não é cortado. */}
-        <h1 className="min-w-0 flex-1 line-clamp-2 pl-1 max-[22rem]:pl-1.5 text-label leading-tight font-semibold text-fg md:pl-2 md:text-lg">{title}</h1>
+        <div className="grid min-w-0 flex-1 pl-1 max-[22rem]:pl-1.5 md:pl-2">
+          <h1 className={cx('text-label leading-tight font-semibold text-fg', detail ? 'truncate' : 'line-clamp-2 md:text-lg')}>{title}</h1>
+          {detail && (
+            <p title={detail} className="truncate text-caption font-normal text-fg-muted">
+              {detail}
+            </p>
+          )}
+        </div>
         {(tool || actions) && (
           <div className="-mr-3 flex shrink-0 items-center md:gap-1">
             {tool && <ToolHelpButton tool={tool} title={title} icon={icon} note={note} />}

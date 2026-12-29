@@ -4,7 +4,7 @@ import { ActionBar } from '../../../components/layout/ActionBar'
 import { ToolStage } from '../../../components/layout/ToolStage'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
 import { CompareView } from '../../../components/tool/CompareView'
-import { ResultAudio, ResultGif, ResultVideo } from '../../../components/tool/ResultMedia'
+import { ResultAudio, ResultVideo } from '../../../components/tool/ResultMedia'
 import { saveBlob } from '../../../components/tool/download'
 import { Dropzone } from '../../../components/tool/Dropzone'
 import { FileListItem, type FileItemState, type MessageTone } from '../../../components/tool/FileListItem'
@@ -30,6 +30,7 @@ import { useOpenFilesSource } from '../../shared/file-handoff'
 import { VideoActions, VideoFollowUps } from './VideoActions'
 import { outputTexts, purposeOf, type VideoTool, type VideoToolLabels, type VideoToolState } from './useVideoTool'
 import { videoMetaItems } from './video-meta'
+import { VideoWorkspaceContext } from './video-workspace'
 
 
 interface ItemView {
@@ -59,10 +60,16 @@ interface VideoToolPageProps {
   labels: VideoToolLabels
   actionIcon: LucideIcon
   tool: VideoTool
+  /**
+   * Tela própria, na janela inteira, no lugar da barra do alto, da prévia e das opções, a partir do vídeo escolhido
+   * (Criar GIF; lê o que é da página por `useVideoWorkspace`). A área de abrir, o soltar e colar, os anúncios e as
+   * perguntas ao sair continuam os da página.
+   */
+  workspace?: ReactNode
   /** Prévia da ferramenta (player ou área de recorte), mostrada com o vídeo aberto. */
-  preview: ReactNode
+  preview?: ReactNode
   /** Opções da ferramenta, mostradas com o vídeo aberto. */
-  options: ReactNode
+  options?: ReactNode
   /** Detalhes do resultado, abaixo do antes e depois (ex.: duração do trecho). */
   resultDetails?: ReactNode
   /** A ferramenta consegue processar este vídeo neste navegador e com estas opções disponíveis. */
@@ -81,6 +88,7 @@ export function VideoToolPage({
   labels,
   actionIcon,
   tool,
+  workspace,
   preview,
   options,
   resultDetails,
@@ -97,7 +105,7 @@ export function VideoToolPage({
   const focusPickerWhenEmpty = useRef(false)
   const supported = supportsVideoWorker()
   const texts = outputTexts(labels)
-  const ResultMedia = labels.output === 'audio' ? ResultAudio : labels.output === 'gif' ? ResultGif : ResultVideo
+  const ResultMedia = labels.output === 'audio' ? ResultAudio : ResultVideo
   const busy = state.phase === 'processing'
   const { unsaved, markSaved } = useUnsavedResult(state.phase === 'done' && state.result !== null)
   const opened = state.phase === 'ready' || state.phase === 'processing' || state.phase === 'done' || state.phase === 'failed'
@@ -165,6 +173,9 @@ export function VideoToolPage({
   return (
     <>
       <title>{`${title} · Moldak`}</title>
+      {workspace && supported && state.phase !== 'empty' ? (
+        <VideoWorkspaceContext value={{ operation, resultHeading, onSaved: markSaved, onReset: handleReset }}>{workspace}</VideoWorkspaceContext>
+      ) : (
       <ToolStage category="video" empty={state.phase === 'empty'}>
         <TopAppBar title={title} backTo="/videos" actions={<ToolMenuButton media="video" />} />
         {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
@@ -290,6 +301,7 @@ export function VideoToolPage({
           {supported && state.phase !== 'empty' && <ActionBar className="md:hidden">{actions('lg')}</ActionBar>}
         </div>
       </ToolStage>
+      )}
 
       <p role="status" className="sr-only">
         {tool.announcement}

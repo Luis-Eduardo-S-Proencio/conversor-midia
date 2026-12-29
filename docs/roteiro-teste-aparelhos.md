@@ -101,9 +101,9 @@ Marque ✔ ou ✘ e anote o que estranhar.
 
 **Criar GIF** (`/videos/gif`; itens novos, no fim para não mudar a numeração acima)
 
-45. Abra o vídeo curto da câmera, gravado em pé: o trecho já vem marcado. Use "Marcar início aqui" e "Marcar fim aqui" no player para escolher uns 3 segundos, deixe 480 px e Normal e crie o GIF. Anote o tempo e o tamanho. O GIF aparece animado e em pé em "Como ficou"; "Pausar animação" para e "Reproduzir animação" volta.
+45. Abra o vídeo curto da câmera, gravado em pé: ele aparece sobre a própria cor, e o trecho já vem marcado. Puxe as pontas roxas do filme para escolher uns 3 segundos (a prévia mostra o quadro da ponta e, ao soltar, repete o trecho). Deixe Tamanho em Médio e Fluidez em Normal e crie o GIF. Anote o tempo e o tamanho. O GIF aparece animado e em pé; o botão de pausar para e reproduz a animação.
 46. Baixe o `.gif`, abra na galeria ou no app de arquivos e envie pelo WhatsApp: ele anima e repete sem parar.
-47. Com o vídeo longo, marque mais de 15 segundos: aparece o aviso de que o GIF pode ter no máximo 15 segundos, e tocar em "Criar GIF" leva ao campo do fim.
+47. Com o vídeo longo, puxe uma ponta até o limite: o trecho para em 15 segundos. Arraste a linha fina embaixo do filme: o trecho vai a outro ponto do vídeo. Toque em Trecho e digite um fim com mais de 15 segundos: aparece o aviso, e tocar em "Criar GIF" leva ao campo do fim.
 
 **Visual novo** (redesenho de 24/11/2026; itens novos, no fim para não mudar a numeração acima)
 

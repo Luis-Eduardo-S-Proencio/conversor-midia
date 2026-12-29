@@ -98,6 +98,8 @@ interface OperationSlotProps {
   size?: 'md' | 'lg'
   /** A tela tem um `OperationStage`: fora do celular, o progresso aparece nele, e aqui fica o botão ocupado. */
   onStage?: boolean
+  /** Sempre no meio da tela, e não só no celular: onde o botão fica em um canto sem espaço para o painel. */
+  centered?: boolean
   /** O botão que começa. Recebe `true` enquanto a operação ainda é curta demais para o painel. */
   children: (starting: boolean) => ReactNode
 }
@@ -139,7 +141,7 @@ function OperationDialog({ label, children }: { label: string; children: ReactNo
  * de progresso toma o lugar dele (no celular, ele abre no meio da tela e o botão ocupado fica atrás). O que termina num
  * instante nunca troca a tela. Ao cancelar, o foco volta ao botão.
  */
-export function OperationSlot({ operation, onCancel, size, onStage = false, children }: OperationSlotProps) {
+export function OperationSlot({ operation, onCancel, size, onStage = false, centered = false, children }: OperationSlotProps) {
   const root = useRef<HTMLDivElement>(null)
   const running = operation !== null
   const expanded = useDelayedFlag(running, PANEL_DELAY)
@@ -165,7 +167,7 @@ export function OperationSlot({ operation, onCancel, size, onStage = false, chil
   }, [expanded, staged])
 
   const panel = operation && expanded && !staged ? <OperationPanel key={operation.id} operation={operation} onCancel={onCancel} size={size} /> : null
-  const floating = panel !== null && phone && onScreen
+  const floating = panel !== null && (phone || centered) && onScreen
   return (
     <div ref={root}>
       {/* O progresso está no lugar da prévia: o botão ocupado fica apagado, sem disputar com ele. */}

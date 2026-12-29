@@ -8,6 +8,8 @@ interface ResultHeadingProps {
   title: string
   /** O nome do arquivo pronto, quando é um só. */
   fileName?: string
+  /** No lugar do nome, os dados do resultado: "1,8 MB, 480 × 270, 5,0 s". */
+  detail?: string
   /** O foco vai para cá ao terminar (onde estão os botões de baixar). */
   headingRef?: Ref<HTMLHeadingElement>
   /** Nível do título: h3 dentro de um painel que já tem o seu (o Exportar dos editores). */
@@ -19,7 +21,7 @@ interface ResultHeadingProps {
  * pronto é traçado no lugar dele (`done-mark`; com "reduzir movimento", só o sinal), num círculo verde suave; o título
  * e, embaixo, o nome do arquivo que vai ser baixado. Estado nunca só por cor: o ✓ e o texto dizem o mesmo.
  */
-export function ResultHeading({ title, fileName, headingRef, level = 2 }: ResultHeadingProps) {
+export function ResultHeading({ title, fileName, detail, headingRef, level = 2 }: ResultHeadingProps) {
   const Heading = level === 3 ? 'h3' : 'h2'
   return (
     <div className="grid gap-2">
@@ -32,6 +34,7 @@ export function ResultHeading({ title, fileName, headingRef, level = 2 }: Result
         </span>
         {title}
       </Heading>
+      {detail && <p className="-mt-3.5 pl-12 text-sm text-fg-muted tabular-nums">{detail}</p>}
       {fileName && (
         <p className="flex min-w-0 items-center gap-1.5 text-caption font-normal text-fg-muted" title={fileName}>
           <Icon icon={FileCheck2} size="sm" className="shrink-0 text-fg-subtle" />

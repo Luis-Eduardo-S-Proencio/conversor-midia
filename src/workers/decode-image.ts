@@ -4,13 +4,15 @@
  * pelo leitor próprio.
  */
 import heifWasmUrl from 'libheif-js/libheif-wasm/libheif.wasm?url'
-import { detectFileKind, type FileKind } from '../core/file-kind'
+import { IMAGE_KINDS, detectFileKind, type FileKind } from '../core/file-kind'
 import { countTiffPages, decodeTiff, type Inflate } from '../core/image/decode/tiff'
 import { stripMetadata } from '../core/image/exif'
 import { IMAGE_LIMITS, inspectImageFile } from '../core/image/inspect'
+import { decodeAgain, decodeOnce } from '../core/image/open-bitmap'
 import type { Dimensions } from '../core/image/resize'
-import { PHOTO_TOO_HEAVY } from '../core/image/messages'
+import { HEIC_UNAVAILABLE, PHOTO_TOO_HEAVY } from '../core/image/messages'
 import { isReadFailure, UNREADABLE_FILE } from '../core/local-file'
+import { pause } from '../core/turns'
 import { UserError } from '../core/user-error'
 
 /** Acima disto, nenhum navegador desenha a imagem (ver `IMAGE_LIMITS`). */
@@ -29,10 +31,35 @@ interface HeifModule {
   HeifDecoder: new () => { decode: (bytes: Uint8Array) => HeifImage[] }
 }
 
+/** O leitor de HEIC não chegou: a foto não está estragada. */
+export class HeicUnavailable extends UserError {
+  constructor() {
+    super(HEIC_UNAVAILABLE)
+  }
+}
+
+/** Esperas antes de baixar o leitor de novo (ms): uma falha rápida da rede não pode virar erro na tela. */
+const DOWNLOAD_DELAYS = [400, 1500]
+
+/** O leitor de HEIC, baixado (ou vindo do cache). */
+async function loadHeif() {
+  for (let attempt = 0; ; attempt += 1) {
+    try {
+      const [{ default: createHeif }, response] = await Promise.all([import('libheif-js/libheif-wasm/libheif.js'), fetch(heifWasmUrl)])
+      if (!response.ok) throw new Error(`HTTP ${response.status}`)
+      return { createHeif, wasmBinary: await response.arrayBuffer() }
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn(error)
+      const delay = DOWNLOAD_DELAYS[attempt]
+      if (delay === undefined) throw new HeicUnavailable()
+      await pause(delay)
+    }
+  }
+}
+
 async function decodeHeic(file: Blob): Promise<ImageBitmap> {
-  const [{ default: createHeif }, response] = await Promise.all([import('libheif-js/libheif-wasm/libheif.js'), fetch(heifWasmUrl)])
-  if (!response.ok) throw new UserError('Não foi possível baixar o leitor de fotos HEIC. Verifique a conexão com a internet e tente novamente.')
-  const heif = (await createHeif({ wasmBinary: await response.arrayBuffer() })) as HeifModule
+  const { createHeif, wasmBinary } = await loadHeif()
+  const heif = (await createHeif({ wasmBinary })) as HeifModule
   const images = new heif.HeifDecoder().decode(new Uint8Array(await file.arrayBuffer()))
   const [image] = images
   if (!image) throw new UserError('Não foi possível ler esta foto HEIC. O arquivo pode estar corrompido.')
@@ -57,23 +84,14 @@ async function decodeTiffFile(file: Blob): Promise<ImageBitmap> {
 /** Quantas páginas o TIFF tem: só a primeira é usada, e a tela avisa. */
 export const tiffPages = async (file: Blob): Promise<number> => countTiffPages(new Uint8Array(await file.arrayBuffer()))
 
-async function decodeNatively(file: Blob): Promise<ImageBitmap> {
-  try {
-    return await createImageBitmap(file, { imageOrientation: 'from-image' })
-  } catch (error) {
-    // Navegadores que não conhecem o valor "from-image" recusam a opção com TypeError (o padrão também respeita a
-    // orientação EXIF).
-    if (!(error instanceof TypeError)) throw error
-    return createImageBitmap(file)
-  }
-}
-
 /** A imagem decodificada, na posição em que aparece (orientação EXIF aplicada). Quem recebe a fecha. */
 export async function decodeImage(file: Blob): Promise<ImageBitmap> {
+  let failure: unknown
   try {
-    return await decodeNatively(file)
-  } catch {
+    return await decodeOnce(file)
+  } catch (error) {
     // HEIC e TIFF, que só alguns navegadores leem, seguem abaixo.
+    failure = error
   }
   const kind = await detectFileKind(file).catch((error: unknown) => {
     // A leitura foi recusada pelo aparelho: o arquivo não está estragado.
@@ -81,7 +99,13 @@ export async function decodeImage(file: Blob): Promise<ImageBitmap> {
   })
   if (kind === 'heic') return decodeHeic(file)
   if (kind === 'tiff') return decodeTiffFile(file)
-  throw new UserError(UNREADABLE)
+  if (!IMAGE_KINDS.includes(kind)) throw new UserError(UNREADABLE)
+  try {
+    return await decodeAgain(file, failure)
+  } catch (error) {
+    if (import.meta.env.DEV) console.warn(error)
+    throw new UserError(UNREADABLE)
+  }
 }
 
 /** Fotos de celular acima disto, num aparelho com pouca memória, abrem reduzidas: inteiras, derrubariam a página. */

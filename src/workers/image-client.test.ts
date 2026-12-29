@@ -107,11 +107,32 @@ describe('createImageWorkerClient', () => {
     const second = client.run(probe)
 
     workers[0]!.crash()
-    await expect(first).rejects.toEqual(new ImageJobError('worker-failed'))
     expect(workers[0]!.terminated).toBe(true)
+    workers[1]!.crash()
+    await expect(first).rejects.toEqual(new ImageJobError('worker-failed'))
 
-    workers[1]!.reply(probeReply(workers[1]!.posted[0]!.id))
+    workers[2]!.reply(probeReply(workers[2]!.posted[0]!.id))
     await expect(second).resolves.toBeDefined()
+  })
+
+  it('ao abrir, uma queda do Worker é repetida num novo, antes das que esperam', async () => {
+    const { client, workers } = setup()
+    const first = client.run(probe)
+    const second = client.run(probe)
+
+    workers[0]!.crash()
+    workers[1]!.reply(probeReply(workers[1]!.posted[0]!.id))
+    await expect(first).resolves.toBeDefined()
+    workers[1]!.reply(probeReply(workers[1]!.posted[1]!.id))
+    await expect(second).resolves.toBeDefined()
+  })
+
+  it('processar não é repetido: a queda vira erro na hora', async () => {
+    const { client, workers } = setup()
+    const job = client.run({ kind: 'zip', entries: [] })
+    workers[0]!.crash()
+    await expect(job).rejects.toEqual(new ImageJobError('worker-failed'))
+    expect(workers).toHaveLength(1)
   })
 
   it('ignora respostas de tarefas que não estão em andamento', async () => {

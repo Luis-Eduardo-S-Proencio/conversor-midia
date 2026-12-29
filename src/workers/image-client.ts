@@ -41,7 +41,12 @@ interface Pending {
   resolve: (output: JobOutput) => void
   reject: (error: unknown) => void
   cleanup: () => void
+  /** Já foi repetida depois de o Worker cair. */
+  retried?: boolean
 }
+
+/** Tarefas de abertura: curtas e sem nada que mude de dono, podem rodar de novo. */
+const REPEATABLE: ReadonlySet<ImageJob['kind']> = new Set(['probe', 'preview'])
 
 /**
  * Cliente do Worker de imagens: uma tarefa por vez, em ordem de chegada (limita a memória em celulares).
@@ -66,7 +71,7 @@ export function createImageWorkerClient(createWorker: WorkerFactory = createImag
     created.addEventListener('message', (event: MessageEvent<WorkerResponse>) => settle(event.data))
     created.addEventListener('error', (event) => {
       event.preventDefault()
-      fail('worker-failed')
+      crash()
     })
     created.addEventListener('messageerror', () => fail('worker-failed'))
     worker = created
@@ -92,6 +97,20 @@ export function createImageWorkerClient(createWorker: WorkerFactory = createImag
       pending.cleanup()
       pending.reject(new ImageJobError(code))
     }
+    pump()
+  }
+
+  /**
+   * O Worker caiu ou nem carregou (um instante sem rede, memória apertada). Ao abrir uma imagem,
+   * vale repetir uma vez num Worker novo, antes de mostrar um erro que sumiria na segunda tentativa da pessoa.
+   */
+  function crash() {
+    const pending = active
+    if (!pending || pending.retried || !REPEATABLE.has(pending.job.kind)) return fail('worker-failed')
+    stopWorker()
+    active = null
+    pending.retried = true
+    queue.unshift(pending)
     pump()
   }
 

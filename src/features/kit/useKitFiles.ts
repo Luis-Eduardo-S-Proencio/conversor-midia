@@ -2,7 +2,9 @@ import { useCallback, useEffect, useLayoutEffect, useRef, useState } from 'react
 import { FILE_KINDS, acceptOf, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
 import { LOCKED } from '../../core/office/legacy/messages'
 import { keepFile } from '../../core/local-file'
+import { createTurns } from '../../core/turns'
 import { UserError, isAbort } from '../../core/user-error'
+import { WorkerLost } from '../../workers/rpc-client'
 import type { InputSpec, Inspected, KitFile } from './types'
 
 let lastId = 0
@@ -59,6 +61,22 @@ async function tiffNotice(file: File): Promise<string> {
   }
 }
 
+/**
+ * Arquivos abertos (decodificados) ao mesmo tempo. Cada um ocupa um Worker e a imagem inteira na memória: com dezenas de
+ * fotos escolhidas, todas juntas estouravam a memória do celular, e algumas eram recusadas como corrompidas.
+ */
+const maxOpenings = (): number => (matchMedia('(pointer: coarse)').matches ? 1 : 4)
+
+/** Caindo o Worker ao abrir, tenta mais uma vez antes de recusar o arquivo. */
+async function withSecondChance<T>(work: () => Promise<T>, signal: AbortSignal): Promise<T> {
+  try {
+    return await work()
+  } catch (error) {
+    if (!(error instanceof WorkerLost) || signal.aborted) throw error
+    return work()
+  }
+}
+
 interface KitFilesOptions<I> {
   input: InputSpec | undefined
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
@@ -85,6 +103,8 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
   const filesRef = useRef(files)
   const urls = useRef(new Map<string, string>())
   const opening = useRef(new Map<string, AbortController>())
+  // Uma fila por tela: sair dela não deixa nada esperando na próxima.
+  const [inTurn] = useState(() => createTurns(maxOpenings()))
   const callbacks = useRef({ announce, isLocked, onListChange, onReady, onSettled })
   useLayoutEffect(() => {
     callbacks.current = { announce, isLocked, onListChange, onReady, onSettled }
@@ -141,7 +161,8 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
         const reason = rejection(kept, kind, input)
         if (reason) return reject(reason)
         if (inspect) patch(id, { reading: true })
-        const inspected = inspect ? await inspect(kept, kind, controller.signal) : undefined
+        const { signal } = controller
+        const inspected = inspect ? await inTurn(async () => (signal.aborted ? undefined : withSecondChance(() => inspect(kept, kind, signal), signal))) : undefined
         if (controller.signal.aborted) return
         let thumbnailUrl: string | undefined
         if (inspected?.thumbnail) {
@@ -163,7 +184,7 @@ export function useKitFiles<I>({ input, inspect, announce, isLocked, onListChang
         opening.current.delete(id)
       }
     },
-    [input, inspect, patch],
+    [input, inspect, patch, inTurn],
   )
 
   const addFiles = useCallback(

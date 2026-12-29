@@ -15,6 +15,7 @@ export const PROCESSING_ERROR_CODES = [
   'tiff-unsupported',
   'photo-too-heavy',
   'read-refused',
+  'heic-unavailable',
   'canvas-unavailable',
   'too-large-output',
   'encode-unsupported',
@@ -29,6 +30,8 @@ export type ProcessingErrorCode = (typeof PROCESSING_ERROR_CODES)[number]
 export const TIFF_UNSUPPORTED = 'Este TIFF usa um modo de cor ou de compressão não suportado. Salve uma cópia em PNG, JPG ou TIFF comum (RGB, sem compressão, LZW ou ZIP).'
 
 export const PHOTO_TOO_HEAVY = 'Esta foto tem mais pixels do que a memória deste aparelho consegue abrir. Feche outros aplicativos e tente novamente, ou use uma foto menor.'
+
+export const HEIC_UNAVAILABLE = 'Não foi possível baixar o leitor de fotos HEIC. Verifique a conexão com a internet e tente novamente.'
 
 /** A foto inteira não coube na memória do aparelho. */
 export const reducedNotice = (name: string, width: number, height: number): string =>
@@ -63,6 +66,7 @@ const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {
   'tiff-unsupported': TIFF_UNSUPPORTED,
   'photo-too-heavy': PHOTO_TOO_HEAVY,
   'read-refused': UNREADABLE_FILE,
+  'heic-unavailable': HEIC_UNAVAILABLE,
   'too-large-output': 'A imagem ultrapassaria o tamanho máximo que um navegador consegue gerar. Escolha um aumento menor.',
   'canvas-unavailable':
     'Este aparelho não tem memória suficiente para esta imagem. Use um computador ou uma imagem menor.',

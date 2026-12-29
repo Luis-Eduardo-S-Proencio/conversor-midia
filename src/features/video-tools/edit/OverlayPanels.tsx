@@ -11,13 +11,14 @@ import { Select } from '../../../components/ui/Select'
 import { Slider } from '../../../components/ui/Slider'
 import { Toggle } from '../../../components/ui/Toggle'
 import type { TimeRange } from '../../../core/audio/ranges'
-import { acceptOf, detectFileKind, kindList, type FileKind } from '../../../core/file-kind'
+import { acceptOf, type FileKind } from '../../../core/file-kind'
 import { UserError } from '../../../core/user-error'
 import { IMAGE_DEFAULTS, IMAGE_LIMITS, MARK_DEFAULTS, MARK_LIMITS, OVERLAY_PLACES, SUBTITLE_DEFAULTS, SUBTITLE_LIMITS, type OverlayPlace, type VideoImage, type VideoMark, type VideoSubtitles } from '../../../core/video/overlays'
 import { decodeSubtitles, parseSubtitles } from '../../../core/video/subtitles'
 import { TEXT_FONTS, type TextFontId } from '../../../core/video/text'
 import { formatTime } from '../../../core/video/time'
 import { NumberInput } from '../../kit/OptionFields'
+import { problemOf, takeFile, takeImage } from '../../shared/take-file'
 import { Caption } from './EditPanels'
 
 const FONTS = TEXT_FONTS.map((font) => ({ value: font.id, label: font.name }))
@@ -26,30 +27,12 @@ const percent = (value: number) => `${value}%`
 const ofWidth = (value: number) => `${value}% da largura`
 const rangeLabel = ({ start, end }: TimeRange) => `${formatTime(start)} a ${formatTime(end)}`
 
-/** Recusa o arquivo que não é de um dos tipos (pelo conteúdo, não pelo nome). */
-async function checkKind(file: File, kinds: readonly FileKind[]) {
-  if (!kinds.includes(await detectFileKind(file))) throw new UserError(`Escolha um arquivo ${kindList(kinds)}.`)
-}
-
-const problemOf = (failure: unknown, fallback: string) => {
-  if (import.meta.env.DEV && !(failure instanceof UserError)) console.error(failure)
-  return failure instanceof UserError ? failure.message : fallback
-}
-
 /* Imagens */
 
 /** As imagens que o navegador abre tanto na página quanto no Worker (sem decodificador próprio). */
 const IMAGE_KINDS: readonly FileKind[] = ['png', 'jpeg', 'webp']
 
-async function readImage(file: File): Promise<Pick<VideoImage, 'file' | 'name' | 'width' | 'height'>> {
-  await checkKind(file, IMAGE_KINDS)
-  const bitmap = await createImageBitmap(file).catch(() => {
-    throw new UserError('Não foi possível abrir esta imagem. Ela pode estar corrompida.')
-  })
-  const { width, height } = bitmap
-  bitmap.close()
-  return { file, name: file.name, width, height }
-}
+const readImage = async (file: File): Promise<Pick<VideoImage, 'file' | 'name' | 'width' | 'height'>> => ({ ...(await takeImage(file, IMAGE_KINDS)), name: file.name })
 
 const SHOWN_CHOICES = (marked: boolean) => [
   { value: 'all', label: 'O vídeo todo' },
@@ -156,8 +139,8 @@ const POSITIONS = [
 ] as const
 
 async function readSubtitles(file: File): Promise<Pick<VideoSubtitles, 'name' | 'cues'>> {
-  await checkKind(file, SUBTITLE_KINDS)
-  const cues = parseSubtitles(decodeSubtitles(new Uint8Array(await file.arrayBuffer())))
+  const kept = await takeFile(file, SUBTITLE_KINDS)
+  const cues = parseSubtitles(decodeSubtitles(new Uint8Array(await kept.arrayBuffer())))
   if (cues.length === 0) throw new UserError('Nenhuma legenda foi encontrada nesse arquivo.')
   if (cues.length > SUBTITLE_LIMITS.maxCues) throw new UserError(`O arquivo tem mais de ${SUBTITLE_LIMITS.maxCues.toLocaleString('pt-BR')} legendas.`)
   return { name: file.name, cues }

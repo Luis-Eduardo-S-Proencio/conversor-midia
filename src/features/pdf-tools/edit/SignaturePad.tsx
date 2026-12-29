@@ -11,6 +11,7 @@ import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { acceptOf } from '../../../core/file-kind'
 import type { TypedSignature } from '../../../core/pdf/edit'
 import type { TextFontId } from '../../../core/video/text'
+import { problemOf, takeImage } from '../../shared/take-file'
 import { SignatureFontField } from './SignatureFontField'
 import { drawTypedSignature } from './typed-signature'
 
@@ -48,13 +49,6 @@ function cropInk(strokes: readonly Point[][]): Omit<Extract<Signature, { kind: '
   const width = Math.max(4, Math.max(...xs) - x0)
   const height = Math.max(4, Math.max(...ys) - y0)
   return { width, height, points: strokes.filter((stroke) => stroke.length > 1).map((stroke) => stroke.map(([x, y]) => [(x - x0) / width, (y - y0) / height] as const)) }
-}
-
-async function imageSize(blob: Blob): Promise<{ width: number; height: number }> {
-  const bitmap = await createImageBitmap(blob)
-  const size = { width: bitmap.width, height: bitmap.height }
-  bitmap.close()
-  return size
 }
 
 /** Criar a assinatura: desenhar com o dedo ou o mouse, digitar o nome ou usar uma imagem. */
@@ -126,9 +120,10 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
   async function pickImage([file]: File[]) {
     if (!file) return
     try {
-      finish('image', { kind: 'image', blob: file, ...(await imageSize(file)) })
-    } catch {
-      setFailure({ of: 'image', text: 'Não foi possível ler esta imagem.' })
+      const { file: blob, width, height } = await takeImage(file)
+      finish('image', { kind: 'image', blob, width, height })
+    } catch (reason) {
+      setFailure({ of: 'image', text: problemOf(reason, 'Não foi possível ler esta imagem.') })
     }
   }
 

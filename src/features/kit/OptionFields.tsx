@@ -1,5 +1,5 @@
 import { Info, Paperclip, X } from 'lucide-react'
-import { useState } from 'react'
+import { useLayoutEffect, useRef, useState } from 'react'
 import { FilePickerButton } from '../../components/tool/FilePickerButton'
 import { IconButton } from '../../components/ui/Button'
 import { ColorField } from '../../components/ui/ColorField'
@@ -12,7 +12,8 @@ import { Select } from '../../components/ui/Select'
 import { Slider } from '../../components/ui/Slider'
 import { TextArea } from '../../components/ui/TextArea'
 import { Toggle } from '../../components/ui/Toggle'
-import { acceptOf, detectFileKind, kindList, type FileKind } from '../../core/file-kind'
+import { acceptOf, type FileKind } from '../../core/file-kind'
+import { problemOf, takeFile } from '../shared/take-file'
 import type { FieldSpec } from './types'
 
 interface OptionFieldsProps<O extends object> {
@@ -75,13 +76,20 @@ interface FileFieldProps {
 
 function FileField({ label, button, kinds, value, hint, disabled, onChange }: FileFieldProps) {
   const [error, setError] = useState('')
+  // Copiar o arquivo leva um instante: quem recebe é a tela de agora, com o que mudou nesse meio-tempo.
+  const deliver = useRef(onChange)
+  useLayoutEffect(() => {
+    deliver.current = onChange
+  })
   async function pick([file]: File[]) {
     if (!file) return
-    const kind = await detectFileKind(file)
-    if (kinds.includes(kind)) {
-      setError('')
-      onChange(file)
-    } else setError(`Escolha um arquivo ${kindList(kinds)}.`)
+    setError('')
+    try {
+      const kept = await takeFile(file, kinds)
+      deliver.current(kept)
+    } catch (failure) {
+      setError(problemOf(failure, 'Não foi possível abrir este arquivo.'))
+    }
   }
   return (
     <DockOption label={label}>

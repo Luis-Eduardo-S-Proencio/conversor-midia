@@ -26,6 +26,7 @@ import type { TextFontId } from '../../../core/video/text'
 import type { FormField } from '../../../workers/pdf/forms'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
+import { problemOf, takeImage } from '../../shared/take-file'
 import { fitText, fittedBox, itemName, keepsRatio, newItem, panelOf, type ItemPanel, type NewKind } from './page-items'
 import type { Pen } from './PdfStage'
 import { SignatureFontField } from './SignatureFontField'
@@ -283,13 +284,6 @@ function PageItems({ panel, label, page, size, selectedId, onSelect, onAdd, onUp
 
 const TOOL_BUTTON = 'px-2 aria-pressed:border-accent aria-pressed:bg-accent-soft aria-pressed:text-accent'
 
-async function imageSize(blob: Blob): Promise<Size> {
-  const bitmap = await createImageBitmap(blob)
-  const size = { width: bitmap.width, height: bitmap.height }
-  bitmap.close()
-  return size
-}
-
 /** Inserir: texto, imagem, formas e comentários. */
 export function InsertPanel(props: ItemsProps & { freshId: string | null }) {
   const { size, onAdd, busy } = props
@@ -305,13 +299,12 @@ export function InsertPanel(props: ItemsProps & { freshId: string | null }) {
 
   async function addImage([file]: File[]) {
     if (!file) return
+    setError('')
     try {
-      const natural = await imageSize(file)
-      setError('')
-      onAdd({ id: newEditId('elemento'), kind: 'image', blob: file, ...fittedBox(size, natural.width, natural.height, 0.4) })
-    } catch (reason) {
-      if (import.meta.env.DEV) console.warn(reason)
-      setError('Não foi possível ler esta imagem.')
+      const image = await takeImage(file)
+      onAdd({ id: newEditId('elemento'), kind: 'image', blob: image.file, ...fittedBox(size, image.width, image.height, 0.4) })
+    } catch (failure) {
+      setError(problemOf(failure, 'Não foi possível ler esta imagem.'))
     }
   }
 

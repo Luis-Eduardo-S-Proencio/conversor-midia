@@ -119,6 +119,16 @@ describe('createVideoWorkerClient', () => {
     await expect(second).resolves.toMatchObject({ kind: 'render' })
   })
 
+  it('ao abrir o vídeo, uma queda do Worker é repetida uma vez; a segunda vira erro', async () => {
+    const { client, workers } = setup()
+    const job = client.run({ kind: 'inspect', file: new File(['x'], 'a.mp4') })
+    workers[0]!.crash()
+    expect(workers[1]!.posted).toHaveLength(1)
+    workers[1]!.crash()
+    await expect(job).rejects.toEqual(new VideoJobError('worker-failed'))
+    expect(workers).toHaveLength(2)
+  })
+
   it('rejeita sem enviar quando o sinal já está cancelado', async () => {
     const { client, workers } = setup()
     const controller = new AbortController()

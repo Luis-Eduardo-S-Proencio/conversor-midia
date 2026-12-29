@@ -1,5 +1,6 @@
 import { useEffect, useState } from 'react'
 import { cx } from '../../../components/ui/cx'
+import { openBitmap } from '../../../core/image/open-bitmap'
 import { toWinAnsi } from '../../../core/pdf/elements'
 import { MARK_ASCENT, MARK_UNIT, markCorner, markPlaces, textMarkSize, textRuns, type MarkStamp, type Size, type Stamps, type TextStamp } from '../../../core/pdf/stamps'
 import { CSS_FONTS, measureText } from './page-items'
@@ -11,7 +12,7 @@ function useMarkImage(blob: Blob | null): { url: string; size: Size } | null {
     if (!blob) return
     const url = URL.createObjectURL(blob)
     let current = true
-    createImageBitmap(blob).then(
+    openBitmap(blob).then(
       (bitmap) => {
         if (current) setImage({ blob, url, size: { width: bitmap.width, height: bitmap.height } })
         bitmap.close()

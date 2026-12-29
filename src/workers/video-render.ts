@@ -38,6 +38,7 @@ import {
 } from 'mediabunny'
 import { softLimit, type Planes } from '../core/audio/dsp'
 import type { TimeRange } from '../core/audio/ranges'
+import { openBitmap } from '../core/image/open-bitmap'
 import type { Dimensions } from '../core/image/resize'
 import { reencodedAudioBitrate } from '../core/video/audio'
 import { clipEdges, clipsInUse, pieceClip } from '../core/video/clips'
@@ -182,7 +183,7 @@ async function prepareOverlays(look: VideoLook | undefined): Promise<Overlays> {
     for (const bitmap of bitmaps.values()) bitmap.close()
   }
   try {
-    for (const image of look?.images ?? []) bitmaps.set(image.id, await createImageBitmap(image.file))
+    for (const image of look?.images ?? []) bitmaps.set(image.id, await openBitmap(image.file))
     if (look) await Promise.all(lookFonts(look).map((id) => loadTextFont(id)))
   } catch (error) {
     dispose()

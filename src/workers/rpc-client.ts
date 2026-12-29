@@ -32,6 +32,9 @@ const UPDATED = 'O Moldak foi atualizado enquanto esta página estava aberta. Re
 const UNREACHABLE = 'Não foi possível abrir esta ferramenta. Verifique a conexão com a internet e tente novamente.'
 const NO_WORKER = 'Este navegador não consegue processar arquivos em segundo plano. Use uma versão recente do Chrome, Edge, Firefox ou Safari.'
 
+/** O Worker caiu ou nem carregou: nada foi entregue, e a mesma tarefa pode dar certo num Worker novo. */
+export class WorkerLost extends UserError {}
+
 interface Pending {
   resolve: (output: unknown) => void
   reject: (error: unknown) => void
@@ -70,7 +73,7 @@ export function createSession<T>(createWorker: () => Worker): TaskSession<T> {
   function crash() {
     const items = detach()
     void siteState().then((state) => {
-      const error = new UserError(state === 'updated' ? UPDATED : state === 'unreachable' ? UNREACHABLE : INTERRUPTED)
+      const error = state === 'updated' ? new UserError(UPDATED) : new WorkerLost(state === 'unreachable' ? UNREACHABLE : INTERRUPTED)
       for (const item of items) item.reject(error)
     })
   }

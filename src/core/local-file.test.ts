@@ -38,6 +38,22 @@ describe('keepFile', () => {
     expect(UNREADABLE_FILE).not.toMatch(/corromp/)
   })
 
+  it('a leitura que veio pela metade é refeita', async () => {
+    const file = new File(['foto inteira'], 'a.jpg')
+    let reads = 0
+    file.arrayBuffer = () => Promise.resolve(new TextEncoder().encode((reads += 1) === 1 ? 'foto' : 'foto inteira').buffer)
+    expect(await (await keepFile(file, { delays: [0] })).text()).toBe('foto inteira')
+  })
+
+  it('a foto da nuvem que chega com tamanho zero é conferida de novo; o vazio de verdade continua vazio', async () => {
+    const late = new File([], 'nuvem.jpg')
+    let reads = 0
+    late.arrayBuffer = () => Promise.resolve(new TextEncoder().encode((reads += 1) === 1 ? '' : 'foto').buffer)
+    expect(await (await keepFile(late, { delays: [0] })).text()).toBe('foto')
+    const empty = new File([], 'vazio.png')
+    expect(await keepFile(empty, { delays: [0] })).toBe(empty)
+  })
+
   it('uma leitura que não anda termina com explicação', async () => {
     await expect(keepFile(borrowed(['nunca']).file, { timeout: 10 })).rejects.toThrow(SLOW_FILE)
   })

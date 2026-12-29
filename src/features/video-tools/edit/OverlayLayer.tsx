@@ -1,4 +1,5 @@
 import { useEffect, useLayoutEffect, useMemo, useRef, useState } from 'react'
+import { openBitmap } from '../../../core/image/open-bitmap'
 import { cuesAt, drawImage, drawMark, drawSubtitles, imageShownAt, markLayout, type OverlayCanvas, type VideoImage, type VideoMark, type VideoSubtitles } from '../../../core/video/overlays'
 import type { Cue } from '../../../core/video/subtitles'
 import type { StageRect } from './FrameStage'
@@ -15,7 +16,7 @@ function useBitmaps(images: readonly VideoImage[]): ReadonlyMap<number, ImageBit
       if (current.get(image.id)?.file === image.file) continue
       const entry: { file: Blob; bitmap: ImageBitmap | null } = { file: image.file, bitmap: null }
       current.set(image.id, entry)
-      createImageBitmap(image.file).then(
+      openBitmap(image.file).then(
         (bitmap) => {
           // Trocada ou tirada enquanto abria: não serve mais.
           if (current.get(image.id) !== entry) return bitmap.close()

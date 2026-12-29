@@ -34,7 +34,7 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
-import { CanvasError, PhotoTooHeavy, decodeImage, hasTransparency, openPhoto, tiffPages } from './decode-image'
+import { CanvasError, HeicUnavailable, PhotoTooHeavy, decodeImage, hasTransparency, openPhoto, tiffPages } from './decode-image'
 import { drawScaled, type Area } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { cutOut, improve, improveDetail } from './improve'
@@ -73,7 +73,7 @@ async function decoding<T>(work: Promise<T>): Promise<T> {
     return await work
   } catch (error) {
     if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
-    throw new JobError(error instanceof UnsupportedTiffError ? 'tiff-unsupported' : error instanceof PhotoTooHeavy ? 'photo-too-heavy' : isReadFailure(error) ? 'read-refused' : 'decode-failed')
+    throw new JobError(error instanceof UnsupportedTiffError ? 'tiff-unsupported' : error instanceof PhotoTooHeavy ? 'photo-too-heavy' : error instanceof HeicUnavailable ? 'heic-unavailable' : isReadFailure(error) ? 'read-refused' : 'decode-failed')
   }
 }
 

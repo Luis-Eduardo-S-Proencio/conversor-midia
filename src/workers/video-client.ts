@@ -48,7 +48,12 @@ interface Pending {
   resolve: (output: VideoJobOutput) => void
   reject: (error: unknown) => void
   cleanup: () => void
+  /** Já foi repetida depois de o Worker cair. */
+  retried?: boolean
 }
+
+/** Tarefas de abertura: curtas, podem rodar de novo. */
+const REPEATABLE: ReadonlySet<VideoJob['kind']> = new Set(['inspect'])
 
 /**
  * Cliente do Worker de vídeo: uma tarefa por vez, em ordem de chegada. Cancelar a tarefa que está
@@ -73,7 +78,7 @@ export function createVideoWorkerClient(createWorker: WorkerFactory = createVide
     created.addEventListener('message', (event: MessageEvent<VideoWorkerResponse>) => handle(event.data))
     created.addEventListener('error', (event) => {
       event.preventDefault()
-      fail('worker-failed')
+      crash()
     })
     created.addEventListener('messageerror', () => fail('worker-failed'))
     worker = created
@@ -103,6 +108,20 @@ export function createVideoWorkerClient(createWorker: WorkerFactory = createVide
       pending.cleanup()
       pending.reject(new VideoJobError(code))
     }
+    pump()
+  }
+
+  /**
+   * O Worker caiu ou nem carregou (um instante sem rede, memória apertada). Ao abrir um vídeo,
+   * vale repetir uma vez num Worker novo, antes de mostrar um erro que sumiria na segunda tentativa da pessoa.
+   */
+  function crash() {
+    const pending = active
+    if (!pending || pending.retried || !REPEATABLE.has(pending.job.kind)) return fail('worker-failed')
+    stopWorker()
+    active = null
+    pending.retried = true
+    queue.unshift(pending)
     pump()
   }
 

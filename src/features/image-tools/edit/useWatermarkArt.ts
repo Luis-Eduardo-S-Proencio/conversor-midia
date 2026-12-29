@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { openBitmap } from '../../../core/image/open-bitmap'
 import type { PhotoElement, WatermarkEdit } from '../../../core/image/photo-edit'
 import { setTextMeasure } from '../../../core/image/text-shape'
 import type { TextFontId } from '../../../core/video/text'
@@ -45,7 +46,7 @@ export function useWatermarkArt(watermark: WatermarkEdit, elements: readonly Pho
     if (!file) return
     let alive = true
     let opened: ImageBitmap | null = null
-    createImageBitmap(file).then(
+    openBitmap(file).then(
       (bitmap) => {
         if (!alive) return bitmap.close()
         opened = bitmap

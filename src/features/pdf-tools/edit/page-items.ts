@@ -96,17 +96,22 @@ export function fittedBox(page: Size, width: number, height: number, share: numb
 
 const MIN_SIZE = 6
 
-export type Handle = 'nw' | 'ne' | 'sw' | 'se'
+/** Os cantos e, na assinatura, também os lados, que esticam. */
+export type Handle = 'nw' | 'ne' | 'sw' | 'se' | 'n' | 'e' | 's' | 'w'
 
 export const keepsRatio = (element: PageElement) => element.kind === 'image' || element.kind === 'ink'
 
-/** Muda o tamanho pela alça; imagens, desenhos e assinaturas mantêm a proporção, e o texto muda a letra. */
-export function resizeItem(element: PageElement, handle: Handle, dx: number, dy: number): PageElement {
-  const left = handle === 'nw' || handle === 'sw'
-  const top = handle === 'nw' || handle === 'ne'
-  let width = Math.max(MIN_SIZE, element.width + (left ? -dx : dx))
-  let height = Math.max(MIN_SIZE, element.height + (top ? -dy : dy))
-  if (keepsRatio(element) || element.kind === 'text') {
+/**
+ * Muda o tamanho pela alça; pelo canto, imagens, desenhos e assinaturas mantêm a proporção (`free` solta), e o texto
+ * muda a letra. A alça de um lado estica só para aquele lado.
+ */
+export function resizeItem(element: PageElement, handle: Handle, dx: number, dy: number, free = false): PageElement {
+  const left = handle.includes('w')
+  const top = handle.includes('n')
+  const side = handle.length === 1
+  let width = handle === 'n' || handle === 's' ? element.width : Math.max(MIN_SIZE, element.width + (left ? -dx : dx))
+  let height = handle === 'e' || handle === 'w' ? element.height : Math.max(MIN_SIZE, element.height + (top ? -dy : dy))
+  if (!side && !free && (keepsRatio(element) || element.kind === 'text')) {
     const ratio = element.width / Math.max(1, element.height)
     if (width / height > ratio) width = height * ratio
     else height = width / ratio

@@ -173,3 +173,40 @@ describe('PdfStage: um gesto é de um ponteiro só', () => {
     expect(last.y + last.height / 2).toBeCloseTo(0, 0)
   })
 })
+
+describe('PdfStage: alças da assinatura', () => {
+  const signature: PageElement = { id: 'assinatura', kind: 'ink', signature: true, stroke: '#0b1f66', line: 1.6, points: [[[0, 0], [1, 1]]], x: 100, y: 100, width: 120, height: 80 }
+  const handles = () => document.querySelectorAll('[aria-label="Assinatura"] > span[aria-hidden="true"]').length
+
+  it('a alça do meio de um lado estica só para ele; o canto continua proporcional', async () => {
+    const log: PageElement[] = []
+    await render(<Harness start={[signature]} log={log} />)
+    expect(handles()).toBe(8)
+    await drag(screenPoint([220, 140]), screenPoint([280, 170]))
+    expect(log.at(-1)).toMatchObject({ x: 100, y: 100, height: 80 })
+    expect(log.at(-1)?.width).toBeCloseTo(180, 0)
+    await drag(screenPoint([190, 100]), screenPoint([190, 60]))
+    expect(log.at(-1)?.height).toBeCloseTo(120, 0)
+    expect(log.at(-1)?.y).toBeCloseTo(60, 0)
+    await drag(screenPoint([280, 180]), screenPoint([370, 240]))
+    const last = log.at(-1) as PageElement
+    expect(last.width / last.height).toBeCloseTo(1.5, 1)
+  })
+
+  it('assinatura baixa, como um nome digitado: estica para o lado, e o meio continua movendo', async () => {
+    const log: PageElement[] = []
+    await render(<Harness start={[{ ...signature, height: 24 }]} log={log} />)
+    expect(handles()).toBe(8)
+    await drag(screenPoint([160, 112]), screenPoint([190, 132]))
+    expect(log.at(-1)).toMatchObject({ width: 120, height: 24 })
+    expect(log.at(-1)?.x).toBeCloseTo(130, 0)
+    await drag(screenPoint([250, 132]), screenPoint([300, 132]))
+    expect(log.at(-1)).toMatchObject({ height: 24 })
+    expect(log.at(-1)?.width).toBeCloseTo(170, 0)
+  })
+
+  it('os outros itens continuam só com os cantos', async () => {
+    await render(<Harness start={[rect]} log={[]} />)
+    expect(document.querySelectorAll('[aria-label="Retângulo"] > span[aria-hidden="true"]').length).toBe(4)
+  })
+})

@@ -52,13 +52,23 @@ const arrowHead = (line: number) => Math.max(8, line * 4)
 const WING = 0.45
 
 const HANDLES: readonly Handle[] = ['nw', 'ne', 'sw', 'se']
+/**
+ * Na assinatura, também o meio de cada lado, para esticar. São menores que as dos cantos: cabem entre elas até no
+ * menor lado (`MIN_TARGET`), e um nome digitado é sempre baixo.
+ */
+const SIGNATURE_HANDLES: readonly Handle[] = [...HANDLES, 'n', 'e', 's', 'w']
+
 // A área de pegar cresce só para fora: num item pequeno (um texto curto), as alças cobririam o meio, e arrastar
 // mudaria o tamanho em vez de mover.
 const HANDLE_PLACE: Record<Handle, string> = {
-  nw: '-top-2 -left-2 cursor-nwse-resize after:-top-3.5 after:-left-3.5 after:right-0 after:bottom-0',
-  ne: '-top-2 -right-2 cursor-nesw-resize after:-top-3.5 after:-right-3.5 after:bottom-0 after:left-0',
-  sw: '-bottom-2 -left-2 cursor-nesw-resize after:top-0 after:right-0 after:-bottom-3.5 after:-left-3.5',
-  se: '-right-2 -bottom-2 cursor-nwse-resize after:top-0 after:-right-3.5 after:-bottom-3.5 after:left-0',
+  nw: 'size-4 -top-2 -left-2 cursor-nwse-resize after:-top-3.5 after:-left-3.5 after:right-0 after:bottom-0',
+  ne: 'size-4 -top-2 -right-2 cursor-nesw-resize after:-top-3.5 after:-right-3.5 after:bottom-0 after:left-0',
+  sw: 'size-4 -bottom-2 -left-2 cursor-nesw-resize after:top-0 after:right-0 after:-bottom-3.5 after:-left-3.5',
+  se: 'size-4 -right-2 -bottom-2 cursor-nwse-resize after:top-0 after:-right-3.5 after:-bottom-3.5 after:left-0',
+  n: 'size-3 -top-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize after:-inset-x-1 after:-top-4 after:bottom-0',
+  s: 'size-3 -bottom-1.5 left-1/2 -translate-x-1/2 cursor-ns-resize after:-inset-x-1 after:top-0 after:-bottom-4',
+  e: 'size-3 top-1/2 -right-1.5 -translate-y-1/2 cursor-ew-resize after:-inset-y-1 after:-right-4 after:left-0',
+  w: 'size-3 top-1/2 -left-1.5 -translate-y-1/2 cursor-ew-resize after:-inset-y-1 after:right-0 after:-left-4',
 }
 /** As pontas da linha e da seta: a de onde sai fica à esquerda da faixa girada, a da seta à direita. */
 const END_PLACE = { 0: '-left-2', 1: '-right-2' } as const
@@ -206,7 +216,7 @@ function ItemContent({ element, zoom, hit, imageUrls }: { element: PageElement; 
   }
 }
 
-const HANDLE = 'absolute size-4 touch-none rounded-full border-2 border-accent after:absolute after:rounded-full'
+const HANDLE = 'absolute touch-none rounded-full border-2 border-accent after:absolute after:rounded-full'
 
 /**
  * Uma página do PDF como vai sair: a página (girada, se for o caso), as marcas repetidas e os itens postos nela, nas
@@ -262,6 +272,8 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
   function begin(event: PointerEvent, next: Gesture) {
     if (event.button !== 0 || gesture.current) return
     event.stopPropagation()
+    // Um texto do painel que ficou selecionado seria o copiado pelo Ctrl+C, no lugar do item.
+    getSelection()?.removeAllRanges()
     surface.current?.setPointerCapture(event.pointerId)
     pressed.current = { id: event.pointerId, x: event.clientX, y: event.clientY, dragging: next.kind === 'stroke' }
     gesture.current = next
@@ -295,9 +307,12 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
       case 'move':
         schedule(() => onElement(moveElement(current.origin, dx, dy, size)))
         break
-      case 'resize':
-        schedule(() => onElement(resizeItem(current.origin, current.handle, dx, dy)))
+      case 'resize': {
+        // Com Shift, o canto da assinatura também estica.
+        const free = event.shiftKey && current.origin.signature === true
+        schedule(() => onElement(resizeItem(current.origin, current.handle, dx, dy, free)))
         break
+      }
       case 'end': {
         const [endX, endY] = lineEnds(current.origin)[current.end]
         schedule(() => onElement(moveLineEnd(current.origin, current.end, [endX + dx, endY + dy], size)))
@@ -373,12 +388,12 @@ export function PdfStage({ label, size, base, rotation, imageUrl, blank, broken,
                       key={end}
                       aria-hidden="true"
                       onPointerDown={(event) => begin(event, { kind: 'end', origin: element, end, from: pointOf(event) })}
-                      className={cx(HANDLE, 'top-1/2 -translate-y-1/2 cursor-crosshair bg-transparent after:-inset-3.5', END_PLACE[end])}
+                      className={cx(HANDLE, 'size-4 top-1/2 -translate-y-1/2 cursor-crosshair bg-transparent after:-inset-3.5', END_PLACE[end])}
                     />
                   ))}
                 {handles &&
                   !isLine(element) &&
-                  HANDLES.map((handle) => (
+                  (element.signature ? SIGNATURE_HANDLES : HANDLES).map((handle) => (
                     <span key={handle} aria-hidden="true" onPointerDown={(event) => begin(event, { kind: 'resize', origin: element, handle, from: pointOf(event) })} className={cx(HANDLE, 'bg-bg', HANDLE_PLACE[handle])} />
                   ))}
               </div>

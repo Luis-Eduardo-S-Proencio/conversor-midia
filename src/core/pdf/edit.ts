@@ -4,13 +4,23 @@
  */
 import type { PdfElement } from './elements'
 import { resolveStamps, stampsProblem, type Size, type StampChoices, type StampContext, type Stamps } from './stamps'
+import type { TextFontId } from '../video/text'
 
 type WithoutPage<T> = T extends unknown ? Omit<T, 'page'> : never
+
+/** O que foi digitado numa assinatura, para trocar a letra depois, e as medidas da imagem dela. */
+export interface TypedSignature extends Size {
+  text: string
+  color: string
+  font: TextFontId
+}
 
 /** Um item sobre a página, nas medidas da página como aparece no resultado (com o giro dela). */
 export type PageElement = WithoutPage<PdfElement> & {
   /** Assinatura (desenhada, digitada ou imagem): fica no grupo Assinar. */
   signature?: true
+  /** Só na assinatura digitada (a imagem é feita a partir disto). */
+  typed?: TypedSignature
 }
 
 export interface EditPage {

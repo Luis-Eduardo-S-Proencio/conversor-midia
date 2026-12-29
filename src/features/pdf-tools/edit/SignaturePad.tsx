@@ -9,12 +9,14 @@ import { Field } from '../../../components/ui/Field'
 import { Input } from '../../../components/ui/Input'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { acceptOf } from '../../../core/file-kind'
-import { fontOf } from '../../../core/video/text'
-import { textFontLoader } from '../../../workers/text-font-files'
+import type { TypedSignature } from '../../../core/pdf/edit'
+import type { TextFontId } from '../../../core/video/text'
+import { SignatureFontField } from './SignatureFontField'
+import { drawTypedSignature } from './typed-signature'
 
 export type Signature =
   | { kind: 'ink'; points: Array<Array<readonly [number, number]>>; width: number; height: number; color: string }
-  | { kind: 'image'; blob: Blob; width: number; height: number }
+  | { kind: 'image'; blob: Blob; width: number; height: number; typed?: TypedSignature }
 
 interface SignaturePadProps {
   onDone: (signature: Signature) => void
@@ -55,33 +57,13 @@ async function imageSize(blob: Blob): Promise<{ width: number; height: number }>
   return size
 }
 
-const TYPED_SIZE = 160
-
-/** O nome em letra cursiva, com fundo transparente, do tamanho exato do texto. */
-async function typedSignature(text: string, color: string): Promise<Signature | null> {
-  await textFontLoader(document.fonts)('cursiva')
-  const canvas = document.createElement('canvas')
-  const context = canvas.getContext('2d')
-  if (!context) return null
-  const font = `700 ${TYPED_SIZE}px ${fontOf('cursiva').family}`
-  context.font = font
-  const metrics = context.measureText(text)
-  const pad = 12
-  canvas.width = Math.ceil(metrics.actualBoundingBoxLeft + metrics.actualBoundingBoxRight) + pad * 2
-  canvas.height = Math.ceil(metrics.actualBoundingBoxAscent + metrics.actualBoundingBoxDescent) + pad * 2
-  context.font = font
-  context.fillStyle = color
-  context.fillText(text, pad + metrics.actualBoundingBoxLeft, pad + metrics.actualBoundingBoxAscent)
-  const blob = await new Promise<Blob | null>((resolve) => canvas.toBlob(resolve, 'image/png'))
-  return blob && { kind: 'image', blob, width: canvas.width, height: canvas.height }
-}
-
 /** Criar a assinatura: desenhar com o dedo ou o mouse, digitar o nome ou usar uma imagem. */
 export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
   const dock = useDock()
   const [mode, setMode] = useState<Mode>('draw')
   const [color, setColor] = useState(COLORS[0]?.value ?? '#000000')
   const [text, setText] = useState('')
+  const [font, setFont] = useState<TextFontId>('cursiva')
   const [strokes, setStrokes] = useState<Point[][]>([])
   const [failure, setFailure] = useState<{ of: Mode; text: string } | null>(null)
   // Na barra do celular, a área só existe com Desenhar aberto: ao entrar, os traços são desenhados de novo.
@@ -135,7 +117,10 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       if (!ink) setFailure({ of: 'draw', text: 'Desenhe a assinatura na área branca.' })
       else finish('draw', { kind: 'ink', color, ...ink })
     } else if (text.trim() === '') setFailure({ of: 'type', text: 'Digite o nome.' })
-    else finish('type', await typedSignature(text.trim(), color))
+    else {
+      const art = await drawTypedSignature(text.trim(), color, font)
+      finish('type', art && { kind: 'image', blob: art.blob, width: art.typed.width, height: art.typed.height, typed: art.typed })
+    }
   }
 
   async function pickImage([file]: File[]) {
@@ -180,6 +165,8 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
   const nameField = (
     <Field label="Nome">{(control) => <Input {...control} value={text} maxLength={60} autoComplete="name" onChange={(event) => setText(event.currentTarget.value)} />}</Field>
   )
+  // Só com um nome: as amostras são dele, e a letra de uma assinatura já colocada fica nos ajustes dela.
+  const fontField = text.trim() !== '' && <SignatureFontField text={text} value={font} onChange={setFont} />
   const errorText = failure && (
     <p role="alert" className="text-sm text-danger">
       {failure.text}
@@ -204,6 +191,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
         </DockOption>
         <DockOption label="Digitar" icon={Type} disabled={disabled}>
           {nameField}
+          {fontField}
           {place('type')}
           {failure?.of === 'type' && errorText}
         </DockOption>
@@ -242,6 +230,8 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
         </Button>
       )}
       {errorText}
+      {/* Depois do botão: antes dele, as letras o empurravam para fora da vista em uma janela baixa. */}
+      {mode === 'type' && fontField}
       <p className="text-xs text-fg-subtle">Esta é uma assinatura visual, sem certificado digital (ICP-Brasil). A imagem fica apenas neste aparelho.</p>
     </section>
   )

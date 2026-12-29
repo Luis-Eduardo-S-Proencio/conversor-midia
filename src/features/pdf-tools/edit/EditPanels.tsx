@@ -1,5 +1,5 @@
 import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, ClipboardPaste, Copy, FilePlus2, Highlighter, Image as ImageIcon, Info, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
-import { useCallback, useEffect, useId, useRef, useState } from 'react'
+import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { PickList } from '../../../components/tool/PickList'
 import { Alert } from '../../../components/ui/Alert'
@@ -18,16 +18,19 @@ import { Slider } from '../../../components/ui/Slider'
 import { TextArea } from '../../../components/ui/TextArea'
 import { Toggle } from '../../../components/ui/Toggle'
 import { acceptOf } from '../../../core/file-kind'
-import { lineDirection, newEditId, pointLine, type EditPage, type FormEdit, type LineDirection, type PageElement } from '../../../core/pdf/edit'
+import { lineDirection, newEditId, pointLine, type EditPage, type FormEdit, type LineDirection, type PageElement, type TypedSignature } from '../../../core/pdf/edit'
 import type { FontFamily } from '../../../core/pdf/elements'
 import { positionsText } from '../../../core/pdf/page-ranges'
 import { HEADER_PLACES, numbersHint, type HeaderChoice, type NumbersChoice, type Size, type StampChoices, type WatermarkChoice } from '../../../core/pdf/stamps'
+import type { TextFontId } from '../../../core/video/text'
 import type { FormField } from '../../../workers/pdf/forms'
 import { OptionFields } from '../../kit/OptionFields'
 import type { FieldSpec } from '../../kit/types'
 import { fitText, fittedBox, itemName, keepsRatio, newItem, panelOf, type ItemPanel, type NewKind } from './page-items'
 import type { Pen } from './PdfStage'
+import { SignatureFontField } from './SignatureFontField'
 import { SignaturePad, type Signature } from './SignaturePad'
+import { drawTypedSignature, withTypedArt } from './typed-signature'
 import type { FreeMargins } from './useFreeMargins'
 
 const percent = (value: number) => `${value}%`
@@ -102,6 +105,44 @@ interface ItemFieldsProps extends Pick<ItemsProps, 'size' | 'busy' | 'copied' | 
   fresh: boolean
 }
 
+/** A letra de uma assinatura digitada que já está na página: a imagem é refeita, no mesmo lugar. */
+function PlacedSignatureFont({ item, onUpdate }: Pick<ItemFieldsProps, 'item' | 'onUpdate'>) {
+  const [failed, setFailed] = useState(false)
+  // A letra pode demorar a chegar: vale a última escolhida, na assinatura como ela estiver nessa hora.
+  const latest = useRef(item)
+  const wanted = useRef<TextFontId | null>(null)
+  useLayoutEffect(() => {
+    latest.current = item
+  })
+  useEffect(
+    () => () => {
+      wanted.current = null
+    },
+    [],
+  )
+  const { typed } = item
+  if (!typed) return null
+
+  async function pick(font: TextFontId, { text, color }: TypedSignature) {
+    wanted.current = font
+    const art = await drawTypedSignature(text, color, font)
+    if (wanted.current !== font) return
+    setFailed(!art)
+    if (art) onUpdate(withTypedArt(latest.current, art))
+  }
+
+  return (
+    <>
+      <SignatureFontField text={typed.text} value={typed.font} onChange={(font) => void pick(font, typed)} />
+      {failed && (
+        <p role="alert" className="text-sm text-danger">
+          Não foi possível trocar a letra. Tente novamente.
+        </p>
+      )}
+    </>
+  )
+}
+
 /** Ajustes do item escolhido; lugar e tamanho também sem arrastar (WCAG 2.5.7). */
 function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRemove, onDuplicate, fresh }: ItemFieldsProps) {
   const docked = useDock() !== null
@@ -152,6 +193,7 @@ function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRem
           <Toggle label="Itálico" checked={item.italic} disabled={busy} onChange={(italic) => set({ italic })} />
         </>
       )}
+      <PlacedSignatureFont item={item} onUpdate={onUpdate} />
       <NotInDock>{'stroke' in item ? null : colorField}</NotInDock>
       {'stroke' in item && (
         <>
@@ -176,7 +218,7 @@ function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRem
       {item.kind !== 'text' && item.kind !== 'note' && keepsRatio(item) && (
         <Slider label="Tamanho" min={1} value={share(item.width, size.width)} disabled={busy} formatValue={percent} onChange={(value) => set({ width: (value / 100) * size.width, height: (value / 100) * size.width / ratio }, 'tamanho')} />
       )}
-      {item.kind !== 'text' && item.kind !== 'note' && !keepsRatio(item) && (
+      {item.kind !== 'text' && item.kind !== 'note' && (!keepsRatio(item) || item.signature) && (
         <>
           <Slider label="Largura" min={1} value={share(item.width, size.width)} disabled={busy} formatValue={percent} onChange={(value) => set({ width: (value / 100) * size.width }, 'largura')} />
           <Slider label="Altura" min={0} value={share(item.height, size.height)} disabled={busy} formatValue={percent} onChange={(value) => set({ height: (value / 100) * size.height }, 'altura')} />
@@ -332,7 +374,7 @@ export function MarkPanel(props: ItemsProps & { freshId: string | null; drawing:
 function signatureItem(signature: Signature, page: Size): PageElement {
   const box = fittedBox(page, signature.width * 4, signature.height * 4, 0.3)
   const id = newEditId('elemento')
-  return signature.kind === 'image' ? { id, kind: 'image', blob: signature.blob, ...box, signature: true } : { id, kind: 'ink', stroke: signature.color, line: 1.6, points: signature.points, ...box, signature: true }
+  return signature.kind === 'image' ? { id, kind: 'image', blob: signature.blob, ...box, signature: true, ...(signature.typed && { typed: signature.typed }) } : { id, kind: 'ink', stroke: signature.color, line: 1.6, points: signature.points, ...box, signature: true }
 }
 
 /** Assinar: desenhar, digitar ou usar uma imagem, e pôr na página. */

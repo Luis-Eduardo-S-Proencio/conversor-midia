@@ -178,10 +178,12 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
 
   /** Cada colagem anda um pouco a partir da anterior. */
   function paste(element: PageElement) {
-    const copy = { ...element, id: newEditId('elemento'), x: element.x + 12, y: element.y + 12 }
+    const copy = { ...moveElement(element, 12, 12, size), id: newEditId('elemento') }
     add(copy)
     setFreshId(null)
     setCopied(copy)
+    // Pelo teclado, o grupo aberto pode ser outro: os ajustes do que entrou aparecem.
+    setPanelRequest({ panel: panelOf(copy) })
   }
 
   const update = (element: PageElement, group?: string) => changePages((current) => updateElement(current, element.id, () => element), group)
@@ -312,6 +314,8 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
         panelRequest={panelRequest}
         onDelete={selected && mode === 'select' ? () => remove(selected.id) : undefined}
         onNudge={selected && mode === 'select' ? nudge : undefined}
+        onCopy={selected && mode === 'select' ? () => setCopied(selected) : undefined}
+        onPaste={copied && mode === 'select' && !busy ? () => paste(copied) : undefined}
         preview={
           <div className="flex size-full flex-col gap-2">
             <div className="min-h-0 flex-1">

@@ -44,6 +44,12 @@ async function showPage(page: Page, number: number) {
   await expect(stage(page, number)).toBeVisible()
 }
 
+async function boxOf(item: Locator) {
+  const box = await item.boundingBox()
+  if (!box) throw new Error('fora da tela')
+  return box
+}
+
 /** Exporta e baixa o PDF. Fecha a folha no fim. */
 async function exportPdf(page: Page): Promise<Downloaded> {
   await page.getByRole('button', { name: 'Exportar', exact: true }).click()
@@ -237,6 +243,77 @@ test.describe('inserir, marcar e assinar', () => {
     const doc = await loadPdf(bytes)
     expect(xObjects(doc.getPage(0))).toHaveLength(1)
     expect((await pdfText(bytes))[0]).toContain('Contrato')
+  })
+
+  test('assinatura digitada: a letra se escolhe antes e se troca depois, sem mudar o lugar', async ({ page }) => {
+    await openEditor(page, await makePdf(['Contrato']), '/documentos/assinar', 'Assinar PDF')
+    const sign = await openPanel(page, 'Assinar')
+    await signBy(sign, 'Digitar')
+    await expect(sign.getByRole('radiogroup', { name: 'Letra' })).toHaveCount(0)
+    await (await reveal(sign.getByLabel('Nome', { exact: true }))).fill('Ana Souza')
+    await sign.getByRole('radio', { name: 'Convite' }).click()
+    await expectNoAxeViolations(page)
+    await sign.getByRole('button', { name: 'Colocar na página' }).click()
+    const item = stage(page, 1).getByRole('button', { name: 'Assinatura', exact: true })
+    await expect(item.locator('img')).toBeVisible()
+    await expect(await reveal(sign.getByRole('radio', { name: 'Convite' }))).toBeChecked()
+
+    const before = await item.locator('img').getAttribute('src')
+    const from = await boxOf(item)
+    await (await reveal(sign.getByRole('radio', { name: 'Caneta' }))).click()
+    await expect(await reveal(sign.getByRole('radio', { name: 'Caneta' }))).toBeChecked()
+    await expect(item.locator('img')).not.toHaveAttribute('src', before ?? '')
+    const to = await boxOf(item)
+    expect(Math.abs(to.x + to.width / 2 - (from.x + from.width / 2))).toBeLessThan(1.5)
+    expect(Math.abs(to.y + to.height / 2 - (from.y + from.height / 2))).toBeLessThan(1.5)
+    await expectNoAxeViolations(page)
+    // Trocar a letra é um passo de desfazer.
+    await page.getByRole('button', { name: 'Desfazer', exact: true }).click()
+    await expect(item.locator('img')).toHaveAttribute('src', before ?? '')
+    expect(xObjects((await loadPdf((await exportPdf(page)).bytes)).getPage(0))).toHaveLength(1)
+  })
+
+  test('assinatura: estica pelo lado, e Ctrl+C e Ctrl+V copiam para esta página e para outra', async ({ page }) => {
+    test.skip(!isWide(page), 'mouse e teclado')
+    await openEditor(page, await makePdf(['Contrato', 'Anexo']), '/documentos/assinar', 'Assinar PDF')
+    const sign = await openPanel(page, 'Assinar')
+    await signBy(sign, 'Digitar')
+    await sign.getByLabel('Nome', { exact: true }).fill('Ana Souza')
+    await sign.getByRole('button', { name: 'Colocar na página' }).click()
+    const item = stage(page, 1).getByRole('button', { name: /^Assinatura/ })
+    await expect(item.locator('img')).toBeVisible()
+    const from = await boxOf(item)
+    await page.mouse.move(from.x + from.width / 2, from.y + from.height)
+    await page.mouse.down()
+    await page.mouse.move(from.x + from.width / 2 + 25, from.y + from.height + 60, { steps: 5 })
+    await page.mouse.up()
+    const to = await boxOf(item)
+    expect(Math.abs(to.width - from.width)).toBeLessThan(1.5)
+    expect(Math.abs(to.height - from.height - 60)).toBeLessThan(2.5)
+
+    // Um texto do painel que ficou selecionado não toma o lugar da assinatura no Ctrl+C.
+    await sign.getByText('Esta é uma assinatura visual').selectText()
+    await item.click()
+    await page.keyboard.press('ControlOrMeta+c')
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(item).toHaveCount(2)
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(item).toHaveCount(3)
+    await showPage(page, 2)
+    await page.keyboard.press('ControlOrMeta+v')
+    const other = stage(page, 2).getByRole('button', { name: 'Assinatura', exact: true })
+    await expect(other).toHaveAttribute('aria-pressed', 'true')
+    const pasted = await boxOf(other)
+    expect(Math.abs(pasted.height - to.height)).toBeLessThan(1.5)
+
+    // No campo do nome, colar continua sendo do texto.
+    await sign.getByLabel('Nome', { exact: true }).click()
+    await page.keyboard.press('ControlOrMeta+v')
+    await expect(other).toHaveCount(1)
+
+    const doc = await loadPdf((await exportPdf(page)).bytes)
+    expect(xObjects(doc.getPage(0)).length).toBeGreaterThan(0)
+    expect(xObjects(doc.getPage(1)).length).toBeGreaterThan(0)
   })
 })
 

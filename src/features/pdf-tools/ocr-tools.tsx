@@ -6,7 +6,7 @@ import { runPdf } from '../../workers/pdf-client'
 import { openPdfSession, runPdfReader } from '../../workers/pdf-reader-client'
 import { PdfWorkspace } from '../kit/PdfWorkspace'
 import { MANY, type FieldSpec, type Inspected, type InputSpec, type KitFile, type RunContext, type RunResult, type ToolDefinition, type WorkspaceProps } from '../kit/types'
-import { baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './common'
+import { baseName, firstFile, inspectPdf, pagesLabel, signedWarning, type PdfInfo } from './common'
 
 /*
  * OCR e extrair conteúdo: reconhecer o texto de PDFs escaneados e fotos (PDF pesquisável, Escaneado para Word)
@@ -316,6 +316,7 @@ export const tool: ToolDefinition<OcrOptions, Info> = {
   onFiles: (files, options) => (EXTRACTS.has(options.mode) && hasImages(files) ? { mode: 'pesquisavel' } : null),
   fields,
   caveat: ({ mode }) => MODE[mode].caveat,
+  warning: signedWarning,
   validate,
   action: ({ mode }) => MODE[mode].action,
   busyLabel: ({ mode }) => MODE[mode].busy,

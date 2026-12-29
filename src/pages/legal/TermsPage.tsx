@@ -43,10 +43,15 @@ const SECTIONS: readonly LegalSection[] = [
         <p>
           Os arquivos que você abre <Strong>não são enviados pela internet</Strong>. Eles ficam na memória do
           navegador enquanto a página está aberta e são descartados quando você fecha a página, troca de arquivo ou
-          sai da ferramenta.
+          sai da ferramenta. A única exceção é o rascunho do Editar imagem, que fica guardado no seu navegador, só no seu aparelho,
+          como explica a{' '}
+          <TransitionLink to="/privacidade" className={LEGAL_LINK}>
+            Política de privacidade
+          </TransitionLink>
+          .
         </p>
         <p>
-          Como nada é guardado por nós, não há como recuperar um arquivo depois que a página é fechada. Guarde
+          Como nós não guardamos nada, não há como recuperar um arquivo depois que a página é fechada. Guarde
           sempre uma cópia do original e baixe o resultado antes de sair.
         </p>
       </>
@@ -60,7 +65,7 @@ const SECTIONS: readonly LegalSection[] = [
         <p>Você pode usar o Moldak para fins pessoais ou profissionais, desde que de forma lícita. É proibido usá-lo para:</p>
         <LegalList>
           <li>processar conteúdo ilegal, como material de abuso sexual infantil, ou que viole direitos de terceiros;</li>
-          <li>violar direitos autorais, marcas, imagem ou privacidade de outras pessoas;</li>
+          <li>violar direitos autorais, marcas, imagem, voz ou privacidade de outras pessoas, inclusive ao gravar ou transcrever conversas;</li>
           <li>remover a proteção de um PDF sem ter autorização para isso;</li>
           <li>falsificar documentos ou assinaturas;</li>
           <li>criar conteúdo para fraude, difamação, assédio ou para enganar alguém;</li>
@@ -104,7 +109,24 @@ const SECTIONS: readonly LegalSection[] = [
         <LegalList>
           <li>
             Os resultados saem <Strong>sem os metadados</Strong> do original (data, aparelho e localização), para
-            proteger a sua privacidade. Se você precisa deles, guarde o original.
+            proteger a sua privacidade. Se você precisa deles, guarde o original. Quando a ferramenta entrega o próprio original,
+            sem alterações, os metadados continuam nele, como nos dados dos PDFs (autor, título e datas).
+          </li>
+          <li>
+            A ferramenta Inserir imagem de assinatura coloca no PDF <Strong>apenas uma imagem</Strong>. Ela não é uma assinatura
+            eletrônica do GOV.BR nem uma assinatura com certificado digital ICP-Brasil, e a aceitação do documento depende de quem o recebe.
+          </li>
+          <li>
+            Alterar, converter, organizar ou comprimir um PDF que já tem assinatura digital faz com que ela deixe de valer no arquivo
+            gerado. Guarde o original assinado.
+          </li>
+          <li>
+            Os limites de impressão, cópia e edição de um PDF dependem de o programa que o abre respeitá-los: só a senha para abrir
+            protege o conteúdo.
+          </li>
+          <li>
+            O código de barras gerado é um desenho: o Moldak não emite, não registra e não licencia números de produto (GTIN), o que
+            cabe à GS1 Brasil.
           </li>
           <li>Alguns formatos e recursos podem não estar disponíveis em todos os navegadores; quando for o caso, a tela avisa.</li>
           <li>
@@ -128,7 +150,7 @@ const SECTIONS: readonly LegalSection[] = [
         </p>
         <p>
           Podemos mudar, suspender ou encerrar ferramentas, ou o serviço inteiro, a qualquer momento e sem aviso
-          prévio. Como o serviço é gratuito e não guarda nada seu, isso não gera direito a indenização.
+          prévio. Como o serviço é gratuito e não guarda os seus arquivos em servidores, isso não gera direito a indenização.
         </p>
       </>
     ),
@@ -157,14 +179,20 @@ const SECTIONS: readonly LegalSection[] = [
     id: 'terceiros',
     title: 'Software de terceiros',
     content: (
-      <p>
-        O Moldak usa bibliotecas de código aberto, cada uma sob a sua própria licença. Os avisos e os textos
-        dessas licenças estão em{' '}
-        <TransitionLink to="/sobre/licencas" className={LEGAL_LINK}>
-          Licenças de código aberto
-        </TransitionLink>
-        .
-      </p>
+      <>
+        <p>
+          O Moldak usa bibliotecas de código aberto, cada uma sob a sua própria licença. Os avisos, os textos dessas licenças e o
+          caminho do código-fonte estão em{' '}
+          <TransitionLink to="/sobre/licencas" className={LEGAL_LINK}>
+            Licenças de código aberto
+          </TransitionLink>
+          .
+        </p>
+        <p>
+          Nada nestes termos limita os direitos que essas licenças dão a você. Em especial, você pode modificar as bibliotecas sob a
+          licença LGPL, usar o Moldak com a sua versão delas e fazer engenharia reversa para depurar essas modificações.
+        </p>
+      </>
     ),
   },
   {

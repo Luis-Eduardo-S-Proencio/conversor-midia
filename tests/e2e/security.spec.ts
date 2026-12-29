@@ -28,6 +28,7 @@ test.describe('cabeçalhos de segurança', () => {
     // `require-corp`, não `credentialless`, que o Safari não tem.
     expect(headers['cross-origin-opener-policy']).toBe('same-origin')
     expect(headers['cross-origin-embedder-policy']).toBe('require-corp')
+    expect(headers['cross-origin-resource-policy']).toBe('same-origin')
     expect(await page.evaluate(() => self.crossOriginIsolated)).toBe(true)
 
     const html = await (await request.get('/imagens/converter')).text()

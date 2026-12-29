@@ -93,6 +93,7 @@ function caveat({ precision, speakers }: TranscribeOptions): string {
       : `Requer ${NORMAL_MEMORY} de memória livre e, no celular, pode levar mais tempo que a duração da gravação.`,
     'Música e ruídos são ignorados.',
     'Revise o texto: nenhum reconhecimento de fala é perfeito.',
+    'Transcreva a fala de outras pessoas apenas com o consentimento delas.',
   ].join(' ')
 }
 

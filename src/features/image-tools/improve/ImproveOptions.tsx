@@ -34,7 +34,7 @@ function tooLargeNote(images: readonly Dimensions[], factor: number): string | u
 
 const MATH_NOTE = 'O processamento é feito por cálculo, sem inteligência artificial: realça e limpa o que já existe na foto. Áreas fora de foco não são recuperadas, e nenhum detalhe novo é criado. Os metadados são removidos.'
 
-const aiNote = (device: UpscaleDevice) => `Na primeira vez, o modelo de inteligência artificial (${formatBytes(upscaleDownloadBytes(device))}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo remove o ruído e os artefatos de compressão e recria detalhes finos, que podem não corresponder aos reais (letras pequenas, rostos distantes). O processamento é bem mais demorado que o cálculo. Os metadados são removidos.`
+const aiNote = (device: UpscaleDevice) => `Na primeira vez, o modelo de inteligência artificial (${formatBytes(upscaleDownloadBytes(device))}) é baixado e fica guardado no aparelho; a foto não sai dele. O modelo remove o ruído e os artefatos de compressão e recria detalhes finos, que podem não corresponder aos reais (letras pequenas, rostos distantes): o resultado não serve como prova nem para identificar pessoas. O processamento é bem mais demorado que o cálculo. Os metadados são removidos.`
 
 const WHERE: Record<UpscaleDevice, string> = {
   cpu: 'em um computador e mais tempo em um tablet',

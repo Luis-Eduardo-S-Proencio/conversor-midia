@@ -1,7 +1,8 @@
 import { safeBaseName } from '../../core/file-name'
+import { SIGNED_PDF_WARNING } from '../../core/pdf/digital-signature'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import type { PdfOverview } from '../../workers/pdf-reader.worker'
-import type { Inspected, InputSpec, KitFile } from '../kit/types'
+import type { Inspected, InputSpec, KitFile, Warning } from '../kit/types'
 
 export type PdfInfo = PdfOverview
 
@@ -17,6 +18,10 @@ export async function inspectPdf(file: File, _kind: unknown, signal: AbortSignal
   const { thumbnail, ...info } = await runPdfReader('inspect', { file }, { signal })
   return { info, meta: [{ label: 'Páginas', value: pagesLabel(info.pages.length) }], ...(thumbnail && { thumbnail }) }
 }
+
+/** Um dos PDFs abertos já tem assinatura digital: dito antes de processar (`warning` do kit). */
+export const signedWarning = (_options: unknown, files: ReadonlyArray<KitFile<unknown>>): Warning | null =>
+  files.some(({ info }) => (info as { signed?: boolean } | null | undefined)?.signed) ? SIGNED_PDF_WARNING : null
 
 export const baseName = (file: File, fallback = 'documento') => safeBaseName(file.name, fallback)
 

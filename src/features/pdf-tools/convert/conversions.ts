@@ -44,7 +44,7 @@ export interface ConvertSettings {
 }
 
 /** O que se sabe de cada arquivo aberto: do PDF, as páginas e se tem texto; dos outros, nada. */
-export type ConvertInfo = { pages: number; hasText: boolean } | ImageSize | null
+export type ConvertInfo = { pages: number; hasText: boolean; signed?: boolean } | ImageSize | null
 
 /** Medidas de uma imagem aberta, já em pé (a página é montada com elas). */
 export interface ImageSize {

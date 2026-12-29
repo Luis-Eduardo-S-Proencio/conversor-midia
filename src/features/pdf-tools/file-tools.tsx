@@ -4,7 +4,7 @@ import { runPdf } from '../../workers/pdf-client'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import { PdfWorkspace } from '../kit/PdfWorkspace'
 import type { RunResult, ToolDefinition } from '../kit/types'
-import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from './common'
+import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, signedWarning, type PdfInfo } from './common'
 import { CompressResult, type CompressExtra } from './compress/CompressResult'
 
 /* Ferramentas sobre o PDF inteiro: comprimir e reparar. */
@@ -41,6 +41,7 @@ export const compress: ToolDefinition<CompressOptions, PdfInfo> = {
       hint: ({ level }) => LEVEL_HINTS[level],
     },
   ],
+  warning: signedWarning,
   action: 'Comprimir PDF',
   busyLabel: 'Comprimindo o PDF',
   doneLabel: 'PDF comprimido',

@@ -1,7 +1,13 @@
-Licenças do leitor de HEIC usado pelo Moldak: libheif e libde265 (LGPL 3.0),
-compilados para WebAssembly pelo libheif-js, sem alterações e num arquivo separado.
-Código-fonte: https://github.com/strukturag/libheif , https://github.com/strukturag/libde265 e
-https://github.com/catdad-experiments/libheif-js
+Licenças do leitor de HEIC usado pelo Moldak: libheif 1.23.5 e libde265 1.0.15 (LGPL 3.0),
+compilados para WebAssembly pelo libheif-js 1.23.5, sem alterações e num arquivo separado.
+
+Código-fonte exato:
+- libheif 1.23.5: https://github.com/strukturag/libheif/releases/tag/v1.23.5
+- libde265 1.0.15: https://github.com/strukturag/libde265/releases/tag/v1.0.15
+- libheif-js 1.23.5: https://github.com/catdad-experiments/libheif-js/tree/1.23.5
+- compilação: https://github.com/catdad-experiments/libheif-emscripten (versão v1.23.5)
+
+Como trocar por uma versão sua: veja "Código-fonte e troca de bibliotecas" em /sobre/licencas.
 
 ==============================================================================
 GNU Lesser General Public License 3.0

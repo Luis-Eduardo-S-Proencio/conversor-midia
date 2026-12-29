@@ -1,3 +1,15 @@
+Licença do LAME 3.100, que gera os arquivos MP3 do Moldak (GNU Library General Public License, versão 2
+ou, à sua escolha, qualquer versão posterior). É usado sem alterações, compilado para WebAssembly pelo
+@mediabunny/mp3-encoder 1.65.2. Copyright (c) dos autores do LAME (https://lame.sourceforge.io).
+
+Código-fonte exato:
+- LAME 3.100: https://sourceforge.net/projects/lame/files/lame/3.100/ (lame-3.100.tar.gz, SHA-256
+  ddfe36cab873794038ae2c1210557ad34857a4b6bdc515785d1da9e175b1da1e)
+- ponte e compilação: https://github.com/Vanilagy/mediabunny/tree/v1.65.2/packages/mp3-encoder
+
+Como trocar por uma versão sua: veja "Código-fonte e troca de bibliotecas" em /sobre/licencas.
+
+==============================================================================
 		  GNU LIBRARY GENERAL PUBLIC LICENSE
 		       Version 2, June 1991
 

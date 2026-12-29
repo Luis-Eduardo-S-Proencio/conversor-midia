@@ -25,6 +25,8 @@ export interface PdfInfo {
   hasText: boolean
   /** Imagem da primeira página; falta onde o Worker não desenha (navegador sem `OffscreenCanvas`). */
   firstPage?: Blob
+  /** Já tem assinatura digital, que não passa para o arquivo convertido. */
+  signed?: boolean
 }
 
 export interface InspectPdfOutput {

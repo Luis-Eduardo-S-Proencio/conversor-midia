@@ -77,7 +77,7 @@ export const HOMES: readonly ToolHome[] = [
   { id: 'pdf-convert', title: 'Converter PDF', category: 'document' },
   { id: 'pdf-organize', title: 'Organizar páginas', category: 'document' },
   { id: 'pdf-compress', title: 'Comprimir PDF', category: 'document' },
-  { id: 'pdf-sign', title: 'Assinar PDF', category: 'document' },
+  { id: 'pdf-sign', title: 'Inserir imagem de assinatura', category: 'document' },
   { id: 'pdf-protect', title: 'Proteger PDF', category: 'document' },
   { id: 'pdf-ocr', title: 'OCR e extrair conteúdo', category: 'document' },
   { id: 'pdf-repair', title: 'Reparar PDF', category: 'document' },

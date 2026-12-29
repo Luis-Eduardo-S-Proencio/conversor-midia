@@ -141,11 +141,32 @@ export async function findDraft<S>(tool: string): Promise<Draft<S> | null> {
   }
 }
 
-/** Ao abrir o site: apaga os rascunhos vencidos, sem criar o banco para quem nunca teve um. */
+/** O banco só existe para quem já teve um rascunho: perguntar por ele não pode criá-lo. */
+async function hasDrafts(): Promise<boolean> {
+  if (typeof indexedDB === 'undefined' || !indexedDB.databases) return false
+  return (await indexedDB.databases()).some(({ name }) => name === DB_NAME)
+}
+
+/** Ao abrir o site: apaga os rascunhos vencidos. */
 export async function dropStaleDrafts(): Promise<void> {
-  if (typeof indexedDB === 'undefined' || !indexedDB.databases) return
-  const names = await indexedDB.databases().catch(() => [])
-  if (names.some(({ name }) => name === DB_NAME)) await findDraft('')
+  if (await hasDrafts().catch(() => false)) await findDraft('')
+}
+
+/**
+ * Apaga todos os rascunhos, a pedido (botão do Sobre), e diz quantos ficaram: os de um editor aberto em outra aba, que
+ * os gravaria de novo. Ao contrário do resto daqui, a falha chega a quem chamou: a pessoa precisa saber que não apagou.
+ */
+export async function clearDrafts(): Promise<{ kept: number }> {
+  if (!(await hasDrafts())) return { kept: 0 }
+  const [rows, busy] = await Promise.all([readRows(), inUse()])
+  const keys = [...new Set([...rows.files, ...rows.states].map(({ key }) => key))]
+  const free = keys.filter((key) => !busy.has(lockName(key)))
+  await transact('readwrite', (store) => {
+    for (const name of STORES) for (const key of free) store(name).delete(key)
+  })
+  const tab = readTabDraft()
+  if (tab && free.includes(tab.key)) writeTabDraft(null)
+  return { kept: keys.length - free.length }
 }
 
 /*

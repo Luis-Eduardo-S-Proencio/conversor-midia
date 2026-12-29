@@ -2,9 +2,11 @@ import { ClipboardList, FileStack, Hash, Highlighter, Layers, Plus, Signature as
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { HOMES } from '../../../app/catalog/homes'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
+import { Alert } from '../../../components/ui/Alert'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
 import { addElement, duplicatePage, findElement, insertBlank, moveElement, movePage, newEditId, pageSize, projectChanged, projectProblem, removeElement, removePage, startPages, turnPage, updateElement, type EditPage, type PageElement, type PdfProject } from '../../../core/pdf/edit'
 import { safeBaseName } from '../../../core/file-name'
+import { SIGNED_PDF_WARNING } from '../../../core/pdf/digital-signature'
 import { NO_STAMPS, resolveStamps, type Size, type StampChoices } from '../../../core/pdf/stamps'
 import { isAbort } from '../../../core/user-error'
 import { runPdf } from '../../../workers/pdf-client'
@@ -48,7 +50,7 @@ const startStamps = (focus?: EditorFocus): StampChoices => {
 }
 
 export interface PdfEditorProps {
-  /** "Editar PDF" ou "Assinar PDF": o mesmo editor, aberto num grupo ou noutro. */
+  /** "Editar PDF" ou "Inserir imagem de assinatura": o mesmo editor, aberto num grupo ou noutro. */
   title: string
   backTo: string
   item: KitFile<PdfInfo>
@@ -56,7 +58,7 @@ export interface PdfEditorProps {
   startPanel?: string
   /** Só uma das marcas repetidas, no lugar de todos os grupos. */
   focus?: EditorFocus
-  /** Assinar PDF: o aviso de exportar sem nada pede a assinatura. */
+  /** Inserir imagem de assinatura: o aviso de exportar sem nada pede a assinatura. */
   signing?: boolean
   accept: string
   /** Outro PDF no lugar deste. */
@@ -359,7 +361,16 @@ export function PdfEditor({ title, backTo, item, startPanel, focus, signing = fa
         panels={panels}
         exporter={exporter}
         exportBlocker={blocker ?? undefined}
-        exportOptions={<p className="text-secondary text-fg-muted">Todas as alterações são salvas em um único PDF. O arquivo original não é modificado.</p>}
+        exportOptions={
+          <>
+            {info.signed && (
+              <Alert variant="warning" title={SIGNED_PDF_WARNING.title} live={false}>
+                {SIGNED_PDF_WARNING.text}
+              </Alert>
+            )}
+            <p className="text-secondary text-fg-muted">Todas as alterações são salvas em um único PDF. O arquivo original não é modificado.</p>
+          </>
+        }
       />
       <ConfirmDialog
         open={replacing !== null}

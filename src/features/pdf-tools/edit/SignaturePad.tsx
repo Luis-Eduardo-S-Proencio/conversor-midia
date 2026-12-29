@@ -232,7 +232,7 @@ export function SignaturePad({ onDone, disabled }: SignaturePadProps) {
       {errorText}
       {/* Depois do botão: antes dele, as letras o empurravam para fora da vista em uma janela baixa. */}
       {mode === 'type' && fontField}
-      <p className="text-xs text-fg-subtle">Esta é uma assinatura visual, sem certificado digital (ICP-Brasil). A imagem fica apenas neste aparelho.</p>
+      <p className="text-xs text-fg-subtle">Esta é uma assinatura visual, sem certificado digital (GOV.BR ou ICP-Brasil). A imagem fica apenas neste aparelho.</p>
     </section>
   )
 }

@@ -8,6 +8,7 @@ import type { DocumentErrorCode } from '../core/document/messages'
 import type { Doc, DocBlock } from '../core/document/model'
 import type { PageContent } from '../core/document/page-content'
 import type { PageTags } from '../core/document/structure'
+import { hasDigitalSignature } from '../core/pdf/digital-signature'
 import type { DocumentJob, DocumentJobOutput, DocumentPreview, DocumentWorkerResponse, InspectPdfOutput, PdfToWordOutput } from './document-protocol'
 import { packDocx } from './docx-pack'
 import { readContent } from './pdf-content'
@@ -69,7 +70,8 @@ async function inspect(file: Blob): Promise<InspectPdfOutput> {
     // Sem texto não vai para o Word, mas vai para o PowerPoint e para imagens: quem decide é a tela.
     const text = await hasText(doc)
     const firstPage = await drawFirstPage(doc)
-    return { kind: 'inspect', info: { pages: doc.numPages, hasText: text, ...(firstPage && { firstPage }) } }
+    const signed = await hasDigitalSignature(file)
+    return { kind: 'inspect', info: { pages: doc.numPages, hasText: text, ...(firstPage && { firstPage }), ...(signed && { signed }) } }
   })
 }
 

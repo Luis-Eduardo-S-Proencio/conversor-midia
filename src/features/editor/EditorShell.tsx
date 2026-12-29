@@ -45,7 +45,7 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge' 
   backTo: string
   /** Os grupos, na ordem das abas. `?painel=` no endereço abre um deles (ou a exportação). */
   panels: readonly ShellPanel[]
-  /** O grupo aberto ao entrar, quando o endereço não pede outro (Assinar PDF abre na assinatura). */
+  /** O grupo aberto ao entrar, quando o endereço não pede outro (Inserir imagem de assinatura abre na assinatura). */
   startPanel?: string
   history: Pick<EditHistory<unknown>, 'undo' | 'redo' | 'canUndo' | 'canRedo'>
   /** O que está sendo editado, como vai ficar. */

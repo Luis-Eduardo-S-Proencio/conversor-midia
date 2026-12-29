@@ -2,11 +2,15 @@ import { describe, expect, it } from 'vitest'
 import {
   canRemoveSelection,
   canSplitAt,
+  cutRange,
+  duplicatePiece,
   editedDuration,
   editedSpans,
   editedTimeAt,
   freezeAt,
+  keepRange,
   movePiece,
+  movePieceTo,
   moveSelectionEdge,
   newSpanAt,
   pieceOffsets,
@@ -15,10 +19,13 @@ import {
   selectionLimits,
   setAllSpeeds,
   sharedSpeed,
+  sourceSpan,
   sourceTimeAt,
   splitAt,
   thumbnailCell,
   tidyPieces,
+  trimLimits,
+  trimPiece,
   updatePiece,
   visibleTiles,
   type Edit,
@@ -352,5 +359,98 @@ describe('miniaturas da barra', () => {
       [1, 10, 6],
       [1, 20, 7],
     ])
+  })
+})
+
+describe('ordem e cópia das partes', () => {
+  it('leva a parte para qualquer posição, com a mesma identidade', () => {
+    expect(movePieceTo(fourPieces(), 1, 3)?.pieces.map(({ start }) => start)).toEqual([2, 5, 8, 0])
+    expect(movePieceTo(fourPieces(), 1, 0)).toBeNull()
+    expect(movePieceTo(fourPieces(), 1, 99)?.pieces.at(-1)?.id).toBe(1)
+  })
+
+  it('a cópia entra logo depois, com identidade própria', () => {
+    const edit = fourPieces()
+    const result = duplicatePiece(edit, 1)
+    expect(result?.edit.pieces.map(({ start }) => start)).toEqual([0, 0, 2, 5, 8])
+    expect(result?.id).toBe(edit.nextId)
+    expect(new Set(result?.edit.pieces.map(({ id }) => id)).size).toBe(5)
+  })
+})
+
+describe('as pontas da parte', () => {
+  const edges = [0, 10]
+
+  it('encolhem e devolvem o que saiu, até a ponta do vídeo', () => {
+    const edit = initialEdit(10)
+    const shorter = trimPiece(edit, edges, 1, 'start', 3)
+    expect(ranges(shorter)).toEqual([[3, 10]])
+    expect(ranges(trimPiece(shorter, edges, 1, 'start', -2))).toEqual([[1, 10]])
+    expect(ranges(trimPiece(shorter, edges, 1, 'start', -50))).toEqual([[0, 10]])
+    expect(ranges(trimPiece(edit, edges, 1, 'end', -4))).toEqual([[0, 6]])
+    expect(editedDuration(trimPiece(edit, edges, 1, 'end', -50).pieces)).toBeCloseTo(0.3)
+  })
+
+  it('não passam para o vídeo vizinho', () => {
+    const edit: Edit = { pieces: [{ id: 1, start: 5, end: 7, speed: 1, reverse: false }], nextId: 2 }
+    expect(ranges(trimPiece(edit, [0, 4, 10], 1, 'start', -9))).toEqual([[4, 7]])
+    expect(ranges(trimPiece(edit, [0, 4, 8], 1, 'end', 9))).toEqual([[5, 8]])
+  })
+
+  it('contam na velocidade e no sentido da parte; no quadro parado, mudam o tempo parado', () => {
+    const fast: Edit = { pieces: [{ id: 1, start: 0, end: 10, speed: 2, reverse: false }], nextId: 2 }
+    expect(ranges(trimPiece(fast, edges, 1, 'start', 1))).toEqual([[2, 10]])
+    const back: Edit = { pieces: [{ id: 1, start: 0, end: 10, speed: 1, reverse: true }], nextId: 2 }
+    expect(ranges(trimPiece(back, edges, 1, 'start', 1))).toEqual([[0, 9]])
+    const frozen: Edit = { pieces: [{ id: 1, start: 4, end: 4, speed: 1, reverse: false, hold: 2 }], nextId: 2 }
+    expect(trimPiece(frozen, edges, 1, 'end', 1).pieces[0]?.hold).toBe(3)
+    expect(trimPiece(frozen, edges, 1, 'end', -9).pieces[0]?.hold).toBe(0.5)
+    expect(trimLimits(fast.pieces[0]!, edges, 'end')).toEqual({ min: expect.closeTo(0.3), max: 5 })
+  })
+})
+
+describe('cortar uma faixa do vídeo editado', () => {
+  it('tira do meio de uma parte, e as metades ganham identidades diferentes', () => {
+    const cut = cutRange(initialEdit(10), 3, 6)
+    expect(cut && ranges(cut)).toEqual([[0, 3], [6, 10]])
+    expect(new Set(cut?.pieces.map(({ id }) => id)).size).toBe(2)
+  })
+
+  it('passa por várias partes e, de novo, no que sobrou', () => {
+    const once = cutRange(fourPieces(), 1, 6) as Edit
+    expect(ranges(once)).toEqual([[0, 1], [6, 8], [8, 10]])
+    expect(ranges(cutRange(once, 0.5, 2) as Edit)).toEqual([[0, 0.5], [7, 8], [8, 10]])
+  })
+
+  it('sobra curta demais sai junto; tirar tudo não pode', () => {
+    expect(ranges(cutRange(initialEdit(10), 0.05, 4) as Edit)).toEqual([[4, 10]])
+    expect(cutRange(initialEdit(10), 0, 10)).toBeNull()
+  })
+
+  it('ficar só com a faixa, inclusive ao contrário', () => {
+    expect(ranges(keepRange(fourPieces(), 1, 6) as Edit)).toEqual([[1, 2], [2, 5], [5, 6]])
+    const back: Edit = { pieces: [{ id: 1, start: 0, end: 10, speed: 1, reverse: true }], nextId: 2 }
+    expect(ranges(keepRange(back, 1, 3) as Edit)).toEqual([[7, 9]])
+  })
+})
+
+describe('de volta ao tempo do original', () => {
+  it('o trecho que aparece na faixa pedida, também por cima de um corte', () => {
+    expect(sourceSpan(initialEdit(10).pieces, 2, 5)).toEqual({ start: 2, end: 5 })
+    const cut = cutRange(initialEdit(10), 3, 6) as Edit
+    const span = sourceSpan(cut.pieces, 2, 5)
+    expect(span).toEqual({ start: 2, end: 8 })
+    expect(editedSpans(cut.pieces, span)).toEqual([{ start: 2, end: 5 }])
+  })
+
+  it('partes fora de ordem: fica na que mais cobre a faixa', () => {
+    const moved = movePieceTo(fourPieces(), 1, 3) as Edit // 2–5, 5–8, 8–10, 0–2
+    expect(sourceSpan(moved.pieces, 7, 9.5)).toEqual({ start: 0, end: 1.5 })
+    expect(sourceSpan(moved.pieces, 7.5, 9, true)).toEqual({ start: 0, end: 1.5 })
+  })
+
+  it('acompanha a velocidade e o sentido', () => {
+    const fast: Edit = { pieces: [{ id: 1, start: 0, end: 10, speed: 2, reverse: true }], nextId: 2 }
+    expect(sourceSpan(fast.pieces, 1, 2)).toEqual({ start: 6, end: 8 })
   })
 })

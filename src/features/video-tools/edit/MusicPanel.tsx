@@ -2,7 +2,6 @@ import { ArrowLeftToLine, ArrowRightToLine, Check, Mic, MoveHorizontal, Music, S
 import { useEffect, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { Button, IconButton } from '../../../components/ui/Button'
-import { DockOption, DockSelection } from '../../../components/ui/dock'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
@@ -43,11 +42,13 @@ interface MusicSectionProps {
   onSound: SoundChange
   /** Aviso ao leitor de tela. */
   onSay: (message: string) => void
+  /** No celular, o texto do começo é outro: a música entra desde o início, e o áudio aberto tem os painéis dele. */
+  phone?: boolean
   disabled: boolean
 }
 
 /** Adicionar áudio: a lista dos áudios do vídeo, cada um em um trecho, e o aberto. */
-export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, onSound, onSay, disabled }: MusicSectionProps) {
+export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, onSound, onSay, phone = false, disabled }: MusicSectionProps) {
   const [opening, setOpening] = useState(false)
   const [error, setError] = useState('')
   const reading = useRef<AbortController | null>(null)
@@ -81,7 +82,7 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
       const music = newMusic(sound.nextMusicId, file, file.name, info.duration, now, total)
       onSound((current) => ({ ...current, music: [...current.music, { ...music, id: current.nextMusicId }], nextMusicId: current.nextMusicId + 1 }))
       onSelect(music.id)
-      onSay(`${file.name} foi adicionado, ${rangeText(music, total).toLowerCase()} do vídeo editado.`)
+      onSay(phone ? 'Música colocada. Toque em ▶ para ouvir.' : `${file.name} foi adicionado, ${rangeText(music, total).toLowerCase()} do vídeo editado.`)
     } catch (failure) {
       if (isAbort(failure) || controller.signal.aborted) return
       setError(failure instanceof UserError ? failure.message : videoErrorMessage('music-unreadable'))
@@ -94,15 +95,18 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
     }
   }
 
-  if (selected) {
+  if (selected && !phone) {
     return <MusicEditor key={selected.id} music={selected} mixable={hasAudio && sound.keep} total={total} now={now} onSound={onSound} onClose={() => onSelect(undefined)} onSay={onSay} disabled={disabled} />
   }
 
   return (
     <div className="grid gap-4">
-      <Caption>Adicione música, narração ou efeitos em trechos do vídeo. O áudio é inserido na posição da linha e pode substituir o áudio original ou ser misturado a ele.</Caption>
+      {phone ? (
+        sound.music.length === 0 && <Caption>MP3, M4A, WAV e outros, ou uma gravação sua. A música começa junto com o vídeo.</Caption>
+      ) : (
+        <Caption>Adicione música, narração ou efeitos em trechos do vídeo. O áudio é inserido na posição da linha e pode substituir o áudio original ou ser misturado a ele.</Caption>
+      )}
       {recording ? (
-        <DockOption label="Gravação" icon={Mic} autoOpen>
           <div role="group" aria-label="Gravação" className="grid gap-3 rounded-lg border border-border bg-surface-2 p-3">
             <p className="flex items-center gap-2 text-sm text-fg">
               <span aria-hidden="true" className="size-2.5 rounded-full bg-danger" style={{ scale: `${1 + recorder.level}` }} />
@@ -118,10 +122,9 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
               </div>
             )}
           </div>
-        </DockOption>
       ) : (
         <div className="flex flex-wrap gap-2">
-          <FilePickerButton accept={AUDIO_ACCEPT} multiple={false} icon={Music} loading={opening} disabled={disabled || full} onFiles={(files) => void choose(files)}>
+          <FilePickerButton accept={AUDIO_ACCEPT} multiple={false} icon={Music} variant={phone ? 'primary' : 'secondary'} className={phone ? 'flex-1' : undefined} loading={opening} disabled={disabled || full} onFiles={(files) => void choose(files)}>
             Adicionar áudio
           </FilePickerButton>
           <Button icon={Mic} disabled={disabled || full || opening} onClick={() => void recorder.start()}>
@@ -136,7 +139,6 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
         </p>
       )}
       {sound.music.length > 0 && (
-        <DockOption label="Áudios adicionados">
           <ul aria-label="Áudios adicionados" className="grid gap-2">
             {sound.music.map((music) => (
               <li key={music.id}>
@@ -155,26 +157,28 @@ export function MusicSection({ sound, hasAudio, total, now, selected, onSelect, 
               </li>
             ))}
           </ul>
-        </DockOption>
       )}
     </div>
   )
 }
 
-interface MusicEditorProps {
+interface MusicFieldsProps {
   music: VideoMusic
   /** O áudio do vídeo continua (dá para misturar). */
   mixable: boolean
   total: number
   now: number
   onSound: SoundChange
-  onClose: () => void
-  onSay: (message: string) => void
   disabled: boolean
 }
 
-/** Um áudio aberto: o trecho dele e como ele toca. */
-function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disabled }: MusicEditorProps) {
+interface MusicEditorProps extends MusicFieldsProps {
+  onClose: () => void
+  onSay: (message: string) => void
+}
+
+/** Os campos de um áudio, em blocos: quando ele toca, o volume e o resto de como ele toca. */
+function musicFields({ music, mixable, total, now, onSound, disabled }: MusicFieldsProps) {
   const update = (change: (music: VideoMusic) => VideoMusic, group?: string) =>
     onSound((current) => ({ ...current, music: current.music.map((item) => (item.id === music.id ? change(item) : item)) }), group && `musica-${music.id}-${group}`)
   const set = (patch: Partial<VideoMusic>, group?: string) => update((current) => fitMusic({ ...current, ...patch }), group)
@@ -182,23 +186,9 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
   const startLimits = musicEdgeLimits(music, 'start', total)
   const endLimits = musicEdgeLimits(music, 'end', total)
   const late = music.start >= total - MUSIC_LIMITS.minLength
-
-  function remove() {
-    onSound((current) => ({ ...current, music: current.music.filter((item) => item.id !== music.id) }))
-    onClose()
-    onSay(`${music.name} foi removido. Use Desfazer para restaurá-lo.`)
-  }
-
-  return (
-    <DockSelection id={String(music.id)} name={music.name}>
-      <section aria-label="Áudio aberto" className="grid animate-enter gap-4 rounded-xl border border-border-strong bg-surface-1 p-3 shadow-2 sm:p-4">
-        <div className="flex items-center gap-2">
-          <Icon icon={Music} size="sm" className="text-fg-subtle" />
-          <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{music.name}</span>
-          <span className="text-caption font-normal text-fg-subtle tabular-nums">{formatTime(music.duration)}</span>
-          <IconButton icon={Check} label="Concluir o áudio" variant="primary" tooltipAlign="end" onClick={onClose} />
-        </div>
-
+  return {
+    mix: (
+      <>
         <SegmentedControl
           label="Áudio do vídeo neste trecho"
           options={MIX_CHOICES(mixable)}
@@ -206,7 +196,10 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
           disabled={disabled}
           onChange={(value) => set({ replace: value === 'replace' })}
         />
-        <DockOption label="Trecho">
+      </>
+    ),
+    time: (
+      <>
           <div className="grid gap-4">
           <div className="grid gap-2">
             <p className="text-sm font-medium text-fg">Trecho</p>
@@ -230,19 +223,10 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
             <NumberInput label="Terminar em" value={tenths(Math.min(musicEnd(music), total))} min={tenths(endLimits.min)} max={tenths(endLimits.max)} step={0.1} unit="s" disabled={disabled} onChange={(value) => edge('end', value, 'fim')} />
           </div>
           </div>
-        </DockOption>
-        <NumberInput
-          label="Pular o início do arquivo"
-          value={tenths(music.skip)}
-          min={0}
-          max={tenths(Math.max(0, music.duration - MUSIC_LIMITS.minLength))}
-          step={0.1}
-          unit="s"
-          hint="Segundos do começo do arquivo que não tocam."
-          disabled={disabled}
-          onChange={(skip) => set({ skip }, 'pular')}
-        />
-
+      </>
+    ),
+    volume: (
+      <>
         <Slider label="Volume deste áudio" min={MUSIC_LIMITS.volume.min} max={MUSIC_LIMITS.volume.max} step={5} value={music.volume} resetTo={100} formatValue={(value) => `${value}%`} disabled={disabled} onChange={(volume) => set({ volume }, 'volume')} />
         {!music.replace && mixable && (
           <Slider
@@ -257,10 +241,55 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
             onChange={(originalVolume) => set({ originalVolume }, 'volume-video')}
           />
         )}
+      </>
+    ),
+    more: (
+      <>
+        <NumberInput
+          label="Pular o início do arquivo"
+          value={tenths(music.skip)}
+          min={0}
+          max={tenths(Math.max(0, music.duration - MUSIC_LIMITS.minLength))}
+          step={0.1}
+          unit="s"
+          hint="Segundos do começo do arquivo que não tocam."
+          disabled={disabled}
+          onChange={(skip) => set({ skip }, 'pular')}
+        />
+
         <Toggle label="Repetir até preencher o trecho" checked={music.loop} disabled={disabled} onChange={(loop) => set({ loop })} />
         <Toggle label="Aumentar o volume no início" hint="Nos primeiros 2 segundos do trecho." checked={music.fadeIn} disabled={disabled} onChange={(fadeIn) => set({ fadeIn })} />
         <Toggle label="Reduzir o volume no final" hint="Nos últimos 2 segundos do trecho." checked={music.fadeOut} disabled={disabled} onChange={(fadeOut) => set({ fadeOut })} />
         <Caption>Na prévia, volumes acima de 100% são reproduzidos a 100%; no arquivo, o valor escolhido é mantido.</Caption>
+      </>
+    ),
+  }
+}
+
+/** Um áudio aberto: o trecho dele e como ele toca. */
+function MusicEditor({ onClose, onSay, ...fields }: MusicEditorProps) {
+  const { music, onSound, disabled } = fields
+  const { mix, time, volume, more } = musicFields(fields)
+
+  function remove() {
+    onSound((current) => ({ ...current, music: current.music.filter((item) => item.id !== music.id) }))
+    onClose()
+    onSay(`${music.name} foi removido. Use Desfazer para restaurá-lo.`)
+  }
+
+  return (
+      <section aria-label="Áudio aberto" className="grid animate-enter gap-4 rounded-xl border border-border-strong bg-surface-1 p-3 shadow-2 sm:p-4">
+        <div className="flex items-center gap-2">
+          <Icon icon={Music} size="sm" className="text-fg-subtle" />
+          <span className="min-w-0 flex-1 truncate text-sm font-medium text-fg">{music.name}</span>
+          <span className="text-caption font-normal text-fg-subtle tabular-nums">{formatTime(music.duration)}</span>
+          <IconButton icon={Check} label="Concluir o áudio" variant="primary" tooltipAlign="end" onClick={onClose} />
+        </div>
+
+        {mix}
+        {time}
+        {volume}
+        {more}
 
         <div className="flex justify-end border-t border-border pt-3">
           <Button variant="danger" size="sm" icon={Trash2} className="pointer-coarse:h-11" disabled={disabled} onClick={remove}>
@@ -268,6 +297,17 @@ function MusicEditor({ music, mixable, total, now, onSound, onClose, onSay, disa
           </Button>
         </div>
       </section>
-    </DockSelection>
+  )
+}
+
+/** No celular, como o áudio toca, com o volume primeiro; quando ele toca se muda na barra e em Tempo. */
+export function MusicVolume(props: MusicFieldsProps) {
+  const { mix, volume, more } = musicFields(props)
+  return (
+    <>
+      {volume}
+      {mix}
+      {more}
+    </>
   )
 }

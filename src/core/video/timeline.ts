@@ -274,6 +274,141 @@ export function movePiece(edit: Edit, id: number, direction: -1 | 1): Edit | nul
   return { ...edit, pieces }
 }
 
+/** Leva o pedaço para a posição `to` da lista; `null` quando ele já está lá. */
+export function movePieceTo(edit: Edit, id: number, to: number): Edit | null {
+  const from = edit.pieces.findIndex((piece) => piece.id === id)
+  const target = Math.min(edit.pieces.length - 1, Math.max(0, to))
+  if (from < 0 || from === target) return null
+  const pieces = [...edit.pieces]
+  pieces.splice(target, 0, ...pieces.splice(from, 1))
+  return { ...edit, pieces }
+}
+
+/** Uma cópia do pedaço, logo depois dele. */
+export function duplicatePiece(edit: Edit, id: number): { edit: Edit; id: number } | null {
+  const index = edit.pieces.findIndex((piece) => piece.id === id)
+  const piece = edit.pieces[index]
+  if (!piece) return null
+  return { edit: { pieces: edit.pieces.toSpliced(index + 1, 0, { ...piece, id: edit.nextId }), nextId: edit.nextId + 1 }, id: edit.nextId }
+}
+
+/* No celular: as pontas da parte encurtam e devolvem, e o corte é uma faixa do vídeo editado */
+
+/** A parte mais curta que as pontas e o corte deixam, em segundos do vídeo editado. */
+export const MIN_PART_SECONDS = 0.3
+
+/** Quanto do vídeo editado a parte tinha antes de cada ponta (o que dá para devolver) e quanto dá para tirar. */
+function pieceRoom(piece: Piece, edges: readonly number[], side: Edge): { back: number; cut: number } {
+  const length = pieceLength(piece)
+  const cut = Math.max(0, length - MIN_PART_SECONDS)
+  if (isFreeze(piece)) return { back: HOLD_LIMITS.max - length, cut: Math.max(0, length - HOLD_LIMITS.min) }
+  const middle = (piece.start + piece.end) / 2
+  const from = edges.findLast((edge) => edge <= middle) ?? 0
+  const to = edges.find((edge) => edge > middle) ?? piece.end
+  // Ao contrário, o começo na tela é o fim no original.
+  const atStart = (side === 'start') !== piece.reverse
+  return { back: Math.max(0, (atStart ? piece.start - from : to - piece.end) / piece.speed), cut }
+}
+
+/**
+ * Puxa uma ponta da parte por `delta` segundos do vídeo editado (positivo: para a direita): encolher tira do vídeo,
+ * e esticar devolve o que tinha saído, até a ponta do vídeo original. `edges` é onde cada vídeo começa e o fim.
+ */
+export function trimPiece(edit: Edit, edges: readonly number[], id: number, side: Edge, delta: number): Edit {
+  return updatePiece(edit, id, (piece) => {
+    const { back, cut } = pieceRoom(piece, edges, side)
+    // Quanto a parte encolhe (negativo: cresce).
+    const shrink = Math.min(cut, Math.max(-back, side === 'start' ? delta : -delta))
+    if (isFreeze(piece)) return { ...piece, hold: pieceLength(piece) - shrink }
+    const step = shrink * piece.speed
+    return (side === 'start') !== piece.reverse ? { ...piece, start: piece.start + step } : { ...piece, end: piece.end - step }
+  })
+}
+
+/** Os limites da ponta para o teclado e o leitor de tela: a duração que a parte pode ter. */
+export function trimLimits(piece: Piece, edges: readonly number[], side: Edge): { min: number; max: number } {
+  const { back, cut } = pieceRoom(piece, edges, side)
+  const length = pieceLength(piece)
+  return { min: length - cut, max: length + back }
+}
+
+/** Os pedaços entre dois pontos do vídeo editado; o que sobraria com menos de 0,1 s sai junto. */
+function piecesBetween(pieces: readonly Piece[], from: number, to: number): Piece[] {
+  const offsets = pieceOffsets(pieces)
+  return pieces.flatMap((piece, index) => {
+    const offset = offsets[index] ?? 0
+    const a = Math.max(0, from - offset)
+    const b = Math.min(pieceLength(piece), to - offset)
+    if (b - a >= pieceLength(piece) - TIME_TOLERANCE) return [piece]
+    if ((b - a) * piece.speed < MIN_TRIM_SECONDS - TIME_TOLERANCE) return []
+    if (isFreeze(piece)) return [{ ...piece, hold: b - a }]
+    const [start, end] = [sourceAt(piece, a), sourceAt(piece, b)].toSorted((x, y) => x - y) as [number, number]
+    return [{ ...piece, start, end }]
+  })
+}
+
+/** O pedaço partido em dois ficaria com o mesmo identificador: a segunda metade ganha outro. */
+function freshIds(pieces: readonly Piece[], nextId: number): Edit {
+  const seen = new Set<number>()
+  let next = nextId
+  const fresh = pieces.map((piece) => {
+    const id = seen.has(piece.id) ? next++ : piece.id
+    seen.add(id)
+    return { ...piece, id }
+  })
+  return { pieces: fresh, nextId: next }
+}
+
+const somethingMoves = (pieces: readonly Piece[]) => pieces.some((piece) => !isFreeze(piece))
+
+/** Tira do vídeo editado a faixa de `from` a `to`, que pode passar por várias partes; `null` se não sobrar vídeo. */
+export function cutRange(edit: Edit, from: number, to: number): Edit | null {
+  const pieces = [...piecesBetween(edit.pieces, 0, from), ...piecesBetween(edit.pieces, to, editedDuration(edit.pieces))]
+  return somethingMoves(pieces) ? freshIds(pieces, edit.nextId) : null
+}
+
+/** Deixa só a faixa de `from` a `to` do vídeo editado. */
+export function keepRange(edit: Edit, from: number, to: number): Edit | null {
+  const pieces = piecesBetween(edit.pieces, from, to)
+  return somethingMoves(pieces) ? freshIds(pieces, edit.nextId) : null
+}
+
+/**
+ * O trecho do original que aparece de `from` a `to` no vídeo editado: é assim que um texto, guardado no tempo do
+ * original, vai para onde o dedo o levou. Quando as partes ali não seguem a ordem do original, nenhum trecho único
+ * serve: vale a parte que mais cobre a faixa e, com `keepLength`, o texto fica com a mesma duração dentro dela.
+ */
+export function sourceSpan(pieces: readonly Piece[], from: number, to: number, keepLength = false): TrimRange {
+  const offsets = pieceOffsets(pieces)
+  const covered = pieces.flatMap((piece, index) => {
+    const offset = offsets[index] ?? 0
+    const a = Math.max(from, offset)
+    const b = Math.min(to, offset + pieceLength(piece))
+    return b - a > 1e-6 ? [{ piece, offset, a, b }] : []
+  })
+  const range = (part: { piece: Piece; offset: number }, a: number, b: number): TrimRange => {
+    const [start, end] = [sourceAt(part.piece, a - part.offset), sourceAt(part.piece, b - part.offset)].toSorted((x, y) => x - y) as [number, number]
+    // Um quadro parado é um instante: o trecho só precisa conter ele.
+    return { start, end: Math.max(end, start + 0.001) }
+  }
+  const [first] = covered
+  const last = covered.at(-1)
+  if (!first || !last) {
+    const { time } = sourceTimeAt(pieces, from)
+    return { start: time, end: time + 0.001 }
+  }
+  const head = range(first, first.a, first.b)
+  const tail = range(last, last.a, last.b)
+  const whole = { start: Math.min(head.start, tail.start), end: Math.max(head.end, tail.end) }
+  const [span, ...others] = editedSpans(pieces, whole)
+  if (span && others.length === 0 && Math.abs(span.start - first.a) < 0.01 && Math.abs(span.end - last.b) < 0.01) return whole
+  const best = covered.reduce((a, b) => (Number(isFreeze(a.piece)) - Number(isFreeze(b.piece)) || b.b - b.a - (a.b - a.a) > 1e-6 ? b : a))
+  if (!keepLength) return range(best, best.a, best.b)
+  const length = Math.min(to - from, pieceLength(best.piece))
+  const start = Math.min(best.offset + pieceLength(best.piece) - length, Math.max(best.offset, from))
+  return range(best, start, start + length)
+}
+
 /**
  * Os pedaços como vão para o arquivo: dentro dos vídeos, com os que só foram divididos (encostados, na mesma
  * velocidade e no mesmo sentido) juntos de novo. `edges` é a duração do vídeo ou, com vários, onde cada um começa

@@ -132,6 +132,10 @@
   :root:has([data-dock-row]) {
     --toast-lift: 8.25rem;
   }
+  /* Editar vídeo: a tela própria dele, embaixo da prévia. */
+  :root:has([data-phone-zone]) {
+    --toast-lift: 18.875rem;
+  }
 }
 
 /*
@@ -173,19 +177,13 @@
   [data-dock-row] [data-chip] {
     width: 100%;
   }
-  /* Celular deitado, com a linha de cima em uso: a linha do tempo cede o lugar, senão o vídeo sumiria. Encolhida, e não
+  /* Celular deitado, com a linha de cima em uso: as miniaturas cedem o lugar, senão a prévia sumiria. Encolhida, e não
      fora do layout, para voltar no mesmo ponto. */
-  :root:has(:is([data-dock-control], [data-dock-actions]):not(:empty)) [data-dock-yields=''] {
+  :root:has(:is([data-dock-control], [data-dock-actions]):not(:empty)) [data-dock-yields] {
     height: 0;
     padding-block: 0;
     overflow: hidden;
     visibility: hidden;
-  }
-}
-/* Tela pequena em pé: com um grupo aberto, sai a linha do relógio e do zoom da barra do vídeo. */
-@media (height < 45rem) and (width < 35rem) {
-  :root:has([data-dock-row]) [data-dock-yields='low'] {
-    display: none;
   }
 }
 

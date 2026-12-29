@@ -13,6 +13,8 @@ interface ConfirmDialogProps {
   onConfirm: () => void
   /** Cancelar: botão, Esc, toque no fundo, voltar do Android. */
   onCancel: () => void
+  /** Fechar sem responder (Esc, fundo, voltar), quando isso não é o mesmo que a segunda opção. O foco começa na primeira. */
+  onDismiss?: () => void
   /**
    * Empilhar um passo no histórico, para o voltar fechar o diálogo (padrão). Desligue quando o diálogo
    * nasce de uma navegação bloqueada: aí o voltar já é a navegação em questão.
@@ -33,11 +35,12 @@ export function ConfirmDialog({
   destructive = false,
   onConfirm,
   onCancel,
+  onDismiss,
   historyStep = true,
 }: ConfirmDialogProps) {
   const titleId = useId()
   const descriptionId = useId()
-  const { ref: dialogRef, onCancel: handleCancel, onClick: handleBackdropClick } = useModalDialog(open, onCancel, { historyStep })
+  const { ref: dialogRef, onCancel: handleCancel, onClick: handleBackdropClick } = useModalDialog(open, onDismiss ?? onCancel, { historyStep })
 
   return (
     <dialog
@@ -62,11 +65,12 @@ export function ConfirmDialog({
         </div>
         {/* No celular, um embaixo do outro, com o principal em cima ("Baixar e transcrever" não cabia na metade). */}
         <div className="grid gap-2 sm:grid-cols-2">
-          <Button autoFocus onClick={onCancel} className="max-sm:order-last">
+          <Button autoFocus={!onDismiss} onClick={onCancel} className="max-sm:order-last">
             {cancelLabel}
           </Button>
           <Button
             variant={destructive ? 'secondary' : 'primary'}
+            data-autofocus={onDismiss ? '' : undefined}
             onClick={onConfirm}
             className={destructive ? 'text-danger not-disabled:hover:bg-danger-subtle' : undefined}
           >

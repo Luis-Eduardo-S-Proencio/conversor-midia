@@ -4,7 +4,7 @@
  */
 import { colorMatrix, sanitizeColor, type ColorEffect } from './effects'
 import { sanitizeImages, sanitizeMark, sanitizeSubtitles, type VideoImage, type VideoMark, type VideoSubtitles } from './overlays'
-import { sanitizeTexts, type VideoText } from './text'
+import { sanitizeTexts, textFace, type VideoText } from './text'
 import { sanitizeZooms, type VideoZoom } from './zoom'
 
 export interface VideoLook {
@@ -22,8 +22,8 @@ export interface VideoLook {
 export const hasLook = (look: VideoLook | undefined): look is VideoLook =>
   Boolean(look && (look.texts.length > 0 || (look.color && colorMatrix(look.color)) || (look.images?.length ?? 0) > 0 || look.subtitles || look.mark || (look.zooms?.length ?? 0) > 0))
 
-/** As fontes que o desenho usa (para carregar antes). */
-export const lookFonts = (look: VideoLook) => [...new Set([...look.texts.map((text) => text.font ?? 'inter'), ...(look.subtitles ? [look.subtitles.font] : []), ...(look.mark ? [look.mark.font] : [])])]
+/** As letras que o desenho usa (para carregar antes): as dos textos, com o negrito e o itálico deles. Repetida não custa nada. */
+export const lookFonts = (look: VideoLook) => [...look.texts.map(textFace), ...(look.subtitles ? [look.subtitles.font] : []), ...(look.mark ? [look.mark.font] : [])]
 
 /** O que o Worker aceita: só itens válidos, dentro do vídeo. */
 export function sanitizeLook(look: VideoLook | undefined, duration: number): VideoLook | undefined {

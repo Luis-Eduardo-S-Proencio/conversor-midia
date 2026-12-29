@@ -80,8 +80,8 @@ function ReadyColors({ label, colors = READY_COLORS, value, disabled, onChange, 
   )
 }
 
-/** Na barra do celular: uma faixa que rola, com a roda embaixo quando pedida. */
-function ColorStrip({ label, colors, value, onChange, onClear, disabled, children }: ColorFieldProps) {
+/** Na barra do celular: uma faixa que rola, com a roda embaixo quando pedida. `grid`: em grade, onde há altura para isso. */
+export function ColorStrip({ label, colors, value, onChange, onClear, disabled, children, grid = false }: ColorFieldProps & { grid?: boolean }) {
   const [custom, setCustom] = useState(false)
   const pick = useColorPick()
   const choose = (color: string) => {
@@ -91,7 +91,7 @@ function ColorStrip({ label, colors, value, onChange, onClear, disabled, childre
   const color = value === null ? null : (normalizeHex(value) ?? value)
   return (
     <div data-color-strip="" className="grid gap-2">
-      <div className={cx('-mr-4 flex items-center overflow-x-auto overscroll-x-contain pr-4 [scrollbar-width:none]', custom && 'short:hidden')}>
+      <div className={cx(grid ? 'grid grid-cols-6 justify-items-center gap-y-1.5' : '-mr-4 flex items-center overflow-x-auto overscroll-x-contain pr-4 [scrollbar-width:none]', custom && 'short:hidden')}>
         {onClear && (
           <button
             type="button"
@@ -120,7 +120,7 @@ function ColorStrip({ label, colors, value, onChange, onClear, disabled, childre
               </span>
             </button>
           )}
-          <span aria-hidden="true" className="mx-0.5 h-7 w-px shrink-0 bg-border" />
+          {!grid && <span aria-hidden="true" className="mx-0.5 h-7 w-px shrink-0 bg-border" />}
         <ReadyColors label={label} colors={colors} value={custom ? null : color} disabled={disabled} onChange={choose} button="size-11" dot="size-8" />
       </div>
       {custom ? <ColorWheel label={label} value={color ?? START_COLOR} onChange={onChange} disabled={disabled} code /> : value !== null && children}

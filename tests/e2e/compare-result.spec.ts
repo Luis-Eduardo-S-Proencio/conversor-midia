@@ -1,4 +1,5 @@
 import { expect, test, type Page } from '@playwright/test'
+import { isWide } from './dock.ts'
 import { button, fileInput, fixture, openImageTool, sideBySide } from './image-tool.ts'
 import { OPEN_TIMEOUT, UNSUPPORTED_DECODING, canDecodeVideo, videoFixture } from './video-tool.ts'
 
@@ -74,14 +75,19 @@ test.describe('Ver como ficou', () => {
     await page.goto('/videos/editar')
     test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
     await fileInput(page).setInputFiles(videoFixture('segundos.mp4')) // 4 s
-    // Marca do 1 s até o fim pela alça do começo e exclui: fica de 0 a 1 s.
+    // Fica de 0 a 1 s: no computador, marca do 1 s até o fim e exclui; no celular, a ponta do fim já encurta o vídeo.
     const timeline = page.getByRole('group', { name: 'Linha do tempo do vídeo editado' })
     await expect(timeline).toBeVisible({ timeout: OPEN_TIMEOUT })
     await timeline.evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
     await page.getByRole('button', { name: /^Segmento 1 de 1/ }).click()
-    await page.getByRole('slider', { name: 'Início da parte selecionada' }).focus()
-    await page.keyboard.press('Shift+ArrowRight')
-    await button(page, 'Excluir').click()
+    if (isWide(page)) {
+      await page.getByRole('slider', { name: 'Início da parte selecionada' }).focus()
+      await page.keyboard.press('Shift+ArrowRight')
+      await button(page, 'Excluir').click()
+    } else {
+      await page.getByRole('slider', { name: 'Fim da parte selecionada' }).focus()
+      for (let second = 0; second < 3; second += 1) await page.keyboard.press('Shift+ArrowLeft')
+    }
     await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     const sheet = page.getByRole('dialog', { name: 'Exportar' })
     await sheet.getByRole('button', { name: 'Exportar', exact: true }).click()

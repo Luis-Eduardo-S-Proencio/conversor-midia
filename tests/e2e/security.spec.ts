@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test'
+import { isWide } from './dock.ts'
 import { fixture } from './image-tool.ts'
 import { trackCspViolations, videoFixture } from './video-tool.ts'
 
@@ -74,8 +75,11 @@ test.describe('cabeçalhos de segurança', () => {
     await expect.poll(() => player.evaluate((video: HTMLVideoElement) => video.readyState)).toBeGreaterThanOrEqual(1)
     await page.getByRole('group', { name: 'Linha do tempo do vídeo editado' }).focus()
     await page.keyboard.press('Shift+ArrowRight')
+    // No celular e no tablet, Dividir aparece com o pedaço selecionado.
+    if (!isWide(page)) await page.getByRole('button', { name: /^Segmento 1 de 1/ }).press('Enter')
     await page.getByRole('button', { name: 'Dividir', exact: true }).click()
-    await page.getByRole('button', { name: /^Segmento 1 de 2/ }).click()
+    const first = page.getByRole('button', { name: /^Segmento 1 de 2/ })
+    if ((await first.getAttribute('aria-pressed')) !== 'true') await first.press('Enter')
     await page.getByRole('button', { name: 'Excluir', exact: true }).click()
     await page.getByRole('button', { name: 'Exportar', exact: true }).click()
     const exportSheet = page.getByRole('dialog', { name: 'Exportar' })

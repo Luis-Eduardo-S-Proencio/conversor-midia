@@ -1,4 +1,4 @@
-import { Captions, Crop, FilePlus2, Gauge, Images, Layers, Pause, Play, Replace, Scissors, Snowflake, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Trash2, Type, Volume2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
+import { Crop, FilePlus2, Gauge, Pause, Play, Replace, Scissors, Snowflake, SlidersHorizontal, Sparkles, SquareSplitHorizontal, Trash2, Type, Volume2, ZoomIn, ZoomOut, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useId, useImperativeHandle, useLayoutEffect, useMemo, useRef, useState, type Ref } from 'react'
 import { useSearchParams } from 'react-router'
 import { HOMES } from '../../../app/catalog/homes'
@@ -11,8 +11,8 @@ import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { useToast } from '../../../components/ui/toast-context'
 import { useMediaQuery } from '../../../components/ui/useMediaQuery'
-import { formatDimensions } from '../../../core/format'
 import { subjectOf } from '../../../core/operation'
 import { aspectRatio, parseAspect, type AspectChoice } from '../../../core/crop-fields'
 import type { TimeRange } from '../../../core/audio/ranges'
@@ -67,7 +67,7 @@ import type { KitFile } from '../../kit/types'
 import type { RunTask } from '../../kit/useRun'
 import { clipOf, type ClipFile } from './clip-files'
 import { EditTimeline } from './EditTimeline'
-import { MusicSection } from './MusicPanel'
+import { MusicSection, MusicVolume } from './MusicPanel'
 import { Caption, EditPanel, Section, SoundPanel, SpeedPanel, TextsPanel, type SpeedScope } from './EditPanels'
 import { EffectsPanel } from './EffectsPanel'
 import { ExportOptions } from './ExportSummary'
@@ -76,6 +76,11 @@ import { FramePanel, type FrameTab } from './FramePanel'
 import { FrameStage } from './FrameStage'
 import { OverlayLayer } from './OverlayLayer'
 import { ImagesSection, MarkSection, SubtitlesSection } from './OverlayPanels'
+import { PHONE_PANELS } from './phone/panels'
+import { PhoneEditor } from './phone/PhoneEditor'
+import { PhoneTextLayer } from './phone/PhoneTextLayer'
+import type { Picked } from './phone/lanes'
+import { usePhoneEdit } from './phone/usePhoneEdit'
 import { TextLayer } from './TextLayer'
 import { ZoomLayer } from './ZoomLayer'
 import { TextButton } from './TextPanel'
@@ -129,8 +134,8 @@ export interface VideoEditorHandle {
   receive: (files: ReadonlyArray<KitFile<VideoInfo>>) => void
 }
 
-/** No celular, a opção que cada grupo já traz aberta. */
-const START_OPTIONS: Record<string, string> = { velocidade: 'Velocidade', efeitos: 'Filtro' }
+/** No celular, os painéis que mudam uma parte do vídeo: abertos sem nada selecionado, valem para a que está na linha. */
+const PART_PANELS = new Set(['edicao', 'audio', 'reverso', 'imagens', 'ordem'])
 
 interface VideoEditorProps {
   /** Os arquivos abertos (prontos, abrindo e recusados), na ordem em que entraram. */
@@ -161,7 +166,6 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const known = useRef(new Set(project.clips.map((clip) => clip.id)))
   const [marked, setMarked] = useState<Selection>()
   const [textId, setTextId] = useState<number>()
-  const [copiedText, setCopiedText] = useState<VideoText>()
   const [musicId, setMusicId] = useState<number>()
   const [zoomId, setZoomId] = useState<number>()
   const [original, setOriginal] = useState(false)
@@ -170,6 +174,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const [chosenScope, setChosenScope] = useState<SpeedScope>()
   const [panelRequest, setPanelRequest] = useState<PanelRequest>()
   const wide = useMediaQuery(WIDE)
+  const toast = useToast()
   const [activePanel, setActivePanel] = useState<string | null>(null)
   const [frameTab, setFrameTab] = useState<FrameTab>(() => ({ proporcao: 'ratio', zoom: 'zoom' } as const)[params.get('aba') ?? ''] ?? 'crop')
   const [aspect, setAspect] = useState<AspectChoice>(startAspect ?? 'free')
@@ -210,13 +215,17 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         if (fresh.length === 0) return
         for (const { clip } of fresh) known.current.add(clip.id)
         change((present) => addClips(present, fresh.map(({ clip }) => clip)))
-        say(fresh.length === 1 ? `${fresh[0]?.clip.name} foi adicionado ao fim do vídeo.` : `${fresh.length} vídeos foram adicionados ao fim do vídeo.`)
+        const message = fresh.length === 1 ? `${fresh[0]?.clip.name} foi adicionado ao fim do vídeo.` : `${fresh.length} vídeos foram adicionados ao fim do vídeo.`
+        // No celular, o fim da barra costuma estar fora da vista: o aviso aparece na tela.
+        if (wide) say(message)
+        else toast({ message })
       },
     }),
-    [change, say],
+    [change, say, toast, wide],
   )
 
-  const selection = liveSelection(pieces, marked)
+  // No celular, o que se marca é sempre a parte inteira (as pontas dela já são o corte).
+  const selection = wide ? liveSelection(pieces, marked) : marked && selectPiece(cut, marked.id)
   const selectedIndex = selection ? pieces.findIndex((piece) => piece.id === selection.id) : -1
   const selectedPiece = pieces[selectedIndex]
   const speedScope = chosenScope ?? (selectedPiece && !isFreeze(selectedPiece) ? 'piece' : 'all')
@@ -245,7 +254,37 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     speakTimer.current = window.setTimeout(() => setSpoken(`${formatTime(at)} de ${formatTime(total)}`), SPEAK_DELAY)
   }
 
-  const togglePlay = () => (playing ? player.pause() : player.play())
+  /* No celular, uma coisa selecionada de cada vez, e a tela própria dele (phone/) */
+
+  const picked: Picked | null = selectedPiece ? { kind: 'video', id: selectedPiece.id } : selectedText ? { kind: 'text', id: selectedText.id } : selectedMusic ? { kind: 'music', id: selectedMusic.id } : null
+  function setPicked(next: Picked | null) {
+    setMarked(next?.kind === 'video' ? { id: next.id, start: 0, end: 0 } : undefined)
+    setTextId(next?.kind === 'text' ? next.id : undefined)
+    setMusicId(next?.kind === 'music' ? next.id : undefined)
+    setChosenScope(undefined)
+  }
+  const openPanel = (panel: string | null) => setPanelRequest({ panel: panel ?? '' })
+  const phone = usePhoneEdit({ project, duration, total, time: shown, sourceTime: sourceNow, playing, player, change, endGroup, picked, onPick: setPicked, active: activePanel, onOpen: openPanel })
+
+  function changePanel(next: string | null) {
+    const before = activePanel
+    setActivePanel(next)
+    if (wide) return
+    // O que se fez num painel é um passo; o gesto seguinte, outro.
+    endGroup()
+    if (before?.startsWith('texto-') && !next?.startsWith('texto-')) phone.dropEmptyTexts()
+    if (next && PART_PANELS.has(next)) phone.pickUnderLine()
+    else if (next === null && before && PART_PANELS.has(before)) setPicked(null)
+  }
+
+  const togglePlay = () => (wide ? (playing ? player.pause() : player.play()) : phone.togglePlay())
+
+  /** Um toque na prévia, fora dos textos: fecha o que está aberto, larga o selecionado ou, sem nada disso, toca. */
+  function tapStage() {
+    if (activePanel === null && picked) setPicked(null)
+    else if (activePanel === null || activePanel === 'cortar' || playing) togglePlay()
+    else openPanel(null)
+  }
 
   /* Pedaços */
 
@@ -328,6 +367,11 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
 
   /** Abrir um texto que não aparece no ponto da linha leva a linha até onde ele começa. */
   function openText(id: number) {
+    if (!wide) {
+      phone.pick({ kind: 'text', id })
+      openPanel('texto-escrever')
+      return
+    }
     const text = texts.find((item) => item.id === id)
     if (text && !(sourceNow >= text.start && sourceNow < text.end)) scrub(Math.min(editedDuration(pieces), editedTimeAt(pieces, text.start) + 0.001))
     endGroup()
@@ -337,6 +381,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   }
 
   function addText() {
+    if (!wide) return phone.addText()
     if (texts.length >= TEXT_LIMITS.maxTexts) {
       say(`O limite é de ${TEXT_LIMITS.maxTexts} textos por vídeo.`)
       return
@@ -366,19 +411,6 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
     change((present) => ({ ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }), textGroup(copy.id))
     setTextId(copy.id)
     say('Texto duplicado.')
-  }
-
-  /** Cola no ponto da linha, com a mesma duração; no mesmo instante do copiado, um pouco mais para baixo. */
-  function pasteText() {
-    const source = texts.find((text) => text.id === copiedText?.id) ?? copiedText
-    if (!source || texts.length >= TEXT_LIMITS.maxTexts) return
-    const length = source.end - source.start
-    const start = Math.max(0, Math.min(sourceTimeAt(pieces, shown).time, duration - length))
-    const copy = { ...source, id: project.nextTextId, start, end: start + length, y: start < source.end && start + length > source.start ? Math.min(0.95, source.y + 0.1) : source.y }
-    change((present) => ({ ...present, texts: [...present.texts, copy], nextTextId: present.nextTextId + 1 }))
-    setTextId(copy.id)
-    setCopiedText(copy)
-    say(`Texto colado, de ${formatTime(copy.start)} a ${formatTime(copy.end)} do vídeo original.`)
   }
 
   function removeText(id: number) {
@@ -533,26 +565,24 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const textList = (
     <TextsPanel
       texts={texts}
-      selected={selectedText}
+      selected={wide ? selectedText : undefined}
       sourceTime={sourceNow}
       onAdd={addText}
       onOpen={openText}
       onChange={changeText}
       onTime={(id, edge, at) => changeText(id, (text) => setTextEdge(text, edge, at, duration))}
       onDuplicate={duplicateText}
-      copiedId={copiedText?.id}
-      onCopy={(id) => setCopiedText(texts.find((text) => text.id === id))}
-      onPaste={copiedText && pasteText}
       onDelete={removeText}
       onClose={closeText}
       disabled={busy}
     />
   )
-  const contents: Record<string, ShellPanel['content']> = {
-    edicao: (
+  const editPanel = (part?: 'segment' | 'files' | 'videos') => (
       <EditPanel
+        part={part}
+        phone={!wide}
         target={pieceTarget}
-        moves={moves}
+        moves={wide ? moves : null}
         onMove={moveSelected}
         total={editedTotal}
         split={project.split}
@@ -568,54 +598,29 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         replace={replaceButton}
         disabled={busy}
       />
-    ),
-    velocidade: (
-      <SpeedPanel cut={cut} selected={selectedPiece} scope={speedScope} onScope={setChosenScope} onSpeed={(speed) => change((present) => ({ ...present, cut: withSpeed(present.cut, speedScope, selectedPiece, speed) }))} />
-    ),
-    audio: (
-      <SoundPanel
-        sound={sound}
-        hasAudio={hasAudio}
-        pieces={pieces}
-        marked={markedRange}
-        duration={duration}
-        total={editedTotal}
-        onSound={changeSound}
-        added={
+  )
+  const musicSection = (
           <MusicSection
             sound={sound}
             hasAudio={hasAudio}
             total={editedTotal}
-            now={original ? editedTimeAt(pieces, shown) : shown}
+            now={wide ? (original ? editedTimeAt(pieces, shown) : shown) : sound.music.length === 0 ? 0 : shown}
             selected={selectedMusic}
-            onSelect={selectMusic}
+            onSelect={(id) => {
+              if (wide) return selectMusic(id)
+              // No celular, o áudio novo (ou o tocado na lista) fica selecionado na barra, com o volume aberto.
+              phone.pick(id === undefined ? null : { kind: 'music', id })
+              if (id !== undefined) openPanel('musica-volume')
+            }}
             onSound={changeSound}
-            onSay={say}
+            onSay={wide ? say : phone.say}
+            phone={!wide}
             disabled={busy}
           />
-        }
-        disabled={busy}
-      />
-    ),
-    texto: selectedText && wide ? (
-      textList
-    ) : (
-      <div className="grid gap-5">
-        <Section title="Textos">{textList}</Section>
-        <Section title="Imagens" folder={Images}>
-          <ImagesSection images={project.images} marked={markedRange} onAdd={addImage} onChange={changeImage} onRemove={removeImage} disabled={busy} />
-        </Section>
-        <Section title="Legendas" folder={Captions}>
-          <SubtitlesSection subtitles={project.subtitles} onChange={changeSubtitles} disabled={busy} />
-        </Section>
-        <Section title="Marca d’água" folder={Layers}>
-          <MarkSection mark={project.mark} onChange={changeMark} disabled={busy} />
-        </Section>
-      </div>
-    ),
-    efeitos: <EffectsPanel color={color} onChange={changeColor} thumbnails={preview.thumbnails} sourceTime={sourceNow} disabled={busy} />,
-    enquadramento: (
+  )
+  const framePanel = (only?: FrameTab) => (
       <FramePanel
+        only={only}
         frame={frame}
         tab={frameTab}
         onTab={setFrameTab}
@@ -629,26 +634,83 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         zoom={{ zooms, selected: selectedZoom, onSelect: (id) => selectZoom(zooms.find((item) => item.id === id)), onAdd: addZoom, onChange: changeZoom, onRemove: removeZoom, sourceTime: sourceNow, duration, speed: selectedZoom ? speedAt(selectedZoom.start) : 1 }}
         disabled={busy}
       />
+  )
+  const imagesSection = <ImagesSection images={project.images} marked={markedRange} onAdd={addImage} onChange={changeImage} onRemove={removeImage} disabled={busy} />
+  const subtitlesSection = <SubtitlesSection subtitles={project.subtitles} onChange={changeSubtitles} disabled={busy} />
+  const markSection = <MarkSection mark={project.mark} onChange={changeMark} disabled={busy} />
+  const contents: Record<string, ShellPanel['content']> = {
+    edicao: editPanel(),
+    velocidade: (
+      <SpeedPanel cut={cut} selected={selectedPiece} scope={speedScope} onScope={setChosenScope} onSpeed={(speed) => change((present) => ({ ...present, cut: withSpeed(present.cut, speedScope, selectedPiece, speed) }))} />
     ),
+    audio: (
+      <SoundPanel
+        sound={sound}
+        hasAudio={hasAudio}
+        pieces={pieces}
+        marked={markedRange}
+        duration={duration}
+        total={editedTotal}
+        onSound={changeSound}
+        added={musicSection}
+        disabled={busy}
+      />
+    ),
+    texto: selectedText && wide ? (
+      textList
+    ) : (
+      <div className="grid gap-5">
+        <Section title="Textos">{textList}</Section>
+        <Section title="Imagens">
+          {imagesSection}
+        </Section>
+        <Section title="Legendas">
+          {subtitlesSection}
+        </Section>
+        <Section title="Marca d’água">
+          {markSection}
+        </Section>
+      </div>
+    ),
+    efeitos: <EffectsPanel phone={!wide} color={color} onChange={changeColor} thumbnails={preview.thumbnails} sourceTime={sourceNow} disabled={busy} />,
+    enquadramento: framePanel(),
+    // No celular, cada parte abre pelo próprio nome.
+    ...(!wide && {
+      musica: musicSection,
+      'musica-volume': selectedMusic && <MusicVolume music={selectedMusic} mixable={hasAudio && sound.keep} total={editedTotal} now={shown} onSound={changeSound} disabled={busy} />,
+      reverso: editPanel('segment'),
+      arquivos: editPanel('files'),
+      videos: editPanel('videos'),
+      imagens: imagesSection,
+      legendas: subtitlesSection,
+      marca: markSection,
+      zoom: framePanel('zoom'),
+      recortar: framePanel('crop'),
+      formato: framePanel('ratio'),
+    }),
   }
-  const dockHint =
-    activePanel === 'edicao'
-      ? pieceTarget && !isFreeze(pieceTarget)
-        ? `De ${formatTime(pieceTarget.start)} a ${formatTime(pieceTarget.end)} do vídeo original`
-        : 'Toque em um segmento na barra para selecioná-lo.'
-      : activePanel === 'enquadramento' && frameTab === 'crop' ? <>Arraste os cantos para recortar. <span className="text-fg tabular-nums">{formatDimensions(output.width, output.height)}</span></> : undefined
-  const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { start: START_OPTIONS[id], hint: dockHint } }))
+  const panels: ShellPanel[] = wide
+    ? (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }) => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+    : PHONE_PANELS.map(({ id, title }) => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id] }))
+
+  // Um arquivo recusado: no celular, o motivo aparece na lista dos vídeos, que abre sozinha.
+  const problemList = problems.join('\n')
+  const [seenProblems, setSeenProblems] = useState('')
+  if (problemList !== seenProblems) {
+    setSeenProblems(problemList)
+    if (!wide && problemList !== '') setPanelRequest({ panel: 'videos' })
+  }
 
   /* Prévia e barra */
 
   // O quadro à vista: o original de cada vídeo; recortando, o vídeo girado inteiro, com a área por cima; senão, o arquivo.
   const shownClip = clips[view.clip] ?? lead
-  const cropping = !original && activePanel === 'enquadramento' && frameTab === 'crop'
+  const cropping = !original && (activePanel === 'recortar' || (activePanel === 'enquadramento' && frameTab === 'crop'))
   const stageFrame = original ? PLAIN_FRAME : cropping ? { ...frame, crop: null, ratio: 'original' as const } : frame
   const stageOutput = original || cropping ? (shownClip ? framedSize(shownClip, stageFrame) : output) : output
   const zoomNow = original || cropping ? null : zoomAt(zooms, sourceNow)
   // Escolhido e à vista, com o grupo aberto: arrastar o vídeo muda a parte ampliada.
-  const zoomDrag = selectedZoom && zoomNow && !busy && frameTab === 'zoom' && activePanel === 'enquadramento' && sourceNow >= selectedZoom.start && sourceNow < selectedZoom.end ? selectedZoom : undefined
+  const zoomDrag = selectedZoom && zoomNow && !busy && (activePanel === 'zoom' || (frameTab === 'zoom' && activePanel === 'enquadramento')) && sourceNow >= selectedZoom.start && sourceNow < selectedZoom.end ? selectedZoom : undefined
   const matrix = original ? null : colorMatrix(color)
   const zoomIndex = ZOOM_LEVELS.findIndex((level) => level === zoom)
   const canSplit = !original && canSplitAt(cut, shown)
@@ -674,8 +736,8 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
         history={history}
         original={{ active: original, onChange: setOriginal }}
         actions={<ToolMenuButton media="video" />}
-        onDelete={canDelete ? remove : undefined}
-        onPanelChange={setActivePanel}
+        onDelete={wide ? (canDelete ? remove : undefined) : picked && !original ? phone.remove : undefined}
+        onPanelChange={changePanel}
         panelRequest={panelRequest}
         preview={
           <div className="flex size-full flex-col gap-2">
@@ -691,7 +753,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                 attachMain={player.attachMain}
                 attachReversed={player.attachReversed}
                 onUnplayable={(id) => setUnplayable((current) => new Set(current).add(id))}
-                onClick={cropping ? undefined : togglePlay}
+                onClick={cropping ? undefined : wide ? togglePlay : tapStage}
                 filter={matrix ? `url(#${lookFilterId})` : undefined}
               >
                 {(rect) =>
@@ -704,10 +766,28 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
                   ) : (
                     !original && (
                       <>
-                        {zoomDrag && <ZoomLayer rect={rect} zoom={zoomDrag} onMove={(next) => changeZoom(next.id, () => next, 'arrastar')} onEnd={endGroup} onTap={togglePlay} />}
+                        {wide && zoomDrag && <ZoomLayer rect={rect} zoom={zoomDrag} onMove={(next) => changeZoom(next.id, () => next, 'arrastar')} onEnd={endGroup} onTap={togglePlay} />}
                         <OverlayLayer rect={rect} sourceTime={sourceNow} images={project.images} />
-                        <TextLayer rect={rect} texts={texts} sourceTime={sourceNow} selectedId={selectedText?.id} onSelect={openText} onMove={(id, x, y) => changeText(id, (text) => ({ ...text, x, y }))} disabled={busy} />
+                        {wide ? (
+                          <TextLayer rect={rect} texts={texts} sourceTime={sourceNow} selectedId={selectedText?.id} onSelect={openText} onMove={(id, x, y) => changeText(id, (text) => ({ ...text, x, y }))} disabled={busy} />
+                        ) : (
+                          <PhoneTextLayer
+                            rect={rect}
+                            texts={texts}
+                            sourceTime={sourceNow}
+                            selectedId={playing ? undefined : selectedText?.id}
+                            onSelect={(id) => phone.pick({ kind: 'text', id })}
+                            onChange={changeText}
+                            onRelease={endGroup}
+                            onWrite={() => phone.open('texto-escrever')}
+                            onDuplicate={phone.duplicateText}
+                            onDelete={phone.removeText}
+                            onEmpty={tapStage}
+                            disabled={busy}
+                          />
+                        )}
                         <OverlayLayer rect={rect} sourceTime={sourceNow} subtitles={project.subtitles} mark={project.mark} />
+                        {!wide && zoomDrag && <ZoomLayer rect={rect} zoom={zoomDrag} onMove={(next) => changeZoom(next.id, () => next, 'arrastar')} onEnd={endGroup} onTap={togglePlay} />}
                       </>
                     )
                   )
@@ -735,20 +815,20 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               <IconButton icon={playing ? Pause : Play} label={playing ? 'Pausar' : original ? 'Tocar o original' : 'Tocar o vídeo editado'} variant="secondary" tooltipAlign="start" onClick={togglePlay} disabled={busy || unplayable.size >= clips.length} />
               {!original && (
                 <>
-                  <Button icon={SquareSplitHorizontal} className="max-sm:px-3 short:max-lg:px-3" onClick={split} disabled={busy || !canSplit}>
-                    <span className="max-sm:sr-only short:max-lg:sr-only">Dividir</span>
+                  <Button icon={SquareSplitHorizontal} onClick={split} disabled={busy || !canSplit}>
+                    Dividir
                   </Button>
-                  <Button icon={Trash2} className="max-sm:px-3 short:max-lg:px-3" onClick={remove} disabled={busy || !canDelete}>
-                    <span className="max-sm:sr-only short:max-lg:sr-only">Excluir</span>
+                  <Button icon={Trash2} onClick={remove} disabled={busy || !canDelete}>
+                    Excluir
                   </Button>
-                  <Button icon={Snowflake} className="max-sm:px-3 short:max-lg:px-3" onClick={freeze} disabled={busy || !canFreeze}>
-                    <span className="max-sm:sr-only short:max-lg:sr-only">Congelar</span>
+                  <Button icon={Snowflake} onClick={freeze} disabled={busy || !canFreeze}>
+                    Congelar
                   </Button>
                   <TextButton onClick={addText} disabled={busy} />
                 </>
               )}
             </div>
-            <div data-dock-yields="" className="min-w-0 short:col-span-full short:row-start-2">
+            <div className="min-w-0 short:col-span-full short:row-start-2">
             <EditTimeline
               key={original ? 'original' : 'edicao'}
               edit={original ? wholeEdit : cut}
@@ -778,8 +858,8 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
               onMusicEdge={changeMusicEdge}
             />
             </div>
-            {/* Tela baixa (celular deitado): na mesma linha dos botões, para sobrar altura para o vídeo. */}
-            <div data-dock-yields="low" className="flex items-center justify-between gap-3 text-xs tabular-nums short:col-start-2 short:row-start-1">
+            {/* Janela baixa: na mesma linha dos botões, para sobrar altura para o vídeo. */}
+            <div className="flex items-center justify-between gap-3 text-xs tabular-nums short:col-start-2 short:row-start-1">
               <span className="text-fg">{formatTime(shown)}</span>
               <div className="flex gap-1">
                 <IconButton icon={ZoomOut} size="sm" label="Diminuir o zoom da barra" onClick={() => setZoom(ZOOM_LEVELS[zoomIndex - 1] ?? zoom)} disabled={zoomIndex <= 0} />
@@ -795,6 +875,33 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
             </p>
           </div>
         }
+        phone={(slot) => (
+          <PhoneEditor
+            slot={slot}
+            edit={phone}
+            project={project}
+            edges={edges}
+            original={original}
+            wholeEdit={wholeEdit}
+            onOriginal={setOriginal}
+            duration={duration}
+            total={total}
+            time={shown}
+            playing={playing}
+            canPlay={unplayable.size < clips.length}
+            hasAudio={hasAudio}
+            output={output}
+            thumbnails={preview.thumbnails}
+            videoOf={videoOf}
+            splits={splitMarks}
+            onScrub={scrub}
+            onTouch={() => player.pause()}
+            accept={accept}
+            onAdd={onAdd}
+            contents={contents}
+            disabled={busy}
+          />
+        )}
         panels={panels}
         exporter={exporter}
         exportBlocker={blocker}

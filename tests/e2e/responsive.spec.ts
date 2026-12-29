@@ -16,7 +16,7 @@ const sample = (name: string) => fileURLToPath(new URL(`../fixtures/${name}`, im
 
 const EDITORS = [
   { path: '/imagens/editar', heading: 'Editar imagem', file: 'images/quadrantes.png', group: 'Ajustes' },
-  { path: '/videos/editar', heading: 'Editar vídeo', file: 'videos/segundos.mp4', group: 'Velocidade' },
+  { path: '/videos/editar', heading: 'Editar vídeo', file: 'videos/segundos.mp4', group: null },
   { path: '/documentos/editar', heading: 'Editar PDF', file: 'documents/relatorio.pdf', group: 'Inserir' },
   { path: '/audio/editar', heading: 'Editar áudio', file: 'audio/fala-curta.wav', group: 'Volume' },
 ] as const
@@ -38,6 +38,25 @@ async function boxOf(page: Page, label: string) {
   return box
 }
 
+/** Editar vídeo: a barra e as opções ficam em uma coluna ao lado da prévia, e um painel aberto não a cobre. */
+async function phoneVideoLandscape(page: Page, size: { width: number; height: number }) {
+  const shown = await boxOf(page, 'Prévia')
+  const zone = await page.locator('[data-phone-zone]').boundingBox()
+  if (!zone) throw new Error('a barra saiu da tela')
+  expect(zone.x >= shown.x + shown.width - 1 || zone.x + zone.width <= shown.x + 1, 'ao lado da prévia').toBe(true)
+  expect(zone.y + zone.height).toBeLessThanOrEqual(size.height + 1)
+  for (const name of ['Cortar', 'Mais']) {
+    await page.getByRole('toolbar').getByRole('button', { name, exact: true }).click()
+    const panel = page.locator('[data-phone-panel]')
+    // O painel entra subindo: confere onde ele para.
+    await expect.poll(async () => { const box = await panel.boundingBox(); return box ? box.y + box.height : Infinity }).toBeLessThanOrEqual(size.height + 1)
+    expect((await panel.boundingBox())?.x ?? 0).toBeGreaterThanOrEqual(zone.x - 1)
+    expect(await horizontalOverflow(page)).toBe(0)
+    await expectNoAxeViolations(page)
+    await page.getByRole('button', { name: 'Pronto' }).click()
+  }
+}
+
 for (const editor of EDITORS) {
   test(`${editor.heading}, deitado: a prévia fica à vista, e as opções do grupo tomam a coluna dos grupos`, async ({ page }) => {
     await page.setViewportSize(LANDSCAPE[0])
@@ -47,6 +66,10 @@ for (const editor of EDITORS) {
       await page.setViewportSize(size)
       await expect.poll(async () => (await boxOf(page, 'Prévia')).height, 'altura da prévia').toBeGreaterThanOrEqual(170)
       expect(await horizontalOverflow(page)).toBe(0)
+      if (editor.group === null) {
+        await phoneVideoLandscape(page, size)
+        continue
+      }
 
       const group = page.getByRole('group', { name: 'Grupos de edição' }).getByRole('button', { name: editor.group })
       expect((await group.boundingBox())?.height ?? 0).toBeGreaterThanOrEqual(44)

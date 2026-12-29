@@ -25,6 +25,8 @@ interface EffectsPanelProps {
   thumbnails?: ThumbnailSet
   /** O ponto da linha no original (para a miniatura dos filtros). */
   sourceTime: number
+  /** No celular, os filtros numa faixa: o painel é baixo. */
+  phone?: boolean
   disabled: boolean
 }
 
@@ -32,7 +34,7 @@ interface EffectsPanelProps {
  * Os efeitos do vídeo inteiro (o player já mostra cada mudança): filtros prontos com a força e ajustes de cor. A
  * velocidade fica no grupo Velocidade.
  */
-export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled }: EffectsPanelProps) {
+export function EffectsPanel({ color, onChange, thumbnails, sourceTime, phone = false, disabled }: EffectsPanelProps) {
   const [tab, setTab] = useState<PanelTab>('filters')
   const adjusted = ADJUSTMENTS.some(({ id }) => color.adjust[id] !== 0)
   const active = hasColorChange(color)
@@ -62,7 +64,7 @@ export function EffectsPanel({ color, onChange, thumbnails, sourceTime, disabled
             label: 'Filtros',
             content: (
               <>
-                <FilterGrid value={color.filter} onChange={(filter) => setColor({ filter, intensity: 100 })} sample={sample} />
+                <FilterGrid row={phone} value={color.filter} onChange={(filter) => setColor({ filter, intensity: 100 })} sample={sample} />
                 {color.filter !== 'original' && (
                   <Slider
                     label="Força do filtro"

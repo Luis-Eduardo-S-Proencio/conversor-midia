@@ -1,8 +1,8 @@
-import { useEffect, useLayoutEffect, useMemo, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
+import { useEffect, useRef, type KeyboardEvent, type PointerEvent } from 'react'
 import { cx } from '../../../components/ui/cx'
-import { canvasMeasure, drawText, layoutText, textsAt, type TextCanvas, type TextLayout, type VideoText } from '../../../core/video/text'
+import type { VideoText } from '../../../core/video/text'
 import type { StageRect } from './FrameStage'
-import { useFontsReady } from '../../shared/text-fonts'
+import { useTextCanvas } from './useTextCanvas'
 
 /** Área mínima de pegar um texto, em px da tela: um texto pequeno (ou ainda vazio) num player de celular fica menor que um dedo. Cresce em volta do texto, sem mudar o lugar dele. */
 const MIN_TARGET = 44
@@ -35,43 +35,10 @@ interface TextLayerProps {
  * setas também o movem.
  */
 export function TextLayer({ rect, texts, sourceTime, selectedId, onSelect, onMove, disabled }: TextLayerProps) {
-  const canvas = useRef<HTMLCanvasElement>(null)
+  const { canvas, visible, layouts, ratio } = useTextCanvas(rect, texts, sourceTime)
   const drag = useRef<{ id: number; pointerId: number; x: number; y: number; startX: number; startY: number; moved: boolean } | null>(null)
   const frame = useRef(0)
   const suppressClick = useRef(false)
-  const fontsVersion = useFontsReady(texts.map((text) => text.font ?? 'inter'))
-  // Tocando, o tempo muda a cada quadro, mas o desenho só muda quando entra ou sai um texto (ou quando os textos mudam).
-  const visibleIds = textsAt(texts, sourceTime)
-    .map((text) => text.id)
-    .join(',')
-  const visible = useMemo(() => {
-    const ids = new Set(visibleIds.split(',').filter(Boolean).map(Number))
-    return texts.filter((text) => ids.has(text.id))
-  }, [texts, visibleIds])
-  const [layouts, setLayouts] = useState<Map<number, TextLayout>>(new Map())
-  const ratio = typeof window === 'undefined' ? 1 : Math.min(2, window.devicePixelRatio || 1)
-
-  // Desenha a cada mudança (tempo, textos, tamanho do player). O quadro de desenho tem a densidade da tela.
-  useLayoutEffect(() => {
-    const element = canvas.current
-    const context = element?.getContext('2d')
-    if (!element || !context) return
-    const width = Math.max(1, Math.round(rect.width * ratio))
-    const height = Math.max(1, Math.round(rect.height * ratio))
-    if (element.width !== width) element.width = width
-    if (element.height !== height) element.height = height
-    context.clearRect(0, 0, width, height)
-    const target = context as unknown as TextCanvas
-    const measure = canvasMeasure(target)
-    const next = new Map<number, TextLayout>()
-    for (const text of visible) {
-      const layout = layoutText(text, { width, height }, measure)
-      drawText(target, text, layout)
-      next.set(text.id, layout)
-    }
-    setLayouts(next)
-  }, [rect, ratio, fontsVersion, visible])
-
   useEffect(() => () => cancelAnimationFrame(frame.current), [])
 
   function startDrag(event: PointerEvent<HTMLButtonElement>, text: VideoText) {
@@ -142,7 +109,7 @@ export function TextLayer({ rect, texts, sourceTime, selectedId, onSelect, onMov
               'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-fg',
               selected && 'outline-solid outline-2 outline-offset-2 outline-accent shadow-[0_0_0_4px_rgb(0_0_0/0.25)]',
             )}
-            style={targetStyle(bounds, ratio)}
+            style={{ ...targetStyle(bounds, ratio), rotate: text.angle ? `${text.angle}deg` : undefined }}
           />
         )
       })}

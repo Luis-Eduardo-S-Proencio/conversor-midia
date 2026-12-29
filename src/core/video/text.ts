@@ -28,6 +28,14 @@ export interface VideoText {
   font?: TextFontId
   /** A cor principal do estilo (das letras, da tarja ou do brilho), em #rrggbb. */
   color: string
+  /** A cor só das letras e a do que fica atrás delas (fundo, contorno ou brilho); sem elas, valem as do estilo. */
+  letter?: string
+  back?: string
+  /** Giro em volta do centro, em graus (positivo: sentido do relógio). */
+  angle?: number
+  /** Sem eles, valem o peso do estilo (ou o da fonte) e a letra em pé. */
+  bold?: boolean
+  italic?: boolean
   /** Tamanho da letra, em fração do lado menor do quadro. */
   size: number
   align: TextAlign
@@ -43,8 +51,8 @@ export const TEXT_LIMITS = {
   maxLength: 120,
   maxTexts: 20,
   minSize: 0.035,
-  maxSize: 0.16,
-  defaultSize: 0.07,
+  maxSize: 0.4,
+  defaultSize: 0.09,
   /** Menor tempo na tela, em segundos. */
   minDuration: 0.3,
   /** Tempo na tela de um texto novo, em segundos. */
@@ -214,6 +222,44 @@ function paintOf(paint: Paint, color: string): string {
   return paint
 }
 
+/** Como se chama, em cada estilo, o que fica atrás das letras; sem nome, o estilo não tem. */
+const BACK_NAMES: Partial<Record<TextStyleId, string>> = { tarja: 'Fundo', bolha: 'Fundo', legenda: 'Fundo', contorno: 'Contorno', neon: 'Brilho', 'marca-texto': 'Marca', retro: 'Sombra' }
+
+/** O nome da segunda cor do texto ("Fundo", "Contorno"), ou `null` no estilo que só tem letras. */
+export const backName = (text: Pick<VideoText, 'style'>): string | null => BACK_NAMES[text.style] ?? null
+
+/** As cores que o desenho usa: a das letras e a do que fica atrás delas (`null` nos estilos só de letras). */
+export function textColors(text: Pick<VideoText, 'style' | 'color' | 'letter' | 'back'>): { letter: string; back: string | null } {
+  const style = styleOf(text.style)
+  const letter = text.letter ?? paintOf(style.fill ?? 'color', text.color)
+  if (!backName(text)) return { letter, back: null }
+  const paint = style.box?.paint ?? style.glow?.paint ?? (style.fill ? style.stroke?.paint : undefined) ?? style.shadow?.paint ?? 'contrast'
+  return { letter, back: text.back ?? paintOf(paint, text.color) }
+}
+
+/** Muda só a cor das letras: a do fundo fica como está, mesmo quando vinha da mesma cor. */
+export function withLetterColor(text: VideoText, letter: string): VideoText {
+  const { back } = textColors(text)
+  return { ...text, letter, ...(back !== null && { back: hexOnly(back, text.back) }) }
+}
+
+/** Muda só a cor de trás. No estilo sem fundo, o texto ganha uma tarja; `null` tira o fundo. */
+export function withBackColor(text: VideoText, back: string | null): VideoText {
+  const letter = textColors(text).letter
+  if (back === null) return { ...text, style: 'classico', letter, back: undefined }
+  return { ...text, style: backName(text) ? text.style : 'tarja', letter, back }
+}
+
+/** Outro estilo, com as cores já escolhidas; as que sumiriam uma na outra voltam às do estilo. */
+export function withStyle(text: VideoText, style: TextStyleId): VideoText {
+  const next = { ...text, style }
+  const { letter, back } = textColors(next)
+  return back !== null && letter.toLowerCase() === back.toLowerCase() ? { ...next, letter: undefined, back: undefined } : next
+}
+
+/** O fundo da Legenda é preto com transparência: ele não vira cor guardada (só #rrggbb vale). */
+const hexOnly = (color: string, fallback: string | undefined) => (color.startsWith('#') ? color : fallback)
+
 /* Medidas e quebra de linha */
 
 export interface Size {
@@ -242,10 +288,21 @@ export interface TextLayout {
   bounds: { x: number; y: number; width: number; height: number }
 }
 
-/** A fonte do canvas: o peso do estilo na fonte do app; nas outras, o peso do arquivo dela. */
-export function fontFor(style: StyleSpec, fontSize: number, font: TextFont = fontOf('inter')): string {
-  return `${font.weight ?? style.weight} ${fontSize.toFixed(2)}px ${font.family}`
+/** A fonte do canvas: o peso do estilo na fonte do app; nas outras, o peso do arquivo dela. A escolha da pessoa vale mais. */
+export function fontFor(style: StyleSpec, fontSize: number, font: TextFont = fontOf('inter'), { bold, italic }: Pick<VideoText, 'bold' | 'italic'> = {}): string {
+  const own = font.weight ?? style.weight
+  const weight = bold === undefined ? own : bold ? Math.max(own, BOLD_WEIGHT) : Math.min(own, REGULAR_WEIGHT)
+  return `${italic ? 'italic ' : ''}${weight} ${fontSize.toFixed(2)}px ${font.family}`
 }
+
+const BOLD_WEIGHT = 700
+const REGULAR_WEIGHT = 400
+
+/** O texto aparece em negrito: escolhido pela pessoa ou, sem escolha, pelo estilo e pela fonte. */
+export const isBold = ({ style, font, bold }: Pick<VideoText, 'style' | 'font' | 'bold'>): boolean => bold ?? (fontOf(font).weight ?? styleOf(style).weight) >= 600
+
+/** O arquivo de letra que o texto usa (o itálico e o negrito escolhidos têm os deles). */
+export const textFace = (text: Pick<VideoText, 'style' | 'font' | 'bold' | 'italic'>): { font: TextFontId; bold: boolean; italic: boolean } => ({ font: text.font ?? 'inter', bold: isBold(text), italic: text.italic ?? false })
 
 /** Quebra o texto em linhas que cabem na largura: pelas quebras da pessoa e, depois, entre palavras. */
 export function wrapText(text: string, maxWidth: number, measure: (line: string) => number): string[] {
@@ -302,7 +359,7 @@ export function layoutText(
   const short = Math.min(frame.width, frame.height)
   // `fontSize` fixo só para as miniaturas dos estilos, maiores que o limite de um texto no vídeo.
   const fontSize = fixedSize ?? Math.max(4, clamp(text.size, TEXT_LIMITS.minSize, TEXT_LIMITS.maxSize) * short)
-  const font = fontFor(style, fontSize, fontOf(text.font))
+  const font = fontFor(style, fontSize, fontOf(text.font), text)
   const tracking = style.tracking * fontSize
   const lineHeight = style.lineHeight * fontSize
   const padX = (style.box?.padX ?? 0) * fontSize
@@ -391,13 +448,13 @@ function roundedBox(context: TextCanvas, x: number, y: number, width: number, he
   context.fill()
 }
 
-function drawBoxes(context: TextCanvas, style: StyleSpec, layout: TextLayout, color: string) {
+function drawBoxes(context: TextCanvas, style: StyleSpec, layout: TextLayout, paint: string) {
   const box = style.box
   if (!box) return
   const { fontSize, lineHeight, lines } = layout
   const padX = box.padX * fontSize
   const padY = box.padY * fontSize
-  context.fillStyle = paintOf(box.paint, color)
+  context.fillStyle = paint
   if (box.mode === 'block') {
     const { bounds } = layout
     roundedBox(context, bounds.x, bounds.y, bounds.width, bounds.height, box.radius * Math.min(bounds.height, fontSize * 2))
@@ -422,7 +479,18 @@ function forEachLine(layout: TextLayout, draw: (line: TextLine) => void) {
 export function drawText(context: TextCanvas, text: VideoText, layout: TextLayout) {
   const style = styleOf(text.style)
   const { fontSize } = layout
+  const { letter } = textColors(text)
+  /** Atrás das letras: a cor escolhida para ele ou, sem escolha, a do estilo. */
+  const behind = (paint: Paint) => (backName(text) ? text.back : undefined) ?? paintOf(paint, text.color)
   context.save()
+  if (text.angle) {
+    const x = layout.bounds.x + layout.bounds.width / 2
+    const y = layout.bounds.y + layout.bounds.height / 2
+    const turn = (text.angle * Math.PI) / 180
+    context.translate(x, y)
+    context.transform(Math.cos(turn), Math.sin(turn), -Math.sin(turn), Math.cos(turn), 0, 0)
+    context.translate(-x, -y)
+  }
   context.font = layout.font
   setTracking(context, layout.tracking)
   context.textAlign = 'left'
@@ -436,13 +504,13 @@ export function drawText(context: TextCanvas, text: VideoText, layout: TextLayou
     context.translate(0, -centerY)
   }
 
-  drawBoxes(context, style, layout, text.color)
+  if (style.box) drawBoxes(context, style, layout, behind(style.box.paint))
 
   if (style.shadow) {
     const { shadow } = style
     if (shadow.blur === 0) {
       // Sombra dura (retrô): as letras de novo, deslocadas, por baixo.
-      context.fillStyle = paintOf(shadow.paint, text.color)
+      context.fillStyle = behind(shadow.paint)
       forEachLine(layout, (line) => context.fillText(line.text, line.x + shadow.x * fontSize, line.y + shadow.y * fontSize))
     } else {
       context.shadowColor = paintOf(shadow.paint, text.color)
@@ -453,8 +521,8 @@ export function drawText(context: TextCanvas, text: VideoText, layout: TextLayou
   }
 
   if (style.glow) {
-    context.fillStyle = paintOf(style.glow.paint, text.color)
-    context.shadowColor = paintOf(style.glow.paint, text.color)
+    context.fillStyle = behind(style.glow.paint)
+    context.shadowColor = behind(style.glow.paint)
     for (const blur of style.glow.blurs) {
       context.shadowBlur = blur * fontSize
       forEachLine(layout, (line) => context.fillText(line.text, line.x, line.y))
@@ -463,7 +531,7 @@ export function drawText(context: TextCanvas, text: VideoText, layout: TextLayou
   }
 
   if (style.stroke) {
-    context.strokeStyle = paintOf(style.stroke.paint, text.color)
+    context.strokeStyle = style.fill ? behind(style.stroke.paint) : letter
     context.lineWidth = style.stroke.width * fontSize
     forEachLine(layout, (line) => context.strokeText(line.text, line.x, line.y))
     // A sombra fica só no contorno: no preenchimento, ela escureceria as letras.
@@ -471,7 +539,7 @@ export function drawText(context: TextCanvas, text: VideoText, layout: TextLayou
   }
 
   if (style.fill) {
-    context.fillStyle = paintOf(style.fill, text.color)
+    context.fillStyle = letter
     forEachLine(layout, (line) => context.fillText(line.text, line.x, line.y))
   }
   context.restore()
@@ -489,6 +557,9 @@ export function textsAt(texts: readonly VideoText[], sourceTime: number): VideoT
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 
 const STYLE_IDS = new Set<string>(TEXT_STYLES.map((style) => style.id))
+/** Sem a cor, vale a do estilo. */
+const isColor = (value: unknown) => value === undefined || (typeof value === 'string' && /^#[0-9a-f]{6}$/i.test(value))
+
 const FONT_IDS = new Set<string>(TEXT_FONTS.map((font) => font.id))
 
 /** Texto inválido (números fora do lugar, estilo ou cor desconhecidos) é descartado; o resto é trazido para os limites. */
@@ -498,6 +569,7 @@ export function sanitizeTexts(texts: readonly VideoText[], duration: number): Vi
     if (!numbers.every(Number.isFinite) || !STYLE_IDS.has(text.style) || !/^#[0-9a-f]{6}$/i.test(text.color)) return []
     if (!Number.isInteger(text.id) || !['left', 'center', 'right'].includes(text.align) || typeof text.text !== 'string') return []
     if (text.font !== undefined && !FONT_IDS.has(text.font)) return []
+    if (!isColor(text.letter) || !isColor(text.back) || (text.angle !== undefined && !Number.isFinite(text.angle))) return []
     const start = clamp(text.start, 0, duration)
     const end = clamp(text.end, 0, duration)
     const content = text.text.slice(0, TEXT_LIMITS.maxLength)
@@ -523,6 +595,17 @@ export function newText(id: number, start: number, duration: number, text = ''):
     start: from,
     end: Math.min(duration, from + TEXT_LIMITS.defaultDuration),
   }
+}
+
+/** Onde um texto novo pode ficar, de cima a baixo do quadro, do lugar preferido ao último. */
+const PLACES = [0.5, 0.72, 0.28, 0.86, 0.14, 0.61, 0.39] as const
+/** Dois textos mais perto que isso, na altura, ficam um por cima do outro. */
+const APART = 0.13
+
+/** A primeira altura livre para um texto no trecho dado: nunca por cima de outro que aparece ao mesmo tempo. */
+export function freePlace(texts: readonly VideoText[], span: { start: number; end: number }): number {
+  const together = texts.filter((text) => text.start < span.end && text.end > span.start)
+  return PLACES.find((y) => together.every((text) => Math.abs(text.y - y) > APART)) ?? PLACES[0]
 }
 
 /** Muda quando o texto começa ou termina (tempo do original), sem ele ficar menor que 0,3 s nem sair do vídeo. */

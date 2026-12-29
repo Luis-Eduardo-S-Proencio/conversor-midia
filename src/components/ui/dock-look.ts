@@ -1,4 +1,4 @@
-import { AlignCenter, Aperture, AudioLines, Blend, Bold, CaseSensitive, CaseUpper, Circle, Clock, Contrast, Crop, Droplet, Droplets, EyeOff, Film, FlipHorizontal2, Focus, Frame, Gauge, Hash, Image, Images, Italic, Layers, LetterText, List, ListChecks, MapPin, Maximize, MoveHorizontal, MoveVertical, PaintBucket, Paintbrush, Palette, PanelTop, PenLine, Proportions, Repeat, RotateCw, Ruler, Scaling, Scissors, Snowflake, Sparkles, Spline, SquareStack, Strikethrough, Sun, Thermometer, Timer, Type, Underline, Volume2, ZoomIn, type LucideIcon } from 'lucide-react'
+import { AlignCenter, Aperture, AudioLines, Blend, Bold, CaseSensitive, CaseUpper, Circle, Clock, Contrast, Crop, Droplet, Droplets, EyeOff, Film, FlipHorizontal2, Focus, Frame, Gauge, Hash, Image, Images, Italic, Layers, LetterText, List, ListChecks, MapPin, Maximize, MoveHorizontal, MoveVertical, PaintBucket, Paintbrush, Palette, PanelTop, PenLine, Proportions, Repeat, RotateCw, Ruler, Scaling, Scissors, Sparkles, Spline, SquareStack, Strikethrough, Sun, Thermometer, Timer, Type, Underline, Volume2, ZoomIn, type LucideIcon } from 'lucide-react'
 
 interface DockLook {
   icon?: LucideIcon
@@ -20,7 +20,6 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Força do filtro': { icon: Blend, short: 'Força' },
   Desfoque: { icon: Droplets },
   'Redefinir ajustes': { short: 'Redefinir' },
-  'Remover os efeitos': { short: 'Remover' },
   /* Bordas */
   Cantos: { icon: Circle },
   Arredondamento: { icon: Scaling },
@@ -53,8 +52,6 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Tamanho da fonte': { icon: CaseSensitive, short: 'Tamanho' },
   Letra: { icon: Type },
   Fonte: { icon: Type },
-  'Fonte do texto': { icon: Type, short: 'Fonte' },
-  'Estilo do texto': { icon: Sparkles, short: 'Estilo' },
   'Cor do texto': { icon: Palette, short: 'Cor' },
   Alinhamento: { icon: AlignCenter },
   Alinhar: { icon: AlignCenter },
@@ -72,12 +69,9 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Itens desta página': { icon: List, short: 'Itens' },
   'Marcas desta página': { icon: List, short: 'Marcas' },
   'Assinaturas desta página': { icon: List, short: 'Assinaturas' },
-  'Zooms do vídeo': { icon: List, short: 'Zooms' },
   'Como ocultar': { icon: EyeOff },
   Intensidade: { icon: Gauge },
   'Quando aparece': { icon: Clock },
-  'Concluir o texto': { short: 'Concluir' },
-  'Concluir o áudio': { short: 'Concluir' },
   /* Recorte, tamanho e enquadramento */
   Proporção: { icon: Proportions },
   'Medidas do recorte': { icon: Ruler, short: 'Medidas' },
@@ -92,13 +86,9 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Usar o vídeo inteiro': { icon: Maximize, short: 'Vídeo inteiro' },
   Horizontal: { icon: FlipHorizontal2 },
   Zoom: { icon: ZoomIn },
-  Aproximação: { icon: ZoomIn },
-  'Adicionar zoom neste ponto': { short: 'Adicionar zoom' },
-  'Começar no ponto da linha': { short: 'Começar' },
   /* Marca d'água */
   'Marca d’água': { icon: Layers },
   'Adicionar marca d’água': { short: 'Adicionar' },
-  'Adicionar marca d’água de texto': { short: 'Adicionar' },
   'Marca-d’água': { icon: Layers },
   'Adicionar marca-d’água': { short: 'Adicionar' },
   Marca: { icon: Layers },
@@ -106,8 +96,6 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   'Fonte da marca': { icon: Type, short: 'Fonte' },
   'Cor da marca': { short: 'Cor' },
   'Tamanho da marca': { icon: Scaling, short: 'Tamanho' },
-  'Opacidade da marca': { icon: Blend, short: 'Opacidade' },
-  'Posição da marca': { icon: MapPin, short: 'Posição' },
   'Imagem da marca': { icon: Image, short: 'Imagem' },
   Logotipo: { icon: Image },
   Repetição: { icon: Repeat },
@@ -116,7 +104,6 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   Velocidade: { icon: Gauge },
   'Vale para': { icon: ListChecks },
   'Aplicar em': { icon: ListChecks },
-  'Tempo parado': { icon: Snowflake },
   Duração: { icon: Timer },
   'Dividir em partes': { icon: Scissors, short: 'Dividir' },
   'Duração de cada parte': { icon: Timer, short: 'Duração' },
@@ -124,25 +111,11 @@ export const DOCK_LOOKS: Readonly<Record<string, DockLook>> = {
   Vídeos: { icon: Film },
   Textos: { icon: List },
   Imagens: { icon: Images },
-  'Tamanho da imagem': { icon: Scaling, short: 'Tamanho' },
-  'Opacidade da imagem': { icon: Blend, short: 'Opacidade' },
-  'Posição da imagem': { icon: MapPin, short: 'Posição' },
-  'Atraso (use − para adiantar)': { icon: Timer, short: 'Atraso' },
-  'Tamanho das legendas': { icon: Scaling, short: 'Tamanho' },
-  'Fonte das legendas': { icon: Type, short: 'Fonte' },
-  'Cor das legendas': { short: 'Cor' },
-  'Posição das legendas': { icon: MapPin, short: 'Posição' },
   /* Áudio */
   Volume: { icon: Volume2 },
   Trecho: { icon: Scissors },
   'Partes removidas': { icon: List },
-  'Trechos silenciados': { icon: List },
-  'Áudios adicionados': { icon: List, short: 'Áudios' },
-  'Remover o áudio do vídeo': { short: 'Remover o áudio' },
-  'Silenciar a parte selecionada': { short: 'Silenciar' },
-  'Volume deste áudio': { icon: Volume2, short: 'Volume' },
   'Volume do áudio do vídeo': { icon: AudioLines },
-  'Áudio do vídeo neste trecho': { icon: Blend, short: 'Áudio do vídeo' },
   /* PDF */
   'Números nas páginas': { icon: Hash, short: 'Números' },
   'Cabeçalho e rodapé': { icon: PanelTop },

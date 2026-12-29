@@ -54,6 +54,11 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge' 
   actions?: ReactNode
   /** Linha do tempo ou miniaturas. */
   footer?: ReactNode
+  /**
+   * O editor com uma tela própria no celular (Editar vídeo): ela toma o lugar da linha do tempo e da barra de baixo.
+   * O grupo aberto, o endereço, o voltar e as confirmações continuam os do casco.
+   */
+  phone?: (slot: PhoneSlot) => ReactNode
   /** Ver o original no lugar da edição. */
   original?: { active: boolean; onChange: (active: boolean) => void }
   exporter: Exporter
@@ -65,6 +70,13 @@ interface EditorShellProps extends Pick<EditorShortcuts, 'onDelete' | 'onNudge' 
   panelRequest?: PanelRequest
   /** A edição voltou de um rascunho: sair perde algo mesmo sem nenhum passo novo. */
   recovered?: boolean
+}
+
+export interface PhoneSlot {
+  /** O painel aberto (um dos `panels`), ou `null`. */
+  active: string | null
+  open: (id: string) => void
+  close: () => void
 }
 
 export interface PanelRequest {
@@ -82,7 +94,7 @@ const LEAVE_DIRTY = { title: 'Descartar a edição?', description: 'O que você 
  * embaixo, numa barra que troca pelas opções do grupo tocado, sem nada por cima da prévia); a prévia no meio e a linha do tempo no pé. O que cada
  * grupo faz, a prévia e a exportação são de cada editor.
  */
-export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, recovered = false, onDelete, onNudge, onCopy, onPaste }: EditorShellProps) {
+export function EditorShell({ title, icon, fileName, backTo, panels, startPanel, history, preview, actions, footer, phone, original, exporter, exportOptions, exportBlocker, onPanelChange, panelRequest, recovered = false, onDelete, onNudge, onCopy, onPaste }: EditorShellProps) {
   const wide = useMediaQuery(WIDE)
   useNoPullToRefresh()
   const back = useBack(backTo)
@@ -156,6 +168,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
   }
   useEditorShortcuts({ undo, redo, onDelete, onNudge, onCopy, onPaste }, { enabled: !exporting })
 
+  const ownPhone = wide ? undefined : phone
   const tabs = <EditorTabs tabs={panels} active={active?.id ?? null} onSelect={setOpenPanel} baseId={baseId} wide={wide} />
 
   return (
@@ -163,7 +176,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
       className={cx(
         'flex h-dvh flex-col overflow-hidden pt-[env(safe-area-inset-top)]',
         // Celular deitado: os grupos vão para uma coluna à esquerda, e a altura deles fica para a prévia.
-        !wide && 'short:grid short:grid-cols-[auto_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto]',
+        !wide && (ownPhone ? 'short:grid short:grid-cols-[minmax(0,1fr)_minmax(20rem,50%)] short:grid-rows-[auto_minmax(0,1fr)]' : 'short:grid short:grid-cols-[auto_minmax(0,1fr)] short:grid-rows-[auto_minmax(0,1fr)_auto]'),
       )}
     >
       <title>{`${title} · Moldak`}</title>
@@ -190,7 +203,7 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
         </Button>
       </header>
 
-      <div className={cx('grid min-h-0 flex-1', wide ? 'grid-cols-[auto_minmax(0,1fr)_var(--panel-w)]' : 'grid-rows-[minmax(0,1fr)] short:col-start-2 short:row-start-2')}>
+      <div className={cx('grid min-h-0 flex-1', wide ? 'grid-cols-[auto_minmax(0,1fr)_var(--panel-w)]' : cx('grid-rows-[minmax(0,1fr)] short:row-start-2', !ownPhone && 'short:col-start-2'))}>
         {wide && tabs}
         <section aria-label="Prévia" className="min-h-0 min-w-0 overflow-hidden bg-stage p-3 lg:p-6 short:max-lg:p-2">
           {preview}
@@ -206,8 +219,10 @@ export function EditorShell({ title, icon, fileName, backTo, panels, startPanel,
           </div>
         )}
       </div>
-      {footer && !(docked && active.dock?.hidesFooter) && <div className={cx('shrink-0 border-t border-border bg-surface-1', !wide && 'short:col-start-2 short:row-start-3 short:min-w-0 short:pointer-coarse:max-h-[55dvh] short:pointer-coarse:overflow-y-auto')}>{footer}</div>}
+      {ownPhone?.({ active: activeId, open: setOpenPanel, close: closePanel })}
+      {!ownPhone && footer && !(docked && active.dock?.hidesFooter) && <div className={cx('shrink-0 border-t border-border bg-surface-1', !wide && 'short:col-start-2 short:row-start-3 short:min-w-0 short:pointer-coarse:max-h-[55dvh] short:pointer-coarse:overflow-y-auto')}>{footer}</div>}
       {!wide &&
+        !ownPhone &&
         (active ? (
           <Dock key={active.id} title={active.title} start={active.dock?.start} hint={active.dock?.hint} onBack={closePanel}>
             {active.content}

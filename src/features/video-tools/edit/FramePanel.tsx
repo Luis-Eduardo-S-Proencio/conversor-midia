@@ -2,8 +2,8 @@ import { RotateCcw, RotateCw, TrianglesCenterlineDashedHorizontal, TrianglesCent
 import { useId, useState } from 'react'
 import { CropOptions } from '../../../components/tool/CropOptions'
 import { Button } from '../../../components/ui/Button'
+import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
 import { ColorField } from '../../../components/ui/ColorField'
-import { DockOption } from '../../../components/ui/dock'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Tabs } from '../../../components/ui/Tabs'
 import { aspectRatio, editField, fieldsOf, validateCropFields, type AspectChoice, type CropField, type CropFields } from '../../../core/crop-fields'
@@ -57,6 +57,8 @@ interface FramePanelProps {
   /** Medidas do arquivo que sai. */
   output: Dimensions
   zoom: Omit<ZoomPanelProps, 'disabled'>
+  /** Uma parte só, sem as abas (no celular, cada uma abre pelo próprio nome). */
+  only?: FrameTab
   disabled: boolean
 }
 
@@ -139,20 +141,56 @@ function CropTab({ frame, oriented, leadName, aspect, onAspect, onFrame, onTurn,
   )
 }
 
-function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
+const SHAPE =
+  'grid min-h-19 content-center justify-items-center gap-2 rounded-md border border-border bg-surface-2 text-[13px] font-semibold text-fg-muted transition-colors duration-(--dur-2) ' +
+  'aria-checked:border-accent aria-checked:bg-accent-soft aria-checked:text-accent forced-colors:aria-checked:outline'
+
+/** No celular, a proporção pelo desenho dela. */
+function RatioShapes({ frame, onFrame, oriented }: Pick<FramePanelProps, 'frame' | 'onFrame' | 'oriented'>) {
+  return (
+    <ChoiceGrid<FrameRatio>
+      label="Proporção"
+      className="[&>span]:sr-only"
+      columns={5}
+      value={frame.ratio}
+      onChange={(ratio) => onFrame((current) => ({ ...current, ratio }))}
+      optionClassName={SHAPE}
+      options={FRAME_RATIOS.map(({ value, label }) => {
+        const [width = 1, height = 1] = value === 'original' ? [oriented.width, oriented.height] : value.split(':').map(Number)
+        const scale = 28 / Math.max(width, height)
+        return {
+          value,
+          name: label,
+          content: () => (
+            <>
+              <span aria-hidden="true" className="grid h-7 place-items-center">
+                <span className="block rounded-[3px] border-2 border-current" style={{ width: width * scale, height: height * scale }} />
+              </span>
+              {label}
+            </>
+          ),
+        }
+      })}
+    />
+  )
+}
+
+function RatioTab({ frame, onFrame, output, oriented, only, disabled }: FramePanelProps) {
   const hint = FRAME_RATIOS.find((option) => option.value === frame.ratio)?.hint
   return (
     <div className="grid gap-5">
       <div className="grid gap-2">
-        <SegmentedControl<FrameRatio> label="Proporção" columns={3} options={RATIO_OPTIONS} value={frame.ratio} disabled={disabled} onChange={(ratio) => onFrame((current) => ({ ...current, ratio }))} />
+        {only ? (
+          <RatioShapes frame={frame} onFrame={onFrame} oriented={oriented} />
+        ) : (
+          <SegmentedControl<FrameRatio> label="Proporção" columns={3} options={RATIO_OPTIONS} value={frame.ratio} disabled={disabled} onChange={(ratio) => onFrame((current) => ({ ...current, ratio }))} />
+        )}
         {hint && <Caption>{hint}</Caption>}
       </div>
-      <DockOption label="Preenchimento">
         <div className="grid gap-2">
           <SegmentedControl<FrameFill> label="Preenchimento" columns={3} options={FRAME_FILLS} value={frame.fill} disabled={disabled} onChange={(fill) => onFrame((current) => ({ ...current, fill }))} />
           <Caption>{FILL_HINTS[frame.fill]}</Caption>
         </div>
-      </DockOption>
       {frame.fill === 'color' && <ColorField label="Cor do fundo" value={frame.color} disabled={disabled} onChange={(color) => onFrame((current) => ({ ...current, color }), 'cor-fundo')} />}
       <dl className="flex items-baseline justify-between gap-3 text-sm">
         <dt className="text-fg-muted">Medidas do arquivo</dt>
@@ -165,6 +203,9 @@ function RatioTab({ frame, onFrame, output, disabled }: FramePanelProps) {
 
 /** Enquadramento: girar e espelhar, recortar (Recorte e giro), mudar a proporção, com o que sobra em volta, e zoom em trechos. */
 export function FramePanel(props: FramePanelProps) {
+  if (props.only === 'crop') return <CropTab {...props} />
+  if (props.only === 'ratio') return <RatioTab {...props} />
+  if (props.only === 'zoom') return <ZoomPanel {...props.zoom} disabled={props.disabled} />
   return (
     <Tabs<FrameTab>
       label="Enquadramento"

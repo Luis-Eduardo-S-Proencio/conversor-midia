@@ -1,10 +1,9 @@
-import { ChevronLeft, ChevronRight, Rewind, Snowflake, Type } from 'lucide-react'
+import { ChevronLeft, ChevronRight, Type } from 'lucide-react'
 import { useEffect, useLayoutEffect, useRef, useState, type KeyboardEvent, type PointerEvent } from 'react'
 import { Icon } from '../../../components/ui/Icon'
 import { cx } from '../../../components/ui/cx'
 import type { TimeRange } from '../../../core/audio/ranges'
-import { speedLabel } from '../../../core/video/effects'
-import { formatDuration, formatTime } from '../../../core/video/time'
+import { formatTime } from '../../../core/video/time'
 import type { VideoMusic } from '../../../core/video/music'
 import { laneRows, textEdgeLimits, type VideoText } from '../../../core/video/text'
 import {
@@ -27,7 +26,9 @@ import {
 import { EdgeHandle, HANDLE_WIDTH } from './EdgeHandle'
 import { SoundTrack } from './SoundTrack'
 import { soundTrackLayout } from './sound-track'
-import { STRIP_HEIGHT, firstSheet, keyStep, rulerStep, thumbnailAt, type ThumbnailSet } from './settings'
+import { STRIP_HEIGHT, firstSheet, keyStep, rulerStep, type ThumbnailSet } from './settings'
+import { pieceLabel, tickLabel } from './timeline-labels'
+import { PieceBadge, PieceTiles } from './TimelineParts'
 
 /** Altura de cada linha da faixa de textos (o bloco tem 44 px, o alvo de toque do projeto). */
 const LANE_ROW = 48
@@ -35,9 +36,6 @@ const LANE_BLOCK = 44
 
 /** Onde a faixa de textos começa: embaixo das miniaturas e da régua. */
 const LANE_TOP = STRIP_HEIGHT + 28
-
-/** Marca da régua: segundos inteiros como "0:04"; meios segundos, "0:04,5". */
-const tickLabel = (tick: number) => (Number.isInteger(tick) ? formatDuration(tick) : formatTime(tick).replace(/0$/, ''))
 
 /** Movimento do ponteiro, em pixels, a partir do qual arrastar a barra deixa de ser um toque num pedaço. */
 const DRAG_THRESHOLD = 4
@@ -47,14 +45,6 @@ const TAP_FOCUS_WINDOW = 800
 
 /** Rolagem até este tempo (ms) depois de um foco por toque é a do navegador mostrando o pedaço. */
 const TAP_SCROLL_WINDOW = 200
-
-/** "Segmento 2 de 3: de 0:01,00 a 0:02,00 do vídeo original, a 2×, ao contrário" (com vários vídeos, o nome do vídeo dele). */
-function pieceLabel(piece: Piece, index: number, count: number, video?: string): string {
-  const name = `Segmento ${index + 1} de ${count}${video ? `, de ${video}` : ''}`
-  if (isFreeze(piece)) return `${name}: quadro parado de ${formatTime(piece.start)} do vídeo original, por ${String(piece.hold).replace('.', ',')} s`
-  const extras = [piece.speed !== 1 ? `a ${speedLabel(piece.speed)}` : '', piece.reverse ? 'ao contrário' : ''].filter(Boolean)
-  return [`${name}: de ${formatTime(piece.start)} a ${formatTime(piece.end)} do vídeo original`, ...extras].join(', ')
-}
 
 interface EditTimelineProps {
   edit: Edit
@@ -299,29 +289,7 @@ export function EditTimeline({
                 className={cx('absolute top-0 overflow-hidden border-x border-bg bg-surface-2 outline-offset-[-2px]', isSelected && 'z-10')}
                 style={{ left, width: Math.max(2, pieceWidth), height: STRIP_HEIGHT }}
               >
-                {thumbnails &&
-                  tiles
-                    .filter((tile) => tile.piece === index)
-                    .map((tile) => {
-                      const shown = thumbnailAt(thumbnails, tile.source)
-                      if (!shown) return null
-                      const { sheet, cell } = shown
-                      return (
-                        <span
-                          key={tile.left}
-                          aria-hidden="true"
-                          className="pointer-events-none absolute top-0 bg-no-repeat"
-                          style={{
-                            left: tile.left,
-                            width: tileWidth,
-                            height: STRIP_HEIGHT,
-                            backgroundImage: `url(${sheet.url})`,
-                            backgroundSize: `${tileWidth * sheet.count}px ${(tileWidth * sheet.height) / sheet.width}px`,
-                            backgroundPosition: `${-cell * tileWidth}px center`,
-                          }}
-                        />
-                      )
-                    })}
+                {thumbnails && <PieceTiles tiles={tiles.filter((tile) => tile.piece === index)} thumbnails={thumbnails} tileWidth={tileWidth} height={STRIP_HEIGHT} />}
                 <PieceBadge piece={piece} />
                 {/* A parte marcada, por cima das miniaturas: moldura e um véu no acento. */}
                 {marked && (
@@ -488,18 +456,6 @@ function markedPart(piece: Piece, selection: Selection): { from: number; to: num
   if (isFreeze(piece)) return { from: 0, to: pieceLength(piece) }
   const [from, to] = [offsetIn(piece, selection.start), offsetIn(piece, selection.end)].toSorted((a, b) => a - b) as [number, number]
   return { from, to }
-}
-
-/** O que o pedaço tem de diferente, à vista no canto dele: velocidade, ao contrário, quadro parado. */
-function PieceBadge({ piece }: { piece: Piece }) {
-  const frozen = isFreeze(piece)
-  if (!frozen && piece.speed === 1 && !piece.reverse) return null
-  return (
-    <span aria-hidden="true" className="pointer-events-none absolute top-1 left-1 z-10 flex items-center gap-0.5 rounded-sm bg-bg/80 px-1 text-[11px] leading-4 font-medium tabular-nums text-fg">
-      {frozen ? <Icon icon={Snowflake} size="sm" className="size-3" /> : piece.reverse && <Icon icon={Rewind} size="sm" className="size-3" />}
-      {!frozen && piece.speed !== 1 && speedLabel(piece.speed)}
-    </span>
-  )
 }
 
 interface TextEdgeHandleProps {

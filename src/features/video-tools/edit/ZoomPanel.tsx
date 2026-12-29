@@ -1,7 +1,6 @@
 import { MapPin, Trash2, ZoomIn } from 'lucide-react'
 import { PickList } from '../../../components/tool/PickList'
 import { Button } from '../../../components/ui/Button'
-import { DockSelection } from '../../../components/ui/dock'
 import { Slider } from '../../../components/ui/Slider'
 import { formatTime } from '../../../core/video/time'
 import { ZOOM_LIMITS, type VideoZoom } from '../../../core/video/zoom'
@@ -38,7 +37,6 @@ export function ZoomPanel({ zooms, selected, onSelect, onAdd, onChange, onRemove
       </div>
       <PickList label="Zooms do vídeo" items={zooms.map((zoom) => ({ id: String(zoom.id), name: zoomName(zoom) }))} selectedId={selected ? String(selected.id) : null} onSelect={(id) => onSelect(id === null ? undefined : Number(id))} onRemove={(id) => onRemove(Number(id))} />
       {selected && (
-        <DockSelection id={String(selected.id)} name={zoomName(selected)}>
           <section aria-label="Ajustes do zoom" className="grid gap-4">
             <Slider
               label="Duração"
@@ -73,7 +71,6 @@ export function ZoomPanel({ zooms, selected, onSelect, onAdd, onChange, onRemove
               </Button>
             </div>
           </section>
-        </DockSelection>
       )}
     </div>
   )

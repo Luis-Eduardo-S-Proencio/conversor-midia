@@ -5,14 +5,23 @@ import {
   TEXT_STYLES,
   contrastOn,
   displayText,
+  fontFor,
+  isBold,
   laneRows,
   layoutText,
   newText,
+  freePlace,
   sanitizeTexts,
   setTextEdge,
+  styleOf,
+  textColors,
   textEdgeLimits,
+  textFace,
   textsAt,
   textsInRanges,
+  withBackColor,
+  withLetterColor,
+  withStyle,
   wrapText,
   type MeasureText,
   type VideoText,
@@ -172,5 +181,66 @@ describe('fontes', () => {
     expect(new Set(TEXT_FONTS.map((font) => font.name)).size).toBe(24)
     expect(sanitizeTexts([sample({ font: 'comic' as VideoText['font'] })], 10)).toEqual([])
     expect(sanitizeTexts([sample({ font: 'caneta' })], 10)[0]?.font).toBe('caneta')
+  })
+})
+
+describe('a cor das letras e a de trás são separadas', () => {
+  it('sem escolha, valem as do estilo, como antes', () => {
+    expect(textColors(sample({ style: 'tarja', color: '#ffffff' }))).toEqual({ letter: '#111111', back: '#ffffff' })
+    expect(textColors(sample({ style: 'classico', color: '#ff453a' }))).toEqual({ letter: '#ff453a', back: null })
+    expect(textColors(sample({ style: 'vazado', color: '#ff453a' }))).toEqual({ letter: '#ff453a', back: null })
+  })
+
+  it('mudar uma não mexe na outra', () => {
+    const box = sample({ style: 'tarja', color: '#ffffff' })
+    expect(textColors(withLetterColor(box, '#ff453a'))).toEqual({ letter: '#ff453a', back: '#ffffff' })
+    expect(textColors(withBackColor(box, '#0a84ff'))).toEqual({ letter: '#111111', back: '#0a84ff' })
+  })
+
+  it('escolher um fundo no texto simples faz a tarja; tirar o fundo volta ao simples', () => {
+    const boxed = withBackColor(sample({ color: '#ffffff' }), '#0a84ff')
+    expect(boxed).toMatchObject({ style: 'tarja', letter: '#ffffff', back: '#0a84ff' })
+    expect(textColors(withBackColor(boxed, null))).toEqual({ letter: '#ffffff', back: null })
+    expect(withBackColor(boxed, null).style).toBe('classico')
+  })
+
+  it('outro estilo guarda as cores, a não ser que as letras sumam no fundo', () => {
+    expect(withStyle(sample({ letter: '#ff453a', color: '#ffffff' }), 'tarja')).toMatchObject({ letter: '#ff453a' })
+    const { letter, back } = textColors(withStyle(sample({ letter: '#ffffff', color: '#ffffff' }), 'tarja'))
+    expect(letter).not.toBe(back)
+  })
+
+  it('cor ou giro inválidos não chegam ao Worker', () => {
+    expect(sanitizeTexts([sample({ letter: 'red' }), sample({ back: 'url(x)' }), sample({ angle: Number.NaN })], 10)).toEqual([])
+    expect(sanitizeTexts([sample({ letter: '#ff0000', angle: 30 })], 10)).toHaveLength(1)
+  })
+})
+
+describe('negrito e itálico', () => {
+  const weightOf = (text: VideoText) => Number(/(\d+) [\d.]+px/.exec(fontFor(styleOf(text.style), 20, undefined, text))?.[1])
+
+  it('sem escolha, vale o peso do estilo; escolhido, o negrito ou o normal', () => {
+    const bold = sample({ bold: true })
+    const regular = sample({ bold: false })
+    expect(weightOf(bold)).toBeGreaterThanOrEqual(700)
+    expect(weightOf(regular)).toBeLessThan(600)
+    expect([isBold(bold), isBold(regular)]).toEqual([true, false])
+    expect(isBold(sample({}))).toBe(weightOf(sample({})) >= 600)
+  })
+
+  it('o itálico entra na letra medida, desenhada e carregada', () => {
+    expect(fontFor(styleOf('classico'), 20, undefined, { italic: true })).toMatch(/^italic /)
+    expect(fontFor(styleOf('classico'), 20)).not.toMatch(/italic/)
+    expect(textFace(sample({ font: 'caneta', italic: true }))).toMatchObject({ font: 'caneta', italic: true })
+  })
+})
+
+describe('o lugar de um texto novo', () => {
+  it('nunca por cima de outro que aparece ao mesmo tempo', () => {
+    const placed: VideoText[] = []
+    for (let id = 1; id <= 5; id += 1) placed.push({ ...sample({ id, start: 0, end: 3 }), y: freePlace(placed, { start: 1, end: 4 }) })
+    const heights = placed.map((text) => text.y).toSorted((a, b) => a - b)
+    expect(heights.every((y, index) => index === 0 || y - (heights[index - 1] ?? 0) > 0.13)).toBe(true)
+    expect(freePlace(placed, { start: 5, end: 8 })).toBe(0.5)
   })
 })

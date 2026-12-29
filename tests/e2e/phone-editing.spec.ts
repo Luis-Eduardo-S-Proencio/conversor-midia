@@ -4,7 +4,6 @@ import { fixture } from './image-tool.ts'
 import { openPanel } from './dock.ts'
 import { errorsOf, makePdf, watchErrors } from './kit-tool.ts'
 import { centerOf, swipe } from './touch.ts'
-import { canDecodeVideo, videoFixture } from './video-tool.ts'
 
 // O uso real no celular (28/12/2026): a foto que o Android só entrega uma vez, a aba que ele descarta, o dedo que rola.
 
@@ -212,12 +211,10 @@ test('com um grupo aberto, nada cobre a foto: dá para mover o texto e recortar 
 
 for (const editor of [
   { name: 'Editar PDF', path: '/documentos/editar', panel: 'Inserir', add: 'Adicionar texto', item: /^Texto/, area: 'Página 1' },
-  { name: 'Editar vídeo', path: '/videos/editar', panel: 'Texto e legendas', add: 'Novo texto', item: /Oi/, area: 'Linha do tempo do vídeo editado' },
 ] as const) {
   test(`${editor.name}: Copiar vira Colar e, ao colar, volta a Copiar`, async ({ page }) => {
     await page.goto(editor.path)
-    if (editor.name === 'Editar vídeo') test.skip(!(await canDecodeVideo(page)), 'o navegador de teste não lê vídeo')
-    await page.locator('input[type="file"]').first().setInputFiles(editor.name === 'Editar PDF' ? await makePdf(['Contrato'], 'contrato.pdf') : videoFixture('segundos.mp4'))
+    await page.locator('input[type="file"]').first().setInputFiles(await makePdf(['Contrato'], 'contrato.pdf'))
     await openPanel(page, editor.panel)
     await page.locator('[data-dock-row]').getByRole('button', { name: editor.add, exact: true }).tap()
     await page.keyboard.type('Oi')

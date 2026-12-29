@@ -1,11 +1,9 @@
-import { ArrowLeft, ArrowRight, ClipboardPaste, Film, Plus, Type, Undo2, VolumeX, X, type LucideIcon } from 'lucide-react'
+import { ArrowLeft, ArrowRight, Film, Plus, Type, Undo2, VolumeX, X } from 'lucide-react'
 import { useState, type ReactNode } from 'react'
 import { Shutter } from '../../../components/ui/Shutter'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
-import { DockChip, DockFolder, DockOnly, DockOption } from '../../../components/ui/dock'
-import { useDock } from '../../../components/ui/dock-context'
 import { Field } from '../../../components/ui/Field'
 import { Icon } from '../../../components/ui/Icon'
 import { Input } from '../../../components/ui/Input'
@@ -29,15 +27,13 @@ import { TextPanel } from './TextPanel'
 const seconds = (value: number) => `${value.toLocaleString('pt-BR')} s`
 const rangeLabel = ({ start, end }: TimeRange) => `${formatTime(start)} a ${formatTime(end)}`
 
-/** `folder`: na barra do celular, um botão com as opções da seção dentro (sem ele, elas ficam direto na barra). */
-export function Section({ title, folder, children }: { title: string; folder?: LucideIcon; children: ReactNode }) {
-  const section = (
+export function Section({ title, children }: { title: string; children: ReactNode }) {
+  return (
     <section className="grid gap-4 border-t border-border pt-5 first:border-t-0 first:pt-0">
       <h3 className="text-label text-fg">{title}</h3>
       {children}
     </section>
   )
-  return folder ? <DockFolder title={title} icon={folder}>{section}</DockFolder> : section
 }
 
 export const Caption = ({ children }: { children: ReactNode }) => <p className="text-caption font-normal text-fg-subtle">{children}</p>
@@ -76,14 +72,18 @@ interface EditPanelProps {
   /** Adicionar vídeos e Trocar de vídeo (os botões do fim do grupo). */
   add: ReactNode
   replace: ReactNode
+  /** Uma parte só (no celular, cada uma abre pelo próprio nome). */
+  part?: 'segment' | 'files' | 'videos'
+  /** No celular, cortar e mudar a ordem são feitos na própria tela: os textos daqui não falam das alças. */
+  phone?: boolean
   disabled: boolean
 }
 
-export function EditPanel({ target, moves, onMove, total, split, splitProblem, onPiece, onSplit, videos, opening, problems, onDismissProblems, onRemoveVideo, add, replace, disabled }: EditPanelProps) {
+export function EditPanel({ part, phone = false, target, moves, onMove, total, split, splitProblem, onPiece, onSplit, videos, opening, problems, onDismissProblems, onRemoveVideo, add, replace, disabled }: EditPanelProps) {
   const many = videos.length > 1
   return (
     <div className="grid gap-5">
-      <Section title={target && isFreeze(target) ? 'Quadro parado' : 'Segmento'}>
+      {(!part || part === 'segment') && <Section title={target && isFreeze(target) ? 'Quadro parado' : 'Segmento'}>
         {!target ? (
           <Caption>Toque em um segmento na barra para selecioná-lo. Ajuste as alças até a parte que deseja remover e toque em Excluir.</Caption>
         ) : isFreeze(target) ? (
@@ -124,10 +124,10 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             </Button>
           </div>
         )}
-        <Caption>Dividir corta o vídeo no ponto da linha. Congelar para a imagem ali por alguns segundos. O vídeo editado tem {formatTime(total)}.</Caption>
-      </Section>
+        {!phone && <Caption>Dividir corta o vídeo no ponto da linha. Congelar para a imagem ali por alguns segundos. O vídeo editado tem {formatTime(total)}.</Caption>}
+      </Section>}
 
-      <Section title="Dividir em arquivos">
+      {(!part || part === 'files') && <Section title="Dividir em arquivos">
         <Field label="Dividir em partes" hint="Cada parte é salva em um arquivo separado; com mais de uma, os arquivos são reunidos em um ZIP.">
           {(control) => <Select {...control} options={SPLIT_CHOICES} value={split.mode} disabled={disabled} onChange={(mode) => onSplit({ mode: mode as SplitEdit['mode'] })} />}
         </Field>
@@ -137,11 +137,10 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
             {(control) => <Input {...control} value={split.points} placeholder="1:30 3:00" autoComplete="off" disabled={disabled} onChange={(event) => onSplit({ points: event.currentTarget.value })} />}
           </Field>
         )}
-        {splitProblem && <p data-dock-keep="" className="text-sm text-danger">{splitProblem}</p>}
-      </Section>
+        {splitProblem && <p className="text-sm text-danger">{splitProblem}</p>}
+      </Section>}
 
-      <Section title={many ? 'Vídeos' : 'Vídeo aberto'}>
-        <DockOption label="Vídeos" autoOpen={problems.length > 0}>
+      {(!part || part === 'videos') && <Section title={many ? 'Vídeos' : 'Vídeo aberto'}>
           <div className="grid gap-4">
         {problems.length > 0 && (
           <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
@@ -171,13 +170,12 @@ export function EditPanel({ target, moves, onMove, total, split, splitProblem, o
           ))}
         </ul>
           </div>
-        </DockOption>
-        <Caption>Os vídeos adicionados entram no fim, completos. Para alterar a ordem, selecione o segmento na barra e use Mover para trás ou Mover para a frente. O arquivo final segue o formato e as medidas do primeiro vídeo reproduzido.</Caption>
+        <Caption>{phone ? 'Os vídeos adicionados entram no fim, completos. Para alterar a ordem, use o botão Ordem.' : 'Os vídeos adicionados entram no fim, completos. Para alterar a ordem, selecione o segmento na barra e use Mover para trás ou Mover para a frente.'} O arquivo final segue o formato e as medidas do primeiro vídeo reproduzido.</Caption>
         <div className="flex flex-wrap gap-2">
           {add}
           {replace}
         </div>
-      </Section>
+      </Section>}
     </div>
   )
 }
@@ -191,7 +189,7 @@ const SCOPES = [
   { value: 'piece', label: 'Segmento selecionado' },
 ] as const
 
-const CHIP =
+export const CHIP =
   'grid min-h-11 place-items-center rounded-md border border-border bg-surface-2 px-2 text-sm font-medium tabular-nums text-fg transition-colors duration-(--dur-2) ' +
   'hover:pointer-fine:border-border-strong aria-checked:border-accent/35 aria-checked:bg-accent-soft aria-checked:text-accent forced-colors:aria-checked:outline'
 
@@ -229,15 +227,10 @@ export function SpeedPanel({ cut, selected, scope, onScope, onSpeed }: SpeedPane
     <div className="grid gap-5">
       <SegmentedControl label="Vale para" options={SCOPES} value={scope} onChange={onScope} />
       {scope === 'piece' && !piece ? (
-        <DockOption label="Velocidade">
           <Caption>Toque em um segmento na barra para selecioná-lo. Para alterar apenas uma parte, divida o vídeo antes.</Caption>
-        </DockOption>
       ) : piece && isFreeze(piece) ? (
-        <DockOption label="Velocidade">
           <Caption>Um quadro parado não tem velocidade. A duração dele é definida no grupo Edição.</Caption>
-        </DockOption>
       ) : (
-        <DockOption label="Velocidade">
           <div className="grid gap-3">
           <ChoiceGrid
             label="Velocidade"
@@ -249,7 +242,6 @@ export function SpeedPanel({ cut, selected, scope, onScope, onSpeed }: SpeedPane
           />
           <p className="text-sm text-fg-muted tabular-nums">{summary}</p>
           </div>
-        </DockOption>
       )}
       <Caption>Abaixo de 1×, câmera lenta; acima, acelerado. Os quadros parados mantêm a duração definida.</Caption>
     </div>
@@ -311,15 +303,12 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
 
       <Section title="Silenciar trechos">
         {silenceBlocked ? (
-          <DockOption label="Silenciar trechos">
             <Caption>{silenceBlocked}</Caption>
-          </DockOption>
         ) : (
           <>
             <Button icon={VolumeX} className="justify-self-start" disabled={disabled || !marked} onClick={() => marked && onSound((current) => addSilence(current, marked, duration))}>
               Silenciar a parte selecionada
             </Button>
-            <DockOption label="Silenciar trechos">
               <div className="grid gap-2">
                 <Field label="Trechos" hint="Contados no vídeo editado, como na barra. Separe com ponto e vírgula." error={rangesError || undefined}>
                   {(control) => <Input {...control} value={ranges} placeholder="0:10-0:15; 1:02-1:04" autoComplete="off" disabled={disabled} onChange={(event) => setRanges(event.currentTarget.value)} />}
@@ -328,12 +317,10 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
                   Silenciar os trechos
                 </Button>
               </div>
-            </DockOption>
             <SegmentedControl label="Substituir por" options={BEEP_CHOICES} value={sound.beep ? 'beep' : 'silence'} disabled={disabled} onChange={(value) => onSound((current) => ({ ...current, beep: value === 'beep' }))} />
           </>
         )}
         {sound.silences.length > 0 && (
-          <DockOption label="Trechos silenciados">
             <ul aria-label="Trechos silenciados" className="grid gap-2">
               {sound.silences.map((range) => (
                 <li key={range.start} className="flex items-center justify-between gap-3 rounded-md border border-border bg-surface-2 py-1 pr-1 pl-3">
@@ -344,7 +331,6 @@ export function SoundPanel({ sound, hasAudio, pieces, marked, duration, total, o
                 </li>
               ))}
             </ul>
-          </DockOption>
         )}
         {canSilence && <Caption>Quando apenas o áudio muda, a imagem é copiada sem recodificação.</Caption>}
       </Section>
@@ -366,18 +352,14 @@ interface TextsPanelProps {
   onChange: (id: number, change: (text: VideoText) => VideoText) => void
   onTime: (id: number, edge: 'start' | 'end', sourceTime: number) => void
   onDuplicate: (id: number) => void
-  /** Copiar e colar, na barra do celular: colar põe o texto no ponto da linha. */
-  copiedId: number | undefined
-  onCopy: (id: number) => void
-  onPaste?: () => void
   onDelete: (id: number) => void
   onClose: () => void
   disabled: boolean
 }
 
-export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChange, onTime, onDuplicate, copiedId, onCopy, onPaste, onDelete, onClose, disabled }: TextsPanelProps) {
-  const dock = useDock()
-  const open = selected && (
+export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChange, onTime, onDuplicate, onDelete, onClose, disabled }: TextsPanelProps) {
+  if (selected) {
+    return (
       <TextPanel
         key={selected.id}
         text={selected}
@@ -385,30 +367,19 @@ export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChang
         onChange={(change) => onChange(selected.id, change)}
         onTime={(edge, time) => onTime(selected.id, edge, time)}
         onDuplicate={() => onDuplicate(selected.id)}
-        copied={copiedId === selected.id}
-        onCopy={() => onCopy(selected.id)}
-        onPaste={onPaste}
         onDelete={() => onDelete(selected.id)}
         onClose={onClose}
         disabled={disabled}
       />
-  )
-  // Na barra do celular, o texto aberto fica na linha de cima, e o resto continua na de baixo.
-  if (open && !dock) return open
+    )
+  }
   return (
     <div className="grid gap-5">
-      {open}
       <Button icon={Plus} className="justify-self-start" disabled={disabled} onClick={onAdd}>
         Novo texto
       </Button>
-      {onPaste && !selected && (
-        <DockOnly>
-          <DockChip label="Colar" icon={ClipboardPaste} disabled={disabled} onClick={onPaste} />
-        </DockOnly>
-      )}
       <Caption>O texto é inserido na posição da linha, com duração de 3 s. Arraste o texto no vídeo para mudar a posição e as extremidades do bloco, na barra, para definir quando ele aparece.</Caption>
       {texts.length > 0 && (
-        <DockOption label="Textos">
           <ul aria-label="Textos" className="grid gap-2">
             {texts.map((text) => (
               <li key={text.id}>
@@ -427,7 +398,6 @@ export function TextsPanel({ texts, selected, sourceTime, onAdd, onOpen, onChang
               </li>
             ))}
           </ul>
-        </DockOption>
       )}
     </div>
   )

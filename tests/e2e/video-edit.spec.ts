@@ -1,5 +1,5 @@
 import { expect, test, type FileChooser, type Locator, type Page } from '@playwright/test'
-import { expectPanel, isWide, openPanel, panel, reveal } from './dock.ts'
+import { closeSheet, expectPanel, isWide, openPanel, openVideoOption, panel, reveal } from './dock.ts'
 import { makeWav } from './audio.ts'
 import { button, download, expectNoAxeViolations, fileInput, fixture, pixelAt } from './image-tool.ts'
 import { unzip, type Downloaded } from './kit-tool.ts'
@@ -34,19 +34,24 @@ const PROCESS_TIMEOUT = 60_000
 
 const timeline = (page: Page) => page.getByRole('group', { name: 'Linha do tempo do vídeo editado', exact: true })
 const piece = (page: Page, index: number, total: number) => page.getByRole('button', { name: new RegExp(`^Segmento ${index} de ${total}:`) })
+/** No celular, um painel aberto fica por cima da barra: fecha para conferir os pedaços. */
+const showPieces = async (page: Page) => {
+  if (!isWide(page)) await closeSheet(page)
+}
 const player = (page: Page) => page.getByLabel('Vídeo segundos.mp4, editado', { exact: true })
 /** A cópia leve, já invertida, que o player mostra nos pedaços ao contrário. */
 const reversedPlayer = (page: Page) => page.locator('video[aria-hidden="true"]')
 /** A duração do vídeo editado, no canto da barra. */
 const duration = (page: Page) => page.getByText(/^Duração: \d/)
-const said = (page: Page, text: string) => page.getByRole('status').filter({ hasText: text })
+/** O que foi dito ao leitor de tela: no celular, o aviso que também aparece na tela. */
+const said = (page: Page, text: string) => page.locator('[role="status"], [data-toast-region]').filter({ hasText: text }).first()
 const exportSheet = (page: Page) => page.getByRole('dialog', { name: 'Exportar' })
 const playerTime = (page: Page) => player(page).evaluate((video: HTMLVideoElement) => video.currentTime)
 
-/** O áudio adicionado que está aberto: uma parte do painel; na barra do celular, as ações dele na linha de cima. */
-const openedSound = (page: Page) => (isWide(page) ? panel(page, 'Áudio').getByRole('region', { name: 'Áudio aberto' }) : page.getByRole('group', { name: /^Ações: / }))
-/** Onde ficam os controles dele: na barra, cada um abre fora das ações. */
-const soundControls = (page: Page) => (isWide(page) ? openedSound(page) : panel(page, 'Áudio'))
+/** O áudio adicionado que está aberto. */
+const openedSound = (page: Page) => panel(page, 'Áudio').getByRole('region', { name: 'Áudio aberto' })
+/** O que o celular e o tablet fazem de outro jeito é conferido em video-phone.spec.ts, com o dedo. */
+const COMPUTER_ONLY = 'no celular e no tablet, a tela é outra: conferida em video-phone.spec.ts'
 
 async function openTool(page: Page, path = '/videos/editar') {
   await page.goto(path)
@@ -60,7 +65,8 @@ async function openWithDecoding(page: Page) {
 
 async function load(page: Page, name = 'segundos.mp4') {
   await fileInput(page).setInputFiles(videoFixture(name))
-  await expect(timeline(page)).toBeVisible({ timeout: OPEN_TIMEOUT })
+  // No celular, um endereço que pede um grupo já abre o painel dele, por cima da barra.
+  await expect(isWide(page) ? timeline(page) : page.locator('[data-phone-zone]')).toBeVisible({ timeout: OPEN_TIMEOUT })
 }
 
 /** Escolhe arquivos por um botão, como uma pessoa (o seletor do sistema é simulado). */
@@ -72,6 +78,7 @@ async function chooseBy(page: Page, trigger: Locator, files: Parameters<FileChoo
 
 /** Leva a linha a um ponto do vídeo editado: segundos e décimos. */
 async function lineAt(page: Page, seconds: number, tenths = 0) {
+  await showPieces(page)
   await timeline(page).focus()
   await page.keyboard.press('Home')
   for (let second = 0; second < seconds; second += 1) await page.keyboard.press('Shift+ArrowRight')
@@ -80,13 +87,39 @@ async function lineAt(page: Page, seconds: number, tenths = 0) {
 
 async function splitAt(page: Page, seconds: number) {
   await lineAt(page, seconds)
+  if (!isWide(page) && (await button(page, 'Dividir').count()) === 0) {
+    // No celular, Dividir aparece com a parte que está na linha selecionada: um toque nela, no meio da barra.
+    const bar = await timeline(page).boundingBox()
+    if (!bar) throw new Error('barra do vídeo fora da tela')
+    await page.mouse.click(bar.x + bar.width / 2 + 4, bar.y + 44)
+  }
   await button(page, 'Dividir').click()
 }
 
 /** Toca num pedaço como uma pessoa, com a barra no meio da tela (senão o Playwright a rolaria de lado). */
 async function selectPiece(page: Page, index: number, total: number) {
+  const target = piece(page, index, total)
+  if (!isWide(page)) {
+    await closeSheet(page)
+    // A parte pode estar fora da vista (a barra anda sob a linha), e tocar na já selecionada a larga.
+    if ((await target.getAttribute('aria-pressed')) !== 'true') await target.press('Enter')
+    return
+  }
   await timeline(page).evaluate((element) => element.scrollIntoView({ block: 'center', inline: 'nearest' }))
-  await piece(page, index, total).click()
+  await target.click()
+}
+
+/** Congela a imagem no ponto da linha. */
+async function freeze(page: Page) {
+  if (isWide(page)) return button(page, 'Congelar').click()
+  await page.getByRole('toolbar').getByRole('button', { name: 'Mais' }).click()
+  await button(page, 'Congelar').click()
+}
+
+/** Uma aba do Enquadramento: no celular, um painel próprio. */
+async function openFrameTab(page: Page, name: 'Proporção' | 'Zoom') {
+  if (isWide(page)) await panel(page, 'Enquadramento').getByRole('tab', { name }).click()
+  else await openVideoOption(page, name === 'Zoom' ? 'Zoom' : 'Formato')
 }
 
 async function openExport(page: Page): Promise<Locator> {
@@ -332,6 +365,7 @@ test.describe('Editar vídeo: edição', () => {
   })
 
   test('marcar uma parte no meio com as alças e excluir, sem dividir', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await selectPiece(page, 1, 1) // marca o vídeo inteiro: as alças ficam nas pontas
@@ -422,15 +456,16 @@ test.describe('Editar vídeo: edição', () => {
     await splitAt(page, 2)
     await openPanel(page, 'Edição')
     const replace = panel(page, 'Edição').getByRole('button', { name: 'Trocar de vídeo', exact: true })
-    await chooseBy(page, replace, videoFixture('segundos.webm'))
+    await chooseBy(page, await reveal(replace), videoFixture('segundos.webm'))
     const confirm = page.getByRole('alertdialog', { name: 'Trocar de vídeo?' })
     await expect(confirm).toBeVisible()
     await confirm.getByRole('button', { name: 'Continuar editando' }).click()
     await expect(confirm).toHaveCount(0)
+    await showPieces(page)
     await expect(piece(page, 2, 2)).toBeAttached()
 
     await openPanel(page, 'Edição')
-    await chooseBy(page, replace, videoFixture('segundos.webm'))
+    await chooseBy(page, await reveal(replace), videoFixture('segundos.webm'))
     await page.getByRole('alertdialog', { name: 'Trocar de vídeo?' }).getByRole('button', { name: 'Trocar', exact: true }).click()
     await expect(await reveal(page.getByLabel('Vídeo segundos.webm, editado', { exact: true }))).toBeVisible({ timeout: OPEN_TIMEOUT })
     await expect(piece(page, 1, 1)).toBeVisible()
@@ -445,6 +480,7 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     const edit = panel(page, 'Edição')
     await expect(await reveal(edit.getByText('De 0:00,00 a 0:04,01 do vídeo original', { exact: true }))).toBeVisible()
     await (await reveal(edit.getByRole('switch', { name: 'Ao contrário' }))).check()
+    await showPieces(page)
     await expect(piece(page, 1, 1)).toHaveAccessibleName(/, ao contrário$/)
     // A cópia leve, invertida no aparelho, toma o lugar do player; no começo do editado, o fim do original.
     await expect(reversedPlayer(page)).not.toHaveClass(/invisible/, { timeout: PROCESS_TIMEOUT })
@@ -467,12 +503,14 @@ test.describe('Editar vídeo: ao contrário e congelar', () => {
     await openWithDecoding(page)
     await load(page)
     await lineAt(page, 1, 5) // 1,5 s: verde
-    await button(page, 'Congelar').click()
+    await freeze(page)
     await expect(said(page, 'Quadro congelado por 2 segundos')).toBeAttached()
+    await showPieces(page)
     await expect(piece(page, 2, 3)).toHaveAccessibleName('Segmento 2 de 3: quadro parado de 0:01,50 do vídeo original, por 2 s')
     await expect(piece(page, 2, 3)).toHaveAttribute('aria-pressed', 'true')
-    await openPanel(page, 'Edição')
-    await (await reveal(panel(page, 'Edição').getByRole('slider', { name: 'Tempo parado' }))).fill('3')
+    if (isWide(page)) await openPanel(page, 'Edição')
+    else await page.getByRole('toolbar').getByRole('button', { name: 'Duração' }).click()
+    await page.getByRole('slider', { name: 'Tempo parado' }).fill('3')
     await expect(duration(page)).toHaveText('Duração: 0:07,01')
 
     const result = await exportUnlessBlocked(page, /^Para congelar um quadro, o áudio também precisa ser recodificado/, async (sheet) => {
@@ -506,6 +544,7 @@ test.describe('Editar vídeo: velocidade', () => {
     await (await reveal(speed.getByRole('radio', { name: '2×', exact: true }))).click()
     await expect(await reveal(speed.getByText('A 2×, o vídeo terá 0:02,01 (antes, 0:04,01). O áudio acompanha a velocidade sem alterar o tom.'))).toBeVisible()
     await expect(duration(page)).toHaveText('Duração: 0:02,01')
+    await showPieces(page)
     await expect(piece(page, 1, 1)).toHaveAccessibleName(/, a 2×$/)
     await button(page, 'Tocar o vídeo editado').click()
     await expect.poll(() => player(page).evaluate((video: HTMLVideoElement) => video.playbackRate)).toBe(2)
@@ -533,6 +572,7 @@ test.describe('Editar vídeo: velocidade', () => {
     await page.keyboard.press('End')
     await button(page, 'Adicionar texto').click()
     await (await reveal(page.getByRole('textbox', { name: 'Texto', exact: true }))).fill('Fim')
+    if (!isWide(page)) await closeSheet(page)
     const block = timeline(page).getByRole('button', { name: /^Fim, texto de 0:01,0\d a 0:04,0\d do vídeo original$/ })
     await expect(block).toBeVisible()
     // Escrevendo, o texto está à vista no vídeo.
@@ -544,6 +584,7 @@ test.describe('Editar vídeo: velocidade', () => {
   })
 
   test('só o pedaço marcado em câmera lenta; o resto na velocidade normal', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await splitAt(page, 2)
@@ -588,13 +629,14 @@ test.describe('Editar vídeo: som', () => {
   })
 
   test('áudio no lugar do som do vídeo: repete até o fim, e a imagem é copiada', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
     // O áudio novo abre logo: entra na posição da linha (o começo) e vai até o fim do vídeo.
-    const opened = soundControls(page)
+    const opened = openedSound(page)
     await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
     // Misturado, até a pessoa pedir para substituir.
     await expect(await reveal(opened.getByRole('radio', { name: 'Misturar' }))).toHaveAttribute('aria-checked', 'true')
@@ -624,12 +666,13 @@ test.describe('Editar vídeo: som', () => {
   })
 
   test('áudio só em um trecho: fora dele, o som do vídeo continua', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    const opened = soundControls(page)
+    const opened = openedSound(page)
     await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await (await reveal(opened.getByRole('radio', { name: 'Substituir' }))).click()
     await (await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).fill('2')
@@ -649,12 +692,13 @@ test.describe('Editar vídeo: som', () => {
   })
 
   test('o áudio aparece como bloco na linha do tempo: tocar nele abre o painel, e as alças mudam o trecho', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Áudio')
     const sound = panel(page, 'Áudio')
     await sound.locator('input[type="file"]').setInputFiles(makeWav([[880, 1]], 'musica.wav'))
-    const opened = soundControls(page)
+    const opened = openedSound(page)
     await expect(opened.getByRole('button', { name: /^(Remover áudio|Excluir)$/ })).toBeVisible({ timeout: OPEN_TIMEOUT })
     await (await reveal(opened.getByRole('textbox', { name: 'Terminar em' }))).fill('2')
     await expect(await reveal(opened.getByText('De 0:00,00 a 0:02,00 do vídeo editado'))).toBeVisible()
@@ -742,6 +786,7 @@ test.describe('Editar vídeo: textos', () => {
     await button(page, 'Adicionar texto').click()
     await expect(await reveal(textField(page))).toBeFocused()
     await (await reveal(textField(page))).fill('Oi')
+    if (!isWide(page)) await textTab(page, 'Estilo')
     await (await reveal(page.getByRole('radio', { name: 'Bolha', exact: true }))).click()
     await textTab(page, 'Fonte')
     await (await reveal(page.getByRole('radio', { name: 'Cursiva', exact: true }))).click()
@@ -750,15 +795,16 @@ test.describe('Editar vídeo: textos', () => {
     await (await reveal(page.getByRole('radio', { name: 'Verde', exact: true }))).click()
     await textTab(page, 'Ajustes')
     await (await reveal(page.getByRole('slider', { name: 'Tamanho' }))).fill('100')
-    await expect(await reveal(page.getByText('De 0:00,00 a 0:03,00 do vídeo original', { exact: true }))).toBeVisible()
+    if (isWide(page)) await expect(page.getByText('De 0:00,00 a 0:03,00 do vídeo original', { exact: true })).toBeVisible()
   }
 
-  /** As abas do texto existem só no painel; na barra do celular, cada escolha tem o próprio botão. */
-  const textTab = async (page: Page, name: string) => {
-    if (isWide(page)) await page.getByRole('tab', { name }).click()
+  /** As abas do texto: no celular há mais delas, e o tamanho fica em Lugar. */
+  const textTab = async (page: Page, name: 'Estilo' | 'Fonte' | 'Cor' | 'Ajustes') => {
+    await page.getByRole('tab', { name: !isWide(page) && name === 'Ajustes' ? 'Lugar' : name, exact: !isWide(page) }).click()
   }
 
   async function finishText(page: Page) {
+    if (!isWide(page)) return closeSheet(page)
     await (await reveal(button(page, 'Concluir o texto'))).click()
     await expect(textField(page)).toHaveCount(0)
   }
@@ -767,6 +813,7 @@ test.describe('Editar vídeo: textos', () => {
     await openWithDecoding(page)
     await load(page)
     await addBubble(page)
+    if (!isWide(page)) await finishText(page)
     // O texto aparece no player e na faixa da barra, de 0 a 3 s.
     await expect(page.getByRole('button', { name: 'Texto: Oi' })).toBeVisible()
     await expect(page.getByRole('button', { name: 'Oi, texto de 0:00,00 a 0:03,00 do vídeo original' })).toBeVisible()
@@ -791,6 +838,7 @@ test.describe('Editar vídeo: textos', () => {
   })
 
   test('as pontas do bloco na barra mudam quando o texto aparece; Desfazer tira o texto', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await button(page, 'Adicionar texto').click()
@@ -902,6 +950,7 @@ test.describe('Editar vídeo: unir vídeos', () => {
   })
 
   test('adicionar depois entra no fim; mover o pedaço muda a ordem; desfazer volta a ordem e tira o vídeo', async ({ page }) => {
+    test.skip(!isWide(page), COMPUTER_ONLY)
     await openWithDecoding(page)
     await load(page)
     await openPanel(page, 'Edição')
@@ -1025,7 +1074,7 @@ test.describe('Editar vídeo: enquadramento', () => {
     await load(page, 'quadrantes.mov')
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
-    await frame.getByRole('tab', { name: 'Zoom' }).click()
+    await openFrameTab(page, 'Zoom')
     await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
     await (await reveal(frame.getByRole('slider', { name: 'Duração' }))).fill('0.6')
     await (await reveal(frame.getByRole('slider', { name: 'Aproximação' }))).fill('4')
@@ -1045,7 +1094,7 @@ test.describe('Editar vídeo: enquadramento', () => {
     await load(page, 'quadrantes.mov')
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
-    await frame.getByRole('tab', { name: 'Zoom' }).click()
+    await openFrameTab(page, 'Zoom')
     await frame.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
     const video = page.getByLabel('Vídeo quadrantes.mov, editado', { exact: true })
     await expect(await reveal(page.getByText('Arraste o vídeo para escolher a parte ampliada.'))).toBeVisible()
@@ -1070,7 +1119,7 @@ test.describe('Editar vídeo: enquadramento', () => {
     await load(page)
     await openPanel(page, 'Enquadramento')
     const frame = panel(page, 'Enquadramento')
-    await frame.getByRole('tab', { name: 'Proporção' }).click()
+    await openFrameTab(page, 'Proporção')
     await (await reveal(frame.getByRole('radio', { name: '9:16' }))).click()
     await (await reveal(frame.getByRole('radio', { name: 'Cor', exact: true }))).click()
     await expect(await reveal(frame.getByText('O vídeo inteiro, com uma cor de fundo.'))).toBeVisible()
@@ -1263,15 +1312,16 @@ test.describe('Editar vídeo: acessibilidade e telas', () => {
         await group.getByRole('button', { name: 'Girar à direita' }).click()
         await (await reveal(group.getByRole('radio', { name: '1:1' }))).click()
         await check('Recorte e giro')
-        await group.getByRole('tab', { name: 'Proporção' }).click()
+        await openFrameTab(page, 'Proporção')
         await (await reveal(group.getByRole('radio', { name: '9:16' }))).click()
         await (await reveal(group.getByRole('radio', { name: 'Cor', exact: true }))).click()
         await check('Proporção')
-        await group.getByRole('tab', { name: 'Zoom' }).click()
+        await openFrameTab(page, 'Zoom')
         await group.getByRole('button', { name: 'Adicionar zoom neste ponto' }).click()
       }
       await check(name)
     }
+    await showPieces(page)
     await button(page, 'Adicionar texto').click()
     await expect(await reveal(page.getByRole('textbox', { name: 'Texto', exact: true }))).toBeFocused()
     await check('texto aberto')

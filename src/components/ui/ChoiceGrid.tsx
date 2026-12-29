@@ -20,6 +20,8 @@ interface ChoiceGridProps<T extends string> {
   /** Item extra no fim da grade, fora do grupo de rádio (ex.: escolher outra cor). */
   trailing?: ReactNode
   className?: string
+  /** Uma faixa que rola para o lado, como na barra do celular. */
+  row?: boolean
 }
 
 /**
@@ -46,10 +48,12 @@ function Choices<T extends string>({
   optionClassName,
   trailing,
   className,
+  row = false,
 }: ChoiceGridProps<T>) {
   const labelId = useId()
   // Na barra do celular, uma faixa que rola para o lado: a grade tomaria a altura da foto.
-  const strip = useDockSlot()
+  const docked = useDockSlot()
+  const strip = docked || row
   const buttons = useRef<Array<HTMLButtonElement | null>>([])
   const selectedIndex = options.findIndex((option) => option.value === value)
   const tabbable = selectedIndex >= 0 ? selectedIndex : 0

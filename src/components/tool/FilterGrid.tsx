@@ -31,16 +31,19 @@ interface FilterGridProps {
   onChange: (filter: FilterId) => void
   /** Quadro de exemplo de cada filtro: uma miniatura do que está sendo editado. */
   sample: CSSProperties
+  /** Numa faixa que rola para o lado (painel baixo do celular). */
+  row?: boolean
 }
 
 /** Os filtros prontos, iguais no Editar vídeo e no Editar imagem, cada um mostrado no próprio conteúdo. */
-export function FilterGrid({ value, onChange, sample }: FilterGridProps) {
+export function FilterGrid({ value, onChange, sample, row }: FilterGridProps) {
   const base = filterIdBase(useId())
   return (
     <>
       <ColorFilterDefs filters={FILTERS.filter((filter) => filter.id !== 'original').map((filter) => ({ id: `${base}-${filter.id}`, matrix: filter.matrix }))} />
       <ChoiceGrid<FilterId>
         label="Filtro"
+        row={row}
         columns={4}
         value={value}
         onChange={onChange}

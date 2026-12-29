@@ -1,17 +1,15 @@
 import { AlignCenter, AlignLeft, AlignRight, ArrowLeftToLine, ArrowRightToLine, Check, Copy, Trash2, Type } from 'lucide-react'
-import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode, type Ref } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, type ComponentProps, type ReactNode } from 'react'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
 import { ColorField } from '../../../components/ui/ColorField'
-import { CopyPasteChip } from '../../../components/ui/CopyPasteChip'
-import { DockChip, DockOption, DockSelection } from '../../../components/ui/dock'
-import { useDock } from '../../../components/ui/dock-context'
 import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Slider } from '../../../components/ui/Slider'
 import { Tabs } from '../../../components/ui/Tabs'
 import { formatTime } from '../../../core/video/time'
 import { ensureTextFont } from '../../shared/text-fonts'
+import { fromSlider, toSlider, withFont } from './text-look'
 import {
   TEXT_COLORS,
   TEXT_FONTS,
@@ -20,6 +18,8 @@ import {
   canvasMeasure,
   drawText,
   layoutText,
+  textFace,
+  withStyle,
   type TextAlign,
   type TextCanvas,
   type TextFontId,
@@ -29,24 +29,19 @@ import {
 
 type PanelTab = 'style' | 'font' | 'color' | 'adjust'
 
-/** O controle de tamanho vai de 0 a 100; o texto, do menor ao maior tamanho permitido. */
-const toSlider = (size: number) => Math.round(((size - TEXT_LIMITS.minSize) / (TEXT_LIMITS.maxSize - TEXT_LIMITS.minSize)) * 100)
-const fromSlider = (value: number) => TEXT_LIMITS.minSize + (value / 100) * (TEXT_LIMITS.maxSize - TEXT_LIMITS.minSize)
 
-/**
- * Texto: abre um texto novo no ponto da linha. Igual aos vizinhos (Dividir, Excluir, Congelar): ícone e nome, que
- * no celular fica só para o leitor de tela. O nome acessível diz a ação e contém o nome visível (WCAG 2.5.3).
- */
+/** Texto: abre um texto novo no ponto da linha. O nome acessível diz a ação e contém o nome visível (WCAG 2.5.3). */
 export function TextButton(props: Omit<ComponentProps<'button'>, 'children'>) {
   return (
-    <Button icon={Type} aria-label="Adicionar texto" className="max-sm:px-3 short:max-lg:px-3" {...props}>
-      <span className="max-sm:sr-only short:max-lg:sr-only">Texto</span>
+    <Button icon={Type} aria-label="Adicionar texto" {...props}>
+      Texto
     </Button>
   )
 }
 
-/** Miniatura de um estilo: "Aa" desenhado pelas mesmas funções do vídeo, na cor escolhida. */
-function StylePreview({ style, color, font }: { style: TextStyleId; color: string; font?: TextFontId }) {
+/** Miniatura de um estilo: "Aa" desenhado pelas mesmas funções do vídeo, com as cores e a letra do texto aberto. */
+export function StylePreview({ text }: { text: VideoText }) {
+  const { style, color, font, letter, back, bold, italic } = text
   const canvas = useRef<HTMLCanvasElement>(null)
   useLayoutEffect(() => {
     const element = canvas.current
@@ -57,7 +52,7 @@ function StylePreview({ style, color, font }: { style: TextStyleId; color: strin
     const height = 52 * ratio
     element.width = width
     element.height = height
-    const sample: VideoText = { id: 0, text: 'Aa', style, font, color, size: 0.1, align: 'center', x: 0.5, y: 0.5, start: 0, end: 1 }
+    const sample: VideoText = { id: 0, text: 'Aa', style, font, color, letter, back, bold, italic, size: 0.1, align: 'center', x: 0.5, y: 0.5, start: 0, end: 1 }
     const target = context as unknown as TextCanvas
     const draw = () => {
       context.clearRect(0, 0, width, height)
@@ -66,7 +61,7 @@ function StylePreview({ style, color, font }: { style: TextStyleId; color: strin
     draw()
     // Com a fonte carregada, desenha de novo (a primeira vez pode sair na do sistema).
     let alive = true
-    ensureTextFont(font).then(
+    ensureTextFont(textFace(sample)).then(
       () => alive && draw(),
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error) // sem a fonte, a miniatura fica na do sistema
@@ -75,7 +70,7 @@ function StylePreview({ style, color, font }: { style: TextStyleId; color: strin
     return () => {
       alive = false
     }
-  }, [style, color, font])
+  }, [style, color, font, letter, back, bold, italic])
   return <canvas ref={canvas} aria-hidden="true" className="h-[52px] w-[88px] max-w-full" />
 }
 
@@ -98,6 +93,54 @@ function AlignLabel({ icon, text }: { icon: typeof AlignLeft; text: string }) {
   )
 }
 
+interface ChoicesProps {
+  text: VideoText
+  onChange: (change: (text: VideoText) => VideoText) => void
+  className?: string
+}
+
+/** Os 12 estilos, cada um com as cores e a letra do texto aberto. */
+export function StyleChoices({ text, onChange, className }: ChoicesProps) {
+  return (
+    <ChoiceGrid<TextStyleId>
+      label="Estilo do texto"
+      columns={4}
+      className={className}
+      value={text.style}
+      onChange={(style) => onChange((current) => withStyle(current, style))}
+      optionClassName={TILE}
+      options={TEXT_STYLES.map((style) => ({ value: style.id, name: style.name, content: () => <StylePreview text={withStyle(text, style.id)} /> }))}
+    />
+  )
+}
+
+/** Todas as letras, cada uma com o próprio desenho. */
+export function FontChoices({ text, onChange, className }: ChoicesProps) {
+  return (
+    <ChoiceGrid<TextFontId>
+      label="Fonte do texto"
+      columns={4}
+      className={className}
+      value={text.font ?? 'inter'}
+      onChange={(font) => onChange((current) => withFont(current, font))}
+      optionClassName={TILE}
+      options={TEXT_FONTS.map((font) => ({
+        value: font.id,
+        name: font.name,
+        content: () => (
+          <span className="grid justify-items-center gap-1 pb-1">
+            <StylePreview text={withFont(text, font.id)} />
+            {/* O nome à vista: no celular não há a dica de passar o mouse. */}
+            <span aria-hidden="true" className="max-w-full truncate rounded-sm bg-bg/70 px-1.5 text-[11px] leading-4 font-medium text-fg">
+              {font.name}
+            </span>
+          </span>
+        ),
+      }))}
+    />
+  )
+}
+
 interface TextPanelProps {
   text: VideoText
   /** Instante do vídeo original no ponto da linha (para "Começar aqui" e "Terminar aqui"). */
@@ -105,10 +148,6 @@ interface TextPanelProps {
   onChange: (change: (text: VideoText) => VideoText) => void
   onTime: (edge: 'start' | 'end', sourceTime: number) => void
   onDuplicate: () => void
-  /** Este texto acabou de ser copiado ou colado. */
-  copied: boolean
-  onCopy: () => void
-  onPaste?: () => void
   onDelete: () => void
   onClose: () => void
   disabled: boolean
@@ -118,8 +157,7 @@ interface TextPanelProps {
  * O texto aberto, logo embaixo do player (o vídeo continua à vista enquanto a pessoa escreve): o campo do
  * texto e as abas Estilo, Cor e Ajustes (tamanho, alinhamento e quando aparece).
  */
-export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, copied, onCopy, onPaste, onDelete, onClose, disabled }: TextPanelProps) {
-  const dock = useDock()
+export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, onDelete, onClose, disabled }: TextPanelProps) {
   const [tab, setTab] = useState<PanelTab>('style')
   const field = useRef<HTMLTextAreaElement>(null)
   const fieldId = useId()
@@ -128,14 +166,12 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
   useEffect(() => {
     if (startsEmpty) field.current?.focus({ preventScroll: true })
   }, [startsEmpty])
-  // Na barra do celular, o campo só existe com Escrever aberto: quem o abre quer escrever.
-  const writing = useCallback((element: HTMLTextAreaElement | null) => element?.focus({ preventScroll: true }), [])
 
   const set = (patch: Partial<VideoText>) => onChange((current) => ({ ...current, ...patch }))
 
-  const input = (ref: Ref<HTMLTextAreaElement>) => (
+  const input = (
     <textarea
-      ref={ref}
+      ref={field}
       id={fieldId}
       value={text.text}
       maxLength={TEXT_LIMITS.maxLength}
@@ -146,44 +182,13 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
       className="min-h-11 min-w-0 flex-1 resize-none rounded-md border border-stroke bg-surface-2 px-3 py-2 text-base text-fg placeholder:text-fg-subtle focus-visible:border-accent"
     />
   )
-  const styles = (
-    <ChoiceGrid<TextStyleId>
-      label="Estilo do texto"
-      columns={4}
-      value={text.style}
-      onChange={(style) => set({ style })}
-      optionClassName={TILE}
-      options={TEXT_STYLES.map((style) => ({ value: style.id, name: style.name, content: () => <StylePreview style={style.id} color={text.color} font={text.font} /> }))}
-    />
-  )
-  const fonts = (
-    <ChoiceGrid<TextFontId>
-      label="Fonte do texto"
-      columns={4}
-      value={text.font ?? 'inter'}
-      onChange={(font) => set({ font })}
-      optionClassName={TILE}
-      options={TEXT_FONTS.map((font) => ({
-        value: font.id,
-        name: font.name,
-        content: () => (
-          <span className="grid justify-items-center gap-1 pb-1">
-            <StylePreview style={text.style} color={text.color} font={font.id} />
-            {/* O nome à vista: no celular não há a dica de passar o mouse. */}
-            <span aria-hidden="true" className="max-w-full truncate rounded-sm bg-bg/70 px-1.5 text-[11px] leading-4 font-medium text-fg">
-              {font.name}
-            </span>
-          </span>
-        ),
-      }))}
-    />
-  )
-  const colors = <ColorField label="Cor do texto" value={text.color} colors={TEXT_COLORS} onChange={(color) => set({ color })} />
+  const styles = <StyleChoices text={text} onChange={onChange} />
+  const fonts = <FontChoices text={text} onChange={onChange} />
+  const colors = <ColorField label="Cor do texto" value={text.color} colors={TEXT_COLORS} onChange={(color) => set({ color, letter: undefined, back: undefined })} />
   const adjust = (
     <>
       <Slider label="Tamanho" value={toSlider(text.size)} onChange={(value) => set({ size: fromSlider(value) })} formatValue={(value) => `${value}%`} resetTo={toSlider(TEXT_LIMITS.defaultSize)} />
       <SegmentedControl<TextAlign> label="Alinhamento" options={ALIGN_OPTIONS} value={text.align} onChange={(align) => set({ align })} compact />
-      <DockOption label="Quando aparece">
         <div className="grid gap-2">
           <p className="text-sm font-medium text-fg">Quando aparece</p>
           <p className="text-sm text-fg-muted tabular-nums">{`De ${formatTime(text.start)} a ${formatTime(text.end)} do vídeo original`}</p>
@@ -197,29 +202,8 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
           </div>
           <p className="text-xs text-fg-muted">Posicione a linha da barra no ponto desejado e toque em um dos botões, ou arraste as pontas do bloco do texto na barra.</p>
         </div>
-      </DockOption>
     </>
   )
-
-  if (dock) {
-    return (
-      <DockSelection id={String(text.id)} name={text.text.trim() || 'texto novo'}>
-        <DockOption label="Escrever" autoOpen={startsEmpty}>
-          <label htmlFor={fieldId} className="sr-only">
-            Texto
-          </label>
-          {input(writing)}
-        </DockOption>
-        {colors}
-        <CopyPasteChip copied={copied} disabled={disabled} onCopy={onCopy} onPaste={() => onPaste?.()} />
-        <DockChip label="Excluir" icon={Trash2} danger disabled={disabled} onClick={onDelete} />
-        {styles}
-        {fonts}
-        {adjust}
-        <DockChip label="Concluir o texto" icon={Check} onClick={onClose} />
-      </DockSelection>
-    )
-  }
 
   return (
     <section aria-label="Texto aberto" className="grid animate-enter gap-3 rounded-xl border border-border-strong bg-surface-1 p-3 shadow-2 sm:p-4">
@@ -227,7 +211,7 @@ export function TextPanel({ text, sourceTime, onChange, onTime, onDuplicate, cop
         <label htmlFor={fieldId} className="sr-only">
           Texto
         </label>
-        {input(field)}
+        {input}
         <IconButton icon={Check} label="Concluir o texto" variant="primary" tooltipAlign="end" onClick={onClose} />
       </div>
 

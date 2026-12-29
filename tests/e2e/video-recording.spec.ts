@@ -8,11 +8,11 @@ import { OPEN_TIMEOUT, videoFixture } from './video-tool.ts'
 
 test.describe.configure({ timeout: 90_000 })
 
-/** O áudio que acabou de entrar já está aberto: no computador, uma parte do painel; no celular, a linha de cima da barra. */
+/** O áudio que acabou de entrar já está aberto: no computador, uma parte do painel; no celular, as opções dele, embaixo do painel. */
 const expectOpened = (page: Page, name: string) =>
   isWide(page)
     ? expect(page.getByRole('region', { name: 'Áudio aberto' })).toContainText(name, { timeout: 15_000 })
-    : expect(page.getByRole('group', { name: `Ações: ${name}` })).toBeVisible({ timeout: 15_000 })
+    : expect(page.getByRole('toolbar', { name: `Opções de Música: ${name}`, includeHidden: true })).toBeAttached({ timeout: 15_000 })
 
 async function openAudioPanel(page: Page) {
   await page.goto('/videos/editar')

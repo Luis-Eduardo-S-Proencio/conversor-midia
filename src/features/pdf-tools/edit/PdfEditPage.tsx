@@ -11,6 +11,10 @@ import { PdfEditor, type EditorFocus } from './PdfEditor'
 const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
 const ACCEPT = acceptFor(PDF_INPUT)
 
+/** Na tela de abrir do Assinar PDF, a pedido do usuário (29/12/2026), com as palavras dele. */
+const SIGN_DISCLAIMER =
+  'Esta ferramenta insere uma representação visual da sua assinatura. Ela não emite certificado digital nem garante, por si só, a autenticidade ou integridade do documento.'
+
 interface PdfEditScreenProps {
   toolId: 'pdf-edit' | 'pdf-sign'
   /** O grupo aberto ao entrar. */
@@ -19,10 +23,11 @@ interface PdfEditScreenProps {
   /** O nome da tela, quando não é o da ferramenta. */
   title?: string
   icon?: LucideIcon
+  disclaimer?: string
 }
 
 /** Escolher o PDF e, com ele aberto, o editor em tela cheia. */
-function PdfEditScreen({ toolId, startPanel, focus, title, icon }: PdfEditScreenProps) {
+function PdfEditScreen({ toolId, startPanel, focus, title, icon, disclaimer }: PdfEditScreenProps) {
   const entry = toolById(toolId)
   const name = title ?? entry.title
   const backTo = categoryInfo(entry.media).to
@@ -47,6 +52,7 @@ function PdfEditScreen({ toolId, startPanel, focus, title, icon }: PdfEditScreen
       dragLabel="Arraste um PDF para cá"
       dragging={files.dragging}
       announcement={files.announcement}
+      disclaimer={disclaimer}
     />
   )
 }
@@ -67,5 +73,5 @@ export function PdfEditPage() {
 
 /** Assinar PDF: o mesmo editor, aberto na assinatura. */
 export function PdfSignPage() {
-  return <PdfEditScreen toolId="pdf-sign" startPanel="assinar" />
+  return <PdfEditScreen toolId="pdf-sign" startPanel="assinar" disclaimer={SIGN_DISCLAIMER} />
 }

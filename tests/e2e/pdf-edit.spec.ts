@@ -213,6 +213,19 @@ test.describe('inserir, marcar e assinar', () => {
     expect((await pdfText(bytes))[0]).toContain('Texto')
   })
 
+  test('Assinar PDF: a tela de abrir avisa que a assinatura é só visual', async ({ page }) => {
+    const text = 'Esta ferramenta insere uma representação visual da sua assinatura. Ela não emite certificado digital nem garante, por si só, a autenticidade ou integridade do documento.'
+    await openTool(page, '/documentos/assinar', 'Assinar PDF')
+    const note = page.getByText(text, { exact: true })
+    await expect(note).toBeInViewport({ ratio: 1 })
+    const [area, box] = [await boxOf(page.locator('[data-open-area]')), await boxOf(note)]
+    expect(box.y).toBeGreaterThanOrEqual(area.y + area.height)
+    expect(await horizontalOverflow(page)).toBe(0)
+    await expectNoAxeViolations(page)
+    await openTool(page, '/documentos/editar', 'Editar PDF')
+    await expect(page.getByText(text)).toHaveCount(0)
+  })
+
   test('Assinar PDF: abre na assinatura; o nome digitado e o desenho vão para a página', async ({ page }) => {
     await openEditor(page, await makePdf(['Contrato'], 'contrato.pdf'), '/documentos/assinar', 'Assinar PDF')
     const sign = panel(page, 'Assinar')

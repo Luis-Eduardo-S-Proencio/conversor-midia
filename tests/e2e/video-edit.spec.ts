@@ -778,7 +778,7 @@ test.describe('Editar vídeo: som', () => {
 
 test.describe('Editar vídeo: textos', () => {
   const textField = (page: Page) => page.getByRole('textbox', { name: 'Texto', exact: true })
-  /** Ponto dentro da bolha, acima das letras (a letra no maior tamanho tem 16% do lado menor do quadro, 240 px). */
+  /** Ponto dentro da bolha, acima das letras (o tamanho 58% dá uma letra de 16% do lado menor do quadro, 240 px). */
   const aboveLetters = (centerY: number) => Math.round(centerY - 0.85 * 0.16 * 240)
 
   /** O "T" põe um texto no ponto da linha e abre o grupo Texto, já nele. */
@@ -792,9 +792,11 @@ test.describe('Editar vídeo: textos', () => {
     await (await reveal(page.getByRole('radio', { name: 'Cursiva', exact: true }))).click()
     await expect(await reveal(page.getByRole('radio', { name: 'Cursiva', exact: true }))).toHaveAttribute('aria-checked', 'true')
     await textTab(page, 'Cor')
+    // No celular, a cor da letra e a da bolha são separadas.
+    if (!isWide(page)) await page.getByRole('group', { name: 'O que colorir' }).getByRole('button').last().click()
     await (await reveal(page.getByRole('radio', { name: 'Verde', exact: true }))).click()
     await textTab(page, 'Ajustes')
-    await (await reveal(page.getByRole('slider', { name: 'Tamanho' }))).fill('100')
+    await (await reveal(page.getByRole('slider', { name: 'Tamanho' }))).fill('58')
     if (isWide(page)) await expect(page.getByText('De 0:00,00 a 0:03,00 do vídeo original', { exact: true })).toBeVisible()
   }
 

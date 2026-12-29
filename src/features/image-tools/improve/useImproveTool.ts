@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import { useMediaQuery } from '../../../components/ui/useMediaQuery'
-import { UPSCALE_MODEL, type UpscaleDevice } from '../../../core/image/upscale-model'
+import { UPSCALE_MODELS, type UpscaleDevice } from '../../../core/image/upscale-model'
 import { processingErrorMessage } from '../../../core/image/messages'
 import { PHONE_HOME } from '../../../pages/home/home-layout'
 import { canUseGpu } from '../../../workers/models/gpu'
@@ -10,12 +10,12 @@ import { upscaleSession } from '../../../workers/upscale-client'
 import { BatchItemError } from '../shared/batch-process'
 import { useImageBatch } from '../shared/useImageBatch'
 import { improveFile } from './improve-file'
-import { IMPROVE_LABELS, improveDefaults, improveProblem, parseImproveMode, presetFor, upscalesWithAi, type ImproveMode, type ImproveOptionValues } from './settings'
+import { IMPROVE_LABELS, improveDefaults, improveProblem, parseImproveMode, improvesWithAi, presetFor, type ImproveMode, type ImproveOptionValues } from './settings'
 
-const DOWNLOAD_STAGE = 'Baixando o modelo'
+const DOWNLOAD_STAGE = 'Baixando os modelos'
 
-/** O modelo e o motor, como se nada estivesse guardado: o tamanho do aviso e da pergunta quando não dá para saber. */
-export const upscaleDownloadBytes = (device: UpscaleDevice) => downloadsFor([UPSCALE_MODEL], device).reduce((sum, item) => sum + item.bytes, 0)
+/** Os modelos e o motor, como se nada estivesse guardado: o tamanho do aviso e da pergunta quando não dá para saber. */
+export const upscaleDownloadBytes = (device: UpscaleDevice) => downloadsFor(UPSCALE_MODELS, device).reduce((sum, item) => sum + item.bytes, 0)
 
 const findDevice = async (): Promise<UpscaleDevice> => ((await canUseGpu()) ? 'gpu' : 'cpu')
 
@@ -26,7 +26,7 @@ export interface UpscaleDownload {
   stored: boolean
 }
 
-/** Melhorar imagem: nitidez, ruído e ampliação juntos, numa gravação só; a ampliação, pela inteligência artificial ou por cálculo. */
+/** Melhorar imagem: nitidez, ruído, cor e tamanho juntos, numa gravação só, pela inteligência artificial ou por cálculo. */
 export function useImproveTool() {
   const batch = useImageBatch(IMPROVE_LABELS)
   const { items, webpSupported, invalidateResults, run } = batch
@@ -36,7 +36,7 @@ export function useImproveTool() {
   const [chosen, setValues] = useState<ImproveOptionValues>(() => improveDefaults(parseImproveMode(searchParams.get('modo'))))
   const [download, setDownload] = useState<UpscaleDownload>()
   const canEncodeWebp = webpSupported !== false
-  // No celular, o modelo é pesado demais: a ampliação é sempre por cálculo, e a escolha nem aparece (19/12/2026).
+  // No celular, os modelos são pesados demais: é sempre por cálculo, e a escolha nem aparece (19/12/2026).
   const phone = useMediaQuery(PHONE_HOME)
   const values = useMemo<ImproveOptionValues>(() => (phone ? { ...chosen, method: 'math' } : chosen), [phone, chosen])
   // Só para os textos da tela; ao começar, `findDevice` responde de novo (a mesma resposta, sem esperar a tela).
@@ -57,7 +57,7 @@ export function useImproveTool() {
   const startWith = useCallback(
     (next: ImproveMode | undefined) => {
       setMode(next)
-      updateValues(presetFor(next ?? 'sharpen'))
+      updateValues(presetFor(next ?? 'auto'))
     },
     [updateValues],
   )
@@ -68,7 +68,7 @@ export function useImproveTool() {
   /** Com a inteligência artificial, um Worker do modelo para o lote inteiro: carregado uma vez, encerrado no fim ou ao cancelar. */
   const start = useCallback(() => {
     setDownload(undefined)
-    const upscaler = upscalesWithAi(values) ? upscaleSession() : undefined
+    const upscaler = improvesWithAi(values) ? upscaleSession() : undefined
     let prepared = false
     void run(async (file, item, { client, signal, onProgress }) => {
       // Itens prontos sempre têm as medidas lidas; a guarda só protege contra estado inesperado.
@@ -76,7 +76,7 @@ export function useImproveTool() {
       const runsOn = upscaler && (await findDevice())
       if (upscaler && runsOn && !prepared) {
         // Baixa o que falta (nada, quando já está guardado) antes da primeira foto.
-        if ((await bytesToDownload([UPSCALE_MODEL], runsOn)).bytes > 0) {
+        if ((await bytesToDownload(UPSCALE_MODELS, runsOn)).bytes > 0) {
           onProgress(0, DOWNLOAD_STAGE)
           await upscaler.call('prepareModel', { device: runsOn }, { signal, onProgress: (share) => onProgress(share, DOWNLOAD_STAGE) })
           onProgress(0)
@@ -89,10 +89,10 @@ export function useImproveTool() {
 
   /** Antes do primeiro uso da inteligência artificial, a pergunta com o tamanho do que vai ser baixado. */
   const improve = useCallback(() => {
-    if (!upscalesWithAi(values)) return start()
+    if (!improvesWithAi(values)) return start()
     void findDevice()
       .then((runsOn) =>
-        bytesToDownload([UPSCALE_MODEL], runsOn).catch((error: unknown) => {
+        bytesToDownload(UPSCALE_MODELS, runsOn).catch((error: unknown) => {
           // Sem saber o que está guardado, pergunta como se faltasse tudo.
           if (import.meta.env.DEV) console.warn(error)
           return { bytes: upscaleDownloadBytes(runsOn), stored: false }

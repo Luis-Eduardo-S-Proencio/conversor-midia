@@ -9,7 +9,7 @@ const options = (values: ImproveOptionValues, changes: Partial<Parameters<typeof
 
 describe('ImproveOptions', () => {
   it('nitidez, ruído e tamanho podem ser usados juntos; o detalhe de cada um só aparece ligado', async () => {
-    const screen = await render(options(improveDefaults('sharpen')))
+    const screen = await render(options({ ...improveDefaults('sharpen'), method: 'math' }))
     await expect.element(screen.getByRole('slider', { name: 'Nitidez' })).toHaveValue('100')
     await expect.element(screen.getByRole('slider', { name: 'Largura do contorno' })).toBeVisible()
     await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveAttribute('aria-valuetext', 'Não')
@@ -34,20 +34,44 @@ describe('ImproveOptions', () => {
   })
 
   it('diz que é por cálculo, sem inteligência artificial, e que os metadados saem', async () => {
-    const screen = await render(options(improveDefaults('sharpen')))
+    const screen = await render(options({ ...improveDefaults('sharpen'), method: 'math' }))
     await expect.element(screen.getByText(/sem inteligência artificial/)).toBeVisible()
     await expect.element(screen.getByText(/metadados são removidos/)).toBeVisible()
-    expect(screen.getByRole('radio', { name: 'Cálculo' }).elements()).toHaveLength(0)
   })
 
-  it('ao ampliar, a inteligência artificial é o padrão: o ruído fica com o modelo, e o aviso diz o download e o que ele inventa', async () => {
+  it('por cálculo e automático: sem os controles de força, com a cor e a luz', async () => {
+    const onChange = vi.fn()
+    const screen = await render(options({ ...improveDefaults('auto'), method: 'math' }, { onChange }))
+    await expect.element(screen.getByRole('radio', { name: 'Automáticos' })).toBeChecked()
+    await expect.element(screen.getByRole('switch', { name: 'Corrigir cor e luz' })).toBeChecked()
+    expect(screen.getByRole('slider', { name: 'Nitidez' }).elements()).toHaveLength(0)
+    await screen.getByRole('radio', { name: 'Manuais' }).click()
+    expect(onChange).toHaveBeenLastCalledWith({ adjust: 'manual' })
+  })
+
+  it('com a inteligência artificial: o tipo da imagem e a textura da foto; num desenho, sem textura nem cor e luz', async () => {
+    const onChange = vi.fn()
+    const screen = await render(options(improveDefaults('auto'), { onChange }))
+    const kinds = screen.getByRole('radiogroup', { name: 'Tipo de imagem' })
+    await expect.element(kinds.getByRole('radio', { name: 'Automático' })).toBeChecked()
+    await expect.element(screen.getByRole('radio', { name: 'Preservar' })).toBeVisible()
+    await kinds.getByRole('radio', { name: 'Desenho ou texto' }).click()
+    expect(onChange).toHaveBeenLastCalledWith({ kind: 'drawing' })
+    await screen.rerender(options({ ...improveDefaults('auto'), kind: 'drawing' }))
+    expect(screen.getByRole('radio', { name: 'Preservar' }).elements()).toHaveLength(0)
+    expect(screen.getByRole('switch', { name: 'Corrigir cor e luz' }).elements()).toHaveLength(0)
+    // O tipo só vale para o modelo: por cálculo, a correção continua à vista de quem a deixou ligada.
+    await screen.rerender(options({ ...improveDefaults('auto'), kind: 'drawing', method: 'math' }))
+    await expect.element(screen.getByRole('switch', { name: 'Corrigir cor e luz' })).toBeChecked()
+  })
+
+  it('a inteligência artificial é o padrão: o ruído fica com o modelo, e o aviso diz o download e o que ele inventa', async () => {
     const onChange = vi.fn()
     const screen = await render(options({ ...improveDefaults('upscale'), denoise: 40 }, { onChange }))
     await expect.element(screen.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
-    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toBeDisabled()
-    await expect.element(screen.getByRole('slider', { name: 'Reduzir ruído' })).toHaveAttribute('aria-valuetext', 'Pelo modelo')
+    expect(screen.getByRole('slider', { name: 'Reduzir ruído' }).elements()).toHaveLength(0)
     expect(screen.getByRole('slider', { name: 'Realce da ampliação' }).elements()).toHaveLength(0)
-    await expect.element(screen.getByText(/modelo de inteligência artificial \(18,2 MB\) é baixado/)).toBeVisible()
+    await expect.element(screen.getByText(/modelos de inteligência artificial \(20,6 MB\) são baixados/)).toBeVisible()
     await expect.element(screen.getByText(/podem não corresponder aos reais/)).toBeVisible()
     expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
     await screen.getByRole('radio', { name: 'Cálculo' }).click()
@@ -77,7 +101,7 @@ describe('ImproveOptions', () => {
 
   it('com a placa de vídeo: o download dela, e o aviso só acima de 12 megapixels, com o tempo dela', async () => {
     const screen = await render(options(improveDefaults('upscale'), { device: 'gpu', images: [{ width: 4000, height: 3000 }] }))
-    await expect.element(screen.getByText(/modelo de inteligência artificial \(30,3 MB\) é baixado/)).toBeVisible()
+    await expect.element(screen.getByText(/modelos de inteligência artificial \(32,6 MB\) são baixados/)).toBeVisible()
     expect(screen.getByText(/Foto grande/).elements()).toHaveLength(0)
     await screen.rerender(options(improveDefaults('upscale'), { device: 'gpu', images: [{ width: 6000, height: 4000 }] }))
     await expect.element(screen.getByText(/leva cerca de 6 minutos com a placa de vídeo deste computador/)).toBeVisible()

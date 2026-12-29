@@ -13,7 +13,7 @@ import type { PngOptions } from '../core/image/encode/png'
 import { encodeTiff } from '../core/image/encode/tiff'
 import { OUTPUT_FORMAT_INFO, type OutputFormat } from '../core/image/formats'
 import { isAnimatedGif } from '../core/image/header'
-import { fitsImproved } from '../core/image/improve'
+import { autoSettings, fitsImproved, isAuto, type ImproveRequest, type ImproveSettings } from '../core/image/improve'
 import type { ProcessingErrorCode } from '../core/image/messages'
 import { isReadFailure } from '../core/local-file'
 import type {
@@ -38,6 +38,7 @@ import { CanvasError, HeicUnavailable, PhotoTooHeavy, decodeImage, hasTransparen
 import { drawScaled, type Area } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { cutOut, improve, improveDetail } from './improve'
+import { studyImage, studyTone } from './photo/study'
 import { surfaceFrom } from './photo/surface'
 import { encodePngStream } from './png-stream'
 
@@ -203,15 +204,19 @@ async function encodeAs(job: EncodeRecipe, surface: Surface): Promise<Blob> {
   return encode(surface.canvas, format.mimeType, format.lossy ? job.quality : undefined)
 }
 
+/** As forças de cada conta: as escolhidas ou, no automático, as que as medidas da imagem pedem. */
+const settingsFor = (source: ImageBitmap, request: ImproveRequest): ImproveSettings =>
+  isAuto(request) ? autoSettings(studyImage(source), request, request.tone ? studyTone(source) : null) : request
+
 /**
  * A imagem pronta para gravar: no tamanho pedido ou melhorada, sobre o fundo escolhido quando o formato não tem
  * transparência.
  */
-function drawFor(bitmap: ImageBitmap, recipe: EncodeRecipe, settings?: ConvertJob['improve']): Surface {
+function drawFor(bitmap: ImageBitmap, recipe: EncodeRecipe, request?: ImproveRequest): Surface {
   const opaque = !OUTPUT_FORMAT_INFO[recipe.target].supportsAlpha
-  if (settings) {
-    if (!fitsImproved(bitmap, settings.factor)) throw new JobError('too-large-output')
-    const surface = improve(surfaceFrom(bitmap), settings)
+  if (request) {
+    if (!fitsImproved(bitmap, request.factor)) throw new JobError('too-large-output')
+    const surface = improve(surfaceFrom(bitmap), settingsFor(bitmap, request))
     if (opaque) {
       surface.context.globalCompositeOperation = 'destination-over'
       surface.context.fillStyle = recipe.background
@@ -251,6 +256,8 @@ interface HeldPhoto {
   source: ImageBitmap
   /** A última gravação: mexer só na parte mostrada não grava de novo. */
   trial?: { recipe: string; result: ImageBitmap; size: number }
+  /** As forças do último pedido: mexer só na parte mostrada não mede a foto de novo. */
+  settings?: { request: string; value: ImproveSettings }
 }
 
 /** A foto do detalhe em tamanho real fica aberta entre um pedido e outro. */
@@ -289,7 +296,9 @@ async function detail({ photo: id, file, view, recipe }: DetailJob): Promise<Det
   const { source } = photo
   if (recipe.improve) {
     if (!fitsImproved(source, recipe.improve.factor)) throw new JobError('too-large-output')
-    return { kind: 'detail', ...improveDetail(source, recipe.improve, view) }
+    const request = JSON.stringify(recipe.improve)
+    if (photo.settings?.request !== request) photo.settings = { request, value: settingsFor(source, recipe.improve) }
+    return { kind: 'detail', ...improveDetail(source, photo.settings.value, view) }
   }
   const { result, size } = await trialOf(photo, recipe.encode)
   const { width, height } = result

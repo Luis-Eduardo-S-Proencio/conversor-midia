@@ -39,6 +39,8 @@ interface ImageToolPageProps {
   backdrop?: string
   /** Prévia própria da ferramenta para a imagem mostrada (ex.: antes e depois em tamanho real). */
   renderPreview?: (item: BatchItem) => ReactNode
+  /** Comparação própria da ferramenta para uma imagem pronta (ver `BatchFiles`). */
+  renderComparison?: (item: BatchItem) => ReactNode
   /** Atalhos da própria ferramenta, embaixo da área de abrir (ex.: formatos do Converter). */
   shortcuts?: ReactNode
   /** O que falta nas opções para começar. */
@@ -61,6 +63,7 @@ export function ImageToolPage({
   zipName,
   backdrop,
   renderPreview,
+  renderComparison,
   shortcuts,
   problem,
   hideSizes = false,
@@ -189,6 +192,7 @@ export function ImageToolPage({
                   headingRef={filesHeading}
                   backdrop={backdrop}
                   renderPreview={renderPreview}
+                  renderComparison={renderComparison}
                   progressVerb={labels.progress}
                   compareRef={compareRef}
                   onAdd={batch.addFiles}

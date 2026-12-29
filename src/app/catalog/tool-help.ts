@@ -6,7 +6,7 @@ export const TOOL_HELP: Readonly<Record<string, string>> = {
   'image-edit': 'Recorte, redimensione, ajuste as cores e aplique filtros. Adicione textos, desenhos e bordas ou oculte partes da foto, em uma ou várias imagens.',
   'image-convert': 'Mude o formato das suas fotos para JPG, PNG, WEBP, PDF e outros. Abre também as fotos HEIC do iPhone, uma ou várias de uma vez.',
   'image-compress': 'Diminua o tamanho das fotos mantendo a melhor qualidade possível. Ideal para enviar por e-mail ou publicar em sites e lojas.',
-  'image-improve': 'Melhore fotos com pouca nitidez, com ruído ou pequenas demais. Realce os contornos, reduza a granulação e amplie a imagem em até 4 vezes.',
+  'image-improve': 'Melhore fotos, desenhos e textos com pouca nitidez, com ruído ou pequenos demais. Reconhece o tipo da imagem, firma os contornos e amplia em até 4 vezes.',
   'image-background': 'Separe a pessoa ou o objeto do fundo da foto. Salve em PNG transparente ou escolha uma nova cor de fundo.',
   'image-collage': 'Reúna de 2 a 9 fotos em uma única imagem. Use uma grade pronta ou posicione cada foto livremente.',
   'image-colors': 'Descubra as cores principais de uma imagem. Selecione qualquer ponto da foto para ver o código da cor em HEX e RGB.',

@@ -25,6 +25,21 @@ O usuário decidiu adotar as várias linhas de execução, até 4, e deixar o We
 
 No Firefox, o Ampliar com IA levou ~36 s por megapixel com 4 linhas. Uma foto de celular de 12 MP passa de ~20 minutos para ~8 minutos no computador. Desde 19/12/2026, por decisão do usuário, o aviso do Ampliar com IA aparece acima de 4 megapixels (antes, 2) e diz o tempo estimado em um computador, a 40 s por megapixel (`upscaleMinutes`, em `core/image/upscale-model.ts`). Se o motor ficar mais rápido, essa conta precisa mudar junto.
 
+## Melhorar imagem refeito (29/12/2026)
+
+Diferença média até a imagem perfeita (RMS, de 0 a 255; menor é melhor), em `src/workers/improve-quality.test.tsx`. A cópia estragada tem 160 × 120 e é comparada a 640 × 480, ampliada pelo navegador (menos o ruído, no tamanho dela):
+
+| Caso | Antes | Com os modelos | Por cálculo (celular) |
+|---|---|---|---|
+| Ilustração em JPG | 14,3 | 8,4 | 10,4 |
+| Texto e linhas finas | 36,8 | 22,8 | 33,0 |
+| Foto de baixa qualidade (JPG 40%; por cálculo, 80%: antes, 8,0) | 9,4 | 6,7 | 7,5 |
+| Foto com ruído | 14,0 | 4,4 | 6,3 |
+| Desenho pixelado 4 vezes | 15,2 | 8,2 | não medido |
+| Foto pixelada 4 vezes | 8,5 | 5,2 | não medido |
+
+São cenas desenhadas pelo teste. Em 4 fotos de verdade, o modelo ancorado ficou mais perto da original que o modelo sozinho nos 12 casos medidos, mas a ampliação comum ainda ganha dele nessa conta na maioria: é o esperado de um modelo que recria detalhes, e por isso a tela avisa. Tempo com a placa AMD integrada: de 0,3 a 4,2 s por imagem de até 540 px.
+
 ## WebGPU no Ampliar com IA, só no computador (19/12/2026)
 
 O usuário decidiu usar a placa de vídeo no Ampliar com IA, só no computador, e tirar a inteligência artificial dessa ferramenta no celular, por ser pesada demais para ele (lá, "Como ampliar" não aparece e a ampliação é por cálculo). O tablet continua com a IA no processador.

@@ -1,7 +1,7 @@
 import type { CollageShadow, PixelRect } from '../core/image/collage'
 import type { DetailView } from '../core/image/detail'
 import type { OutputFormat } from '../core/image/formats'
-import type { ImproveSettings, PixelArea } from '../core/image/improve'
+import type { ImproveRequest, PixelArea } from '../core/image/improve'
 import type { ProcessingErrorCode } from '../core/image/messages'
 import type { Dimensions } from '../core/image/resize'
 
@@ -26,8 +26,8 @@ export interface ConvertJob extends EncodeRecipe {
   file: Blob
   /** A imagem já aberta (a ampliada pela inteligência artificial): no lugar de abrir o arquivo. Muda de dono ao ser enviada. */
   source?: ImageBitmap
-  /** Ruído, ampliação e nitidez, antes de gravar. */
-  improve?: ImproveSettings
+  /** Ruído, ampliação e nitidez, antes de gravar: as forças escolhidas ou o pedido automático. */
+  improve?: ImproveRequest
 }
 
 /**
@@ -40,7 +40,7 @@ export interface DetailJob {
   photo: string
   file: Blob
   view: DetailView
-  recipe: { improve: ImproveSettings; encode?: never } | { encode: EncodeRecipe; improve?: never }
+  recipe: { improve: ImproveRequest; encode?: never } | { encode: EncodeRecipe; improve?: never }
 }
 
 export interface PreviewJob {

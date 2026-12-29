@@ -1,11 +1,15 @@
 import { describe, expect, it } from 'vitest'
-import { MODEL_SCALE, UPSCALE_MODEL, placeInResult, upscaleMinutes, upscaleTiles } from './upscale-model'
+import { DRAWING_MODEL, MODEL_FOR, MODEL_SCALE, PHOTO_MODEL, UPSCALE_MODELS, placeInResult, upscaleMinutes, upscaleTiles } from './upscale-model'
 
-describe('Ampliar com IA: o modelo', () => {
+describe('Melhorar com IA: os modelos', () => {
   it('revisão fixa, um arquivo com tamanho e impressão digital, pasta com o começo da revisão', () => {
-    expect(UPSCALE_MODEL.revision).toMatch(/^[0-9a-f]{40}$/)
-    expect(UPSCALE_MODEL.id.endsWith(UPSCALE_MODEL.revision.slice(0, 8))).toBe(true)
-    expect(UPSCALE_MODEL.files).toEqual([{ path: 'realesr-general-x4v3.onnx', bytes: 4_866_396, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) }])
+    for (const pack of UPSCALE_MODELS) {
+      expect(pack.revision).toMatch(/^[0-9a-f]{40}$/)
+      expect(pack.id.endsWith(pack.revision.slice(0, 8))).toBe(true)
+    }
+    expect(DRAWING_MODEL.files).toEqual([{ path: 'model.onnx', bytes: 2_492_908, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) }])
+    expect(MODEL_FOR).toEqual({ photo: PHOTO_MODEL, drawing: DRAWING_MODEL })
+    expect(PHOTO_MODEL.files).toEqual([{ path: 'realesr-general-x4v3.onnx', bytes: 4_866_396, sha256: expect.stringMatching(/^[0-9a-f]{64}$/) }])
     expect(MODEL_SCALE).toBe(4)
   })
 })
@@ -50,6 +54,7 @@ describe('Ampliar com IA: pedaços da foto', () => {
     expect(upscaleMinutes({ width: 4000, height: 3000 }, 'cpu')).toBe(8)
     expect(upscaleMinutes({ width: 3000, height: 2000 }, 'cpu')).toBe(4)
     expect(upscaleMinutes({ width: 4000, height: 3000 }, 'gpu')).toBe(3)
+    expect(upscaleMinutes({ width: 4000, height: 3000 }, 'cpu', 'drawing')).toBe(4)
     expect(upscaleMinutes({ width: 100, height: 100 }, 'cpu')).toBe(1)
     expect(upscaleMinutes({ width: 100, height: 100 }, 'gpu')).toBe(1)
   })

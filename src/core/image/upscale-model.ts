@@ -1,23 +1,43 @@
 /**
- * O modelo do Ampliar com inteligência artificial (Melhorar imagem): o Real-ESRGAN "general x4v3" (Wang et al.,
+ * Os modelos do Melhorar imagem com inteligência artificial, um por tipo de imagem.
+ *
+ * Fotos: o Real-ESRGAN "general x4v3" (Wang et al.,
  * "Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data", ICCVW 2021; código e pesos do
  * repositório xinntao/Real-ESRGAN, BSD-3-Clause). É a rede compacta do projeto (SRVGGNetCompact, 1,2 milhão de
  * parâmetros): amplia 4 vezes e, ao mesmo tempo, tira o ruído e os blocos do JPG, porque foi treinada com fotos
  * estragadas como as reais. Na exportação ONNX do repositório jonathanst29/tinier-upscale-models (BSD-3-Clause, em
  * 32 bits, conferida pelo autor contra os pesos originais), 4,9 MB. Escolhido entre os de uso livre: o Real-ESRGAN
  * x4plus tem 67 MB e é umas 15 vezes mais lento; o Swin2SR leve (8 MB) foi treinado com fotos só reduzidas, sem
- * defeito, e realça os blocos do JPG em vez de tirá-los.
+ * defeito, e realça os blocos do JPG em vez de tirá-los; o 4xNomosWebPhoto RealPLKSR (30 MB, CC BY 4.0) dá uma pele
+ * mais natural, mas é umas 8 vezes mais lento e cria uma trama falsa em foto com ruído e JPG (medido em 29/12/2026).
+ *
+ * Desenhos, logos e textos: o Real-ESRGAN "animevideo v3" (dos mesmos autores e licença, 0,6 milhão de parâmetros, 2,5 MB),
+ * treinado com ilustrações: traço firme, cor chapada sem mancha, e metade do tempo. O "x4plus anime 6B" (18 MB) é 10
+ * vezes mais lento e engrossa os traços.
  */
 import type { ModelPack } from '../models.ts'
+import type { ImageKind } from './analysis.ts'
 
-export const UPSCALE_MODEL: ModelPack = {
+export const PHOTO_MODEL: ModelPack = {
   id: 'realesr-general-x4v3-899dc1e4',
   repo: 'jonathanst29/tinier-upscale-models',
   revision: '899dc1e4b22bbf1955c2f1739c085edc080cb366',
   files: [{ path: 'realesr-general-x4v3.onnx', bytes: 4_866_396, sha256: '924ebad6532777303582d4ce7811849b88869231a3ae7093e0f21200249df8d5' }],
 }
 
-/** Quantas vezes o modelo amplia. Os outros tamanhos (1,5×, 2×, 3×) saem do resultado dele, reduzido. */
+export const DRAWING_MODEL: ModelPack = {
+  id: 'realesr-animevideov3-185e9142',
+  repo: 'skillsafe-ai/realesr-animevideov3',
+  revision: '185e9142d439d17e3fb99395600fb7d08af09de5',
+  files: [{ path: 'model.onnx', bytes: 2_492_908, sha256: '78baa685a1a92cac6e14ab2af2a8ad0ef56fa48629563b1414e3a7acc54d86e2' }],
+}
+
+export const MODEL_FOR: Record<ImageKind, ModelPack> = { photo: PHOTO_MODEL, drawing: DRAWING_MODEL }
+
+/** Os dois vão juntos no primeiro uso: o tipo só é conhecido com a imagem aberta, e o segundo é pequeno. */
+export const UPSCALE_MODELS: readonly ModelPack[] = [PHOTO_MODEL, DRAWING_MODEL]
+
+/** Quantas vezes o modelo amplia. Os outros tamanhos (o original, 1,5×, 2×, 3×) saem do resultado dele, reduzido. */
 export const MODEL_SCALE = 4
 
 /**
@@ -40,13 +60,16 @@ export type UpscaleDevice = 'cpu' | 'gpu'
  * mais); a placa de vídeo, numa AMD integrada.
  */
 const SECONDS_PER_MEGAPIXEL: Record<UpscaleDevice, number> = { cpu: 40, gpu: 15 }
+/** O modelo de desenhos tem metade do tamanho e leva metade do tempo. */
+const DRAWING_SHARE = 0.5
 
 /** Acima disto, a tela avisa quanto tempo o modelo leva: perto de 3 minutos nos dois. Decidido em 19/12/2026. */
 export const SLOW_PIXELS: Record<UpscaleDevice, number> = { cpu: 4_000_000, gpu: 12_000_000 }
 
 /** Minutos que o modelo leva numa foto, em um computador: depende só das medidas dela, e não do aumento escolhido. */
-export function upscaleMinutes({ width, height }: { width: number; height: number }, device: UpscaleDevice): number {
-  return Math.max(1, Math.round(((width * height) / 1_000_000) * (SECONDS_PER_MEGAPIXEL[device] / 60)))
+export function upscaleMinutes({ width, height }: { width: number; height: number }, device: UpscaleDevice, kind: ImageKind = 'photo'): number {
+  const share = kind === 'drawing' ? DRAWING_SHARE : 1
+  return Math.max(1, Math.round(((width * height) / 1_000_000) * (SECONDS_PER_MEGAPIXEL[device] / 60) * share))
 }
 
 export interface PixelRect {

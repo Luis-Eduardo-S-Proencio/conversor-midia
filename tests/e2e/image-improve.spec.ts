@@ -5,7 +5,8 @@ import { button, download, expectColor, expectImage, expectNoAxeViolations, file
 import { errorsOf, watchErrors } from './kit-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
-// Melhorar imagem: nitidez, ruído e ampliação juntos, numa gravação só, com o antes e depois em tamanho real.
+// Melhorar imagem: com inteligência artificial (o padrão, menos no celular) ou por cálculo, com a nitidez, o ruído e a
+// ampliação numa gravação só, e o antes e depois em tamanho real.
 
 test.describe.configure({ timeout: 90_000 })
 
@@ -18,11 +19,12 @@ const openTool = (page: Page, address = '/imagens/melhorar') => openImageTool(pa
 const compare = (page: Page) => page.getByRole('group', { name: 'Antes e depois em tamanho real' })
 const ready = (page: Page) => expect(compare(page)).toHaveAttribute('aria-busy', 'false')
 
-/** Ampliar por cálculo. No celular, é o único jeito: a escolha não aparece. */
+/** Por cálculo, com cada força nos controles. No celular, é o único jeito: a escolha não aparece. */
 async function chooseMath(page: Page) {
   const ai = page.getByRole('radio', { name: 'Inteligência artificial' })
   if (test.info().project.name === 'mobile') await expect(ai).toHaveCount(0)
   else await page.getByRole('radio', { name: 'Cálculo' }).click()
+  await page.getByRole('radio', { name: 'Manuais' }).click()
 }
 
 interface Drawing {
@@ -115,6 +117,7 @@ test('nitidez (endereço antigo): o contorno fica mais marcado, e o liso não mu
   test.skip(!(await hasOffscreenCanvas(page)), 'motor sem OffscreenCanvas')
   await expect(page.getByRole('button', { name: 'Nitidez' })).toHaveAttribute('aria-pressed', 'true')
   await fileInput(page).setInputFiles(await photo(page))
+  await chooseMath(page)
   await ready(page)
   await button(page, 'Melhorar').click()
   await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused()
@@ -131,6 +134,7 @@ test('reduzir ruído: menos grão nas áreas lisas, com o quadrado no lugar', as
   await openTool(page, '/imagens/melhorar?modo=ruido')
   const original = await photo(page, { grain: 16 })
   await fileInput(page).setInputFiles(original)
+  await chooseMath(page)
   await expect(page.getByRole('slider', { name: 'Reduzir ruído' })).toHaveValue('50')
   await page.getByRole('slider', { name: 'Reduzir ruído' }).fill('70')
   await button(page, 'Melhorar').click()
@@ -165,6 +169,7 @@ test('antes e depois em tamanho real: a marca anda, e o detalhe é o do arquivo'
   await openTool(page)
   const original = await photo(page, { width: 1600, height: 1200 })
   await fileInput(page).setInputFiles(original)
+  await chooseMath(page)
   await ready(page)
   const tile = page.getByRole('img', { name: 'Depois: detalhe de alvo.png' })
   const pixel = (x: number, y: number) => tile.evaluate((canvas: HTMLCanvasElement, at) => canvas.getContext('2d')?.getImageData(at.x, at.y, 1, 1).data[0], { x, y })
@@ -188,6 +193,7 @@ test('antes e depois em tamanho real: a marca anda, e o detalhe é o do arquivo'
 test('nada ligado: o botão explica; aumento grande demais também', async ({ page }) => {
   await openTool(page)
   await chooseLarge(page, 5000, 3500)
+  await chooseMath(page)
   await ready(page)
   await page.getByRole('slider', { name: 'Nitidez' }).fill('0')
   await expect(button(page, 'Melhorar')).toBeDisabled()
@@ -215,6 +221,8 @@ test('lote: estragada recusada, as outras num ZIP; mudar as opções refaz; nada
     { name: 'texto.png', mimeType: 'image/png', buffer: await readFile(fixture('texto.png')) },
   ])
   await expect(page.getByRole('status')).toHaveText('2 arquivos prontos para melhorar. 2 arquivos recusados; os motivos estão na lista.')
+  await chooseMath(page)
+  await page.getByRole('radio', { name: 'Original' }).click()
   await button(page, 'Melhorar 2 imagens').click()
   await expect(page.getByRole('heading', { name: '2 imagens melhoradas' })).toBeFocused()
   const zip = await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))
@@ -226,7 +234,6 @@ test('lote: estragada recusada, as outras num ZIP; mudar as opções refaz; nada
 
   await button(page, 'Alterar opções').click()
   await page.getByRole('radio', { name: '2×' }).click()
-  await chooseMath(page)
   await button(page, 'Melhorar 2 imagens').click()
   const larger = unzipSync((await download(page, page.getByRole('button', { name: /^Baixar \d+ imagens em ZIP$/ }))).bytes)
   expectImage(larger['a-melhorada.jpg']!, 'jpeg', 800, 600)
@@ -237,6 +244,7 @@ test('cancelar no meio, e a seguinte funciona', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'desktop', 'precisa de um processamento longo e previsível: conferido no Chromium desktop')
   await openTool(page)
   await chooseLarge(page, 5000, 4000)
+  await chooseMath(page)
   await ready(page)
   await page.getByRole('slider', { name: 'Reduzir ruído' }).fill('60')
   await button(page, 'Melhorar').click()
@@ -251,6 +259,7 @@ test('foto de 48 megapixels: nitidez e ruído terminam', async ({ page }, testIn
   test.skip(testInfo.project.name !== 'desktop', 'tamanho conferido uma vez, no Chromium')
   await openTool(page)
   await chooseLarge(page, 8000, 6000)
+  await chooseMath(page)
   await page.getByRole('slider', { name: 'Reduzir ruído' }).fill('40')
   await button(page, 'Melhorar').click()
   await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 80_000 })
@@ -258,7 +267,7 @@ test('foto de 48 megapixels: nitidez e ruído terminam', async ({ page }, testIn
   expectImage(result.bytes, 'jpeg', 8000, 6000)
 })
 
-test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, não baixa de novo, e nada vem de fora do site', async ({ page, baseURL }, testInfo) => {
+test('com IA: pergunta antes de baixar, amplia com o contorno firme, compara em tamanho real, não baixa de novo, e nada vem de fora do site', async ({ page, baseURL }, testInfo) => {
   test.skip(!['desktop', 'firefox'].includes(testInfo.project.name), 'o modelo é o mesmo em todas as larguras: conferido no Chromium e no Firefox')
   test.setTimeout(180_000)
   const requests: string[] = []
@@ -273,16 +282,17 @@ test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, nã
 
   // "Agora não" não baixa nada.
   await button(page, 'Melhorar').click()
-  const question = page.getByRole('alertdialog', { name: 'Baixar o modelo de ampliação?' })
-  await expect(question).toContainText('18,2 MB')
+  const question = page.getByRole('alertdialog', { name: 'Baixar os modelos de inteligência artificial?' })
+  await expect(question).toContainText('20,6 MB')
   await expect(question).toContainText('Sua foto não é enviada')
   await question.getByRole('button', { name: 'Agora não' }).click()
   await expect(question).toHaveCount(0)
   expect(models()).toBe(0)
 
   await button(page, 'Melhorar').click()
-  await question.getByRole('button', { name: 'Baixar e ampliar' }).click()
+  await question.getByRole('button', { name: 'Baixar e melhorar' }).click()
   await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 120_000 })
+  await expect(page.getByText('Tipo reconhecido: desenho ou texto.')).toBeVisible()
   const result = await download(page, button(page, 'Baixar imagem'))
   expect(result.name).toBe('alvo-melhorada.png')
   expectImage(result.bytes, 'png', 240, 180)
@@ -292,6 +302,15 @@ test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, nã
   // O quadrado começa no pixel 72 (36 no original): o modelo deixa a borda em até 2 pixels; o cálculo, em mais.
   expect(line.slice(60, 84).filter((value) => value > 85 && value < 165).length).toBeLessThanOrEqual(2)
   expect(models()).toBeGreaterThan(0)
+
+  // O resultado sobre o original, um pixel do arquivo por ponto da tela, com a divisória.
+  await expect(page.getByRole('radio', { name: 'Comparar' })).toBeChecked()
+  const after = compare(page).getByRole('img', { name: 'Depois: alvo.png' })
+  await expect(after).toBeVisible()
+  expect(await after.evaluate((image) => [image.clientWidth, image.clientHeight])).toEqual([240, 180])
+  await compare(page).getByRole('slider', { name: 'Divisória entre antes e depois' }).fill('20')
+  await expectNoAxeViolations(page)
+  expect(await horizontalOverflow(page)).toBe(0)
 
   // Guardado no aparelho: a próxima não pergunta nem baixa de novo.
   const before = models()
@@ -305,19 +324,24 @@ test('ampliar com IA: pergunta antes de baixar, amplia com o contorno firme, nã
   expect(requests.filter((url) => !url.startsWith(baseURL ?? '') && !url.startsWith('blob:') && !url.startsWith('data:'))).toEqual([])
 })
 
-test('no celular, a ampliação é por cálculo: sem a escolha da inteligência artificial e sem baixar modelo', async ({ page }, testInfo) => {
+test('no celular, é por cálculo e automático: sem a escolha da inteligência artificial e sem baixar modelo', async ({ page }, testInfo) => {
   test.skip(testInfo.project.name !== 'mobile', 'só o celular fica sem a inteligência artificial')
   const requests: string[] = []
   page.on('request', (request) => requests.push(request.url()))
-  await openTool(page, '/imagens/melhorar?modo=ampliar')
+  await openTool(page)
   await fileInput(page).setInputFiles(await photo(page))
   await ready(page)
-  await expect(page.getByRole('slider', { name: 'Realce da ampliação' })).toBeVisible()
-  await expect(page.getByText('Como ampliar')).toHaveCount(0)
+  await expect(page.getByRole('radio', { name: 'Automáticos' })).toBeChecked()
+  await expect(page.getByText('De 400 × 300 para 1600 × 1200')).toBeVisible()
+  await expect(page.getByText('Como melhorar')).toHaveCount(0)
   await expect(page.getByText('Inteligência artificial', { exact: true })).toHaveCount(0)
   await button(page, 'Melhorar').click()
   await expect(page.getByRole('heading', { name: 'Imagem melhorada' })).toBeFocused({ timeout: 30_000 })
-  expectImage((await download(page, button(page, 'Baixar imagem'))).bytes, 'png', 800, 600)
+  expectImage((await download(page, button(page, 'Baixar imagem'))).bytes, 'png', 1600, 1200)
+  await expect(page.getByRole('radio', { name: 'Comparar' })).toBeChecked()
+  await expect(compare(page).getByRole('img', { name: 'Depois: alvo.png' })).toBeVisible()
+  expect(await horizontalOverflow(page)).toBe(0)
+  await expectNoAxeViolations(page)
   expect(requests.filter((url) => url.includes('/modelos/') || url.includes('ort-wasm'))).toEqual([])
 })
 
@@ -326,15 +350,17 @@ test('acessibilidade, rolagem lateral e alvos de toque', async ({ page }, testIn
   await openTool(page)
   await expectNoAxeViolations(page)
   await fileInput(page).setInputFiles([await photo(page, { name: 'a.png', width: 1600, height: 1200 }), await photo(page, { name: 'b.png' })])
-  await ready(page)
   await page.getByRole('radio', { name: '2×' }).click()
-  // Com a inteligência artificial (o padrão ao ampliar, menos no celular), sem o antes e depois; com o cálculo, ele volta.
+  // Com a inteligência artificial (o padrão, menos no celular), sem o antes e depois; com o cálculo, ele volta.
   if (testInfo.project.name !== 'mobile') {
     await expect(page.getByRole('radio', { name: 'Inteligência artificial' })).toBeChecked()
     await expectNoAxeViolations(page)
     expect(await horizontalOverflow(page)).toBe(0)
     await page.getByRole('radio', { name: 'Cálculo' }).click()
+    await ready(page)
+    await expectNoAxeViolations(page)
   }
+  await page.getByRole('radio', { name: 'Manuais' }).click()
   await ready(page)
   await expectNoAxeViolations(page)
   expect(await horizontalOverflow(page)).toBe(0)

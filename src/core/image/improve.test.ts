@@ -1,7 +1,8 @@
 import { describe, expect, it } from 'vitest'
 import { clampCenter, detailArea } from './detail'
-import { denoise, sharpen, type Pixels } from './filters'
-import { fitsImproved, improveSource, improvedSize, isImproveIdle, upscaleSteps, type ImproveSettings } from './improve'
+import { denoise, flattenColors, sharpen, type Pixels } from './filters'
+import type { ImageFeatures } from './analysis'
+import { autoFactor, autoSettings, fitsImproved, improveSource, improvedSize, isImproveIdle, upscaleSteps, type ImproveSettings } from './improve'
 
 const NONE: ImproveSettings = { denoise: 0, factor: 1, crisp: 0, sharpen: 0, radius: 2 }
 
@@ -96,6 +97,69 @@ describe('nitidez', () => {
     expect(stats(image, [8, 30]).deviation).toBe(0)
     expect(stats(image, [46, 48]).mean).toBeLessThan(60)
     expect(stats(image, [48, 50]).mean).toBeGreaterThan(190)
+  })
+})
+
+describe('limpar as áreas chapadas de um desenho', () => {
+  it('a sujeira em volta do contorno some, e as cores não se misturam através dele', () => {
+    const image = noisyEdge(0)
+    const clean = image.data.slice()
+    // Sujeira de até 10 tons, dos dois lados do contorno.
+    for (let at = 0; at < image.data.length; at += 1) if (at % 4 < 3) image.data[at] = (image.data[at] ?? 0) + (((at >> 2) * 7) % 21) - 10
+    const worst = () => Math.max(...image.data.map((value, at) => Math.abs(value - (clean[at] ?? 0))))
+    const before = worst()
+    flattenColors(image, 24)
+    // O pior ponto é o do canto, com menos vizinhos.
+    expect(worst()).toBeLessThan(before / 2)
+    expect([...image.data].filter((_, at) => at % 4 === 3).every((alpha) => alpha === 255)).toBe(true)
+  })
+})
+
+describe('nitidez sem halo', () => {
+  it('o contorno fica mais firme sem passar dos tons em volta', () => {
+    // Uma borda borrada em seis pixels.
+    const image = noisyEdge(0)
+    const [low, high] = [70, 180]
+    for (let pixel = 0; pixel < image.width * image.height; pixel += 1) {
+      const share = Math.min(1, Math.max(0, ((pixel % image.width) - 44) / 7))
+      image.data.set([0, 1, 2].map(() => low + share * (high - low)), pixel * 4)
+    }
+    const soft = { ...image, data: image.data.slice() }
+    sharpen(image, 1.5, 2, true)
+    const row = Array.from({ length: image.width }, (_, x) => image.data[(20 * image.width + x) * 4 + 1] ?? 0)
+    expect(Math.min(...row)).toBeGreaterThanOrEqual(low - 4)
+    expect(Math.max(...row)).toBeLessThanOrEqual(high + 4)
+    // A borda, do escuro ao claro, ocupa menos pixels.
+    const between = (data: Uint8ClampedArray) => row.filter((_, x) => Math.abs((data[(20 * image.width + x) * 4 + 1] ?? 0) - (low + high) / 2) < 45).length
+    expect(between(image.data)).toBeLessThan(between(soft.data))
+  })
+})
+
+describe('ajustes automáticos', () => {
+  const photo: ImageFeatures = { flat: 0.1, repeated: 0.3, edged: 0.2, paper: 0.1, texture: 0.6, noise: 0.4, stretch: 1 }
+  const drawing: ImageFeatures = { flat: 0.8, repeated: 1, edged: 0.2, paper: 0.3, texture: 0.02, noise: 0, stretch: 1 }
+  const tone = { gains: [1, 1, 1], low: 0, high: 200, gamma: 1 } as unknown as NonNullable<Parameters<typeof autoSettings>[2]>
+  const request = { auto: true, factor: 2, tone: true } as const
+
+  it('foto limpa não perde textura; com ruído, limpa mais e realça menos', () => {
+    const clean = autoSettings(photo, request, null)
+    const noisy = autoSettings({ ...photo, noise: 6 }, request, null)
+    expect(clean.denoise).toBe(0)
+    expect(noisy.denoise).toBeGreaterThan(0.4)
+    expect(noisy.sharpen).toBeLessThan(clean.sharpen)
+    expect(clean.limited && noisy.limited).toBe(true)
+  })
+
+  it('imagem esticada ganha contorno mais largo; a cor e a luz são só das fotos', () => {
+    expect(autoSettings({ ...photo, stretch: 4 }, request, null).radius).toBeGreaterThan(autoSettings(photo, request, null).radius)
+    expect(autoSettings(photo, request, tone).tone).toBe(tone)
+    expect(autoSettings(drawing, request, tone)).not.toHaveProperty('tone')
+    expect(autoSettings(drawing, request, null)).toMatchObject({ denoise: 0, flatten: 24 })
+    expect(autoSettings(photo, request, null)).not.toHaveProperty('flatten')
+  })
+
+  it('o aumento automático leva a imagem até perto de 2560 pixels, sem passar', () => {
+    expect([640, 641, 854, 1280, 1700, 1707, 6000].map((width) => autoFactor({ width, height: 400 }))).toEqual([4, 3, 2, 2, 1.5, 1, 1])
   })
 })
 

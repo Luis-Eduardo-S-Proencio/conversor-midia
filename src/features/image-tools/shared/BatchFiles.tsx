@@ -67,6 +67,8 @@ interface BatchFilesProps {
   backdrop?: string
   /** Prévia própria da ferramenta para a imagem mostrada (ex.: antes e depois em tamanho real), enquanto não processa. */
   renderPreview?: (item: BatchItem) => ReactNode
+  /** Comparação própria da ferramenta para um arquivo pronto, no lugar das duas imagens inteiras; a tela já abre nela. */
+  renderComparison?: (item: BatchItem) => ReactNode
   /** Gerúndio da ferramenta ("Comprimindo"), para o nome da barra de progresso. */
   progressVerb: string
   /** A comparação do arquivo único, para o botão "Ver resultado" do painel levar até ela. */
@@ -82,10 +84,11 @@ interface ResultComparisonProps {
   /** Nome acessível da prévia original. */
   name: string
   containerRef?: Ref<HTMLDivElement>
+  comparison?: ReactNode
 }
 
 /** Como ficou e o original, um de cada vez ou sobrepostos. A prévia original sai sem o fundo escolhido: é a imagem de antes. */
-function ResultComparison({ item, name, containerRef }: ResultComparisonProps) {
+function ResultComparison({ item, name, containerRef, comparison }: ResultComparisonProps) {
   const url = item.output?.url
   if (!url || !item.output || !item.previewUrl) return null
   return (
@@ -94,7 +97,8 @@ function ResultComparison({ item, name, containerRef }: ResultComparisonProps) {
       containerRef={containerRef}
       result={<ResultImage key={url} src={url} name={item.output.name} />}
       original={<FilePreview src={item.previewUrl} alt={`Pré-visualização de ${name}`} />}
-      overlay={<CompareSlider beforeUrl={item.previewUrl} afterUrl={url} name={item.output.name} />}
+      startWithOverlay={comparison !== undefined}
+      overlay={comparison ?? <CompareSlider beforeUrl={item.previewUrl} afterUrl={url} name={item.output.name} />}
     />
   )
 }
@@ -109,6 +113,7 @@ export function BatchFiles({
   headingRef,
   backdrop,
   renderPreview,
+  renderComparison,
   progressVerb,
   compareRef,
   onAdd,
@@ -209,7 +214,7 @@ export function BatchFiles({
 
       {listFirst && list}
 
-      {single && (single.status === 'done' && single.output?.url ? <ResultComparison item={single} name={single.name} containerRef={compareRef} /> : previewOf(single))}
+      {single && (single.status === 'done' && single.output?.url ? <ResultComparison item={single} name={single.name} containerRef={compareRef} comparison={renderComparison?.(single)} /> : previewOf(single))}
 
       {shown && !viewing && previewOf(shown)}
 
@@ -224,7 +229,7 @@ export function BatchFiles({
             </h3>
             <IconButton icon={X} label="Fechar a comparação" onClick={closeViewing} />
           </div>
-          <ResultComparison item={viewing} name={viewing.name} />
+          <ResultComparison item={viewing} name={viewing.name} comparison={renderComparison?.(viewing)} />
         </section>
       )}
 

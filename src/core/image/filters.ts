@@ -42,16 +42,49 @@ export function boxBlur(source: Float32Array, width: number, height: number, rad
   return out
 }
 
-/** Máscara de nitidez na luminosidade: realça contornos sem mudar as cores. */
-export function sharpen({ width, height, data }: Pixels, amount: number, radius: number): void {
+/** O menor e o maior valor em volta de cada ponto (um quadrado de `radius` para cada lado). */
+function extremes(source: Float32Array, width: number, height: number, radius: number): { low: Float32Array; high: Float32Array } {
+  const pass = (values: Float32Array, pick: (a: number, b: number) => number) => {
+    const rows = new Float32Array(values.length)
+    const out = new Float32Array(values.length)
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        let best = values[y * width + x] ?? 0
+        for (let at = Math.max(0, x - radius); at <= Math.min(width - 1, x + radius); at += 1) best = pick(best, values[y * width + at] ?? 0)
+        rows[y * width + x] = best
+      }
+    }
+    for (let y = 0; y < height; y += 1) {
+      for (let x = 0; x < width; x += 1) {
+        let best = rows[y * width + x] ?? 0
+        for (let at = Math.max(0, y - radius); at <= Math.min(height - 1, y + radius); at += 1) best = pick(best, rows[at * width + x] ?? 0)
+        out[y * width + x] = best
+      }
+    }
+    return out
+  }
+  return { low: pass(source, Math.min), high: pass(source, Math.max) }
+}
+
+/** Com teto, o quanto a nitidez ainda pode passar dos tons em volta. */
+const OVERSHOOT = 1
+
+/**
+ * Máscara de nitidez na luminosidade: realça contornos sem mudar as cores. Com `limited`, o contorno fica mais curto,
+ * mas nunca mais claro nem mais escuro que os tons em volta dele: sem o halo da nitidez comum.
+ */
+export function sharpen({ width, height, data }: Pixels, amount: number, radius: number, limited = false): void {
   const luma = new Float32Array(width * height)
   for (let pixel = 0; pixel < luma.length; pixel += 1) luma[pixel] = 0.2126 * (data[pixel * 4] ?? 0) + 0.7152 * (data[pixel * 4 + 1] ?? 0) + 0.0722 * (data[pixel * 4 + 2] ?? 0)
   const soft = boxBlur(boxBlur(luma, width, height, radius), width, height, radius)
+  const around = limited ? extremes(luma, width, height, Math.max(1, Math.round(radius))) : null
   for (let pixel = 0; pixel < luma.length; pixel += 1) {
-    const detail = (luma[pixel] ?? 0) - (soft[pixel] ?? 0)
+    const light = luma[pixel] ?? 0
+    const detail = light - (soft[pixel] ?? 0)
     // Diferenças minúsculas são ruído: realçá-las só granularia o céu e a pele.
     const weight = Math.min(1, Math.max(0, (Math.abs(detail) - 1.5) / 4))
-    const change = detail * amount * weight
+    const wanted = detail * amount * weight
+    const change = around ? Math.min((around.high[pixel] ?? 0) + OVERSHOOT - light, Math.max((around.low[pixel] ?? 0) - OVERSHOOT - light, wanted)) : wanted
     data[pixel * 4] = (data[pixel * 4] ?? 0) + change
     data[pixel * 4 + 1] = (data[pixel * 4 + 1] ?? 0) + change
     data[pixel * 4 + 2] = (data[pixel * 4 + 2] ?? 0) + change
@@ -124,6 +157,48 @@ export function denoise({ width, height, data }: Pixels, strength: number): void
     data[pixel * 4] = r
     data[pixel * 4 + 1] = (light - 0.299 * r - 0.114 * b) / 0.587
     data[pixel * 4 + 2] = b
+  }
+}
+
+const FLATTEN_RADIUS = 2
+const FLATTEN_PASSES = 2
+
+/** Quantos pixels em volta a limpeza dos desenhos olha. */
+export const FLATTEN_REACH = FLATTEN_RADIUS * FLATTEN_PASSES
+
+/**
+ * Limpa as áreas chapadas de um desenho: cada pixel vira a média dos vizinhos de cor quase igual (até `reach` de
+ * diferença em cada canal). A sujeira que o JPG deixa em volta dos traços some, e nada passa de um lado ao outro do
+ * contorno, que a nitidez depois firma sem reforçar essa sujeira.
+ */
+export function flattenColors({ width, height, data }: Pixels, reach: number): void {
+  for (let pass = 0; pass < FLATTEN_PASSES; pass += 1) {
+    const from = data.slice()
+    for (let y = 0; y < height; y += 1) {
+      const [top, bottom] = [Math.max(0, y - FLATTEN_RADIUS), Math.min(height - 1, y + FLATTEN_RADIUS)]
+      for (let x = 0; x < width; x += 1) {
+        const [left, right] = [Math.max(0, x - FLATTEN_RADIUS), Math.min(width - 1, x + FLATTEN_RADIUS)]
+        const at = (y * width + x) * 4
+        const red = from[at] ?? 0
+        const green = from[at + 1] ?? 0
+        const blue = from[at + 2] ?? 0
+        let [r, g, b, count] = [0, 0, 0, 0]
+        for (let row = top; row <= bottom; row += 1) {
+          for (let other = (row * width + left) * 4, end = (row * width + right) * 4; other <= end; other += 4) {
+            const [nr, ng, nb] = [from[other] ?? 0, from[other + 1] ?? 0, from[other + 2] ?? 0]
+            // O azul pesa pouco no que se vê, e é onde o JPG mais erra.
+            if (Math.abs(nr - red) > reach || Math.abs(ng - green) > reach || Math.abs(nb - blue) > reach * 2) continue
+            r += nr
+            g += ng
+            b += nb
+            count += 1
+          }
+        }
+        data[at] = r / count
+        data[at + 1] = g / count
+        data[at + 2] = b / count
+      }
+    }
   }
 }
 

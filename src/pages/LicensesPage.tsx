@@ -149,11 +149,12 @@ const SECTIONS: readonly LegalSection[] = [
   },
   {
     id: 'ampliar',
-    title: 'Ampliar com inteligência artificial',
+    title: 'Melhorar imagem com inteligência artificial',
     content: (
       <p>
-        No Melhorar imagem, a ampliação com inteligência artificial usa o modelo Real-ESRGAN, de Xintao Wang e outros (BSD-3-Clause), na
-        exportação para ONNX do repositório tinier-upscale-models (BSD-3-Clause). A procedência do modelo está descrita no arquivo das licenças. Ele é executado no aparelho pelo ONNX Runtime, da Microsoft
+        O Melhorar imagem com inteligência artificial usa dois modelos do Real-ESRGAN, de Xintao Wang e outros (BSD-3-Clause): um para fotos, na
+        exportação para ONNX do repositório tinier-upscale-models (BSD-3-Clause), e outro para desenhos e textos, na do repositório
+        skillsafe-ai/realesr-animevideov3 (BSD-3-Clause). A procedência dos modelos está descrita no arquivo das licenças. Eles são executados no aparelho pelo ONNX Runtime, da Microsoft
         (MIT):{' '}
         <a href="/licencas/ampliar.txt" className={LEGAL_LINK}>
           textos das licenças

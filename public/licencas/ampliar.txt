@@ -1,15 +1,16 @@
-Licenças do que o Ampliar com inteligência artificial (Melhorar imagem) do Moldak usa: o modelo que
-amplia a foto e a biblioteca que o executa no próprio aparelho.
+Licenças do que o Melhorar imagem com inteligência artificial do Moldak usa: os modelos que
+refazem a imagem e a biblioteca que os executa no próprio aparelho.
 
-Procedência do modelo: os pesos "general x4v3" foram publicados pelos autores no repositório do Real-ESRGAN, sob a
-licença BSD-3-Clause dele, sem uma licença separada para os pesos. A conversão usada aqui
-(jonathanst29/tinier-upscale-models) declara a mesma licença.
+Procedência dos modelos: os pesos "general x4v3" (fotos) e "animevideo v3" (desenhos e textos) foram publicados pelos autores no repositório do Real-ESRGAN, sob a
+licença BSD-3-Clause dele, sem uma licença separada para os pesos. As conversões usadas aqui
+(jonathanst29/tinier-upscale-models e skillsafe-ai/realesr-animevideov3) declaram a mesma licença.
 
 ==============================================================================
-Real-ESRGAN "general x4v3", modelo de ampliação (https://github.com/xinntao/Real-ESRGAN)
+Real-ESRGAN "general x4v3" (fotos) e "animevideo v3" (desenhos e textos) (https://github.com/xinntao/Real-ESRGAN)
 Wang, X. et al., "Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data",
 ICCV Workshops 2021. Exportado para ONNX, em 32 bits, em
-https://huggingface.co/jonathanst29/tinier-upscale-models (BSD-3-Clause, a mesma dos pesos originais).
+https://huggingface.co/jonathanst29/tinier-upscale-models e em
+https://huggingface.co/skillsafe-ai/realesr-animevideov3 (BSD-3-Clause, a mesma dos pesos originais).
 ==============================================================================
 
 BSD 3-Clause License

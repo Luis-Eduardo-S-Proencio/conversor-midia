@@ -1,27 +1,30 @@
 /** Melhorar imagem no Worker: ruído, ampliação e nitidez, nesta ordem, por cálculo. */
 import type { DetailView } from '../core/image/detail'
 import { detailArea } from '../core/image/detail'
-import { DENOISE_REACH, denoise, sharpen, sharpenReach } from '../core/image/filters'
+import { DENOISE_REACH, FLATTEN_REACH, denoise, flattenColors, sharpen, sharpenReach } from '../core/image/filters'
 import { improveSource, improvedSize, upscaleSteps, type ImproveSettings, type PixelArea } from '../core/image/improve'
 import { createCanvas } from './decode-image'
-import { free, inBands, surfaceFrom, type Surface } from './photo/surface'
+import { applyTone } from '../core/image/tone'
+import { eachPixelRow, free, inBands, surfaceFrom, type Surface } from './photo/surface'
 
-function sharpenSurface(surface: Surface, amount: number, radius: number): void {
-  inBands(surface, sharpenReach(radius), (image) => sharpen(image, amount, radius))
+function sharpenSurface(surface: Surface, amount: number, radius: number, limited: boolean): void {
+  inBands(surface, sharpenReach(radius), (image) => sharpen(image, amount, radius, limited))
 }
 
 /** Devolve a superfície melhorada (a mesma ou outra; a recebida é liberada quando não é a devolvida). */
-export function improve(surface: Surface, { denoise: noise, factor, crisp, sharpen: amount, radius }: ImproveSettings): Surface {
+export function improve(surface: Surface, { denoise: noise, flatten = 0, factor, crisp, sharpen: amount, radius, limited = false, tone }: ImproveSettings): Surface {
   // Antes de ampliar: depois, o grão viraria mancha, maior e mais difícil de separar do detalhe.
   if (noise > 0) inBands(surface, DENOISE_REACH, (image) => denoise(image, noise))
+  if (flatten > 0) inBands(surface, FLATTEN_REACH, (image) => flattenColors(image, flatten))
   let current = surface
   for (const step of upscaleSteps(factor)) {
     const larger = surfaceFrom(current.canvas, current.canvas.width * step, current.canvas.height * step)
     free(current)
-    if (crisp > 0) sharpenSurface(larger, crisp, step >= 1.5 ? 1.5 : 1)
+    if (crisp > 0) sharpenSurface(larger, crisp, step >= 1.5 ? 1.5 : 1, limited)
     current = larger
   }
-  if (amount > 0) sharpenSurface(current, amount, radius)
+  if (amount > 0) sharpenSurface(current, amount, radius, limited)
+  if (tone) eachPixelRow(current, (data) => applyTone(data, tone))
   return current
 }
 

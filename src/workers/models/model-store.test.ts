@@ -3,7 +3,7 @@ import { createRequire } from 'node:module'
 import { describe, expect, it } from 'vitest'
 import { packsFor, SPEECH_DETECTOR, WHISPER_BASE } from '../../core/audio/speech-models'
 import { BACKGROUND_MODEL } from '../../core/image/background-model'
-import { UPSCALE_MODEL } from '../../core/image/upscale-model'
+import { PHOTO_MODEL } from '../../core/image/upscale-model'
 import { ALL_MODEL_PACKS } from '../../core/models'
 import { ALL_DOWNLOADS, downloadsFor, ENGINES, ORT_WASM_BYTES, ORT_WASM_URL } from './model-store'
 
@@ -44,8 +44,8 @@ describe('o que o Transcrever áudio baixa', () => {
   })
 
   it('o Ampliar com IA na placa de vídeo baixa o motor dela no lugar do comum, e os dois ficam guardados', () => {
-    const downloads = downloadsFor([UPSCALE_MODEL], 'gpu')
-    expect(downloads.map((item) => item.url)).toEqual([`/modelos/${UPSCALE_MODEL.id}/realesr-general-x4v3.onnx`, ENGINES.gpu.url])
+    const downloads = downloadsFor([PHOTO_MODEL], 'gpu')
+    expect(downloads.map((item) => item.url)).toEqual([`/modelos/${PHOTO_MODEL.id}/realesr-general-x4v3.onnx`, ENGINES.gpu.url])
     for (const item of downloads) expect(ALL_DOWNLOADS).toContainEqual(item)
     expect(ENGINES.gpu.url).not.toBe(ORT_WASM_URL)
     expect(downloads.reduce((sum, item) => sum + item.bytes, 0) / 1024 / 1024).toBeCloseTo(30.3, 1)

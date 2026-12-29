@@ -1,6 +1,7 @@
 import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture, hasOffscreenCanvas, openImageTool } from './image-tool.ts'
 import { documentFixture } from './kit-tool.ts'
+import { PHONE_HOME } from '../../src/pages/home/home-layout.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 /**
@@ -113,6 +114,9 @@ test.describe('Operação em andamento', () => {
         await passwords.first().fill('Senha-123')
         await passwords.nth(1).fill('Senha-123')
       }
+      // Com a inteligência artificial, a pergunta do download viria antes do progresso. No tablet, a janela baixa conta como
+      // celular (`PHONE_HOME`): ali é sempre por cálculo, e a escolha não aparece.
+      if (path === '/imagens/melhorar' && !(await page.evaluate((query) => matchMedia(query).matches, PHONE_HOME))) await page.getByRole('radio', { name: 'Cálculo' }).click()
       await expect(start).toBeEnabled({ timeout: 15_000 })
       await slowDown(page, 20_000)
       await start.click()

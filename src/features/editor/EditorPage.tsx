@@ -98,7 +98,7 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                       hint={opening ? 'Abrindo…' : inputHint(input)}
                     />
                   )}
-                  {disclaimer && <p className="max-w-160 px-5 text-secondary text-fg-muted">{disclaimer}</p>}
+                  {disclaimer && <p className="max-w-160 px-5 text-secondary text-wrap text-fg-muted">{disclaimer}</p>}
                 </>
               )}
             </div>

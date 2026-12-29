@@ -47,7 +47,7 @@ export function BatchActions({ summary, operation, labels, icon, size, problem, 
   }
 
   return (
-    <OperationSlot operation={operation} onCancel={onCancel} size={size}>
+    <OperationSlot onStage operation={operation} onCancel={onCancel} size={size}>
       {(starting) => {
         const waiting = starting && operation?.parts ? operation.parts.total : summary.ready + summary.failed
         return (

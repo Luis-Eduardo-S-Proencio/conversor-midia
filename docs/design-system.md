@@ -124,6 +124,7 @@ Lucide, sempre pelo componente `Icon` ([`src/components/ui/Icon.tsx`](../src/com
 | `ProgressBar` | `components/ui/ProgressBar.tsx` | a trilha com rótulo e porcentagem em cima |
 | `BusyNote` | `components/ui/BusyNote.tsx` | espera curta no lugar do conteúdo: obturador pequeno e uma frase, só depois de 200 ms |
 | `OperationPanel`, `OperationSlot` | `components/tool/OperationPanel.tsx` | a operação em andamento e o lugar do botão que a começa (ver Operações em andamento) |
+| `OperationStage` | `components/tool/OperationStage.tsx` | o progresso no lugar da prévia, no computador e no tablet; envolve a prévia, e o `OperationSlot` da mesma tela leva `onStage` |
 | `OperationError` | `components/tool/OperationError.tsx` | falha de uma operação: "Não foi possível concluir", o motivo e "Tentar novamente" |
 | `OpeningStage` | `components/tool/OpeningStage.tsx` | um editor abrindo o arquivo, no lugar da área de abrir, com a etapa verdadeira; com vários arquivos, quantos já abriram |
 | `Alert` | `components/ui/Alert.tsx` | mensagens; `error` usa `role="alert"`, os demais `status`; `live={false}` para textos fixos |
@@ -257,11 +258,13 @@ Pedido do usuário ("Sistema Premium de Progresso, Processamento e Feedback"). U
 |---|---|
 | Termina em menos de 150 ms | nada: nem o botão muda |
 | Até 350 ms | o próprio botão fica ocupado, com o obturador |
-| Mais longa | `OperationPanel` no lugar do botão (no celular, `PHONE_HOME`, no meio da tela, num `<dialog>` modal sobre o resto escurecido): lente, porcentagem grande, nome, arquivo, o que acontece agora, tempo e Cancelar |
+| Mais longa, no computador e no tablet | `OperationStage`, no lugar da prévia: sobre um quadro da foto ou do vídeo, ou o `OperationPanel` grande onde não há imagem (PDF, áudio, planilhas, ZIP). O botão fica onde está, ocupado e apagado |
+| Mais longa, no celular (`PHONE_HOME`) | `OperationPanel` no meio da tela, num `<dialog>` modal sobre o resto escurecido: lente, porcentagem grande, nome, arquivo, o que acontece agora, tempo e Cancelar |
 | Abrir arquivo num editor | `OpeningStage`, depois de 350 ms: sem porcentagem, com a etapa verdadeira |
 | Prévia, miniatura, tela baixando | `BusyNote` ou a linha de carregamento do alto |
 
 - **Identidade** ("A + D centralizado", escolhida pelo usuário entre propostas em 21/12/2026): no meio do cartão, a lente (`ProgressLens`): um anel que se fecha com a porcentagem em volta do obturador, que abre junto até formar o símbolo e, no resultado, vira o ✓ (`done-mark`). Num lote, o anel se divide em uma parte por arquivo (até 12), sem outra barra. Embaixo, a porcentagem grande (`gauge-number`), o nome, o arquivo e a etapa numa pílula, que sobe a cada troca ("Em andamento" não aparece quando há número). O cartão inteiro se enche de roxo até a porcentagem (`op-fill`, um degradê suave, exceção pedida); sem número, uma faixa o atravessa (`op-fill-search`). No celular, o painel fica no meio da tela, sobre o resto escurecido (escolha do usuário entre cinco posições): Esc não o fecha, e só Cancelar e o fim o tiram. Sem brilho.
+- **Lugar** (escolha do usuário entre cinco, em 28/12/2026): antes, o painel tomava o lugar do botão, no fim das opções, e saía cortado, com Cancelar fora da tela. Sobre a foto ou o vídeo (`look="picture"`), tudo começa cinza e a cor volta da esquerda para a direita com a porcentagem (`op-gray` numa janela que anda com `op-slide`); as cores são as do tema escuro nos dois temas (`op-picture`). A colagem usa a própria prévia (`look="live"`). A prévia continua montada, fora do teclado, e dá a altura do palco, com mínimo e com o máximo da janela. Quem clicou longe dali é levado até o progresso; ao cancelar ou falhar, a página volta ao botão. Se a prévia não tem o que desenhar (TIFF fora do Safari), fica o painel. Sem `backdrop-filter`: o Firefox não o aplica ali.
 - **Porcentagem só medida.** Arredondada para baixo, e nunca 100 antes de o resultado existir: com tudo processado, 99% e "Finalizando o resultado". Progresso 0 ou desconhecido é indeterminado.
 - **Etapa** (`step`): a frase vem de quem processa, quando a etapa começa mesmo ("Gravando o PDF"). `stage` é diferente: uma etapa com progresso próprio ("Baixando o modelo"), que recomeça a porcentagem.
 - **Tempo:** "Faltam cerca de 25 s" só depois de 1,5 s, 3% e cinco mudanças de progresso (no lote, uma: cada arquivo é uma medida). Sem isso, depois de 5 s, "Tempo decorrido: 12 s".

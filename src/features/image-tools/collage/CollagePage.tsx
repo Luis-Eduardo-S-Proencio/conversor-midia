@@ -19,9 +19,11 @@ import { Button } from '../../../components/ui/Button'
 import { Icon } from '../../../components/ui/Icon'
 import { MetaChips } from '../../../components/ui/MetaChips'
 import { OperationSlot } from '../../../components/tool/OperationPanel'
+import { OperationStage } from '../../../components/tool/OperationStage'
 import { useOperationTime } from '../../../components/tool/processing'
 import { COLLAGE_LIMITS } from '../../../core/image/collage'
 import { formatBytes } from '../../../core/format'
+import type { Operation } from '../../../core/operation'
 import { supportsImageWorker } from '../../../workers/image-client'
 import { ReuseResultButton } from '../../open/ReuseResultButton'
 import { useOpenFilesSource } from '../../shared/file-handoff'
@@ -38,16 +40,13 @@ const MODES: readonly { icon: LucideIcon; title: string; text: string }[] = [
 ]
 
 /** Ação principal de cada fase. Na barra do celular (`lg`), o resultado fica só com Baixar e o ícone de compartilhar. */
-function CollageActions({ collage, size }: { collage: Collage; size: 'md' | 'lg' }) {
-  // Uma imagem só, gravada de uma vez: não há porcentagem.
-  const hint = useOperationTime({ progress: undefined, active: collage.phase === 'rendering' })
-  const operation = collage.phase === 'rendering' ? { id: collage.runId, title: 'Montando a colagem', subject: `${collage.photos.length} fotos`, hint } : null
+function CollageActions({ collage, operation, size }: { collage: Collage; operation: Operation | null; size: 'md' | 'lg' }) {
   if (collage.phase === 'done') {
     return <DownloadActions getFiles={collage.getResultFiles} downloadLabel="Baixar colagem" size={size} stacked={size === 'md'} inline={size === 'lg'} />
   }
   const missing = collage.photos.length < COLLAGE_LIMITS.minPhotos && !collage.preparing
   return (
-    <OperationSlot operation={operation} onCancel={collage.cancel} size={size}>
+    <OperationSlot onStage operation={operation} onCancel={collage.cancel} size={size}>
       {(starting) => (
         <div className="grid gap-2">
           <Button variant="primary" size={size} block icon={LayoutDashboard} loading={starting} disabled={!starting && !collage.canCreate} onClick={() => void collage.create()}>
@@ -113,6 +112,9 @@ export function CollagePage() {
   const focusPickerWhenEmpty = useRef(false)
   const busy = phase === 'rendering'
   const items = batch.items
+  // Uma imagem só, gravada de uma vez: não há porcentagem.
+  const hint = useOperationTime({ progress: undefined, active: busy })
+  const operation = busy ? { id: collage.runId, title: 'Montando a colagem', subject: `${photos.length} fotos`, hint } : null
 
   const dragging = usePageFileDrop(collage.addFiles, supported && !busy)
   usePasteFiles(collage.addFiles, supported && items.length === 0)
@@ -142,7 +144,7 @@ export function CollagePage() {
     collage.reset()
   }
 
-  const actions = (size: 'md' | 'lg') => <CollageActions collage={collage} size={size} />
+  const actions = (size: 'md' | 'lg') => <CollageActions collage={collage} operation={operation} size={size} />
 
   return (
     <>
@@ -194,7 +196,9 @@ export function CollagePage() {
                 ) : photos.length === 0 ? (
                   <EmptyStage preparing={collage.preparing} rejected={items.filter((item) => item.status === 'rejected')} />
                 ) : (
-                  <CollageCanvas collage={collage} disabled={busy} onAnnounce={setCanvasNote} />
+                  <OperationStage operation={operation} onCancel={collage.cancel} look="live">
+                    <CollageCanvas collage={collage} disabled={busy} onAnnounce={setCanvasNote} />
+                  </OperationStage>
                 )}
                 {phase === 'editing' && photos.length === 1 && !collage.preparing && (
                   <div className="mt-3 flex flex-wrap items-center justify-center gap-3 rounded-lg border border-border bg-surface-1 p-3">

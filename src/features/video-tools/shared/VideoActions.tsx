@@ -34,7 +34,7 @@ export function VideoActions({ state, labels, icon, size, canStart, onStart, onC
 
   const ready = state.phase === 'ready' || state.phase === 'failed'
   return (
-    <OperationSlot operation={operation} onCancel={onCancel} size={size}>
+    <OperationSlot onStage operation={operation} onCancel={onCancel} size={size}>
       {(starting) => (
         <Button variant="primary" size={size} block icon={icon} loading={starting} disabled={!starting && (!ready || !canStart)} onClick={onStart}>
           {state.phase === 'opening' ? 'Abrindo…' : labels.action}

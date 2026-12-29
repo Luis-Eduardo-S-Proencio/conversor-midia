@@ -1,12 +1,13 @@
 import { expect, test, type Page } from '@playwright/test'
 import { button, expectNoAxeViolations, fileInput, fixture, hasOffscreenCanvas, openImageTool } from './image-tool.ts'
+import { documentFixture } from './kit-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 /**
  * O progresso como a pessoa o vê, do clique ao resultado. Os pedidos aos Workers são segurados por um tempo fixo
  * (`slowDown`): as fotos de teste são pequenas, e sem isso tudo terminaria antes de o painel aparecer.
  */
-async function open(page: Page) {
+async function holdWorkers(page: Page) {
   await page.addInitScript(() => {
     const send = Worker.prototype.postMessage
     Worker.prototype.postMessage = function (this: Worker, ...args: unknown[]) {
@@ -19,6 +20,10 @@ async function open(page: Page) {
       else deliver()
     }
   })
+}
+
+async function open(page: Page) {
+  await holdWorkers(page)
   await openImageTool(page, '/imagens/comprimir', 'Comprimir imagem')
   test.skip(!(await hasOffscreenCanvas(page)), 'este motor não tem OffscreenCanvas')
 }
@@ -87,6 +92,43 @@ test.describe('Operação em andamento', () => {
     await button(page, 'Comprimir').click()
     await expect(page.getByRole('heading', { name: 'Imagem comprimida' })).toBeVisible({ timeout: 20_000 })
   })
+
+  // Antes, no lugar do botão, o painel saía cortado no fim das opções, com Cancelar fora da tela (28/12/2026).
+  for (const { path, file, ready } of [
+    { path: '/imagens/melhorar', file: fixture('foto.jpg'), ready: 'Melhorar' },
+    { path: '/documentos/proteger', file: documentFixture('relatorio.pdf'), ready: 'Proteger PDF' },
+  ]) {
+    test(`janela baixa: o progresso fica inteiro na tela, e cancelar volta ao botão (${path})`, async ({ page, isMobile }) => {
+      test.skip(isMobile, 'no celular, o painel abre no meio da tela')
+      const width = page.viewportSize()?.width ?? 1280
+      await page.setViewportSize({ width, height: 640 })
+      await holdWorkers(page)
+      await page.goto(path)
+      await fileInput(page).setInputFiles(file)
+      const start = page.getByRole('main').getByRole('button', { name: ready, exact: true })
+      await expect(start).toBeVisible()
+      if (path === '/documentos/proteger') {
+        const passwords = page.getByRole('main').locator('input[type="password"]')
+        // O segundo campo só aparece com o primeiro preenchido.
+        await passwords.first().fill('Senha-123')
+        await passwords.nth(1).fill('Senha-123')
+      }
+      await expect(start).toBeEnabled({ timeout: 15_000 })
+      await slowDown(page, 20_000)
+      await start.click()
+
+      await expect(panel(page)).toHaveCount(1)
+      await expect(panel(page)).toBeFocused()
+      await expect(panel(page)).toBeInViewport({ ratio: 1 })
+      await expect(button(page, 'Cancelar')).toBeInViewport({ ratio: 1 })
+      expect(await horizontalOverflow(page)).toBeLessThanOrEqual(0)
+      await expectNoAxeViolations(page)
+      await button(page, 'Cancelar').press('Enter')
+      await expect(start).toBeFocused()
+      await expect(start).toBeInViewport({ ratio: 1 })
+      await expect(panel(page)).toHaveCount(0)
+    })
+  }
 
   test('com "reduzir movimento", o indicador fica parado e o texto continua', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' })

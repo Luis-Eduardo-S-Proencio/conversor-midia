@@ -1721,6 +1721,50 @@ html.theme-wave::view-transition-group(tema) {
   }
 }
 
+/*
+ * O progresso no lugar da prévia (OperationStage). A prévia continua montada e dá a altura, entre um mínimo onde o
+ * painel cabe e o que sobra da janela embaixo do cabeçalho e do título.
+ */
+@utility op-stage {
+  min-height: var(--op-min);
+  max-height: max(var(--op-min), calc(100dvh - var(--header-h) - 7rem));
+}
+
+@utility op-stage-panel {
+  --op-min: 24rem;
+}
+
+@utility op-stage-picture {
+  --op-min: 20rem;
+
+  background: #0b0b0d;
+}
+
+/* Sobre a foto ou o vídeo, as cores são as do tema escuro nos dois temas. */
+@utility op-picture {
+  --color-accent: #a78bfa;
+  --color-fg: #ffffff;
+  --color-fg-muted: #dcdce2;
+  --color-fg-subtle: #dcdce2;
+  --color-surface-3: rgb(24 24 30 / 0.82);
+  --color-surface-hover: rgb(255 255 255 / 0.24);
+  --color-border-strong: rgb(255 255 255 / 0.22);
+}
+
+/* O que ainda não foi processado: cinza e escuro. */
+@utility op-gray {
+  filter: grayscale(1) brightness(0.42);
+}
+
+/* A janela do cinza, o quadro dentro dela e o fio na frente andam juntos: a mesma transição do `op-fill`. */
+@utility op-slide {
+  transition: transform var(--dur-2) var(--ease-out);
+}
+
+@utility op-shade {
+  background: linear-gradient(transparent, rgb(6 6 10 / 0.88) 62%) bottom / 100% 12rem no-repeat;
+}
+
 /* Espera curta: só aparece se durar. */
 @utility delayed-in {
   animation: fade-in var(--dur-2) var(--ease-out) 200ms both;

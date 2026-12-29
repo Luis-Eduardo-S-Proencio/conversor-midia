@@ -11,6 +11,8 @@ const renderFiles = (items: BatchItem[]) =>
     <BatchFiles
       items={items}
       busy={items.some((item) => item.status === 'processing')}
+      operation={null}
+      onCancel={() => {}}
       headingRef={createRef()}
       progressVerb="Comprimindo"
       onAdd={() => {}}
@@ -39,6 +41,8 @@ describe('BatchFiles', () => {
       <BatchFiles
         items={items}
         busy={false}
+        operation={null}
+        onCancel={() => {}}
         renderPreview={(previewed) => <p>Antes e depois de {previewed.name}</p>}
         headingRef={createRef()}
         progressVerb="Comprimindo"

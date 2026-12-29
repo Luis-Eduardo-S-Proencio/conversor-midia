@@ -6,11 +6,13 @@ import { FileListItem, type FileItemState, type MessageTone } from '../../../com
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { FilePreview } from '../../../components/tool/FilePreview'
 import { ResultImage } from '../../../components/tool/ResultMedia'
+import { OperationStage } from '../../../components/tool/OperationStage'
 import { StickyStage } from '../../../components/tool/StickyStage'
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { FILE_KINDS } from '../../../core/file-kind'
 import { formatBytes, formatFileMeta } from '../../../core/format'
+import type { Operation } from '../../../core/operation'
 import type { BatchItem } from './batch-state'
 import { ACCEPTED_TYPES } from './constants'
 
@@ -56,6 +58,9 @@ function describeItem(item: BatchItem): ItemView {
 interface BatchFilesProps {
   items: readonly BatchItem[]
   busy: boolean
+  /** O processamento em andamento, mostrado sobre a prévia; `null`, nenhum. */
+  operation: Operation | null
+  onCancel: () => void
   notice?: string
   headingRef: RefObject<HTMLHeadingElement | null>
   /** Cor de fundo que o resultado terá onde a imagem é transparente (prévia do arquivo único). */
@@ -98,6 +103,8 @@ function ResultComparison({ item, name, containerRef }: ResultComparisonProps) {
 export function BatchFiles({
   items,
   busy,
+  operation,
+  onCancel,
   notice,
   headingRef,
   backdrop,
@@ -119,18 +126,22 @@ export function BatchFiles({
   const several = items.length > 1
   const shown = several ? (items.find((item) => item.id === shownId) ?? first) : undefined
   // No lote, a comparação de um arquivo pronto abre acima da lista; some quando o resultado é descartado.
-  const viewing = single ? undefined : items.find((item) => item.id === viewingId && item.status === 'done' && item.output?.url)
+  const viewing = single || operation ? undefined : items.find((item) => item.id === viewingId && item.status === 'done' && item.output?.url)
 
   const previewOf = (item: BatchItem) =>
-    item.previewUrl &&
+    !item.previewUrl ? (
+      <OperationStage operation={operation} onCancel={onCancel} />
+    ) :
     // A prévia própria (Comprimir, Melhorar) decide o que fica preso no alto do celular; a simples fica inteira.
-    (item.status === 'ready' && renderPreview ? (
+    item.status === 'ready' && renderPreview ? (
       renderPreview(item)
     ) : (
       <StickyStage>
-        <FilePreview src={item.previewUrl} alt={`Pré-visualização de ${item.name}`} backdrop={item.image?.hasAlpha ? backdrop : undefined} />
+        <OperationStage operation={operation} onCancel={onCancel} look="picture">
+          <FilePreview src={item.previewUrl} alt={`Pré-visualização de ${item.name}`} backdrop={item.image?.hasAlpha ? backdrop : undefined} />
+        </OperationStage>
       </StickyStage>
-    ))
+    )
 
   useEffect(() => {
     if (viewingId) viewingHeading.current?.focus()
@@ -201,6 +212,9 @@ export function BatchFiles({
       {single && (single.status === 'done' && single.output?.url ? <ResultComparison item={single} name={single.name} containerRef={compareRef} /> : previewOf(single))}
 
       {shown && !viewing && previewOf(shown)}
+
+      {/* Um arquivo só, sem prévia que o navegador mostre. */}
+      {!single && !several && first && previewOf(first)}
 
       {viewing && (
         <section aria-labelledby={viewingHeadingId} className="grid gap-3 rounded-lg border border-border bg-surface-1 p-3">

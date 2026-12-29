@@ -13,6 +13,8 @@ interface OperationPanelProps {
   /** Sem ele, a operação não pode ser interrompida e o botão não aparece. */
   onCancel?: () => void
   size?: 'md' | 'lg'
+  /** Ocupa a área toda onde está (o lugar da prévia, `OperationStage`) e recebe o foco ao aparecer. */
+  fill?: boolean
 }
 
 /**
@@ -21,7 +23,7 @@ interface OperationPanelProps {
  * falta e Cancelar. Os números vêm prontos do modelo (`core/operation`). O começo, as etapas com nome e o fim são
  * anunciados pela região de status da página; aqui nada é anunciado a cada mudança.
  */
-export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPanelProps) {
+export function OperationPanel({ operation, onCancel, size = 'md', fill = false }: OperationPanelProps) {
   const { title, subject, stage, value, parts, hint } = operation
   const root = useRef<HTMLDivElement>(null)
   const phase = operationPhase(value)
@@ -29,9 +31,10 @@ export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPa
   const status = operationStatus(operation)
 
   // O botão que começou a operação sumiu com o foco nele: quem usa o teclado continua daqui, e não do topo da página.
+  // No lugar da prévia, o botão continua na tela, ocupado, mas Cancelar está aqui.
   useLayoutEffect(() => {
-    if (document.activeElement === null || document.activeElement === document.body) root.current?.focus({ preventScroll: true })
-  }, [])
+    if (fill || document.activeElement === null || document.activeElement === document.body) root.current?.focus({ preventScroll: true })
+  }, [fill])
 
   return (
     <div
@@ -40,7 +43,7 @@ export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPa
       role="group"
       aria-label={title}
       data-operation={phase}
-      className="surface-card relative isolate grid animate-enter gap-4 overflow-hidden rounded-lg p-5 text-center outline-none"
+      className={cx('surface-card relative isolate grid animate-enter gap-4 overflow-hidden rounded-lg p-5 text-center outline-none', fill && 'h-full grid-rows-[minmax(0,1fr)_auto]')}
     >
       <div aria-hidden="true" className="pointer-events-none absolute inset-0 -z-10 overflow-hidden">
         {percent === undefined ? (
@@ -50,7 +53,7 @@ export function OperationPanel({ operation, onCancel, size = 'md' }: OperationPa
           <div className="op-fill size-full" style={{ transform: `translateX(${percent - 100}%)` }} />
         )}
       </div>
-      <div className="grid justify-items-center gap-3">
+      <div className={cx('grid justify-items-center gap-3', fill && 'content-center')}>
         <ProgressLens label={stage ?? title} value={percent} parts={parts?.total} />
         {percent !== undefined && (
           <p aria-hidden="true" className="gauge-number font-bold text-fg tabular-nums">
@@ -93,6 +96,8 @@ interface OperationSlotProps {
   operation: Operation | null
   onCancel?: () => void
   size?: 'md' | 'lg'
+  /** A tela tem um `OperationStage`: fora do celular, o progresso aparece nele, e aqui fica o botão ocupado. */
+  onStage?: boolean
   /** O botão que começa. Recebe `true` enquanto a operação ainda é curta demais para o painel. */
   children: (starting: boolean) => ReactNode
 }
@@ -134,7 +139,7 @@ function OperationDialog({ label, children }: { label: string; children: ReactNo
  * de progresso toma o lugar dele (no celular, ele abre no meio da tela e o botão ocupado fica atrás). O que termina num
  * instante nunca troca a tela. Ao cancelar, o foco volta ao botão.
  */
-export function OperationSlot({ operation, onCancel, size, children }: OperationSlotProps) {
+export function OperationSlot({ operation, onCancel, size, onStage = false, children }: OperationSlotProps) {
   const root = useRef<HTMLDivElement>(null)
   const running = operation !== null
   const expanded = useDelayedFlag(running, PANEL_DELAY)
@@ -148,18 +153,23 @@ export function OperationSlot({ operation, onCancel, size, children }: Operation
     if (running) setOnScreen((root.current?.getClientRects().length ?? 0) > 0)
   }, [running])
 
+  const staged = onStage && !phone
+
   useEffect(() => {
     const collapsed = wasExpanded.current && !expanded
     wasExpanded.current = expanded
+    // A página tinha ido até o progresso: volta ao botão, com o erro, se houve, logo acima dele.
+    if (collapsed && staged) root.current?.scrollIntoView({ block: 'nearest' })
     if (!collapsed || (document.activeElement !== null && document.activeElement !== document.body)) return
     root.current?.querySelector<HTMLElement>('button:not(:disabled)')?.focus({ preventScroll: true })
-  }, [expanded])
+  }, [expanded, staged])
 
-  const panel = operation && expanded ? <OperationPanel key={operation.id} operation={operation} onCancel={onCancel} size={size} /> : null
+  const panel = operation && expanded && !staged ? <OperationPanel key={operation.id} operation={operation} onCancel={onCancel} size={size} /> : null
   const floating = panel !== null && phone && onScreen
   return (
     <div ref={root}>
-      {panel && !floating ? panel : children(running)}
+      {/* O progresso está no lugar da prévia: o botão ocupado fica apagado, sem disputar com ele. */}
+      {panel && !floating ? panel : <div className={staged && expanded ? 'opacity-40' : undefined}>{children(running)}</div>}
       {floating && operation && <OperationDialog label={operation.title}>{panel}</OperationDialog>}
     </div>
   )

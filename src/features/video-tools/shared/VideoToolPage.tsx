@@ -14,6 +14,7 @@ import { ResultSummary } from '../../../components/tool/ResultSummary'
 import { LeaveGuard } from '../../../components/tool/LeaveGuard'
 import { PageDropOverlay } from '../../../components/tool/PageDropOverlay'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
+import { OperationStage } from '../../../components/tool/OperationStage'
 import { OperationError } from '../../../components/tool/OperationError'
 import { useOperationTime, useWakeLock } from '../../../components/tool/processing'
 import { usePageFileDrop } from '../../../components/tool/usePageFileDrop'
@@ -224,7 +225,9 @@ export function VideoToolPage({
                         original={preview}
                       />
                     ) : (
-                      preview
+                      <OperationStage operation={operation} onCancel={tool.cancel} look="picture">
+                        {preview}
+                      </OperationStage>
                     ))}
 
                   {state.file && (

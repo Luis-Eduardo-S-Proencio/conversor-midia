@@ -183,6 +183,8 @@ export function ImageToolPage({
                 <BatchFiles
                   items={items}
                   busy={summary.isProcessing}
+                  operation={operation}
+                  onCancel={batch.cancel}
                   notice={batch.notice}
                   headingRef={filesHeading}
                   backdrop={backdrop}

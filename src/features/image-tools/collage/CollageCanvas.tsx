@@ -438,7 +438,7 @@ export function CollageCanvas({ collage, disabled, onAnnounce }: CollageCanvasPr
         </div>
       </div>
 
-      <div className="flex min-h-11 flex-wrap items-center justify-center gap-x-3 gap-y-2">
+      <div className={cx('flex min-h-11 flex-wrap items-center justify-center gap-x-3 gap-y-2', disabled && 'invisible')}>
         <p id={hintId} className="max-w-sm min-w-0 flex-1 basis-56 text-center text-xs text-fg-muted text-pretty">
           {hintFor(free, Boolean(selectedPhoto))}
         </p>

@@ -1,5 +1,5 @@
 import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react'
-import { useEffect, useId, useRef, useState, type Ref } from 'react'
+import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { categoryInfo, toolById, type Category } from '../../app/tool-catalog'
 import { ActionBar } from '../../components/layout/ActionBar'
 import { ToolStage } from '../../components/layout/ToolStage'
@@ -15,6 +15,7 @@ import { ResultSummary } from '../../components/tool/ResultSummary'
 import { StickyStage } from '../../components/tool/StickyStage'
 import { ToolMenuButton } from '../../components/tool/ToolMenuButton'
 import { OperationError } from '../../components/tool/OperationError'
+import { OperationStage } from '../../components/tool/OperationStage'
 import { OperationSlot } from '../../components/tool/OperationPanel'
 import { useOperationTime, useWakeLock } from '../../components/tool/processing'
 import { usePageFileDrop } from '../../components/tool/usePageFileDrop'
@@ -175,7 +176,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       )
     }
     return (
-      <OperationSlot operation={operation} onCancel={kit.cancel} size={size}>
+      <OperationSlot onStage operation={operation} onCancel={kit.cancel} size={size}>
         {(starting) => (
           <div className="grid gap-2">
             <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
@@ -188,19 +189,27 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     )
   }
 
+  // O progresso fica no lugar da área de trabalho; sem ela (áudio, reparar), acima da lista de arquivos.
+  const stage = (area?: ReactNode) => (
+    <OperationStage operation={operation} onCancel={kit.cancel} look={entry.media === 'image' ? 'picture' : undefined}>
+      {area}
+    </OperationStage>
+  )
   const workspace =
-    showWorkspace &&
-      Workspace &&
+    showWorkspace && Workspace ? (
       // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
-      ((typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
+      (typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
         <StickyStage key="trabalho" className={done ? 'hidden' : undefined}>
-          <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />)}
         </StickyStage>
       ) : (
         <div key="trabalho" className={cx('min-w-0', done && 'hidden')}>
-          <Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />
+          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />)}
         </div>
-      ))
+      )
+    ) : (
+      <Fragment key="trabalho">{stage()}</Fragment>
+    )
 
   const fileList = files.length > 0 && !(hideFileList && kit.ready.length === files.length) && (
     <ul key="arquivos" aria-label="Arquivos escolhidos" className="grid gap-px overflow-hidden rounded-lg border border-border bg-border">

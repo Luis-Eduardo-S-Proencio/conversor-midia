@@ -7,7 +7,7 @@ import { DocumentJobError, isAbortError, runDocumentJob } from '../../../workers
 import { inspectImage } from '../../image-tools/kit/common'
 import { PdfWorkspace } from '../../kit/PdfWorkspace'
 import { MANY, type FieldSpec, type InputSpec, type Inspected, type KitFile, type RunContext, type RunResult, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
-import { pagesLabel } from '../common'
+import { pagesLabel, signedWarning } from '../common'
 import { ConvertResult } from './ConvertResult'
 import { imagePagesProblem, imagesToPdf, officeToPdf, pdfInfoOf, toExcel, toImages, toPowerPoint, toWord, type ConvertInfo, type ConvertSettings } from './conversions'
 import { ImagePagesPreview } from './ImagePagesPreview'
@@ -80,7 +80,7 @@ const TEXTS: Record<Conversion, Texts> = {
     busy: 'Convertendo a planilha',
     done: 'PDF pronto',
     download: 'Baixar PDF',
-    caveat: 'As fórmulas exibem o último valor salvo no arquivo. As fontes do Office são substituídas por equivalentes gratuitas de mesma largura.',
+    caveat: 'As fórmulas exibem o último valor salvo no arquivo; as que não têm valor salvo ficam em branco: confira os números. As fontes do Office são substituídas por equivalentes gratuitas de mesma largura.',
   },
   images: { action: 'Criar PDF', busy: 'Montando o PDF', done: 'PDF criado', download: 'Baixar PDF' },
 }
@@ -140,7 +140,7 @@ const INPUT: InputSpec = {
 async function inspectPdf(file: File, signal: AbortSignal): Promise<Inspected<ConvertInfo>> {
   try {
     const { info } = await runDocumentJob({ kind: 'inspect', file }, { signal })
-    return { info: { pages: info.pages, hasText: info.hasText }, meta: [{ label: 'Páginas', value: pagesLabel(info.pages) }], ...(info.firstPage && { thumbnail: info.firstPage }) }
+    return { info: { pages: info.pages, hasText: info.hasText, ...(info.signed && { signed: true }) }, meta: [{ label: 'Páginas', value: pagesLabel(info.pages) }], ...(info.firstPage && { thumbnail: info.firstPage }) }
   } catch (error) {
     if (isAbortError(error) || !(error instanceof DocumentJobError)) throw error
     throw new UserError(documentErrorMessage(error.code))
@@ -354,6 +354,7 @@ export const tool: ToolDefinition<ConvertOptions, ConvertInfo> = {
     return conversion && ADDRESS[conversion]
   },
   fields,
+  warning: signedWarning,
   validate,
   async run(context) {
     const result = await convertFiles(context)

@@ -62,7 +62,7 @@ test.describe('QR Code', () => {
 
 test('código de barras: o aviso da GS1 é só dos códigos de produto', async ({ page }) => {
   await openTool(page, '/utilitarios/codigo-de-barras', 'Código de barras')
-  await expect(page.getByText(/registrado na GS1/).first()).toBeAttached()
+  await expect(page.getByText(/GS1 Brasil/).first()).toBeAttached()
   await page.getByRole('combobox', { name: 'Tipo' }).selectOption('code128')
   await expect(page.getByText(/GS1/)).toHaveCount(0)
 })

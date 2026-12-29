@@ -36,7 +36,7 @@ interface EditorPageProps {
   /** Acima da área de abrir: a edição que ficou de outra visita. */
   notice?: ReactNode
   /** Embaixo da área de abrir: o que a pessoa precisa saber antes de usar a ferramenta. */
-  disclaimer?: string
+  disclaimer?: ReactNode
 }
 
 /** A página de um editor: escolher os arquivos e, com o primeiro aberto, o editor em tela cheia. */
@@ -98,7 +98,7 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                       hint={opening ? 'Abrindo…' : inputHint(input)}
                     />
                   )}
-                  {disclaimer && <p className="max-w-160 px-5 text-secondary text-wrap text-fg-muted">{disclaimer}</p>}
+                  {disclaimer && <div className="grid max-w-160 gap-2 px-5 text-secondary text-wrap text-fg-muted">{disclaimer}</div>}
                 </>
               )}
             </div>

@@ -55,7 +55,7 @@ export function PrivacyPanel({ edit, plan, changeContent, selectedId, onSelect, 
       {regions.some((region) => region.mode !== 'solid') && <Slider label="Intensidade" value={strength} formatValue={(value) => `${value}%`} onChange={(value) => changeContent({ strength: value }, 'strength')} />}
       <p className="flex gap-2 text-xs text-fg-subtle">
         <Icon icon={Info} size="sm" className="mt-px" />
-        <span>O conteúdo ocultado é apagado dos pixels do arquivo. Para números e documentos, a tarja é a opção mais segura.</span>
+        <span>O conteúdo ocultado é apagado dos pixels do arquivo. Para números e documentos, a tarja é a opção mais segura. Confira o arquivo exportado antes de enviá-lo.</span>
       </p>
     </div>
   )

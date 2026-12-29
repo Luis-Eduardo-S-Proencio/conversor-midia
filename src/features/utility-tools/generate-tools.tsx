@@ -259,7 +259,7 @@ export const barcode: ToolDefinition<BarcodeOptions, unknown> = {
     { type: 'slider', key: 'scale', label: 'Tamanho', min: 1, max: 10, format: (v) => `${v}×` },
   ],
   // Só os códigos de produto; Code 128, Code 39 e ITF são de uso livre.
-  caveat: ({ kind }) => (RETAIL.includes(kind) ? 'Para comercializar um produto, o código precisa ser registrado na GS1.' : ''),
+  caveat: ({ kind }) => (RETAIL.includes(kind) ? 'Esta ferramenta apenas desenha o código: não emite nem registra números. Para vender um produto, use o número (GTIN) licenciado para a sua empresa pela GS1 Brasil.' : ''),
   validate(options) {
     if (options.text.trim() === '') return 'Digite o conteúdo.'
     return barcodeError(options) === null ? null : 'Corrija o conteúdo para gerar o código.'

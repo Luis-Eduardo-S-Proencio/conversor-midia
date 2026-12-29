@@ -1,8 +1,10 @@
 import { Hash, Stamp, type LucideIcon } from 'lucide-react'
+import { TextLink } from '../../../components/ui/TextLink'
 import { categoryInfo, toolById } from '../../../app/tool-catalog'
 import { EditorPage } from '../../editor/EditorPage'
 import { useEditorFiles } from '../../editor/useEditorFiles'
 import { acceptFor } from '../../kit/useKitFiles'
+import type { ReactNode } from 'react'
 import { useSearchParams } from 'react-router'
 import { PDF_INPUT, inspectPdf, type PdfInfo } from '../common'
 import { PdfEditor, type EditorFocus } from './PdfEditor'
@@ -11,9 +13,16 @@ import { PdfEditor, type EditorFocus } from './PdfEditor'
 const SUPPORTED = typeof Worker !== 'undefined' && typeof OffscreenCanvas !== 'undefined'
 const ACCEPT = acceptFor(PDF_INPUT)
 
-/** Na tela de abrir do Assinar PDF, a pedido do usuário (29/12/2026), com as palavras dele. */
-const SIGN_DISCLAIMER =
-  'Esta ferramenta insere uma representação visual da sua assinatura. Ela não emite certificado digital nem garante, por si só, a autenticidade ou integridade do documento.'
+/** Na tela de abrir, a pedido do usuário (29/12/2026): o primeiro parágrafo tem as palavras dele; o segundo leva ao serviço oficial. */
+const SIGN_DISCLAIMER = (
+  <>
+    <p>Esta ferramenta insere uma representação visual da sua assinatura. Ela não emite certificado digital nem garante, por si só, a autenticidade ou integridade do documento.</p>
+    <p>
+      Ela não equivale à assinatura eletrônica do GOV.BR nem à assinatura com certificado ICP-Brasil. Se o documento exigir uma assinatura eletrônica, use o{' '}
+      <TextLink href="https://www.gov.br/pt-br/servicos/assinatura-eletronica">serviço oficial e gratuito do GOV.BR</TextLink>, disponível para contas prata ou ouro.
+    </p>
+  </>
+)
 
 interface PdfEditScreenProps {
   toolId: 'pdf-edit' | 'pdf-sign'
@@ -23,7 +32,7 @@ interface PdfEditScreenProps {
   /** O nome da tela, quando não é o da ferramenta. */
   title?: string
   icon?: LucideIcon
-  disclaimer?: string
+  disclaimer?: ReactNode
 }
 
 /** Escolher o PDF e, com ele aberto, o editor em tela cheia. */
@@ -71,7 +80,7 @@ export function PdfEditPage() {
   return <PdfEditScreen toolId="pdf-edit" />
 }
 
-/** Assinar PDF: o mesmo editor, aberto na assinatura. */
+/** Inserir imagem de assinatura (era Assinar PDF até 29/12/2026): o mesmo editor, aberto na assinatura. */
 export function PdfSignPage() {
   return <PdfEditScreen toolId="pdf-sign" startPanel="assinar" disclaimer={SIGN_DISCLAIMER} />
 }

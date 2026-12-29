@@ -1,6 +1,12 @@
 Licenças do que o Remover fundo do Moldak usa com inteligência artificial: o modelo que acha o objeto
 principal da foto e a biblioteca que o executa no próprio aparelho.
 
+Procedência do modelo: os pesos do ISNet "general use" foram publicados pelos autores no repositório DIS. O
+repositório declara a licença Apache 2.0 para o código e para a métrica de avaliação, e não traz uma licença separada
+para os pesos; a versão em 8 bits usada aqui (Ko033/isnet-general-use-onnx) é publicada sob a Apache 2.0. O conjunto de
+imagens DIS5K, que os autores criaram e usaram na pesquisa do modelo, tem termos próprios, que não permitem o uso
+comercial das imagens. O Moldak não distribui esse conjunto.
+
 ==============================================================================
 ISNet "general use", modelo de separação do objeto (https://github.com/xuebinqin/DIS)
 Qin, X. et al., "Highly Accurate Dichotomous Image Segmentation", ECCV 2022.

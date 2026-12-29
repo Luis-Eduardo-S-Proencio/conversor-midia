@@ -1,11 +1,14 @@
-import { ArchiveX, MonitorSmartphone, Share2, UserRoundX, type LucideIcon } from 'lucide-react'
-import type { ReactNode } from 'react'
+import { HardDrive, MonitorSmartphone, Share2, Trash2, UserRoundX, type LucideIcon } from 'lucide-react'
+import { useState, type ReactNode } from 'react'
+import { clearUsedTools } from '../app/recent-tools'
 import { LogoMark } from '../components/brand/Logo'
 import { Container } from '../components/layout/Container'
 import { appUrl, shareApp } from '../components/layout/share-app'
 import { TopAppBar } from '../components/layout/TopAppBar'
+import { TransitionLink } from '../components/layout/TransitionLink'
 import { Accordion, type AccordionItem } from '../components/ui/Accordion'
 import { Button } from '../components/ui/Button'
+import { ConfirmDialog } from '../components/ui/ConfirmDialog'
 import { Icon } from '../components/ui/Icon'
 import { useToast } from '../components/ui/toast-context'
 import { AUDIO_KINDS, FILE_KINDS, IMAGE_KINDS, type FileKind } from '../core/file-kind'
@@ -15,6 +18,8 @@ import { IMAGE_LIMITS } from '../core/image/inspect'
 import { AUDIO_FORMATS } from '../core/video/audio'
 import { VIDEO_FORMATS } from '../core/video/formats'
 import { MAX_GIF_SECONDS } from '../core/video/gif'
+import { clearDrafts } from '../features/shared/drafts'
+import { LEGAL_LINK } from './legal/LegalDocument'
 
 /** "JPG, PNG e WEBP": lista em português, para ler como frase. */
 function joinList(items: readonly string[]): string {
@@ -32,9 +37,9 @@ const PRIVACY: ReadonlyArray<{ icon: LucideIcon; title: string; text: string }> 
     text: 'Fotos, vídeos, áudios e documentos são abertos e processados pelo próprio navegador. Nenhum arquivo é enviado a servidores.',
   },
   {
-    icon: ArchiveX,
-    title: 'Nada fica guardado',
-    text: 'Ao fechar a página, as cópias usadas no processamento são descartadas. Ficam apenas os arquivos que você baixou.',
+    icon: HardDrive,
+    title: 'O que fica neste navegador',
+    text: 'Ao fechar a página, os arquivos abertos são descartados, com uma exceção: o rascunho do Editar imagem, com as fotos em edição, que é apagado quando você sai do editor ou, se não voltar, na primeira visita ao site depois de 3 dias. A lista das ferramentas que você abriu fica até ser apagada. Nada disso é enviado.',
   },
   { icon: UserRoundX, title: 'Sem conta', text: 'Não é necessário cadastro nem login.' },
 ]
@@ -66,8 +71,8 @@ const FAQ: readonly AccordionItem[] = [
     content: (
       <p>
         Não. O Moldak abre e processa fotos, vídeos, áudios e documentos no próprio navegador, no seu aparelho. Nenhum
-        arquivo é enviado, e nada fica guardado depois que você fecha a página. Isso vale também para o reconhecimento de
-        texto escaneado (OCR) e para as senhas dos PDFs.
+        arquivo é enviado, nem as senhas dos PDFs, e o reconhecimento de texto escaneado (OCR) também ocorre no aparelho. Ao fechar a página,
+        os arquivos são descartados; apenas o rascunho do Editar imagem fica guardado, neste navegador, para você não perder a edição.
       </p>
     ),
   },
@@ -165,6 +170,44 @@ function ShareButton() {
   )
 }
 
+/** Apaga o que este navegador guarda do uso da pessoa: os rascunhos do Editar imagem e a lista de ferramentas abertas. */
+function EraseButton() {
+  const toast = useToast()
+  const [asking, setAsking] = useState(false)
+
+  async function erase() {
+    setAsking(false)
+    const cleared = clearUsedTools()
+    try {
+      const { kept } = await clearDrafts()
+      if (!cleared) toast({ message: 'Não foi possível apagar o histórico neste navegador.', tone: 'danger' })
+      else if (kept > 0) toast({ message: 'Histórico apagado. O rascunho aberto em outra aba foi mantido: feche o Editar imagem nela e tente novamente.' })
+      else toast({ message: 'Rascunho e histórico apagados.', tone: 'success' })
+    } catch (error) {
+      if (import.meta.env.DEV) console.warn('Rascunho:', error)
+      toast({ message: 'Não foi possível apagar o rascunho. Apague os dados do site nas configurações do navegador.', tone: 'danger' })
+    }
+  }
+
+  return (
+    <>
+      <Button variant="secondary" icon={Trash2} onClick={() => setAsking(true)} className="justify-self-start">
+        Apagar rascunho e histórico
+      </Button>
+      <ConfirmDialog
+        open={asking}
+        title="Apagar rascunho e histórico?"
+        description="As fotos e a edição não concluída do Editar imagem e a lista das ferramentas que você abriu serão apagadas deste navegador. Não é possível desfazer."
+        confirmLabel="Apagar"
+        cancelLabel="Cancelar"
+        destructive
+        onConfirm={() => void erase()}
+        onCancel={() => setAsking(false)}
+      />
+    </>
+  )
+}
+
 /**
  * Sobre: o app (ícone, nome, versão e compartilhar), privacidade, formatos, limites e perguntas
  * frequentes, numa coluna. Carregada sob demanda (os formatos e os limites vêm de `core/`).
@@ -202,6 +245,15 @@ export function AboutPage() {
                 </li>
               ))}
             </ul>
+            <p className="text-secondary text-fg-subtle">
+              O navegador também guarda o tema escolhido, uma cópia dos arquivos do site e os modelos de inteligência artificial que você baixou. A
+              lista completa está na{' '}
+              <TransitionLink to="/privacidade" className={LEGAL_LINK}>
+                Política de privacidade
+              </TransitionLink>
+              .
+            </p>
+            <EraseButton />
           </Section>
 
           <Section id="formatos" title="Formatos">

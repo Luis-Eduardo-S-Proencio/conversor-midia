@@ -3,7 +3,7 @@ import { runPdf } from '../../workers/pdf-client'
 import { runPdfReader } from '../../workers/pdf-reader-client'
 import { PdfWorkspace } from '../kit/PdfWorkspace'
 import type { FieldSpec, Inspected, RunResult, ToolDefinition, WorkspaceProps } from '../kit/types'
-import { PDF_INPUT, baseName, firstFile, pagesLabel, type PdfInfo } from './common'
+import { PDF_INPUT, baseName, firstFile, pagesLabel, signedWarning, type PdfInfo } from './common'
 
 /* Proteger PDF: pôr senha e limitar o que se pode fazer, ou tirar a senha que se sabe (era o Desbloquear PDF). */
 
@@ -76,9 +76,9 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
       { value: 'desbloquear', label: 'Desbloquear' },
     ],
   },
-  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, when: protecting, error: ({ password }) => (blank(password) ? BLANK_PASSWORD : lengthError(password)) },
+  { type: 'text', key: 'password', label: 'Senha para abrir', password: true, when: protecting, error: ({ password }) => (blank(password) ? BLANK_PASSWORD : lengthError(password)), hint: 'É o que protege o conteúdo (criptografia AES de 256 bits). Senhas curtas são fáceis de descobrir: prefira 12 caracteres ou mais.' },
   { type: 'text', key: 'confirm', label: 'Repita a senha', password: true, when: (o) => protecting(o) && o.password !== '' },
-  { type: 'toggle', key: 'restrict', label: 'Limitar impressão e edição', when: protecting },
+  { type: 'toggle', key: 'restrict', label: 'Limitar impressão e edição', when: protecting, hint: 'Não é uma proteção de segurança: muitos programas ignoram os limites de impressão, cópia e edição, e quem consegue abrir o arquivo pode removê-los.' },
   {
     type: 'select',
     key: 'print',
@@ -110,7 +110,7 @@ const FIELDS: readonly FieldSpec<ProtectOptions>[] = [
 
 const TEXTS: Record<ProtectMode, { caveat: string; action: string; busy: string; done: string }> = {
   proteger: {
-    caveat: 'Guarde a senha: sem ela, não é possível abrir o arquivo. As restrições de impressão e edição dependem de o leitor de PDF respeitá-las.',
+    caveat: 'Guarde a senha: sem ela, não é possível abrir o arquivo, e não há como recuperá-la.',
     action: 'Proteger PDF',
     busy: 'Protegendo o PDF',
     done: 'PDF protegido',
@@ -164,10 +164,12 @@ export const tool: ToolDefinition<ProtectOptions, ProtectInfo> = {
   onFiles: ([item], options) => (item?.info?.locked && options.mode !== 'desbloquear' ? { mode: 'desbloquear' } : null),
   fields: FIELDS,
   caveat: ({ mode }) => TEXTS[mode].caveat,
+  warning: signedWarning,
   validate,
   action: ({ mode }) => TEXTS[mode].action,
   busyLabel: ({ mode }) => TEXTS[mode].busy,
-  doneLabel: ({ mode }) => TEXTS[mode].done,
+  // Sem senha para abrir, o arquivo não está protegido: o título não pode dizer que está.
+  doneLabel: ({ mode, password }) => (mode === 'proteger' && password === '' ? 'Limites aplicados ao PDF' : TEXTS[mode].done),
   downloadLabel: 'Baixar PDF',
   async run({ files, options, signal, onProgress }) {
     const { file } = firstFile(files)

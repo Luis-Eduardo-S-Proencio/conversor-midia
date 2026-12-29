@@ -24,7 +24,7 @@ import { UserError } from '../../../core/user-error'
 import { runPdf } from '../../../workers/pdf-client'
 import { MANY, type FieldSpec, type KitFile, type OutputFile, type RunResult, type ToolDefinition, type WorkspaceProps } from '../../kit/types'
 import { checkPdfs } from '../check'
-import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, type PdfInfo } from '../common'
+import { PDF_INPUT, baseName, firstFile, inspectPdf, pagesLabel, signedWarning, type PdfInfo } from '../common'
 import { PageBoard, type BoardAbilities } from './PageBoard'
 
 /* Organizar páginas: Juntar, Dividir, Organizar, Extrair, Excluir e Girar num quadro só, com um modo para cada. */
@@ -225,6 +225,7 @@ export const tool: ToolDefinition<OrganizeOptions, PdfInfo> = {
   defaults: { ...EMPTY_BOARD, mode: 'organizar', separate: false, split: 'each', every: 2, ranges: '' },
   fromAddress: (params) => ({ mode: parseOrganizeMode(params.get('modo')) }),
   fields,
+  warning: signedWarning,
   validate: (options, files) => boardProblem(options.mode, boardOf(options, files).items, files.length, options),
   action: ({ mode }) => LABELS[mode].action,
   busyLabel: ({ mode }) => LABELS[mode].busy,

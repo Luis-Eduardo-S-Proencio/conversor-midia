@@ -82,7 +82,7 @@ export const record: ToolDefinition<RecordOptions, unknown> = {
   Workspace: RecordWorkspace,
   defaults: { ...AUDIO_DEFAULTS, recording: null, seconds: 0 },
   fields: () => audioFields<RecordOptions>(),
-  caveat: 'A gravação não é enviada a nenhum servidor e será perdida se você sair da página sem salvar.',
+  caveat: 'A gravação não é enviada a nenhum servidor e será perdida se você sair da página sem salvar. Grave outras pessoas apenas com o consentimento delas.',
   validate: (options) => (options.recording ? null : 'Faça uma gravação primeiro.'),
   // Antes de gravar, o rosa é do "Gravar", no palco; depois, do "Salvar gravação".
   secondaryAction: (options) => options.recording === null,

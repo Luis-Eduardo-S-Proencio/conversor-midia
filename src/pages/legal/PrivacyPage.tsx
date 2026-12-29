@@ -28,18 +28,22 @@ const SECTIONS: readonly LegalSection[] = [
         </p>
         <p>
           Os arquivos ficam só na memória da página enquanto você usa a ferramenta e somem quando você fecha a
-          página, troca de arquivo ou sai da ferramenta. Não são guardados na internet.
+          página, troca de arquivo ou sai da ferramenta.
         </p>
         <p>
           A única exceção é o <Strong>rascunho do Editar imagem</Strong>: enquanto você edita, as fotos abertas e o que você
           fez nelas ficam guardados no navegador, só neste aparelho, para a edição não se perder quando o celular fecha a página
           em segundo plano. O rascunho não é enviado a ninguém e é apagado quando você sai do editor ou o descarta; se você
-          não voltar, é apagado na próxima vez que abrir o editor depois de 3 dias.
+          não voltar, é apagado na primeira vez que o site for aberto neste navegador depois de 3 dias. Também é possível apagá-lo a
+          qualquer momento em <TransitionLink to="/sobre" className={LEGAL_LINK}>
+            Sobre
+          </TransitionLink>, no botão Apagar rascunho e histórico. Em um aparelho usado por outras pessoas, saia do editor ao terminar.
         </p>
         <p>
           Fotos e vídeos refeitos pelas ferramentas saem sem os metadados do original, como data, modelo do aparelho e
-          localização (GPS), o que evita que essas informações sigam junto quando você compartilha o arquivo. Nos PDFs, os
-          dados do documento (autor, título, datas) continuam nele.
+          localização (GPS), o que evita que essas informações sigam junto quando você compartilha o arquivo. Quando a ferramenta entrega o próprio original, sem alterações (por
+          exemplo, porque comprimir não o deixaria menor), esses dados continuam nele. Nos PDFs, os dados do documento (autor, título,
+          datas) também continuam.
         </p>
         <p>
           A ferramenta Gravar áudio usa o microfone só quando você pede para gravar e o navegador tem a sua permissão. A
@@ -110,7 +114,7 @@ const SECTIONS: readonly LegalSection[] = [
           que não saem do seu aparelho:
         </p>
         <LegalList>
-          <li>a lista das ferramentas que você abriu e quantas vezes, para mostrar no Início as usadas recentemente;</li>
+          <li>a lista das ferramentas que você abriu e quantas vezes, para mostrá-las no Início e na pesquisa, até você apagá-la;</li>
           <li>o tema que você escolheu, claro ou escuro;</li>
           <li>até você fechar a aba, as opções escolhidas nos editores, como formato e qualidade;</li>
           <li>o rascunho do Editar imagem, com as fotos da edição em andamento (veja Seus arquivos).</li>
@@ -139,7 +143,10 @@ const SECTIONS: readonly LegalSection[] = [
         </LegalList>
         <p>Os nomes e palavras que você escrever para ajudar a transcrição não são guardados.</p>
         <p>
-          Tudo isso some se você apagar os dados do site nas configurações do navegador. As fontes, os ícones e todo o
+          Tudo isso some se você apagar os dados do site nas configurações do navegador. Para apagar só o rascunho e a lista de
+          ferramentas, use o botão Apagar rascunho e histórico, em <TransitionLink to="/sobre" className={LEGAL_LINK}>
+            Sobre
+          </TransitionLink>. As fontes, os ícones e todo o
           código vêm do próprio site, sem serviços de terceiros que possam rastrear a sua visita. Se você instalar o
           app, o sistema também guarda o atalho, como faz com qualquer app.
         </p>
@@ -155,6 +162,10 @@ const SECTIONS: readonly LegalSection[] = [
         <p>
           O botão Compartilhar usa a janela de compartilhar do seu próprio aparelho: o arquivo vai direto para o
           app que você escolher, sem passar por nós. A partir daí, vale a política de privacidade desse app.
+        </p>
+        <p>
+          Algumas páginas têm links para sites de terceiros, como o GOV.BR e os endereços do código-fonte das bibliotecas. Eles só
+          são abertos se você tocar neles e seguem as próprias políticas de privacidade.
         </p>
         <p>
           Os registros técnicos da hospedagem só seriam entregues a uma autoridade mediante ordem judicial ou

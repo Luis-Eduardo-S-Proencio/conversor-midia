@@ -125,7 +125,7 @@ export const DOCUMENT_TOOLS: readonly ToolEntry[] = [
       { id: 'pdf-watermark', title: 'Adicionar marca-d’água', description: 'Texto ou imagem nas páginas', query: 'painel=marca-dagua', icon: Stamp, keywords: 'marca dagua marca de agua no pdf carimbo logo confidencial rascunho', alsoIn: ['document'], single: true },
     ],
   },
-  { id: 'pdf-sign', title: 'Assinar PDF', description: 'Desenhe, digite ou use imagem', icon: Signature, media: 'document', to: at('assinar'), single: true, keywords: 'assinatura rubrica assinar documento contrato' },
+  { id: 'pdf-sign', title: 'Inserir imagem de assinatura', description: 'Desenhe, digite ou use imagem', icon: Signature, media: 'document', to: at('assinar'), single: true, keywords: 'assinar pdf assinatura visual rubrica assinar documento contrato' },
 
   { id: 'pdf-compress', title: 'Comprimir PDF', description: 'Arquivo menor para enviar', icon: Minimize2, media: 'document', to: at('comprimir'), single: true, keywords: 'diminuir reduzir tamanho peso pdf otimizar imagens leve email' },
   { id: 'pdf-repair', title: 'Reparar PDF', description: 'Recupere um PDF danificado', icon: Wrench, media: 'document', to: at('reparar'), single: true, keywords: 'consertar recuperar corrompido danificado nao abre arrumar' },

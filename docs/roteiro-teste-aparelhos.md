@@ -181,7 +181,7 @@ Separe no aparelho: um PDF de várias páginas (um contrato), um PDF com campos 
 91. Abra o contrato em **Editar PDF** (`/documentos/editar`; os endereços antigos de Preencher formulário, Numerar, Cabeçalho e rodapé e Marca d'água levam para cá): a página aparece, com as miniaturas embaixo. Toque na miniatura da página 2: ela aparece grande.
 92. Em Inserir, toque em "Adicionar texto" e escreva: o texto aparece na página. Com o dedo, arraste o texto para outro lugar e aumente pela bolinha do canto. Num texto curto, arrastar pelo meio move (não muda o tamanho).
 93. Ponha uma seta e mude a Direção para a seta que desce para a esquerda: a ponta muda de canto na página. Em Marcar, toque em Desenhar e faça um risco com o dedo: a página não rola junto.
-94. Em Assinar, desenhe a assinatura com o dedo e ponha na página; arraste até a linha de assinatura. Pelo **Assinar PDF**, o editor já abre nesse grupo. Puxe a bolinha do meio de um lado: a assinatura estica só para aquele lado. Em Digitar, escreva o nome, escolha uma letra e coloque na página; depois troque a letra em "Letra": o lugar e o tamanho continuam.
+94. Em Assinar, desenhe a assinatura com o dedo e ponha na página; arraste até a linha de assinatura. Pelo **Inserir imagem de assinatura**, o editor já abre nesse grupo. Puxe a bolinha do meio de um lado: a assinatura estica só para aquele lado. Em Digitar, escreva o nome, escolha uma letra e coloque na página; depois troque a letra em "Letra": o lugar e o tamanho continuam.
 95. Em Páginas, gire a página 1, duplique-a e exclua a última. Em "Em todas as páginas", ligue os números e a marca d'água. Toque em Desfazer até voltar ao começo e em Refazer até o fim.
 96. Toque em Exportar e anote o tempo. Baixe e abra no leitor de PDF do aparelho: o texto, a seta, o desenho, a assinatura, o giro, os números e a marca d'água estão lá, nas páginas certas.
 97. Abra a ficha: o grupo Formulário mostra os campos. Preencha, exporte e abra no leitor do aparelho: as respostas aparecem e os campos continuam editáveis. Ligue "Travar as respostas" e exporte de novo: os campos viram texto fixo.
@@ -395,6 +395,12 @@ Prints ou gravação de tela dos problemas
 8. Editar vídeo, Enquadramento, Zoom: adicione um zoom, mude a duração e exporte.
 9. Converter para Word: um PDF de verdade termina ou mostra uma mensagem; nunca fica carregando sem fim.
 10. Transcrever áudio: a mesma gravação na precisão Normal e na Alta. Anote o tempo e os erros de cada uma.
-11. Barra de edição (Editar imagem, Editar vídeo, Editar PDF, Assinar PDF e Editar áudio): abra cada grupo. A barra de baixo troca pelas opções, nada cobre a prévia, e "Voltar" traz os grupos. Com o teclado aberto, o texto que está sendo digitado continua à vista? Repita com o celular deitado.
+11. Barra de edição (Editar imagem, Editar vídeo, Editar PDF, Inserir imagem de assinatura e Editar áudio): abra cada grupo. A barra de baixo troca pelas opções, nada cobre a prévia, e "Voltar" traz os grupos. Com o teclado aberto, o texto que está sendo digitado continua à vista? Repita com o celular deitado.
 12. Cores e textos do Editar imagem: adicione um texto e, na linha de opções, toque em Estilos, Letra, Cor (cores prontas, a roda e o conta-gotas), Contorno, Sombra, Fundo e Curvar. A roda acompanha o dedo sem a página rolar? Todas as letras aparecem diferentes? Exporte e confira se a foto salva está igual à tela, com texto curvo e com sombra.
 13. Ainda no Editar imagem, com um texto selecionado: Escrever, Copiar (que vira Colar) e Excluir ficam sobre a foto, sem cobrir o que você está editando?
+
+## Auditoria de conformidade (29/12/2026)
+
+1. Abra um PDF assinado no GOV.BR em Comprimir PDF, Organizar páginas, Converter PDF e Editar PDF (neste, toque em Exportar): aparece "Este PDF tem assinatura digital" antes de processar. Com um PDF comum, o aviso não aparece.
+2. Inserir imagem de assinatura: os dois avisos da tela de abrir cabem sem empurrar o botão, e o link abre o serviço do GOV.BR em outra aba, também com o app instalado.
+3. Editar imagem: faça uma edição, feche a aba sem sair do editor, abra Sobre e toque em "Apagar rascunho e histórico". Volte ao Editar imagem: nenhuma edição anterior é oferecida, e o Início do computador não mostra mais "Suas ferramentas".

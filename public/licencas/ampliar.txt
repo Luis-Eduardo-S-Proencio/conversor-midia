@@ -1,6 +1,10 @@
 Licenças do que o Ampliar com inteligência artificial (Melhorar imagem) do Moldak usa: o modelo que
 amplia a foto e a biblioteca que o executa no próprio aparelho.
 
+Procedência do modelo: os pesos "general x4v3" foram publicados pelos autores no repositório do Real-ESRGAN, sob a
+licença BSD-3-Clause dele, sem uma licença separada para os pesos. A conversão usada aqui
+(jonathanst29/tinier-upscale-models) declara a mesma licença.
+
 ==============================================================================
 Real-ESRGAN "general x4v3", modelo de ampliação (https://github.com/xinntao/Real-ESRGAN)
 Wang, X. et al., "Real-ESRGAN: Training Real-World Blind Super-Resolution with Pure Synthetic Data",

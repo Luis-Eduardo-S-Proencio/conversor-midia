@@ -40,13 +40,13 @@ async function replacePdf(page: Page, file: Payload) {
 
 for (const { path, heading } of [
   { path: '/documentos/editar', heading: 'Editar PDF' },
-  { path: '/documentos/assinar', heading: 'Assinar PDF' },
+  { path: '/documentos/assinar', heading: 'Inserir imagem de assinatura' },
 ]) {
   test(`${heading}: a folha e as miniaturas aparecem ao abrir, ao mudar de página e ao trocar de arquivo`, async ({ page }) => {
     await openTool(page, path, heading)
     await chooseFiles(page, [await makePdf(['Primeira', 'Segunda'], 'a.pdf')])
     await expectDrawn(sheet(page, 1).locator('img'))
-    // No celular, o Assinar PDF abre com as opções da assinatura na barra: de volta aos grupos, as miniaturas aparecem.
+    // No celular, o Inserir imagem de assinatura abre com as opções da assinatura na barra: de volta aos grupos, as miniaturas aparecem.
     await backToGroups(page)
     const thumbnails = strip(page).getByRole('button')
     await expect(thumbnails).toHaveCount(2)

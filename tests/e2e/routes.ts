@@ -31,7 +31,7 @@ export const PUBLIC_ROUTES = [
   { path: '/documentos/juntar-planilhas', heading: 'Juntar planilhas' },
   { path: '/documentos/remover-linhas-duplicadas', heading: 'Remover linhas duplicadas' },
   { path: '/documentos/editar', heading: 'Editar PDF' },
-  { path: '/documentos/assinar', heading: 'Assinar PDF' },
+  { path: '/documentos/assinar', heading: 'Inserir imagem de assinatura' },
   { path: '/documentos/comprimir', heading: 'Comprimir PDF' },
   { path: '/documentos/reparar', heading: 'Reparar PDF' },
   { path: '/documentos/proteger', heading: 'Proteger PDF' },

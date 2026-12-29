@@ -132,6 +132,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const asked = empty ? tool.asks?.(kit.options) : null
   const label = (text: Label<O, I>) => labelOf(text, kit.options, kit.ready)
   const caveat = tool.caveat ? label(tool.caveat) : ''
+  const warning = done ? null : (tool.warning?.(kit.options, kit.ready) ?? null)
   const { ResultPreview } = tool
   const title = tool.title ? label(tool.title) : entry.title
   const icon = tool.icon?.(kit.options) ?? entry.icon
@@ -299,6 +300,12 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                   {kit.notice && (
                     <Alert variant="warning" title="Confira os arquivos" live={false}>
                       {kit.notice}
+                    </Alert>
+                  )}
+
+                  {warning && (
+                    <Alert variant="warning" title={warning.title}>
+                      {warning.text}
                     </Alert>
                   )}
 

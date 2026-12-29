@@ -11,6 +11,7 @@ import { forLayout, slideFromPage, type Slide } from '../core/document/slides'
 import { safeBaseName } from '../core/file-name'
 import { pptxParts, slideMedia } from '../core/office/pptx-write'
 import { xlsxParts } from '../core/office/xlsx-write'
+import { hasDigitalSignature } from '../core/pdf/digital-signature'
 import { inkBand, type InkBand } from '../core/pdf/free-spot'
 import { UserError } from '../core/user-error'
 import { checkPdf, isBlank, type CheckResult, type ExpectedPage } from './pdf-check'
@@ -40,6 +41,8 @@ export interface PdfOverview {
   thumbnail?: Blob
   /** Pede senha para abrir: nada mais foi lido (só com `allowLocked`). */
   locked?: boolean
+  /** Já tem assinatura digital, que deixa de valer em qualquer arquivo gerado a partir dele. */
+  signed?: boolean
 }
 
 /** Pede a senha que não veio: quem aceita PDF trancado (Proteger PDF, em Desbloquear) sabe disso pela resposta. */
@@ -173,10 +176,11 @@ const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de u
 const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
   async inspect(input: FileInput & { thumbnail?: number; allowLocked?: boolean }): Promise<PdfOverview> {
+    const signed = (await hasDigitalSignature(input.file)) && { signed: true }
     try {
-      return await withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96))
+      return { ...(await withPdf(input, (doc) => overview(doc, input.thumbnail ?? 96))), ...signed }
     } catch (error) {
-      if (input.allowLocked && error instanceof NeedsPassword) return { pages: [], hasText: false, hasForm: false, locked: true }
+      if (input.allowLocked && error instanceof NeedsPassword) return { pages: [], hasText: false, hasForm: false, locked: true, ...signed }
       throw error
     }
   },

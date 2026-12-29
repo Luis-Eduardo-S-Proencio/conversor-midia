@@ -103,6 +103,12 @@ export interface ConfirmRequest {
   cancelLabel: string
 }
 
+/** O que a pessoa precisa saber dos arquivos abertos antes de processar. */
+export interface Warning {
+  title: string
+  text: string
+}
+
 type Key<O> = Extract<keyof O, string>
 
 interface FieldBase<O> {
@@ -185,6 +191,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
   fields?: readonly FieldSpec<O>[] | ((context: { options: O; files: ReadonlyArray<KitFile<I>> }) => readonly FieldSpec<O>[])
   /** Abre e valida cada arquivo (além da assinatura). Lance `UserError` para recusar com explicação. */
   inspect?: (file: File, kind: FileKind, signal: AbortSignal) => Promise<Inspected<I>>
+  /** Aviso sobre os arquivos abertos, no alto da tela, antes de processar (PDF que já tem assinatura digital). */
+  warning?: (options: O, files: ReadonlyArray<KitFile<I>>) => Warning | null
   /** Título da área de trabalho nas ferramentas que não abrem arquivo ("Senha", "Conversão"); sem ele, "Prévia". */
   stageTitle?: string
   /** Área de trabalho no lugar da prévia simples (ex.: organizar páginas). */

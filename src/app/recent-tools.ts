@@ -50,6 +50,27 @@ export function rememberTool(id: string): void {
   for (const listener of listeners) listener()
 }
 
+/** Apaga a lista, a pedido (botão do Sobre). `false`: o navegador não deixou. */
+export function clearUsedTools(): boolean {
+  try {
+    localStorage.removeItem(KEY)
+  } catch {
+    return false
+  }
+  usage = []
+  for (const listener of listeners) listener()
+  return true
+}
+
+// Mudou em outra aba: sem reler, esta gravaria de volta, na próxima ferramenta aberta, a lista que a pessoa apagou lá.
+if (typeof window !== 'undefined') {
+  window.addEventListener('storage', ({ key }) => {
+    if (key !== KEY && key !== null) return
+    usage = null
+    for (const listener of listeners) listener()
+  })
+}
+
 /** As ferramentas de hoje, sem repetir: as que entraram num editor viram o editor. */
 function toolsOf(list: readonly Usage[]): ToolEntry[] {
   return [...new Set(list.flatMap((item) => currentTool(item.id) ?? []))]

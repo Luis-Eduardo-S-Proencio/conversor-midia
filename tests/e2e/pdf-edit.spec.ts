@@ -213,9 +213,9 @@ test.describe('inserir, marcar e assinar', () => {
     expect((await pdfText(bytes))[0]).toContain('Texto')
   })
 
-  test('Assinar PDF: a tela de abrir avisa que a assinatura é só visual', async ({ page }) => {
+  test('Inserir imagem de assinatura: a tela de abrir avisa que a assinatura é só visual', async ({ page }) => {
     const text = 'Esta ferramenta insere uma representação visual da sua assinatura. Ela não emite certificado digital nem garante, por si só, a autenticidade ou integridade do documento.'
-    await openTool(page, '/documentos/assinar', 'Assinar PDF')
+    await openTool(page, '/documentos/assinar', 'Inserir imagem de assinatura')
     const note = page.getByText(text, { exact: true })
     await expect(note).toBeInViewport({ ratio: 1 })
     const [area, box] = [await boxOf(page.locator('[data-open-area]')), await boxOf(note)]
@@ -226,8 +226,8 @@ test.describe('inserir, marcar e assinar', () => {
     await expect(page.getByText(text)).toHaveCount(0)
   })
 
-  test('Assinar PDF: abre na assinatura; o nome digitado e o desenho vão para a página', async ({ page }) => {
-    await openEditor(page, await makePdf(['Contrato'], 'contrato.pdf'), '/documentos/assinar', 'Assinar PDF')
+  test('Inserir imagem de assinatura: abre na assinatura; o nome digitado e o desenho vão para a página', async ({ page }) => {
+    await openEditor(page, await makePdf(['Contrato'], 'contrato.pdf'), '/documentos/assinar', 'Inserir imagem de assinatura')
     const sign = panel(page, 'Assinar')
     await expectPanel(page, 'Assinar')
     await expectExportBlocked(page, 'Coloque a assinatura na página antes de exportar.')
@@ -259,7 +259,7 @@ test.describe('inserir, marcar e assinar', () => {
   })
 
   test('assinatura digitada: a letra se escolhe antes e se troca depois, sem mudar o lugar', async ({ page }) => {
-    await openEditor(page, await makePdf(['Contrato']), '/documentos/assinar', 'Assinar PDF')
+    await openEditor(page, await makePdf(['Contrato']), '/documentos/assinar', 'Inserir imagem de assinatura')
     const sign = await openPanel(page, 'Assinar')
     await signBy(sign, 'Digitar')
     await expect(sign.getByRole('radiogroup', { name: 'Letra' })).toHaveCount(0)
@@ -288,7 +288,7 @@ test.describe('inserir, marcar e assinar', () => {
 
   test('assinatura: estica pelo lado, e Ctrl+C e Ctrl+V copiam para esta página e para outra', async ({ page }) => {
     test.skip(!isWide(page), 'mouse e teclado')
-    await openEditor(page, await makePdf(['Contrato', 'Anexo']), '/documentos/assinar', 'Assinar PDF')
+    await openEditor(page, await makePdf(['Contrato', 'Anexo']), '/documentos/assinar', 'Inserir imagem de assinatura')
     const sign = await openPanel(page, 'Assinar')
     await signBy(sign, 'Digitar')
     await sign.getByLabel('Nome', { exact: true }).fill('Ana Souza')

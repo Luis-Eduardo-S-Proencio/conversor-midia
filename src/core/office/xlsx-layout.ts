@@ -561,7 +561,7 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, d
       return
     }
     let shown = lines
-    if (!style.wrap && widest > room) {
+    if (!cell.numeric && !style.wrap && widest > room) {
       let free = room
       for (let next = column + span; next < sheet.columns && free < widest && !cells.get(key(row, next))?.text && horizontal !== 'right'; next += 1) free += widths[next] ?? 0
       // Depois da última coluna usada não há nada: o texto vaza até o fim.
@@ -576,7 +576,9 @@ function layoutSheet(sheet: SheetData, options: XlsxOptions, measure: Measure, d
       let top = style.vertical === 'top' ? y + 1 : style.vertical === 'center' ? y + (height - block) / 2 : y + height - block - 0.5 * scale
       for (const line of list) {
         const widthUsed = line.width * scale
-        const indent = (PAD + style.indent * 8) * scale
+        const [usual, spare] = [PAD + style.indent * 8, natural - line.width]
+        // O número justo na coluna fica no meio dela: com o recuo inteiro, passaria para a célula ao lado.
+        const indent = (cell.numeric && usual > spare ? spare / 2 : usual) * scale
         const start = align === 'center' || align === 'centerContinuous' ? x + (width - widthUsed) / 2 : align === 'right' ? x + width - widthUsed - indent : x + indent
         const ops: Op[] = []
         drawLine({ ...line, offset: 0 }, 0, 0, ops)

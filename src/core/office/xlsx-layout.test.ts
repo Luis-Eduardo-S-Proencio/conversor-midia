@@ -62,6 +62,26 @@ describe('Excel para PDF: páginas', () => {
   })
 })
 
+describe('Excel para PDF: números justos na coluna', () => {
+  // Coluna de 47,25 pontos: 8 algarismos têm 44, mais que o espaço entre as margens de dentro, mas cabem.
+  const tight = (first: string) => layout(`<cols><col min="1" max="2" width="9" customWidth="1"/></cols><sheetData><row r="1">${first}${cell('B1', 'ok')}</row></sheetData>`)
+
+  it('número que cabe na célula sai inteiro, mesmo com a vizinha preenchida', () => {
+    expect(textsOf(tight('<c r="A1"><v>12345678</v></c>')[0])).toEqual(['12345678', 'ok'])
+  })
+
+  it('e fica dentro da célula, sem passar para a coluna de antes', () => {
+    const startOf = (first: string) => (tight(first)[0]?.ops ?? []).flatMap((op) => (op.op === 'text' ? [op.x] : []))[0] ?? 0
+    // Uma letra tem 5,5 pontos, e a margem de dentro, 2,5.
+    const cellLeft = startOf('<c r="A1"><v>1</v></c>') + 5.5 + 2.5 - 47.25
+    expect(startOf('<c r="A1"><v>12345678</v></c>')).toBeGreaterThanOrEqual(cellLeft - 0.01)
+  })
+
+  it('texto do mesmo tamanho continua cortado na vizinha preenchida', () => {
+    expect(textsOf(tight(cell('A1', 'ABCDEFGH'))[0])[0]).not.toBe('ABCDEFGH')
+  })
+})
+
 describe('Excel para PDF: figuras, formas e gráficos', () => {
   const EMU = 12_700
   const drawingParts = (anchors: string, more: Record<string, string> = {}) => ({

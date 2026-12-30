@@ -4,7 +4,7 @@
  */
 import { rectOf, type Block, type Flow, type ImageBlock, type Items, type ShapeBlock } from './blocks'
 import { joinMarkers, withDrawnBullets } from './bullets'
-import { findBand, type Band } from './columns'
+import { findBand, findTightTable, type Band } from './columns'
 import { areaOf, centerInside, intersectionArea, overlap, weightedMode, type Rect } from './geometry'
 import { findGrids, type Grid } from './grid'
 import { applyLinks, applyUnderlines, attachScripts, buildLines, buildSegments, mergeRules, spanRect, type Line, type Segment, type Span } from './lines'
@@ -107,7 +107,7 @@ function layoutItems(items: Items, rect: Rect, context: Context): Block[] {
 function layoutFlow(flow: Flow[], rect: Rect, context: Context): Block[] {
   const boxes = flow.filter((box) => !box.rule)
   const rules = flow.filter((box) => box.rule)
-  const band = context.depth <= MAX_DEPTH ? findBand(boxes) : null
+  const band = context.depth <= MAX_DEPTH ? (findBand(boxes) ?? (context.allowColumns ? findTightTable(boxes) : null)) : null
   if (!band) return stack(flow, rect, context)
 
   const own = rules.filter((box) => box.y0 >= band.y0 - EDGE_RULE && box.y0 <= band.y1 + EDGE_RULE)

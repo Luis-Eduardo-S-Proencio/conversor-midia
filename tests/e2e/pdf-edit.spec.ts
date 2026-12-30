@@ -226,6 +226,18 @@ test.describe('inserir, marcar e assinar', () => {
     await expect(page.getByText(text)).toHaveCount(0)
   })
 
+  for (const size of [{ width: 320, height: 568 }, { width: 568, height: 320 }]) {
+    test(`Inserir imagem de assinatura, em ${size.width} × ${size.height}: o aviso e o botão de abrir aparecem sem rolar`, async ({ page }) => {
+      test.skip(test.info().project.name !== 'mobile', 'telas de celular')
+      await page.setViewportSize(size)
+      await openTool(page, '/documentos/assinar', 'Inserir imagem de assinatura')
+      await expect(page.locator('[data-open-note]')).toBeInViewport({ ratio: 1 })
+      await expect(page.locator('[data-open-area]').getByRole('button')).toBeInViewport({ ratio: 1 })
+      expect(await horizontalOverflow(page)).toBe(0)
+      await expectNoAxeViolations(page)
+    })
+  }
+
   test('Inserir imagem de assinatura: abre na assinatura; o nome digitado e o desenho vão para a página', async ({ page }) => {
     await openEditor(page, await makePdf(['Contrato'], 'contrato.pdf'), '/documentos/assinar', 'Inserir imagem de assinatura')
     const sign = panel(page, 'Assinar')
@@ -353,6 +365,48 @@ test.describe('formulário', () => {
     const locked = await exportPdf(page)
     expect((await loadPdf(locked.bytes)).getForm().getFields()).toHaveLength(0)
     expect((await pdfText(locked.bytes))[0]).toContain('João da Silva')
+  })
+
+  test('lista que aceita várias: mostra as marcadas, e todas as escolhidas vão para o arquivo', async ({ page }) => {
+    const source = await PDFDocument.create()
+    const sheet = source.addPage([400, 400])
+    const areas = source.getForm().createOptionList('áreas')
+    areas.addOptions(['Obras', 'Saúde', 'Educação'])
+    areas.enableMultiselect()
+    areas.select(['Obras', 'Educação'])
+    areas.addToPage(sheet, { x: 40, y: 200, width: 200, height: 80 })
+    await openEditor(page, await save(source, 'lista.pdf'), '/documentos/editar?painel=formulario')
+    const form = panel(page, 'Formulário')
+    const option = (name: string) => form.getByRole('switch', { name, exact: true })
+    await expect(form.getByRole('region', { name: 'Campos do formulário' })).toBeVisible({ timeout: 30_000 })
+    await expect(await reveal(option('Obras'))).toBeChecked()
+    await expect(option('Educação')).toBeChecked()
+    await expect(option('Saúde')).not.toBeChecked()
+    await option('Saúde').click()
+    await option('Obras').click()
+    await expectNoAxeViolations(page)
+    const { bytes } = await exportPdf(page)
+    expect((await loadPdf(bytes)).getForm().getOptionList('áreas').getSelected()).toEqual(['Saúde', 'Educação'])
+  })
+
+  test('letra que o PDF não tem: o aviso aparece ao digitar, no texto e no formulário', async ({ page }) => {
+    const warning = 'Alguns caracteres não existem nas fontes do PDF e serão substituídos por "?".'
+    await openEditor(page, await formPdf(), '/documentos/editar?painel=formulario')
+    const form = panel(page, 'Formulário')
+    await expect(form.getByRole('region', { name: 'Campos do formulário' })).toBeVisible({ timeout: 30_000 })
+    const field = await reveal(form.getByLabel('nome', { exact: true }))
+    await field.fill('Ação nº 1')
+    await expect(page.getByText(warning)).toHaveCount(0)
+    await field.fill('Ação ✅')
+    await expect(page.getByText(warning)).toBeVisible()
+    const insert = await openPanel(page, 'Inserir')
+    await insert.getByRole('button', { name: 'Adicionar texto' }).click()
+    const text = await reveal(insert.getByRole('textbox', { name: 'Texto', exact: true }))
+    await text.fill('Olá')
+    await expect(page.getByText(warning)).toHaveCount(0)
+    await text.fill('Olá 😀')
+    await expect(page.getByText(warning)).toBeVisible()
+    await expectNoAxeViolations(page)
   })
 
   test('PDF sem campos: o grupo explica, e o resto do editor funciona', async ({ page }) => {

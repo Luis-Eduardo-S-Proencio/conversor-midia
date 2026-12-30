@@ -399,6 +399,13 @@ test.describe('Extrair do PDF', () => {
     await expect(page.getByLabel('Texto do resultado')).toHaveValue(/Relatório de Vendas/)
   })
 
+  test('PDF sem texto: a mensagem leva à opção certa desta mesma tela', async ({ page }) => {
+    await openTool(page, '/documentos/ocr?modo=texto', 'OCR e extrair conteúdo')
+    await chooseFiles(page, [await makePdf([''], 'vazio.pdf')])
+    await action(page, 'Extrair texto').click()
+    await expect(page.getByText('selecione "PDF pesquisável" em "O que fazer"').filter({ visible: true }).first()).toBeVisible({ timeout: 30_000 })
+  })
+
   test('imagens de dentro do PDF', async ({ page }) => {
     await openTool(page, '/documentos/extrair-imagens', 'OCR e extrair conteúdo')
     await chooseFiles(page, [documentFixture('relatorio.pdf')])

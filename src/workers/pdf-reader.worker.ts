@@ -172,6 +172,8 @@ async function readAll(doc: PDFDocumentProxy, media: MediaStore, context: TaskCo
 }
 
 const NO_TEXT = 'Este PDF não tem texto: as páginas são imagens, como as de um documento escaneado. Reconheça o texto antes, em OCR e extrair conteúdo.'
+/** O mesmo, para quem já está em OCR e extrair conteúdo. */
+const NO_TEXT_HERE = 'Este PDF não tem texto: as páginas são imagens, como as de um documento escaneado. Para reconhecer o texto, selecione "PDF pesquisável" em "O que fazer".'
 
 const tasks = {
   /** Abre para conferir: páginas, se tem texto e formulário, e a miniatura da primeira página. */
@@ -303,7 +305,7 @@ const tasks = {
         pages.push(pageText(layoutPage(content, tags ? { tags } : {})))
         context.progress(number / doc.numPages)
       }
-      if (pages.every((page) => page.trim() === '')) throw new UserError(NO_TEXT)
+      if (pages.every((page) => page.trim() === '')) throw new UserError(NO_TEXT_HERE)
       return pages
     }),
 

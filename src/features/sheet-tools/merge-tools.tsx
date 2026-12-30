@@ -59,11 +59,15 @@ function listSheets(options: MergeOptions, files: Files): Listed[] {
   })
 }
 
+/** A aba que está sendo lida de novo, enquanto o arquivo dela estiver na lista: removido, ninguém espera mais por ela. */
+const readingNow = (options: MergeOptions, listed: readonly Listed[]) => listed.find(({ key }) => key === options.reading)?.key
+
 const sourcesOf = (chosen: readonly Listed[]): PlanSource[] => chosen.map(({ sheet, label }) => ({ label, region: sheet.region }))
 
 function SheetsPanel({ files, listed, options, busy, onChange }: { files: Files; listed: readonly Listed[]; options: MergeOptions; busy: boolean; onChange: (changes: Partial<MergeOptions>) => void }) {
   const [problem, setProblem] = useState('')
   const latest = useRef(options)
+  const reading = readingNow(options, listed)
   const controller = useRef<AbortController | null>(null)
   useEffect(() => {
     latest.current = options
@@ -108,14 +112,14 @@ function SheetsPanel({ files, listed, options, busy, onChange }: { files: Files;
                 <div key={key} className="grid gap-3 border-t border-border pt-2">
                   <Toggle
                     label={sheet.hidden ? `${sheet.name} (oculta)` : sheet.name}
-                    hint={empty ? 'Esta aba está vazia.' : options.reading === key ? 'Lendo a aba…' : sizeLabel(sheet)}
+                    hint={empty ? 'Esta aba está vazia.' : reading === key ? 'Lendo a aba…' : sizeLabel(sheet)}
                     checked={on && !empty}
                     disabled={busy || empty}
                     onChange={(checked) => onChange({ picked: { ...options.picked, [key]: checked } })}
                   />
                   {on && !empty && (
                     <Field label="Cabeçalho" hint={sheet.region.above > 0 ? `${rowsLabel(sheet.region.above)} acima do cabeçalho não ${sheet.region.above === 1 ? 'entra' : 'entram'}.` : undefined}>
-                      {(control) => <Select {...control} aria-label={`Linha do cabeçalho de ${entry.label}`} options={headerChoices(sheet)} value={String(sheet.region.header)} disabled={busy || options.reading !== null} onChange={(value) => void readAgain(entry, Number(value))} />}
+                      {(control) => <Select {...control} aria-label={`Linha do cabeçalho de ${entry.label}`} options={headerChoices(sheet)} value={String(sheet.region.header)} disabled={busy || reading !== undefined} onChange={(value) => void readAgain(entry, Number(value))} />}
                     </Field>
                   )}
                 </div>
@@ -227,8 +231,9 @@ function MergeWorkspace({ files, options, onChange, busy }: WorkspaceProps<Merge
 }
 
 function validate(options: MergeOptions, files: Files): string | null {
-  if (options.reading !== null) return 'Lendo a aba novamente…'
-  const chosen = listSheets(options, files).filter((entry) => entry.on)
+  const listed = listSheets(options, files)
+  if (readingNow(options, listed) !== undefined) return 'Lendo a aba novamente…'
+  const chosen = listed.filter((entry) => entry.on)
   if (chosen.length === 0) return 'Selecione as abas que serão juntadas.'
   if (chosen.length === 1) return 'Adicione outro arquivo ou selecione mais uma aba.'
   const rows = chosen.reduce((sum, { sheet }) => sum + rowsOf(sheet.region), 0)

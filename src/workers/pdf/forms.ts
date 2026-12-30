@@ -10,6 +10,8 @@ export interface FormField {
   kind: 'text' | 'check' | 'choice' | 'list'
   value: string
   options?: string[]
+  /** Lista que aceita mais de uma resposta; o valor traz uma por linha. */
+  many?: boolean
   multiline?: boolean
   maxLength?: number
   required: boolean
@@ -25,7 +27,7 @@ function describe(field: PDFField): FormField | null {
   if (field instanceof PDFCheckBox) return { ...base, kind: 'check', value: field.isChecked() ? 'sim' : '' }
   if (field instanceof PDFRadioGroup) return { ...base, kind: 'choice', value: field.getSelected() ?? '', options: field.getOptions() }
   if (field instanceof PDFDropdown) return { ...base, kind: 'choice', value: field.getSelected()[0] ?? '', options: field.getOptions() }
-  if (field instanceof PDFOptionList) return { ...base, kind: 'list', value: field.getSelected()[0] ?? '', options: field.getOptions() }
+  if (field instanceof PDFOptionList) return { ...base, kind: 'list', many: field.isMultiselect(), value: field.isMultiselect() ? field.getSelected().join('\n') : (field.getSelected()[0] ?? ''), options: field.getOptions() }
   return null // botões e assinaturas digitais
 }
 
@@ -52,7 +54,8 @@ export function fillFields(doc: PDFDocument, { values, flatten }: FormEdit): { r
         if (value) field.check()
         else field.uncheck()
       } else if (field instanceof PDFRadioGroup || field instanceof PDFDropdown || field instanceof PDFOptionList) {
-        if (value) field.select(value)
+        if (value && field instanceof PDFOptionList && field.isMultiselect()) field.select(value.split('\n'))
+        else if (value) field.select(value)
         else field.clear()
       }
     } catch (error) {

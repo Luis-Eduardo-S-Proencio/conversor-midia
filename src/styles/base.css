@@ -880,12 +880,20 @@
 /*
  * Área de abrir arquivo: um painel de vidro. No celular, com metade da altura da tela (menos com ele deitado, para caber
  * embaixo da barra do alto). No computador e no tablet, ocupa a janela até 36 rem, e deixa lugar para os atalhos da
- * ferramenta quando há algum embaixo.
+ * ferramenta quando há algum embaixo. No celular, cede lugar ao aviso da ferramenta (`data-open-note`), se houver.
  */
 @utility open-panel {
   @apply tone-panel;
   --app-icon: var(--ambient-tile);
-  min-height: min(26.25rem, calc(100svh - var(--header-h) - 2.75rem - env(safe-area-inset-top)));
+  min-height: min(26.25rem, calc(100svh - var(--header-h) - 2.75rem - var(--open-note, 0rem) - env(safe-area-inset-top)));
+
+  &:has(~ [data-open-note]) {
+    --open-note: 16.5rem;
+
+    @variant short {
+      --open-note: 0rem;
+    }
+  }
 
   .desk-stage & {
     --panel-r: 36px;

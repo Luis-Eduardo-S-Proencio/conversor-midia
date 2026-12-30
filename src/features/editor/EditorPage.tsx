@@ -54,6 +54,27 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
     if (collapsed && editor === null && document.activeElement === document.body) pickerButton.current?.focus()
   }, [expanded, editor, pickerButton])
 
+  /* Abre num instante: só o botão desligado. Demorou: a espera toma o lugar da área, na mesma altura. */
+  const area = expanded ? (
+    <OpeningStage
+      title={opened.length > 1 ? `Abrindo ${input.noun.many}` : `Abrindo ${input.noun.female ? 'a' : 'o'} ${input.noun.one}`}
+      subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
+      step={reading ? readingStep : 'Verificando o formato do arquivo'}
+      parts={{ total: opened.length, done }}
+    />
+  ) : (
+    <Dropzone
+      category={media}
+      buttonRef={pickerButton}
+      accept={acceptFor(input)}
+      onFiles={onFiles}
+      buttonLabel={buttonLabel}
+      dragLabel={dragLabel}
+      disabled={opening}
+      hint={opening ? 'Abrindo…' : inputHint(input)}
+    />
+  )
+
   return (
     <>
       {editor ?? (
@@ -78,27 +99,17 @@ export function EditorPage({ editor, title, icon, backTo, media, input, supporte
                       </ul>
                     </Alert>
                   )}
-                  {/* Abre num instante: só o botão desligado. Demorou: a espera toma o lugar da área, na mesma altura. */}
-                  {expanded ? (
-                    <OpeningStage
-                      title={opened.length > 1 ? `Abrindo ${input.noun.many}` : `Abrindo ${input.noun.female ? 'a' : 'o'} ${input.noun.one}`}
-                      subject={subjectOf(opened.map((item) => item.file.name), input.noun)}
-                      step={reading ? readingStep : 'Verificando o formato do arquivo'}
-                      parts={{ total: opened.length, done }}
-                    />
+                  {disclaimer ? (
+                    // Com o celular deitado, o aviso vai para o lado da área de abrir: embaixo, ficaria fora da tela.
+                    <div className="grid gap-4 pointer-coarse:short:grid-cols-[minmax(0,2fr)_minmax(0,3fr)] pointer-coarse:short:items-center">
+                      {area}
+                      <div data-open-note="" className="grid max-w-160 gap-2 px-5 text-secondary text-wrap text-fg-muted pointer-coarse:short:px-0">
+                        {disclaimer}
+                      </div>
+                    </div>
                   ) : (
-                    <Dropzone
-                      category={media}
-                      buttonRef={pickerButton}
-                      accept={acceptFor(input)}
-                      onFiles={onFiles}
-                      buttonLabel={buttonLabel}
-                      dragLabel={dragLabel}
-                      disabled={opening}
-                      hint={opening ? 'Abrindo…' : inputHint(input)}
-                    />
+                    area
                   )}
-                  {disclaimer && <div className="grid max-w-160 gap-2 px-5 text-secondary text-wrap text-fg-muted">{disclaimer}</div>}
                 </>
               )}
             </div>

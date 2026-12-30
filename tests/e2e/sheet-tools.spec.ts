@@ -79,6 +79,20 @@ test.describe('Juntar planilhas', () => {
     await expect(page.getByRole('listitem').filter({ hasText: 'a.xlsx' }).first()).toBeVisible()
     await expect(action(page, 'Juntar planilhas')).toBeDisabled()
   })
+
+  test('remover a planilha enquanto a aba é lida de novo não prende a ferramenta', async ({ page }) => {
+    await open(page)
+    // Grande o bastante para a leitura demorar mais que os dois toques.
+    await chooseFiles(page, [tinyBook('grande.xlsx', [['Nome', 'Valor'], ...Array.from({ length: 40_000 }, (_, row) => [`Pessoa ${row}`, row])])])
+    const header = page.getByRole('combobox', { name: 'Linha do cabeçalho de grande.xlsx' })
+    await expect(header).toBeEnabled({ timeout: 30_000 })
+    await header.selectOption({ index: 0 })
+    await page.getByRole('button', { name: 'Remover grande.xlsx' }).click()
+    await chooseFiles(page, [tinyBook('a.xlsx', [['Nome'], ['Ana']]), tinyBook('b.xlsx', [['Nome'], ['Bia']])])
+    await expect(page.getByRole('combobox', { name: 'Linha do cabeçalho de b.xlsx' })).toBeEnabled()
+    await expect(page.getByText('Lendo a aba novamente…')).toHaveCount(0)
+    await process(page, 'Juntar planilhas')
+  })
 })
 
 test.describe('Remover linhas duplicadas', () => {

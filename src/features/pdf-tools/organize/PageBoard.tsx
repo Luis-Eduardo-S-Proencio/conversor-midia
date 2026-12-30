@@ -144,8 +144,8 @@ export function PageBoard({ files, items, onChange, busy, can, selection, sectio
         )}
         {can.edit && (
           // Os cinco numa linha só, em partes iguais: quebrando, ficavam 3 + 2 (ou a lixeira sozinha). Cada um fica com
-          // menos de 44 px de largura no celular, mas com a altura toda e mais de 24 px (WCAG 2.5.8).
-          <div className="grid grid-cols-5 gap-0.5">
+          // menos de 44 px de largura no celular, mas com a altura toda e mais de 24 px (WCAG 2.5.8): em 320 px, a linha ocupa também a margem de dentro do cartão.
+          <div className="grid grid-cols-5 gap-0.5 max-[22rem]:-mx-1.5">
             <IconButton icon={ChevronLeft} size="sm" className="w-full!" label={`Mover a página ${name} para trás`} tooltipAlign="start" disabled={busy || index === 0} onClick={() => onChange(moveItem(items, item.id, index - 1))} />
             <IconButton icon={ChevronRight} size="sm" className="w-full!" label={`Mover a página ${name} para a frente`} disabled={busy || index === total - 1} onClick={() => onChange(moveItem(items, item.id, index + 1))} />
             <IconButton icon={RotateCw} size="sm" className="w-full!" label={`Girar a página ${name}`} disabled={busy} onClick={() => onChange(rotateItems(items, new Set([item.id]), 90))} />

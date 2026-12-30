@@ -2,6 +2,7 @@
 import {
   BlendMode,
   LineCapStyle,
+  LineJoinStyle,
   PDFArray,
   PDFDocument,
   PDFHexString,
@@ -12,6 +13,7 @@ import {
   popGraphicsState,
   pushGraphicsState,
   rgb,
+  setLineJoin,
   type PDFFont,
   type PDFImage,
   type PDFPage,
@@ -200,11 +202,12 @@ export async function drawElements(doc: PDFDocument, elements: readonly PdfEleme
           break
         case 'ink':
           for (const stroke of element.points) {
-            for (let at = 1; at < stroke.length; at += 1) {
-              const [x0, y0] = stroke[at - 1] as readonly [number, number]
-              const [x1, y1] = stroke[at] as readonly [number, number]
-              page.drawLine({ start: { x: x + x0 * width, y: height - element.y - y0 * element.height }, end: { x: x + x1 * width, y: height - element.y - y1 * element.height }, thickness: element.line, color: color(element.stroke), opacity, lineCap: LineCapStyle.Round })
-            }
+            if (stroke.length < 2) continue
+            // Um caminho só, como na prévia: um por pedaço somaria a opacidade nas pontas.
+            const path = stroke.map(([px, py], at) => `${at === 0 ? 'M' : 'L'} ${px * width} ${py * element.height}`).join(' ')
+            page.pushOperators(pushGraphicsState(), setLineJoin(LineJoinStyle.Round))
+            page.drawSvgPath(path, { x, y: height - element.y, borderColor: color(element.stroke), borderWidth: element.line, borderOpacity: opacity, borderLineCap: LineCapStyle.Round })
+            page.pushOperators(popGraphicsState())
           }
           break
       }

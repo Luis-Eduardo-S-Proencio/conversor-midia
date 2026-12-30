@@ -1,7 +1,7 @@
 import { fileURLToPath } from 'node:url'
 import { expect, test, type Page } from '@playwright/test'
 import { expectNoAxeViolations } from './image-tool.ts'
-import { errorsOf, openTool } from './kit-tool.ts'
+import { chooseFiles, errorsOf, makePdf, openTool, process } from './kit-tool.ts'
 import { horizontalOverflow } from './video-tool.ts'
 
 // As telas com arquivo aberto nos tamanhos fora de 360, 768 e 1280 px: o celular deitado e o de 320 px.
@@ -184,6 +184,31 @@ for (const tool of [
     expect(await horizontalOverflow(page)).toBe(0)
   })
 }
+
+test('em 320 px, os cinco botões de cada página têm pelo menos 24 px, em uma linha só', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await openTool(page, '/documentos/organizar', 'Organizar páginas')
+  await chooseFiles(page, [await makePdf(['A', 'B'], 'a.pdf')])
+  const names = ['Mover a página 1 para trás', 'Mover a página 1 para a frente', 'Girar a página 1', 'Duplicar a página 1', 'Excluir a página 1']
+  await expect(page.getByRole('button', { name: 'Excluir a página 1', exact: true })).toBeVisible({ timeout: 30_000 })
+  const boxes = await Promise.all(names.map((name) => page.getByRole('button', { name, exact: true }).boundingBox()))
+  for (const [index, box] of boxes.entries()) {
+    expect(box?.width ?? 0, names[index]).toBeGreaterThanOrEqual(24)
+    expect(box?.y).toBe(boxes[0]?.y)
+  }
+  expect(await horizontalOverflow(page)).toBe(0)
+})
+
+test('em 320 px, a lista de resultados mostra o nome inteiro de cada arquivo', async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 568 })
+  await openTool(page, '/documentos/organizar?modo=dividir', 'Dividir PDF')
+  await chooseFiles(page, [await makePdf(['A', 'B'], 'Contrato de prestação de serviços.pdf')])
+  await process(page, 'Dividir PDF')
+  const list = page.getByRole('list', { name: 'Arquivos prontos' })
+  await expect(list.getByRole('listitem')).toHaveCount(2)
+  for (const name of await list.getByText(/\.pdf$/).all()) expect(await name.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true)
+  expect(await horizontalOverflow(page)).toBe(0)
+})
 
 test('em 320 px, o nome da ferramenta aparece inteiro', async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 568 })

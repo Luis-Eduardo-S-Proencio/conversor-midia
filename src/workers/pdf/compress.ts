@@ -85,7 +85,8 @@ async function shrink(stream: PDFRawStream, level: CompressLevel): Promise<Uint8
   if (channels === null || !filter || more.length > 0 || width < 1 || height < 1 || width * height > MAX_PIXELS) return null
   if (dict.has(name('Decode')) || dict.has(name('Mask'))) return null
   let bitmap: ImageBitmap
-  if (filter === name('DCTDecode')) bitmap = await createImageBitmap(new Blob([stream.contents as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), { imageOrientation: 'none' })
+  // Sem converter as cores: quem diz como lê-las é o PDF, e não o perfil que o JPG traga.
+  if (filter === name('DCTDecode')) bitmap = await createImageBitmap(new Blob([stream.contents as Uint8Array<ArrayBuffer>], { type: 'image/jpeg' }), { imageOrientation: 'none', colorSpaceConversion: 'none' })
   else if (filter === name('FlateDecode') && numberOf(dict, 'BitsPerComponent') === 8) {
     const pixels = flatePixels(stream, width, height, channels)
     if (!pixels) return null
@@ -109,11 +110,29 @@ async function shrink(stream: PDFRawStream, level: CompressLevel): Promise<Uint8
   }
 }
 
+/**
+ * As imagens que são a transparência de outra (`/SMask`) e as que dependem das medidas dela (`/Matte`). Ficam como estão: a
+ * transparência só vale em tons de cinza, e em JPG borraria o contorno.
+ */
+function untouchable(doc: PDFDocument): ReadonlySet<PDFRef> {
+  const refs = new Set<PDFRef>()
+  for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
+    if (!(object instanceof PDFRawStream)) continue
+    const mask = object.dict.get(name('SMask'))
+    if (!(mask instanceof PDFRef)) continue
+    refs.add(mask)
+    const stream = doc.context.lookup(mask)
+    if (stream instanceof PDFRawStream && stream.dict.has(name('Matte'))) refs.add(ref)
+  }
+  return refs
+}
+
 async function compressImages(doc: PDFDocument, level: CompressLevel, context: TaskContext): Promise<number> {
   const images: Array<[PDFRef, PDFRawStream]> = []
+  const kept = untouchable(doc)
   for (const [ref, object] of doc.context.enumerateIndirectObjects()) {
     if (!(object instanceof PDFRawStream) || object.dict.lookup(name('Subtype')) !== name('Image')) continue
-    if (object.contents.length >= MIN_BYTES && !object.dict.has(name('ImageMask'))) images.push([ref, object])
+    if (object.contents.length >= MIN_BYTES && !object.dict.has(name('ImageMask')) && !kept.has(ref)) images.push([ref, object])
   }
   let changed = 0
   for (const [index, [ref, stream]] of images.entries()) {
@@ -124,7 +143,8 @@ async function compressImages(doc: PDFDocument, level: CompressLevel, context: T
         dict.set(name('Width'), PDFNumber.of(smaller.width))
         dict.set(name('Height'), PDFNumber.of(smaller.height))
         dict.set(name('Filter'), name('DCTDecode'))
-        dict.set(name('ColorSpace'), name('DeviceRGB'))
+        // Os valores das cores são os mesmos: o perfil da foto continua valendo. O JPG novo tem sempre três componentes.
+        if (components(dict) !== 3) dict.set(name('ColorSpace'), name('DeviceRGB'))
         dict.set(name('BitsPerComponent'), PDFNumber.of(8))
         dict.set(name('Length'), PDFNumber.of(smaller.bytes.length))
         dict.delete(name('DecodeParms'))

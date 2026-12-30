@@ -164,7 +164,7 @@ export function applyLinks(spans: Span[], links: readonly LinkArea[]): Span[] {
 
 const dominantSize = (spans: readonly Span[]) => heaviest(spans.filter((span) => !span.vertical).map((span) => [span.style.size, span.text.length] as const), spans[0]?.style.size ?? 10)
 
-function makeSegment(spans: Span[]): Segment {
+export function makeSegment(spans: Span[]): Segment {
   const size = dominantSize(spans)
   const y = spans.find((span) => span.style.size === size)?.y ?? spans[0]?.y ?? 0
   return {

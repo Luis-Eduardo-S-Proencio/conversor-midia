@@ -1,4 +1,4 @@
-import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, ClipboardPaste, Copy, FilePlus2, Highlighter, Image as ImageIcon, Info, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
+import { ArrowDownLeft, ArrowDownRight, ArrowUpLeft, ArrowUpRight, ChevronLeft, ChevronRight, Circle, ClipboardPaste, Copy, FilePlus2, Highlighter, Image as ImageIcon, Info, ListChecks, MessageSquare, Minus, Pencil, RotateCcw, RotateCw, Slash, Square, SquareDashed, Trash2, TriangleAlert, Type, type LucideIcon } from 'lucide-react'
 import { useCallback, useEffect, useId, useLayoutEffect, useRef, useState } from 'react'
 import { FilePickerButton } from '../../../components/tool/FilePickerButton'
 import { PickList } from '../../../components/tool/PickList'
@@ -19,7 +19,7 @@ import { TextArea } from '../../../components/ui/TextArea'
 import { Toggle } from '../../../components/ui/Toggle'
 import { acceptOf } from '../../../core/file-kind'
 import { lineDirection, newEditId, pointLine, type EditPage, type FormEdit, type LineDirection, type PageElement, type TypedSignature } from '../../../core/pdf/edit'
-import type { FontFamily } from '../../../core/pdf/elements'
+import { toWinAnsi, type FontFamily } from '../../../core/pdf/elements'
 import { positionsText } from '../../../core/pdf/page-ranges'
 import { HEADER_PLACES, numbersHint, type HeaderChoice, type NumbersChoice, type Size, type StampChoices, type WatermarkChoice } from '../../../core/pdf/stamps'
 import type { TextFontId } from '../../../core/video/text'
@@ -176,7 +176,7 @@ function ItemFields({ item, size, busy, copied, onCopy, onPaste, onUpdate, onRem
     <section aria-label="Ajustes do item" className="grid scroll-mt-2 gap-4">
       {(item.kind === 'text' || item.kind === 'note') && (
         <DockOption label="Escrever" autoOpen={fresh}>
-          <Field label={item.kind === 'text' ? 'Texto' : 'Comentário'}>
+          <Field label={item.kind === 'text' ? 'Texto' : 'Comentário'} hint={item.kind === 'text' && replacedHint(item.text)}>
             {(control) => <TextArea {...control} ref={docked ? writing : area} rows={2} value={item.text} disabled={busy} maxLength={2000} onChange={(event) => set({ text: event.currentTarget.value }, 'texto')} />}
           </Field>
         </DockOption>
@@ -385,10 +385,35 @@ export function SignPanel(props: ItemsProps & { freshId: string | null }) {
 
 export type FormState = { status: 'loading' } | { status: 'none' } | { status: 'failed' } | { status: 'ready'; fields: readonly FormField[] }
 
+/** Avisa enquanto a pessoa digita: a página mostra a letra, mas as fontes do PDF não a têm, e ela sairia como "?". */
+const replacedHint = (text: string) => toWinAnsi(text).replaced > 0 && <span className="text-warning">Alguns caracteres não existem nas fontes do PDF e serão substituídos por &quot;?&quot;.</span>
+
+/** As respostas de uma lista que aceita várias: um botão de ligar para cada uma. */
+function ManyControl({ field, value, disabled, onChange }: { field: FormField; value: string; disabled: boolean; onChange: (value: string) => void }) {
+  const heading = useId()
+  const chosen = new Set(value.split('\n'))
+  const options = field.options ?? []
+  return (
+    <DockFolder title={field.name} icon={ListChecks}>
+      <div role="group" aria-labelledby={heading} className="grid gap-1">
+        <p id={heading} className="text-sm font-medium text-fg">
+          {labelOf(field)}
+        </p>
+        {options.map((option) => (
+          <Toggle key={option} label={option} checked={chosen.has(option)} disabled={disabled} onChange={(checked) => onChange(options.filter((other) => (other === option ? checked : chosen.has(other))).join('\n'))} />
+        ))}
+      </div>
+    </DockFolder>
+  )
+}
+
+const labelOf = (field: FormField) => (field.required ? `${field.name} (obrigatório)` : field.name)
+
 function FieldControl({ field, value, disabled, onChange }: { field: FormField; value: string; disabled: boolean; onChange: (value: string) => void }) {
   if (field.kind === 'check') return <Toggle label={field.name} checked={value !== ''} disabled={disabled} onChange={(checked) => onChange(checked ? 'sim' : '')} />
+  if (field.many) return <ManyControl field={field} value={value} disabled={disabled} onChange={onChange} />
   return (
-    <Field label={field.required ? `${field.name} (obrigatório)` : field.name}>
+    <Field label={labelOf(field)} hint={field.kind === 'text' && replacedHint(value)}>
       {(control) =>
         field.kind === 'choice' || field.kind === 'list' ? (
           <Select {...control} options={[{ value: '', label: 'Nenhum' }, ...(field.options ?? []).map((option) => ({ value: option, label: option }))]} value={value} disabled={disabled} onChange={onChange} />

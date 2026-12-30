@@ -1,6 +1,6 @@
 /** Tabelas: com linhas visíveis, pelo alinhamento do texto e as assinaturas lado a lado. */
 import { rectOf, type Block, type Flow, type Items, type TableBlock, type TableCell } from './blocks'
-import { columnIntervals, type Band } from './columns'
+import { splitByColumns, tableColumns, type Band } from './columns'
 import { centerInside, intersectionArea, median, overlap, unionOf, type Rect } from './geometry'
 import type { Border, CellBorders, Grid } from './grid'
 import { groupByBaseline, spanRect, splitSpanAt, type Segment } from './lines'
@@ -211,9 +211,8 @@ export const EDGE_RULE = 18
 /** Tabela sem linhas verticais: as colunas vêm do alinhamento do texto, e os filetes e fundos dão as linhas. */
 export function buildOpenTable(band: Band<Flow>, rules: readonly Rule[], pageFills: readonly Fill[], layoutCell: CellLayout<Flow[]>): OpenTable | null {
   const boxes = [...band.left, ...band.right]
-  const segments = boxes.flatMap((box) => (box.segment ? [box.segment] : []))
-  const size = median(segments.map((segment) => segment.size))
-  const intervals = columnIntervals(boxes, Math.max(6, size * 0.7))
+  const whole = boxes.flatMap((box) => (box.segment ? [box.segment] : []))
+  const { intervals, segments } = band.intervals ? { intervals: band.intervals, segments: splitByColumns(whole, band.intervals) } : tableColumns(whole, median(whole.map((segment) => segment.size)))
   const [firstColumn] = intervals
   if (!firstColumn || intervals.length < 2) return null
   const painted = rowFills(pageFills, boxes)

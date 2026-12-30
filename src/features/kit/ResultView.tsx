@@ -76,7 +76,8 @@ export function ResultView({ result, short = false }: { result: DoneResult; shor
                 onClick={() => setChosen(index)}
                 className="flex min-h-11 min-w-0 flex-1 items-center justify-between gap-3 text-left text-sm text-fg-muted aria-pressed:font-semibold aria-pressed:text-fg"
               >
-                <span className="truncate">{item.name}</span>
+                {/* No celular, o nome quebra a linha: cortado no fim, os arquivos de uma divisão ficavam todos iguais. */}
+                <span className="truncate max-md:wrap-anywhere max-md:whitespace-normal">{item.name}</span>
                 <span className="shrink-0 text-xs text-fg-subtle tabular-nums">{formatBytes(item.blob.size)}</span>
               </button>
               <IconButton icon={Download} label={`Baixar ${item.name}`} tooltipAlign="end" onClick={() => saveBlob(item.blob, item.name)} />

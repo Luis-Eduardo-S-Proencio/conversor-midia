@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import {
+  COLLAGE_LIMITS,
   COLLAGE_MAX_SIDE,
   COLLAGE_MIN_SIDE,
   DEFAULT_COLLAGE_STYLE,
@@ -45,20 +46,21 @@ const spec = (photos: CollagePhoto[], overrides: Partial<CollageSpec> = {}): Col
 })
 
 describe('layouts da grade', () => {
-  it('de 2 a 9 fotos há pelo menos 3 modelos, cada um com um espaço por foto e nomes distintos', () => {
-    for (let count = 2; count <= 9; count += 1) {
+  it('de 2 a 15 fotos há pelo menos 3 modelos, cada um com um espaço por foto e nomes distintos', () => {
+    expect(COLLAGE_LIMITS.maxPhotos).toBe(15)
+    for (let count = 2; count <= COLLAGE_LIMITS.maxPhotos; count += 1) {
       const layouts = layoutsFor(count)
       expect(layouts.length, `${count} fotos`).toBeGreaterThanOrEqual(3)
       for (const layout of layouts) expect(layout.cells, layout.id).toHaveLength(count)
       expect(new Set(layouts.map((layout) => layout.name)).size).toBe(layouts.length)
     }
-    const ids = [1, 2, 3, 4, 5, 6, 7, 8, 9].flatMap((count) => layoutsFor(count).map((layout) => layout.id))
+    const ids = Array.from({ length: COLLAGE_LIMITS.maxPhotos }, (_, index) => index + 1).flatMap((count) => layoutsFor(count).map((layout) => layout.id))
     expect(new Set(ids).size).toBe(ids.length)
   })
 
   it('os espaços de cada modelo cobrem o quadro inteiro, sem sobrepor (sem borda)', () => {
     const frame = { width: 1200, height: 1200 }
-    for (let count = 1; count <= 9; count += 1) {
+    for (let count = 1; count <= COLLAGE_LIMITS.maxPhotos; count += 1) {
       for (const layout of layoutsFor(count)) {
         const rects = cellRects(layout, frame, 0)
         expect(rects.reduce((sum, rect) => sum + area(rect), 0), layout.id).toBe(area(frame))
@@ -67,9 +69,18 @@ describe('layouts da grade', () => {
     }
   })
 
-  it('fora de 1 a 9 fotos não há modelo; um modelo que não serve dá lugar ao primeiro que serve', () => {
+  it('nenhum espaço fica estreito demais para tocar e enquadrar na prévia do celular', () => {
+    // A menor prévia: a colagem quadrada num celular de 360 px, com 330 px de lado.
+    for (let count = 10; count <= COLLAGE_LIMITS.maxPhotos; count += 1) {
+      for (const layout of layoutsFor(count)) {
+        for (const cell of layout.cells) expect(Math.min(cell.width, cell.height) * 330, `${layout.id}`).toBeGreaterThanOrEqual(44)
+      }
+    }
+  })
+
+  it('fora de 1 a 15 fotos não há modelo; um modelo que não serve dá lugar ao primeiro que serve', () => {
     expect(layoutsFor(0)).toEqual([])
-    expect(layoutsFor(10)).toEqual([])
+    expect(layoutsFor(16)).toEqual([])
     expect(resolveLayout(3, '3-direita')?.id).toBe('3-direita')
     expect(resolveLayout(3, '2-lado')?.id).toBe(layoutsFor(3)[0]?.id)
     expect(resolveLayout(3, undefined)?.id).toBe(layoutsFor(3)[0]?.id)
@@ -163,6 +174,18 @@ describe('estilo livre', () => {
     }
     expect(new Set(placements.map((placement) => `${placement.x}:${placement.y}`)).size).toBe(5)
     expect(scatterPlacements(photos, '1:1')).toEqual(placements) // sempre igual: nada de sorteio
+  })
+
+  it('com 15 fotos, cada uma ainda tem o seu lugar, inteira no quadro e com tamanho para pegar', () => {
+    const photos = Array.from({ length: 15 }, () => ({ width: 1200, height: 900 }))
+    for (const ratio of ['1:1', '9:16', '16:9'] as const) {
+      const placements = scatterPlacements(photos, ratio)
+      expect(new Set(placements.map(({ x, y }) => `${x}:${y}`)).size, ratio).toBe(15)
+      for (const { x, y, width } of placements) {
+        expect(Math.min(x, 1 - x, y, 1 - y), ratio).toBeGreaterThan(0.05)
+        expect(width, ratio).toBeGreaterThan(0.12)
+      }
+    }
   })
 
   it('quadro em pé tem mais linhas; deitado, mais colunas', () => {

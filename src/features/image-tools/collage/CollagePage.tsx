@@ -27,7 +27,7 @@ import type { Operation } from '../../../core/operation'
 import { supportsImageWorker } from '../../../workers/image-client'
 import { ReuseResultButton } from '../../open/ReuseResultButton'
 import { useOpenFilesSource } from '../../shared/file-handoff'
-import { ACCEPTED_TYPES } from '../shared/constants'
+import { ACCEPTED_LABEL, ACCEPTED_TYPES } from '../shared/constants'
 import { CollageCanvas } from './CollageCanvas'
 import { CollageOptions } from './CollageOptions'
 import { useCollage, type Collage } from './useCollage'
@@ -35,7 +35,7 @@ import { useCollage, type Collage } from './useCollage'
 const TITLE = 'Criar colagem'
 
 const MODES: readonly { icon: LucideIcon; title: string; text: string }[] = [
-  { icon: LayoutGrid, title: 'Grade', text: 'Modelos prontos de 2 a 9 fotos, com borda, cantos e cor personalizáveis.' },
+  { icon: LayoutGrid, title: 'Grade', text: 'Modelos prontos de 2 a 15 fotos, com borda, cantos e cor personalizáveis.' },
   { icon: Shapes, title: 'Livre', text: 'Fotos livres sobre um fundo: mova, gire e redimensione cada uma.' },
 ]
 
@@ -98,7 +98,7 @@ function EmptyStage({ preparing, rejected }: { preparing: boolean; rejected: rea
 }
 
 /**
- * Criar colagem: de 2 a 9 fotos numa imagem só, em grade (modelos prontos) ou livre (fotos soltas).
+ * Criar colagem: de 2 a 15 fotos numa imagem só, em grade (modelos prontos) ou livre (fotos soltas).
  * A prévia é a própria colagem, com as mesmas contas do arquivo; o arquivo sai do Worker de imagens.
  */
 export function CollagePage() {
@@ -169,7 +169,7 @@ export function CollagePage() {
                 multiple
                 buttonLabel="Selecionar fotos"
                 dragLabel="Arraste as fotos para cá"
-                hint={`JPG, PNG ou WEBP, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
+                hint={`${ACCEPTED_LABEL}, de ${COLLAGE_LIMITS.minPhotos} a ${COLLAGE_LIMITS.maxPhotos} fotos.`}
               />
               <ul className="grid gap-3 sm:grid-cols-2" aria-label="Dois jeitos de montar">
                 {MODES.map((mode) => (
@@ -191,6 +191,8 @@ export function CollagePage() {
                 aria-label={phase === 'done' ? 'Resultado' : 'Colagem'}
                 className="min-w-0 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
               >
+                {/* Acima da colagem, e não só na aba Fotos: quem escolheu 16 precisa ver que uma ficou de fora. */}
+                {phase !== 'done' && batch.notice && <Alert variant="warning" title={batch.notice} live={false} className="mb-3" />}
                 {phase === 'done' && result ? (
                   <ResultImage key={result.url} src={result.url} name={result.name} />
                 ) : photos.length === 0 ? (

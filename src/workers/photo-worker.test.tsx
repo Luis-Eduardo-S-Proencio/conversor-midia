@@ -2,6 +2,7 @@ import { afterAll, describe, expect, it } from 'vitest'
 import { NEUTRAL_EDIT, NO_BORDER, NO_WATERMARK, type HideRegion, type PhotoEdit, type TextElement } from '../core/image/photo-edit'
 import { NEUTRAL_LOOK } from '../core/image/look'
 import { ORIGINAL_SIZE } from '../core/image/size-edit'
+import { inspectImageFile } from '../core/image/inspect'
 import { detectImageType } from '../core/image/signature'
 import { withExifOrientation } from '../test/image-bytes'
 import { openImageSession, runImageTool } from './image-tools-client'
@@ -311,6 +312,23 @@ describe('bordas e formato', () => {
     const light = await makeImage(300, 300, noise, 'image/jpeg', 0.5)
     const { blob } = await save(light, { orientation: { quarterTurns: 1, mirrored: false } }, 'same', 1)
     expect(blob.size).toBeLessThan(light.size * 1.15)
+  })
+
+  it('foto JPG muito comprimida: o que se escreve nela sai com pelo menos 60 de qualidade', async () => {
+    const light = await makeImage(300, 300, solid('#c0c8d0'), 'image/jpeg', 0.3)
+    const { blob } = await save(light, { orientation: { quarterTurns: 1, mirrored: false } })
+    const inspection = await inspectImageFile(blob)
+    expect(inspection.ok && inspection.image.jpegQuality).toBeGreaterThanOrEqual(59)
+    expect(inspection.ok && inspection.image.jpegQuality).toBeLessThanOrEqual(61)
+  })
+
+  it('seta meio transparente: a haste e a ponta têm um tom só', async () => {
+    const file = await makeImage(400, 200, solid('#ffffff'))
+    const { blob } = await save(file, { elements: [{ id: '1', kind: 'arrow', color: '#000000', thickness: 0.05, opacity: 0.5, x1: 0.1, y1: 0.5, x2: 0.9, y2: 0.5 }] })
+    const { row } = await inspect(blob)
+    const line = row(100)
+    expect(Math.min(...line)).toBeGreaterThanOrEqual(126)
+    expect(line.slice(50, 350).every((value) => Math.abs(value - 128) <= 2)).toBe(true)
   })
 
   it('tudo junto numa exportação só', async () => {

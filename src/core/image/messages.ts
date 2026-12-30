@@ -55,10 +55,10 @@ export function rejectionMessage(reason: RejectionReason): string {
   }
 }
 
-/** Aviso para arquivos além do que a ferramenta usa (a colagem, até 9 fotos). */
+/** Aviso para as fotos além do que a colagem usa, a única ferramenta de imagens com limite. */
 export function batchLimitMessage(skipped: number, maxFiles: number): string {
-  const subject = skipped === 1 ? '1 arquivo não foi incluído' : `${skipped} arquivos não foram incluídos`
-  return `${subject}: esta ferramenta processa até ${maxFiles} por vez.`
+  const subject = skipped === 1 ? '1 foto ficou de fora' : `${skipped} fotos ficaram de fora`
+  return `${subject}: a colagem usa até ${maxFiles}.`
 }
 
 const PROCESSING_MESSAGES: Record<ProcessingErrorCode, string> = {

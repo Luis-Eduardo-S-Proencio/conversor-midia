@@ -446,22 +446,27 @@ export function removeBackground(pixels: Pixels, settings: BackgroundSettings): 
   return removed / total
 }
 
-/** Diferença entre duas imagens de mesmas medidas: os pixels que mudaram, em destaque, e quantos são (0 a 1). */
-export function difference(a: Pixels, b: Pixels, threshold: number): { pixels: Uint8ClampedArray; share: number } {
+/**
+ * Diferença entre duas imagens de mesmas medidas: os pixels que mudaram, em destaque, e quantos são (0 a 1).
+ * `identical`: nenhum pixel é diferente, nem abaixo de `threshold`.
+ */
+export function difference(a: Pixels, b: Pixels, threshold: number): { pixels: Uint8ClampedArray; share: number; identical: boolean } {
   const out = new Uint8ClampedArray(a.data.length)
   let changed = 0
+  let identical = true
   for (let index = 0; index < a.data.length; index += 4) {
     const far = distance(a.data[index] ?? 0, a.data[index + 1] ?? 0, a.data[index + 2] ?? 0, b.data[index] ?? 0, b.data[index + 1] ?? 0, b.data[index + 2] ?? 0) + Math.abs((a.data[index + 3] ?? 0) - (b.data[index + 3] ?? 0))
     const gray = 0.2126 * (a.data[index] ?? 0) + 0.7152 * (a.data[index + 1] ?? 0) + 0.0722 * (a.data[index + 2] ?? 0)
     const isChanged = far > threshold
     if (isChanged) changed += 1
+    if (far > 0) identical = false
     const faded = 40 + gray * 0.35
     out[index] = isChanged ? 255 : faded
     out[index + 1] = isChanged ? 60 : faded
     out[index + 2] = isChanged ? 120 : faded
     out[index + 3] = 255
   }
-  return { pixels: out, share: changed / (a.data.length / 4) }
+  return { pixels: out, share: changed / (a.data.length / 4), identical }
 }
 
 export interface PaletteColor {
@@ -484,6 +489,9 @@ export function wholePercents(shares: readonly number[]): number[] {
   for (const index of exact.map((_, position) => position).toSorted((a, b) => lost(b) - lost(a)).slice(0, missing)) percents[index] = (percents[index] ?? 0) + 1
   return percents
 }
+
+/** Até aqui, em cada canal, o olho não separa dois tons: na paleta, são uma cor só. */
+const SAME_TONE = 8
 
 /** As cores principais, por corte mediano num histograma reduzido, da mais presente à menos. */
 export function palette({ data }: Pixels, count: number): PaletteColor[] {
@@ -512,6 +520,7 @@ export function palette({ data }: Pixels, count: number): PaletteColor[] {
       if (box.length < 2) return { box, channel: 0, score: -1 }
       const ranges = [0, 1, 2].map((channel) => Math.max(...box.map((color) => color.v[channel] ?? 0)) - Math.min(...box.map((color) => color.v[channel] ?? 0)))
       const channel = ranges.indexOf(Math.max(...ranges))
+      if ((ranges[channel] ?? 0) <= SAME_TONE) return { box, channel, score: -1 }
       return { box, channel, score: (ranges[channel] ?? 0) * Math.sqrt(box.reduce((sum, color) => sum + color.n, 0)) }
     })
     const target = scored.toSorted((a, b) => b.score - a.score)[0]
@@ -529,12 +538,20 @@ export function palette({ data }: Pixels, count: number): PaletteColor[] {
     }
     boxes = [...boxes.filter((box) => box !== target.box), sorted.slice(0, cut), sorted.slice(cut)]
   }
-  return boxes
-    .filter((box) => box.length > 0)
-    .map((box) => {
-      const n = box.reduce((sum, color) => sum + color.n, 0)
-      const channel = (index: number) => Math.round(box.reduce((sum, color) => sum + (color.v[index] ?? 0) * color.n, 0) / n)
-      return { hex: `#${[0, 1, 2].map((index) => channel(index).toString(16).padStart(2, '0')).join('')}`, share: total === 0 ? 0 : n / total }
-    })
-    .toSorted((a, b) => b.share - a.share)
+  const mean = (colors: readonly Color[]): Color => {
+    const n = colors.reduce((sum, color) => sum + color.n, 0)
+    const channel = (index: number) => colors.reduce((sum, color) => sum + (color.v[index] ?? 0) * color.n, 0) / n
+    return { n, v: [channel(0), channel(1), channel(2)] }
+  }
+  // O corte pela metade pode separar tons iguais aos olhos: aqui eles se juntam à cor mais presente.
+  const found: Color[] = []
+  for (const color of boxes.filter((box) => box.length > 0).map(mean).toSorted((a, b) => b.n - a.n)) {
+    const near = found.findIndex((other) => other.v.every((value, index) => Math.abs(value - (color.v[index] ?? 0)) <= SAME_TONE))
+    const other = found[near]
+    if (other) found[near] = mean([other, color])
+    else found.push(color)
+  }
+  return found
+    .toSorted((a, b) => b.n - a.n)
+    .map(({ n, v }) => ({ hex: `#${v.map((value) => Math.round(value).toString(16).padStart(2, '0')).join('')}`, share: n / total }))
 }

@@ -15,6 +15,15 @@ export const TEXT_RANGE = { spacing: [-0.1, 0.6], leading: [0.7, 2.2], outlineWi
 /** Largura de um texto na fonte dada, em pixels. */
 export type MeasureText = (text: string, font: string) => number
 
+/** Até onde o desenho vai a partir do meio do pedaço, em pixels: em algumas letras, passa da linha e da largura. */
+export interface TextReach {
+  left: number
+  right: number
+  up: number
+  down: number
+}
+export type MeasureReach = (text: string, font: string) => TextReach
+
 export type TextShape = Pick<TextElement, 'text' | 'font' | 'bold' | 'align'> & Partial<Pick<TextElement, 'italic' | 'upper' | 'spacing' | 'leading' | 'curve'>>
 
 /** Peso da letra: a do app é variável; as outras têm um arquivo normal e, quase todas, um negrito. */
@@ -106,14 +115,33 @@ export const lineShare = ({ radius }: TextPiece, y: number): number => (radius =
 /* Medir na tela */
 
 let screenMeasure: MeasureText | null = null
+let screenReach: MeasureReach | null = null
 
 /** Quem tem um canvas (a página) diz como medir; sem isso, `measuredText` responde `null` e vale a estimativa. */
-export function setTextMeasure(measure: MeasureText | null): void {
+export function setTextMeasure(measure: MeasureText | null, reach: MeasureReach | null = null): void {
   screenMeasure = measure
+  screenReach = reach
 }
 
-export const measuredText = (shape: TextShape, size: number): { width: number; height: number } | null => {
+/** A área que contém as letras desenhadas, em volta do mesmo centro do texto. */
+function inkOf(pieces: readonly TextPiece[], font: string, reach: MeasureReach): { width: number; height: number } {
+  let [x, y] = [0, 0]
+  for (const piece of pieces) {
+    const { left, right, up, down } = reach(piece.text, font)
+    const [cos, sin] = [Math.cos(piece.angle), Math.sin(piece.angle)]
+    for (const across of [-left, right]) {
+      for (const along of [-up, down]) {
+        x = Math.max(x, Math.abs(piece.x + across * cos - along * sin))
+        y = Math.max(y, Math.abs(piece.y + across * sin + along * cos))
+      }
+    }
+  }
+  return { width: x * 2, height: y * 2 }
+}
+
+/** O bloco (linhas e larguras, como no desenho) e a área das letras desenhadas, que pode passar dele. */
+export const measuredText = (shape: TextShape, size: number): { width: number; height: number; ink: { width: number; height: number } } | null => {
   if (!screenMeasure || shape.font === undefined) return null
-  const { width, height } = layoutText(shape, size, screenMeasure)
-  return { width, height }
+  const { pieces, width, height } = layoutText(shape, size, screenMeasure)
+  return { width, height, ink: screenReach ? inkOf(pieces, canvasFont(shape, size), screenReach) : { width: 0, height: 0 } }
 }

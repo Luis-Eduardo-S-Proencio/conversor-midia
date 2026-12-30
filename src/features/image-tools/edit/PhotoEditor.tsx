@@ -498,7 +498,7 @@ export function PhotoEditor({ photos, files, problems, onDismissProblems, input,
             {(control) => <Select {...control} options={FORMAT_CHOICES} value={options.format} onChange={(format) => setOptions({ format: format as ImageFormatChoice })} />}
           </Field>
           {options.format !== 'png' && (
-            <Slider label="Qualidade" min={QUALITY_RANGE.min} max={QUALITY_RANGE.max} value={options.quality} resetTo={EXPORT_DEFAULTS.quality} formatValue={(value) => `${value}%`} hint="Aplica-se a JPG, WEBP e AVIF. Uma foto JPG nunca é salva com qualidade acima da original." onChange={(quality) => setOptions({ quality })} />
+            <Slider label="Qualidade" min={QUALITY_RANGE.min} max={QUALITY_RANGE.max} value={options.quality} resetTo={EXPORT_DEFAULTS.quality} formatValue={(value) => `${value}%`} hint="Aplica-se a JPG, WEBP e AVIF. Uma foto JPG não é salva com qualidade acima da original, exceto se a dela for menor que 60%." onChange={(quality) => setOptions({ quality })} />
           )}
           <p className="text-caption font-normal text-fg-subtle">Informações ocultas do arquivo, como localização e data da foto, são removidas.</p>
         </div>

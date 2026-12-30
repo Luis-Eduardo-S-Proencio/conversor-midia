@@ -526,7 +526,7 @@ function GridCell({ photo, piece, frameWidth, frameHeight, position, total, sele
       {...handlers}
       onPointerCancel={handlers.onPointerUp}
       className={cx(
-        'group/cell absolute cursor-grab touch-none overflow-hidden bg-surface-3 outline-none active:cursor-grabbing',
+        'group/cell absolute cursor-grab touch-none overflow-hidden outline-none active:cursor-grabbing',
         // Contorno por dentro (o quadro corta o que passa da borda): marcada, no acento; com o teclado, claro.
         'after:pointer-events-none after:absolute after:inset-0 after:rounded-[inherit] after:transition-shadow after:duration-(--dur-2)',
         selected ? 'after:shadow-[inset_0_0_0_3px_var(--color-accent)]' : 'focus-visible:after:shadow-[inset_0_0_0_3px_var(--color-fg)]',

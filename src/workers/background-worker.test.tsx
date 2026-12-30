@@ -31,6 +31,20 @@ async function scene(): Promise<File> {
   return new File([await canvas.convertToBlob({ type: 'image/png' })], 'cena.png', { type: 'image/png' })
 }
 
+/** Um produto sobre um fundo digital, de uma cor exata: sem o grão de uma foto. */
+async function flatScene(background: string): Promise<File> {
+  const canvas = new OffscreenCanvas(WIDTH, HEIGHT)
+  const context = canvas.getContext('2d')
+  if (!context) throw new Error('sem canvas')
+  context.fillStyle = background
+  context.fillRect(0, 0, WIDTH, HEIGHT)
+  context.fillStyle = '#c92a2a'
+  context.beginPath()
+  context.roundRect(300, 150, 300, 300, 40)
+  context.fill()
+  return new File([await canvas.convertToBlob({ type: 'image/png' })], 'produto.png', { type: 'image/png' })
+}
+
 async function pixelsOf(blob: Blob): Promise<ImageData> {
   const bitmap = await createImageBitmap(blob)
   const canvas = new OffscreenCanvas(bitmap.width, bitmap.height)
@@ -84,6 +98,30 @@ describe('Remover fundo com IA', () => {
       }
       expect(edge).toBeGreaterThan(200)
       expect(greenish / edge).toBeLessThan(0.05)
+    } finally {
+      session.dispose()
+    }
+  })
+
+  it('fundo digital liso sai inteiro, sem manchas, e o objeto não fica com furos', SLOW, async () => {
+    const session = backgroundSession()
+    try {
+      await session.call('prepareModel', {})
+      for (const background of ['#ffffff', '#3b82f6']) {
+        const file = await flatScene(background)
+        const mask = await session.call('findSubject', { file })
+        const output = await runImageTool('edit', { file, edit: { kind: 'cutout', mask, fill: null }, format: 'png', quality: 0.92 })
+        const { data } = await pixelsOf(output.blob)
+        const share = (x0: number, y0: number, x1: number, y1: number, wrong: (alpha: number) => boolean) => {
+          let count = 0
+          for (let y = y0; y < y1; y += 1) for (let x = x0; x < x1; x += 1) if (wrong(data[(y * WIDTH + x) * 4 + 3] ?? 0)) count += 1
+          return count / ((x1 - x0) * (y1 - y0))
+        }
+        // Longe do objeto, nada fica; dentro dele, nada sai.
+        expect(share(0, 0, 280, HEIGHT, (alpha) => alpha > 16), `${background}: manchas`).toBeLessThan(0.005)
+        expect(share(620, 0, WIDTH, HEIGHT, (alpha) => alpha > 16), `${background}: manchas`).toBeLessThan(0.005)
+        expect(share(320, 170, 580, 430, (alpha) => alpha < 230), `${background}: furos`).toBeLessThan(0.005)
+      }
     } finally {
       session.dispose()
     }

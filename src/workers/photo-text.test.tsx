@@ -108,6 +108,21 @@ describe('texto da foto', () => {
     expect(Math.abs((data[at + 2] ?? 0) - 159)).toBeLessThan(4)
   })
 
+  it('a caixa de pegar envolve as 24 letras, com acento, cauda e contorno', async () => {
+    const plan = framePlan(SIZE, NEUTRAL_EDIT)
+    const out: string[] = []
+    for (const { id, name } of TEXT_FONTS) {
+      for (const changes of [{}, { outline: '#ff0000', outlineWidth: 0.2 }, { italic: true }, { rotation: 0, text: 'Ágil\nÇpj' }] as Array<Partial<TextElement>>) {
+        const element = text({ font: id, text: 'Ágjy', size: 0.12, ...changes })
+        const { left, right, top, bottom } = painted(await shown(element))
+        const box = elementBox(plan, element)
+        const over = Math.max(box.x - box.width / 2 - left, right - (box.x + box.width / 2), box.y - box.height / 2 - top, bottom - (box.y + box.height / 2))
+        if (over > 0.5) out.push(`${name} ${JSON.stringify(changes)}: ${over.toFixed(1)} px`)
+      }
+    }
+    expect(out).toEqual([])
+  }, 60_000)
+
   it('a caixa de pegar envolve o texto curvo e o espaçado', async () => {
     const plan = framePlan(SIZE, NEUTRAL_EDIT)
     for (const changes of [{}, { spacing: 0.3 }, { curve: 0.4 }, { curve: -0.4 }, { text: 'Bom\ndia' }] as Array<Partial<TextElement>>) {

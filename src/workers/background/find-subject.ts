@@ -4,6 +4,7 @@
  * máscara do objeto no mesmo quadrado (`SubjectMask`), que o Worker de imagens usa para recortar a foto inteira
  * (`core/image/cutout.ts`). Nada sai do aparelho: o modelo e o motor vêm do próprio site.
  */
+import { addFlatGrain } from '../../core/image/background-grain'
 import { BACKGROUND_MODEL, MASK_SIDE, PIXEL_OFFSET } from '../../core/image/background-model'
 import type { SubjectMask } from '../../core/image/cutout'
 import { modelFileUrl } from '../../core/models'
@@ -59,6 +60,7 @@ async function modelInput(file: Blob): Promise<Float32Array> {
   }
   const { data } = context.getImageData(0, 0, MASK_SIDE, MASK_SIDE)
   canvas.width = canvas.height = 0
+  addFlatGrain(data, MASK_SIDE)
   const area = MASK_SIDE * MASK_SIDE
   const input = new Float32Array(3 * area)
   for (let index = 0; index < area; index += 1) {

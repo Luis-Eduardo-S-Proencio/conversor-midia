@@ -55,7 +55,7 @@ function isReady(item: BatchItem): item is BatchItem & { image: NonNullable<Batc
 }
 
 /**
- * A colagem: as fotos (pela base das ferramentas de imagem, até 9), como estão montadas e o arquivo final,
+ * A colagem: as fotos (pela base das ferramentas de imagem, até 15), como estão montadas e o arquivo final,
  * gerado no Worker a partir do mesmo plano que a tela mostra. O resultado fica numa referência, fora do
  * estado do React, e a URL temporária dele é liberada ao editar de novo, recomeçar ou sair.
  */

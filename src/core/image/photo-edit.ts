@@ -12,7 +12,7 @@ import { NEUTRAL_LOOK, lookMatrix, type PhotoLook } from './look'
 import { UPRIGHT, isUpright, orientedDimensions, type Orientation, type OrientationStep } from './orientation'
 import type { Dimensions } from './resize'
 import { ORIGINAL_SIZE, placeInSize, type SizeEdit } from './size-edit'
-import { measuredText } from './text-shape'
+import { TEXT_LOOK, measuredText } from './text-shape'
 
 interface Rect {
   x: number
@@ -352,13 +352,23 @@ export const lengthForContent = (plan: FramePlan, share: number): number => (sha
 /** O inverso: quanto do lado menor do quadro esta medida ocupa. */
 export const shareOfContent = (plan: FramePlan, fraction: number): number => lengthInContent(plan, fraction) / Math.min(plan.content.width, plan.content.height)
 
-/** Área de pegar o texto, em pixels do quadro: medida na fonte, com uma folga; onde não dá para medir, estimada. */
+/** Entre as letras e o quadro, somando os dois lados, em vezes o tamanho da letra. */
+const INK_GAP = 0.08
+
+/**
+ * Área de pegar o texto, em pixels do quadro: medida na fonte, com uma folga; onde não dá para medir, estimada. Cresce
+ * quando o desenho passa dela (a letra Praia, um acento em maiúscula, o contorno), sem sair do centro do texto.
+ */
 export function textBox(plan: FramePlan, shape: Pick<TextElement, 'text' | 'size'> & Partial<TextElement>): Dimensions {
   const letter = lengthInContent(plan, shape.size)
   const measured = shape.font === undefined ? null : measuredText({ ...shape, font: shape.font, bold: shape.bold ?? false, align: shape.align ?? 'center' }, letter)
   if (measured) {
     const pad = letter * (shape.background ? 0.7 : 0.3)
-    return { width: measured.width + pad, height: measured.height + (shape.background ? letter * 0.28 : 0) }
+    const around = letter * (INK_GAP + (shape.outline || shape.hollow ? (shape.outlineWidth ?? TEXT_LOOK.outlineWidth) : 0))
+    return {
+      width: Math.max(measured.width + pad, measured.ink.width + around),
+      height: Math.max(measured.height + (shape.background ? letter * 0.28 : 0), measured.ink.height + around),
+    }
   }
   const lines = shape.text.split('\n')
   return { width: Math.max(1, ...lines.map((line) => line.length)) * letter * 0.58, height: lines.length * letter * 1.2 }

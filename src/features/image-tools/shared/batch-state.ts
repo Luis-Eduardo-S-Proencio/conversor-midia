@@ -51,8 +51,11 @@ export type BatchAction =
   /** `limit`: quantos arquivos a ferramenta usa por vez (a colagem, 9; as outras, sem número máximo). */
   | { type: 'added'; files: Array<{ id: string; name: string; size: number }>; overflow: number; limit: number }
   | { type: 'inspected'; id: string; image: InspectedImage }
-  /** `width` e `height`: medidas da imagem decodificada, já na posição em que aparece. */
-  | { type: 'previewed'; id: string; thumbnailUrl: string; previewUrl: string; width: number; height: number; notice?: string }
+  /**
+   * `width` e `height`: medidas da imagem decodificada, já na posição em que aparece. `hasAlpha`: a transparência dos
+   * pixels, quando o cabeçalho só diz que ela é possível (o PNG de um print costuma ter o canal, todo opaco).
+   */
+  | { type: 'previewed'; id: string; thumbnailUrl: string; previewUrl: string; width: number; height: number; hasAlpha?: boolean; notice?: string }
   | { type: 'rejected'; id: string; message: string }
   | { type: 'removed'; id: string }
   | { type: 'queued'; ids: string[] }
@@ -96,7 +99,7 @@ export function batchReducer(state: BatchState, action: BatchAction): BatchState
                 previewUrl: action.previewUrl,
                 // O Worker decodifica do mesmo jeito ao processar: estas são as medidas reais. O cabeçalho
                 // de PNG e WEBP não informa a orientação, e o tamanho final depende dela.
-                image: item.image && { ...item.image, width: action.width, height: action.height },
+                image: item.image && { ...item.image, width: action.width, height: action.height, ...(action.hasAlpha !== undefined && { hasAlpha: action.hasAlpha }) },
               }
             : item,
         ),

@@ -249,10 +249,13 @@ interface ElementItemProps extends ItemProps {
   group: () => readonly PhotoElement[]
   picking: boolean
   onToggle: (id: string) => void
+  /** O texto dele está sendo escrito. */
+  writing: boolean
 }
 
-function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group, picking, onToggle, ...item }: ElementItemProps) {
-  const box = elementBox(plan, element)
+function ElementItem({ element, plan, onSelect, onBegin, guides, primary, group, picking, onToggle, writing, ...item }: ElementItemProps) {
+  // Enquanto se escreve, o texto curvo aparece reto (`shownLayer`): a moldura acompanha.
+  const box = elementBox(plan, writing && element.kind === 'text' ? { ...element, curve: 0 } : element)
   const corners: readonly Corner[] = element.kind === 'text' ? ['se'] : element.kind === 'rect' || element.kind === 'ellipse' ? CORNERS : []
   const line = element.kind === 'line' || element.kind === 'arrow' ? element : null
   const turnable = element.kind === 'text' || element.kind === 'rect' || element.kind === 'ellipse' ? element : null
@@ -842,7 +845,7 @@ export function PhotoStage({ bitmap, error, label, plan, mode, layer, elements, 
               style={size}
             >
               {picture}
-              {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={selectedIds.includes(element.id)} primary={element.id === selectedId && selectedIds.length < 2} group={groupOf(element.id)} picking={picking} onToggle={onToggle} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
+              {mode === 'select' && elements.map((element) => <ElementItem key={element.id} element={element} name={elementName(element, elements)} plan={plan} zoom={zoom} selected={selectedIds.includes(element.id)} primary={element.id === selectedId && selectedIds.length < 2} group={groupOf(element.id)} picking={picking} onToggle={onToggle} writing={element.id === writingId} onSelect={onSelect} onBegin={begin} guides={guidesOf(element.id)} />)}
               {markShown && layer.art.proportion !== null && <WatermarkItem mark={mark} proportion={layer.art.proportion} plan={plan} zoom={zoom} selected={selectedId === WATERMARK_ID} onSelect={onSelect} onBegin={begin} guides={guidesOf(null)} />}
               {mode === 'hide' && regions.map((region, index) => <RegionItem key={region.id} region={region} name={`Área ${index + 1}`} plan={plan} zoom={zoom} selected={region.id === selectedId} onSelect={onSelect} onBegin={begin} />)}
               {mode === 'select' && writing?.kind === 'text' && <TextOnPhoto key={writing.id} element={writing} plan={plan} zoom={zoom} onChange={onElement} onEnd={() => onWriteEnd?.()} />}

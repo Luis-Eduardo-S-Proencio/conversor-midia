@@ -8,7 +8,7 @@ export const TOOL_HELP: Readonly<Record<string, string>> = {
   'image-compress': 'Diminua o tamanho das fotos mantendo a melhor qualidade possível. Ideal para enviar por e-mail ou publicar em sites e lojas.',
   'image-improve': 'Melhore fotos, desenhos e textos com pouca nitidez, com ruído ou pequenos demais. Reconhece o tipo da imagem, firma os contornos e amplia em até 4 vezes.',
   'image-background': 'Separe a pessoa ou o objeto do fundo da foto. Salve em PNG transparente ou escolha uma nova cor de fundo.',
-  'image-collage': 'Reúna de 2 a 9 fotos em uma única imagem. Use uma grade pronta ou posicione cada foto livremente.',
+  'image-collage': 'Reúna de 2 a 15 fotos em uma única imagem. Use uma grade pronta ou posicione cada foto livremente.',
   'image-colors': 'Descubra as cores principais de uma imagem. Selecione qualquer ponto da foto para ver o código da cor em HEX e RGB.',
   'image-favicon': 'Transforme uma imagem no ícone que aparece na aba do navegador. São gerados todos os tamanhos necessários para sites e aplicativos.',
   'image-compare': 'Veja o que mudou entre duas imagens. Compare com uma divisória, lado a lado ou com as diferenças em destaque.',

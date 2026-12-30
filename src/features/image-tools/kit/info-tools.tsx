@@ -7,6 +7,7 @@ import { Icon } from '../../../components/ui/Icon'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { useToast } from '../../../components/ui/toast-context'
 import { wholePercents, type PaletteColor } from '../../../core/image/filters'
+import { UserError } from '../../../core/user-error'
 import { runImageTool } from '../../../workers/image-tools-client'
 import type { ResultPreviewProps, RunResult, ToolDefinition, WorkspaceProps } from '../../kit/types'
 import { imageBase, imageInput, inspectImage, type ImageInfo } from './common'
@@ -50,9 +51,13 @@ function Swatch({ hex, detail }: { hex: string; detail?: string }) {
 /** "73%", "Menos de 1%": juntas, as porcentagens da paleta somam 100. */
 const shareLabels = (colors: readonly PaletteColor[]) => wholePercents(colors.map((color) => color.share)).map((percent) => (percent === 0 ? 'Menos de 1%' : `${percent}%`))
 
+/** Sem nenhum ponto visível, não há paleta a mostrar nem a gravar. */
+const NO_COLORS = 'Esta imagem é totalmente transparente: não há cores para extrair.'
+
 /** Conta-gotas: a cor do ponto tocado na imagem. */
 function Picker({ url, alt }: { url: string; alt: string }) {
   const canvas = useRef<HTMLCanvasElement | null>(null)
+  /** `transparent`: o ponto não tem cor (o canvas responderia preto). */
   const [color, setColor] = useState<string | null>(null)
   function pick(event: MouseEvent<HTMLImageElement>) {
     const image = event.currentTarget
@@ -65,8 +70,8 @@ function Picker({ url, alt }: { url: string; alt: string }) {
     const rect = image.getBoundingClientRect()
     const x = Math.min(target.width - 1, Math.max(0, Math.floor(((event.clientX - rect.left) / rect.width) * target.width)))
     const y = Math.min(target.height - 1, Math.max(0, Math.floor(((event.clientY - rect.top) / rect.height) * target.height)))
-    const [r = 0, g = 0, b = 0] = context.getImageData(x, y, 1, 1).data
-    setColor(`#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`)
+    const [r = 0, g = 0, b = 0, alpha = 0] = context.getImageData(x, y, 1, 1).data
+    setColor(alpha === 0 ? 'transparent' : `#${[r, g, b].map((value) => value.toString(16).padStart(2, '0')).join('')}`)
   }
   return (
     <div className="grid gap-3">
@@ -79,7 +84,8 @@ function Picker({ url, alt }: { url: string; alt: string }) {
         <Icon icon={Pipette} size="sm" />
         Toque em um ponto da imagem para identificar a cor.
       </p>
-      {color && (
+      {color === 'transparent' && <p className="text-sm text-fg-muted">Este ponto é transparente.</p>}
+      {color && color !== 'transparent' && (
         <ul aria-label="Cor do ponto tocado" className="max-w-sm">
           <Swatch hex={color} />
         </ul>
@@ -90,7 +96,8 @@ function Picker({ url, alt }: { url: string; alt: string }) {
 
 function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOptions, ImageInfo>) {
   const { url } = useImagePreview(item?.file, null)
-  const [colors, setColors] = useState<PaletteColor[]>([])
+  /** `null` enquanto a análise não termina. */
+  const [colors, setColors] = useState<PaletteColor[] | null>(null)
   const file = item?.file
   useEffect(() => {
     if (!file) return
@@ -100,22 +107,29 @@ function ColorsWorkspace({ files: [item], options }: WorkspaceProps<ColorsOption
     })
     return () => controller.abort()
   }, [file, options.count])
-  const shares = shareLabels(colors)
+  const found = colors ?? []
+  const shares = shareLabels(found)
   return (
     <div className="grid gap-5">
       {url && <Picker url={url} alt={item?.file.name ?? ''} />}
-      <section aria-label="Paleta" className="grid gap-3">
-        <div aria-hidden="true" className="flex h-12 overflow-hidden rounded-lg border border-border">
-          {colors.map((color) => (
-            <span key={color.hex} style={{ backgroundColor: color.hex, flexGrow: Math.max(0.03, color.share) }} />
-          ))}
-        </div>
-        <ul aria-label="Cores principais" className="grid gap-2 sm:grid-cols-2">
-          {colors.map((color, index) => (
-            <Swatch key={color.hex} hex={color.hex} detail={`${shares[index]} da imagem`} />
-          ))}
-        </ul>
-      </section>
+      {colors?.length === 0 ? (
+        <p role="status" className="text-sm text-fg-muted">
+          {NO_COLORS}
+        </p>
+      ) : (
+        <section aria-label="Paleta" className="grid gap-3">
+          <div aria-hidden="true" className="flex h-12 overflow-hidden rounded-lg border border-border">
+            {found.map((color) => (
+              <span key={color.hex} style={{ backgroundColor: color.hex, flexGrow: Math.max(0.03, color.share) }} />
+            ))}
+          </div>
+          <ul aria-label="Cores principais" className="grid gap-2 sm:grid-cols-2">
+            {found.map((color, index) => (
+              <Swatch key={color.hex} hex={color.hex} detail={`${shares[index]} da imagem`} />
+            ))}
+          </ul>
+        </section>
+      )}
     </div>
   )
 }
@@ -135,6 +149,7 @@ export const colors: ToolDefinition<ColorsOptions, ImageInfo> = {
     const [item] = files
     if (!item) throw new Error('Sem arquivo')
     const found = await runImageTool('palette', { file: item.file, count: options.count }, { signal })
+    if (found.length === 0) throw new UserError(NO_COLORS)
     const base = imageBase(item.file)
     const css = `:root {\n${found.map((color, index) => `  --cor-${index + 1}: ${color.hex};`).join('\n')}\n}\n`
     const shares = shareLabels(found)
@@ -176,10 +191,18 @@ interface FaviconOptions {
   name: string
 }
 
+const DEFAULT_SITE_NAME = 'Meu site'
+
 function FaviconWorkspace({ files: [item], options }: WorkspaceProps<FaviconOptions, ImageInfo>) {
   const { url } = useImagePreview(item?.file, null, 512)
   if (!url) return <BusyNote>Abrindo a imagem…</BusyNote>
-  const frame = (size: number) => ({ width: size, height: size, padding: size * (options.padding / 100), borderRadius: size * (options.radius / 100), ...(!options.transparent && { backgroundColor: options.background }) })
+  const background = options.transparent ? null : options.background
+  // O de 180 px é o do iPhone, que não aceita transparência e arredonda os cantos sozinho: no arquivo, fundo e cantos retos.
+  const frame = (size: number) => {
+    const forApple = size === 180
+    const color = background ?? (forApple ? '#ffffff' : undefined)
+    return { width: size, height: size, padding: size * (options.padding / 100), borderRadius: forApple ? 0 : size * (options.radius / 100), ...(color && { backgroundColor: color }) }
+  }
   return (
     <div className="flex flex-wrap items-end gap-8 rounded-lg border border-border bg-surface-2 p-6">
       {[180, 64, 32, 16].map((size) => (
@@ -220,7 +243,7 @@ export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
   Workspace: FaviconWorkspace,
   ResultPreview: FaviconResult,
   hideFileList: true,
-  defaults: { transparent: true, background: '#ffffff', padding: 0, radius: 0, name: 'Meu site' },
+  defaults: { transparent: true, background: '#ffffff', padding: 0, radius: 0, name: DEFAULT_SITE_NAME },
   fields: [
     { type: 'toggle', key: 'transparent', label: 'Fundo transparente' },
     { type: 'color', key: 'background', label: 'Cor do fundo', when: (o) => !o.transparent },
@@ -235,9 +258,11 @@ export const favicon: ToolDefinition<FaviconOptions, ImageInfo> = {
     const [item] = files
     if (!item) throw new Error('Sem arquivo')
     const { files: icons } = await runImageTool('favicon', { file: item.file, background: options.transparent ? null : options.background, padding: options.padding / 100, radius: options.radius / 100 }, { signal, onProgress })
+    // Sem nome, o atalho do site na tela do celular ficaria sem título.
+    const name = options.name.trim() || DEFAULT_SITE_NAME
     const manifest = {
-      name: options.name,
-      short_name: options.name,
+      name,
+      short_name: name,
       icons: [192, 512].map((size) => ({ src: `/icon-${size}.png`, sizes: `${size}x${size}`, type: 'image/png' })),
       theme_color: options.transparent ? '#ffffff' : options.background,
       background_color: options.transparent ? '#ffffff' : options.background,
@@ -261,7 +286,7 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
   const [view, setView] = useState<'slider' | 'side' | 'difference'>('slider')
   const a = useImagePreview(first?.file, null)
   const b = useImagePreview(second?.file, null)
-  const [result, setResult] = useState<{ url: string; share: number; sameSize: boolean } | null>(null)
+  const [result, setResult] = useState<{ url: string; share: number; identical: boolean; sameSize: boolean } | null>(null)
   const fileA = first?.file
   const fileB = second?.file
   useEffect(() => {
@@ -269,10 +294,10 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
     const controller = new AbortController()
     let url: string | null = null
     runImageTool('compare', { a: fileA, b: fileB, threshold: options.threshold }, { signal: controller.signal }).then(
-      ({ blob, share, sameSize }) => {
+      ({ blob, share, identical, sameSize }) => {
         if (controller.signal.aborted) return
         url = URL.createObjectURL(blob)
-        setResult({ url, share, sameSize })
+        setResult({ url, share, identical, sameSize })
       },
       (error: unknown) => {
         if (!controller.signal.aborted && import.meta.env.DEV) console.warn(error)
@@ -317,7 +342,7 @@ function CompareWorkspace({ files: [first, second], options }: WorkspaceProps<Co
       {view === 'difference' && (result ? <img src={result.url} alt="Diferenças em destaque" className="mx-auto max-h-[55dvh] max-w-full rounded-lg border border-border object-contain" /> : <p className="text-sm text-fg-muted">Comparando…</p>)}
       {result && (
         <p role="status" className="text-sm text-fg-muted">
-          {result.share === 0 ? 'As imagens são iguais.' : `${percent} dos pixels são diferentes.`}
+          {result.identical ? 'As imagens são iguais.' : result.share === 0 ? 'Há apenas diferenças pequenas, ignoradas pelo ajuste atual.' : `${percent} dos pixels são diferentes.`}
           {!result.sameSize && ' As medidas são diferentes: a segunda imagem foi ajustada à primeira para a comparação.'}
         </p>
       )}
@@ -343,8 +368,8 @@ export const compare: ToolDefinition<CompareOptions, ImageInfo> = {
   doneLabel: 'Comparação pronta',
   async run({ files: [first, second], options, signal }): Promise<RunResult> {
     if (!first || !second) throw new Error('Faltam imagens')
-    const { blob, share } = await runImageTool('compare', { a: first.file, b: second.file, threshold: options.threshold }, { signal })
-    return { files: [{ name: `${imageBase(first.file)}-diferencas.png`, blob }], details: [{ label: 'Diferença', value: `${shareLabel(share)} dos pixels` }] }
+    const { blob, share, identical } = await runImageTool('compare', { a: first.file, b: second.file, threshold: options.threshold }, { signal })
+    return { files: [{ name: `${imageBase(first.file)}-diferencas.png`, blob }], details: [{ label: 'Diferença', value: identical ? 'Nenhuma' : share === 0 ? 'Apenas pequenas, ignoradas' : `${shareLabel(share)} dos pixels` }] }
   },
 }
 

@@ -156,11 +156,14 @@ async function outputFormat(choice: ImageFormatChoice, kind: FileKind, transpare
   return kind === 'png' || kind === 'bmp' || kind === 'gif' || kind === 'tiff' ? 'png' : 'jpeg'
 }
 
-/** Foto JPG não é regravada com qualidade maior que a dela: só ficaria mais pesada. */
-async function qualityFor(file: Blob, kind: FileKind, quality: number, least = 0): Promise<number> {
+/** Abaixo disto, a foto original já é muito comprimida: o que se escreve ou recorta nela sairia borrado. */
+const LEAST_QUALITY = 0.6
+
+/** Foto JPG não é regravada com qualidade maior que a dela, que só a deixaria mais pesada, a não ser até `LEAST_QUALITY`. */
+async function qualityFor(file: Blob, kind: FileKind, quality: number): Promise<number> {
   const inspection = kind === 'jpeg' ? await inspectImageFile(file) : undefined
   const original = inspection?.ok ? inspection.image.jpegQuality : undefined
-  return original === undefined ? quality : Math.min(quality, Math.max(least, original / 100))
+  return original === undefined ? quality : Math.min(quality, Math.max(LEAST_QUALITY, original / 100))
 }
 
 /** A transparência só existe (ou surge) nestes casos; conferir os pixels custa. */
@@ -174,7 +177,7 @@ async function editImage({ file, edit, format, quality }: EditInput): Promise<{ 
   const { surface, removed } = await apply(source, edit, 1)
   try {
     const transparent = format === 'same' && (edit.kind === 'background' || edit.kind === 'cutout' || mayBeTransparent(kind)) && hasTransparency(surface.context, surface.canvas.width, surface.canvas.height)
-    const { blob, extension } = await encode(surface, await outputFormat(format, kind, transparent), await qualityFor(file, kind, quality, 0.6))
+    const { blob, extension } = await encode(surface, await outputFormat(format, kind, transparent), await qualityFor(file, kind, quality))
     return { blob, extension, width: surface.canvas.width, height: surface.canvas.height, kind, ...(removed !== undefined && { removed }) }
   } finally {
     free(surface)
@@ -332,7 +335,10 @@ const tasks = {
   async palette({ file, count }: { file: Blob; count: number }): Promise<PaletteColor[]> {
     const bitmap = await decodeImage(file)
     const scale = Math.min(1, 240 / Math.max(bitmap.width, bitmap.height))
-    const { canvas, context } = surfaceFrom(bitmap, bitmap.width * scale, bitmap.height * scale)
+    // Sem suavizar: a média na borda entre duas cores criaria outras, que a imagem não tem.
+    const { canvas, context } = createCanvas(Math.max(1, Math.round(bitmap.width * scale)), Math.max(1, Math.round(bitmap.height * scale)))
+    context.imageSmoothingEnabled = false
+    context.drawImage(bitmap, 0, 0, canvas.width, canvas.height)
     bitmap.close()
     return palette(context.getImageData(0, 0, canvas.width, canvas.height), count)
   },
@@ -353,7 +359,7 @@ const tasks = {
     }
   },
 
-  async compare({ a, b, threshold }: { a: Blob; b: Blob; threshold: number }): Promise<{ blob: Blob; share: number; sameSize: boolean }> {
+  async compare({ a, b, threshold }: { a: Blob; b: Blob; threshold: number }): Promise<{ blob: Blob; share: number; identical: boolean; sameSize: boolean }> {
     const [first, second] = [await decodeImage(a), await decodeImage(b)]
     const scale = Math.min(1, 2400 / Math.max(first.width, first.height))
     const left = surfaceFrom(first, first.width * scale, first.height * scale)
@@ -362,9 +368,9 @@ const tasks = {
     first.close()
     second.close()
     const { width, height } = left.canvas
-    const { pixels, share } = difference(left.context.getImageData(0, 0, width, height), right.context.getImageData(0, 0, width, height), threshold)
+    const { pixels, share, identical } = difference(left.context.getImageData(0, 0, width, height), right.context.getImageData(0, 0, width, height), threshold)
     left.context.putImageData(new ImageData(pixels as Uint8ClampedArray<ArrayBuffer>, width, height), 0, 0)
-    return { blob: await left.canvas.convertToBlob({ type: 'image/png' }), share, sameSize }
+    return { blob: await left.canvas.convertToBlob({ type: 'image/png' }), share, identical, sameSize }
   },
 
   async metadata({ file }: { file: Blob }): Promise<PhotoMetadata & { width: number; height: number; kind: FileKind }> {

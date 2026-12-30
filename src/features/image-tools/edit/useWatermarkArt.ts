@@ -22,13 +22,27 @@ function measuring(): CanvasRenderingContext2D | null {
   return (measurer ??= document.createElement('canvas').getContext('2d'))
 }
 
-// A caixa de pegar cada texto sai da fonte de verdade, com a curva e o espaçamento.
-setTextMeasure((text, font) => {
-  const context = measuring()
-  if (!context) return 0
-  context.font = font
-  return context.measureText(text).width
-})
+// A caixa de pegar cada texto sai da fonte de verdade, com a curva, o espaçamento e o que a letra desenha além da linha.
+setTextMeasure(
+  (text, font) => {
+    const context = measuring()
+    if (!context) return 0
+    context.font = font
+    return context.measureText(text).width
+  },
+  (text, font) => {
+    const context = measuring()
+    if (!context) return { left: 0, right: 0, up: 0, down: 0 }
+    context.save()
+    context.font = font
+    // Como em `paint-text.ts`: cada pedaço é desenhado pelo meio.
+    context.textBaseline = 'middle'
+    context.textAlign = 'center'
+    const ink = context.measureText(text)
+    context.restore()
+    return { left: ink.actualBoundingBoxLeft, right: ink.actualBoundingBoxRight, up: ink.actualBoundingBoxAscent, down: ink.actualBoundingBoxDescent }
+  },
+)
 
 function measureText(watermark: WatermarkEdit): number | null {
   const context = measuring()

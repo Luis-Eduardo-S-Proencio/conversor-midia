@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { describe, expect, it } from 'vitest'
 import { render } from 'vitest-browser-react'
-import { NEUTRAL_EDIT, NO_WATERMARK, framePlan, type FramePlan, type PhotoElement, type ShapeElement } from '../../../core/image/photo-edit'
+import { NEUTRAL_EDIT, NO_WATERMARK, framePlan, type FramePlan, type PhotoElement, type ShapeElement, type TextElement } from '../../../core/image/photo-edit'
 import { elementBox, lineEnd, moveElementTo, newLine, newShape } from '../../../core/image/photo-elements'
 import { PhotoStage } from './PhotoStage'
 
@@ -18,7 +18,7 @@ async function blankBitmap(): Promise<ImageBitmap> {
 }
 
 /** O palco com o estado do editor: cada mudança vale na hora, como no Editar imagem. */
-function Harness({ bitmap, start, log, plan = PLAN }: { bitmap: ImageBitmap; start: PhotoElement[]; log: PhotoElement[]; plan?: FramePlan }) {
+function Harness({ bitmap, start, log, plan = PLAN, writingId = null }: { bitmap: ImageBitmap; start: PhotoElement[]; log: PhotoElement[]; plan?: FramePlan; writingId?: string | null }) {
   const [elements, setElements] = useState(start)
   const [selectedId, setSelectedId] = useState<string | null>(start[0]?.id ?? null)
   const update = (next: PhotoElement) => {
@@ -50,6 +50,7 @@ function Harness({ bitmap, start, log, plan = PLAN }: { bitmap: ImageBitmap; sta
         onAddStroke={() => {}}
         onGestureEnd={() => {}}
         renderCrop={(picture) => picture}
+        writingId={writingId}
       />
     </div>
   )
@@ -82,6 +83,20 @@ async function drag(from: { x: number; y: number }, by: { x: number; y: number }
   send(stage(), 'pointerup', { x: from.x + by.x, y: from.y + by.y })
   await frame()
 }
+
+describe('PhotoStage: escrever no texto', () => {
+  it('uma moldura só, em volta do texto reto, mesmo quando ele é curvo', async () => {
+    const text: TextElement = { id: 'texto', kind: 'text', text: 'Praia', x: 0.5, y: 0.5, size: 0.2, color: '#ffffff', font: 'inter', bold: true, align: 'center', outline: null, background: null, rotation: 0, opacity: 1, curve: 0.6 }
+    const screen = await render(<Harness bitmap={await blankBitmap()} start={[text]} log={[]} writingId="texto" />)
+    const field = screen.getByRole('textbox', { name: 'Texto' })
+    await expect.element(field).toHaveFocus()
+    expect(getComputedStyle(field.element()).outlineStyle).toBe('none')
+    const frameOf = document.querySelector('[role="button"][aria-pressed="true"]') as HTMLElement
+    expect(getComputedStyle(frameOf).outlineWidth).toBe('2px')
+    const straight = elementBox(PLAN, { ...text, curve: 0 })
+    expect(frameOf.getBoundingClientRect().height).toBeCloseTo(straight.height, 0)
+  })
+})
 
 describe('PhotoStage: a alça pega fora do centro não faz o elemento pular', () => {
   it('a ponta da seta anda o que o ponteiro andou', async () => {

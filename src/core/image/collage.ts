@@ -4,7 +4,7 @@
  * arquivo final: o que a pessoa vê é o que sai.
  */
 
-export const COLLAGE_LIMITS = { minPhotos: 2, maxPhotos: 9 } as const
+export const COLLAGE_LIMITS = { minPhotos: 2, maxPhotos: 15 } as const
 
 /** Maior lado do arquivo: nunca acima de 2048 px, nem abaixo de 1080 px (o que as redes sociais mostram). */
 export const COLLAGE_MAX_SIDE = 2048
@@ -76,6 +76,23 @@ function columns(spec: readonly RowSpec[]): UnitRect[] {
   return rows(spec).map(({ x, y, width, height }) => ({ x: y, y: x, width: height, height: width }))
 }
 
+const repeat = (count: number): number[] => Array.from({ length: count }, () => 1)
+
+/** Linhas iguais, com o mesmo número de fotos em cada uma. */
+const grid = (lines: number, across: number): RowSpec[] => Array.from({ length: lines }, () => [1, repeat(across)])
+
+/** Quatro por quatro, com uma foto no lugar de quatro a partir da coluna e da linha dadas. */
+function around(column: number, row: number): UnitRect[] {
+  const cells: UnitRect[] = []
+  for (let y = 0; y < 4; y += 1) {
+    for (let x = 0; x < 4; x += 1) {
+      if (x === column && y === row) cells.push({ x: x / 4, y: y / 4, width: 1 / 2, height: 1 / 2 })
+      else if (x < column || x > column + 1 || y < row || y > row + 1) cells.push({ x: x / 4, y: y / 4, width: 1 / 4, height: 1 / 4 })
+    }
+  }
+  return cells
+}
+
 const third = 1 / 3
 
 const LAYOUTS: Record<number, readonly GridLayout[]> = {
@@ -143,9 +160,44 @@ const LAYOUTS: Record<number, readonly GridLayout[]> = {
     { id: '9-meio', name: 'Destaque no meio', cells: rows([[1, [1, 1, 1, 1]], [2, [1]], [1, [1, 1, 1, 1]]]) },
     { id: '9-escada', name: 'Escada', cells: rows([[2, [1, 1]], [1, [1, 1, 1]], [1, [1, 1, 1, 1]]]) },
   ],
+  // De 10 a 15 (30/12/2026, a pedido): no máximo cinco por linha ou coluna, para caber o dedo na prévia do celular.
+  10: [
+    { id: '10-mosaico', name: 'Três, quatro e três', cells: rows([[1, repeat(3)], [1, repeat(4)], [1, repeat(3)]]) },
+    { id: '10-cima', name: 'Grande em cima', cells: rows([[2, [1]], [1, repeat(3)], [1, repeat(3)], [1, repeat(3)]]) },
+    { id: '10-duas-cinco', name: 'Duas colunas e cinco linhas', cells: rows(grid(5, 2)) },
+    { id: '10-cinco-duas', name: 'Cinco colunas e duas linhas', cells: rows(grid(2, 5)) },
+  ],
+  11: [
+    { id: '11-mosaico', name: 'Quatro, três e quatro', cells: rows([[1, repeat(4)], [1, repeat(3)], [1, repeat(4)]]) },
+    { id: '11-cima', name: 'Duas grandes em cima', cells: rows([[2, [1, 1]], ...grid(3, 3)]) },
+    { id: '11-meio', name: 'Destaque no meio', cells: rows([[1, repeat(5)], [2, [1]], [1, repeat(5)]]) },
+  ],
+  12: [
+    { id: '12-quatro-tres', name: 'Quatro colunas e três linhas', cells: rows(grid(3, 4)) },
+    { id: '12-tres-quatro', name: 'Três colunas e quatro linhas', cells: rows(grid(4, 3)) },
+    { id: '12-escada', name: 'Escada', cells: rows([[4, repeat(3)], [3, repeat(4)], [2, repeat(5)]]) },
+    { id: '12-mosaico', name: 'Mosaico', cells: rows([[1, [2, 1, 1]], [1, [1, 1, 2]], [1, [2, 1, 1]], [1, [1, 1, 2]]]) },
+  ],
+  13: [
+    { id: '13-mosaico', name: 'Quatro, cinco e quatro', cells: rows([[1, repeat(4)], [1, repeat(5)], [1, repeat(4)]]) },
+    { id: '13-meio', name: 'Destaque no meio', cells: around(1, 1) },
+    { id: '13-canto', name: 'Destaque no canto', cells: around(0, 0) },
+    { id: '13-cima', name: 'Grande em cima', cells: rows([[2, [1]], ...grid(3, 4)]) },
+  ],
+  14: [
+    { id: '14-mosaico', name: 'Três, quatro, quatro e três', cells: rows([[1, repeat(3)], [1, repeat(4)], [1, repeat(4)], [1, repeat(3)]]) },
+    { id: '14-cima', name: 'Duas grandes em cima', cells: rows([[2, [1, 1]], ...grid(3, 4)]) },
+    { id: '14-cinco', name: 'Cinco, quatro e cinco', cells: rows([[1, repeat(5)], [1, repeat(4)], [1, repeat(5)]]) },
+  ],
+  15: [
+    { id: '15-cinco-tres', name: 'Cinco colunas e três linhas', cells: rows(grid(3, 5)) },
+    { id: '15-tres-cinco', name: 'Três colunas e cinco linhas', cells: rows(grid(5, 3)) },
+    { id: '15-cima', name: 'Três grandes em cima', cells: rows([[1.5, repeat(3)], ...grid(3, 4)]) },
+    { id: '15-mosaico', name: 'Quatro, quatro, quatro e três', cells: rows([...grid(3, 4), [1, repeat(3)]]) },
+  ],
 }
 
-/** Layouts da grade para este número de fotos (vazio fora de 1 a 9). */
+/** Layouts da grade para este número de fotos (vazio fora de 1 a 15). */
 export function layoutsFor(count: number): readonly GridLayout[] {
   return LAYOUTS[count] ?? []
 }

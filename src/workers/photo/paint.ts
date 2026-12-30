@@ -55,15 +55,20 @@ function paintLine(context: Context2D, plan: FramePlan, item: LineElement): void
   context.lineCap = 'round'
   const head = item.kind === 'arrow' ? Math.min(thickness * HEAD_LENGTH, length * HEAD_SHARE) : 0
   context.beginPath()
-  context.moveTo(0, 0)
-  // A haste acaba dentro da ponta: a tampa redonda não passa do bico.
-  context.lineTo(Math.max(0, length - head * 0.8), 0)
-  context.stroke()
-  if (head === 0) return
-  context.beginPath()
-  context.moveTo(length, 0)
-  context.lineTo(length - head, -head * 0.5)
-  context.lineTo(length - head, head * 0.5)
+  if (head === 0) {
+    context.moveTo(0, 0)
+    context.lineTo(length, 0)
+    context.stroke()
+    return
+  }
+  // A haste e a ponta numa forma só: pintadas uma sobre a outra, o encontro escurecia com a seta meio transparente.
+  const neck = length - head
+  context.arc(0, 0, thickness / 2, Math.PI / 2, (Math.PI * 3) / 2)
+  context.lineTo(neck, -thickness / 2)
+  context.lineTo(neck, -head / 2)
+  context.lineTo(length, 0)
+  context.lineTo(neck, head / 2)
+  context.lineTo(neck, thickness / 2)
   context.closePath()
   context.fill()
 }

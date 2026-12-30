@@ -19,7 +19,7 @@ import {
   type CollageRatio,
   type GridLayout,
 } from '../../../core/image/collage'
-import { ACCEPTED_TYPES } from '../shared/constants'
+import { ACCEPTED_LABEL, ACCEPTED_TYPES } from '../shared/constants'
 import { ChoiceGrid } from '../../../components/ui/ChoiceGrid'
 import type { Collage } from './useCollage'
 
@@ -197,14 +197,13 @@ function PhotosTab({ collage, onRemove }: { collage: Collage; onRemove: (id: str
           </li>
         ))}
       </ul>
-      {batch.notice && <p className="text-sm text-warning">{batch.notice}</p>}
       {rejected.map((item) => (
         <p key={item.id} role="alert" className="flex gap-1.5 text-sm text-danger">
           <Icon icon={CircleAlert} size="sm" className="mt-0.5" />
           <span className="min-w-0 break-words">{`${item.name}: ${item.message ?? 'arquivo recusado.'}`}</span>
         </p>
       ))}
-      <p className="text-xs text-fg-muted">JPG, PNG ou WEBP. A ordem na grade se troca tocando nas fotos da colagem.</p>
+      <p className="text-xs text-fg-muted">{ACCEPTED_LABEL}. A ordem na grade se troca tocando nas fotos da colagem.</p>
     </>
   )
 }

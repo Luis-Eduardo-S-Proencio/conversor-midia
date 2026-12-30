@@ -31,8 +31,8 @@ describe('processingErrorMessage', () => {
 
 describe('batchLimitMessage', () => {
   it('diz quantos ficaram de fora e quantos a ferramenta usa', () => {
-    expect(batchLimitMessage(1, 9)).toBe('1 arquivo não foi incluído: esta ferramenta processa até 9 por vez.')
-    expect(batchLimitMessage(3, 9)).toBe('3 arquivos não foram incluídos: esta ferramenta processa até 9 por vez.')
+    expect(batchLimitMessage(1, 15)).toBe('1 foto ficou de fora: a colagem usa até 15.')
+    expect(batchLimitMessage(3, 15)).toBe('3 fotos ficaram de fora: a colagem usa até 15.')
   })
 })
 

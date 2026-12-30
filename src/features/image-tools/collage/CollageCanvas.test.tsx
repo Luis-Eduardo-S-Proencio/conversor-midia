@@ -96,6 +96,15 @@ async function walk(from: At, by: At, pointerId: number, steps = 4) {
   }
 }
 
+describe('CollageCanvas, na grade', () => {
+  it('atrás de uma foto transparente aparece a cor da colagem, como no arquivo', async () => {
+    await render(<Harness mode="grid" />)
+    // A cor do quadro é a escolhida; o espaço de cada foto não põe outra por cima.
+    expect(getComputedStyle(board()).backgroundColor).toBe('rgb(255, 255, 255)')
+    expect(getComputedStyle(photo('a')).backgroundColor).toBe('rgba(0, 0, 0, 0)')
+  })
+})
+
 describe('CollageCanvas, estilo livre: dois dedos', () => {
   it('o segundo dedo no fundo não desmarca a foto que o primeiro move', async () => {
     await render(<Harness mode="free" />)

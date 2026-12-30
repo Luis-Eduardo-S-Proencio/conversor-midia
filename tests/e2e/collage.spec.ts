@@ -5,7 +5,7 @@ import { detectImageType } from '../../src/core/image/signature'
 import { button, download, expectColor, expectNoAxeViolations, fileInput, fixture, openImageTool, pixelAt } from './image-tool.ts'
 import { horizontalOverflow, smallTouchTargets, trackOutgoingRequests } from './video-tool.ts'
 
-// Criar colagem: de 2 a 9 fotos numa imagem só, em grade ou livre. As contas de onde cada foto fica vêm do
+// Criar colagem: de 2 a 15 fotos numa imagem só, em grade ou livre. As contas de onde cada foto fica vêm do
 // próprio núcleo (src/core/image/collage), as mesmas da tela e do Worker: o teste confere as cores no arquivo baixado.
 
 const PHOTO = 600
@@ -158,7 +158,7 @@ test.describe('Criar colagem', () => {
     await expect(page.getByRole('status').filter({ hasText: 'Fotos 1 e 2 trocadas de lugar.' })).toHaveCount(1)
   })
 
-  test('arquivo recusado não entra; com uma foto só, pede mais uma; acima de 9, avisa o que ficou de fora', async ({ page }) => {
+  test('arquivo recusado não entra; com uma foto só, pede mais uma; acima de 15, avisa o que ficou de fora', async ({ page }) => {
     await openImageTool(page, '/imagens/colagem', 'Criar colagem')
     await fileInput(page).setInputFiles([fixture('foto.jpg'), fixture('texto.png')])
     await expect(page.getByText('Falta pelo menos mais uma foto.')).toBeVisible()
@@ -168,10 +168,10 @@ test.describe('Criar colagem', () => {
     await expect(page.getByRole('alert').filter({ hasText: 'texto.png' })).toBeVisible()
     await expectNoAxeViolations(page)
 
-    const many = await Promise.all(Array.from({ length: 9 }, async (_, index) => ({ ...(await solidPng(page, 'azul', 64)), name: `azul-${index}.png` })))
+    const many = await Promise.all(Array.from({ length: 15 }, async (_, index) => ({ ...(await solidPng(page, 'azul', 64)), name: `azul-${index}.png` })))
     await fileInput(page).setInputFiles(many)
-    await expect(page.getByText('2 arquivos não foram incluídos: esta ferramenta processa até 9 por vez.', { exact: true })).toBeVisible()
-    await expect(page.getByText('9 de 9 fotos')).toBeVisible()
+    await expect(page.getByRole('region', { name: 'Colagem' }).getByText('2 fotos ficaram de fora: a colagem usa até 15.', { exact: true })).toBeVisible()
+    await expect(page.getByText('15 de 15 fotos')).toBeVisible()
     await expect(page.getByRole('button', { name: 'Adicionar', exact: true })).toBeDisabled()
   })
 

@@ -29,7 +29,8 @@ interface TextOnPhotoProps {
 
 /**
  * Escrever direto no texto da foto. As letras são transparentes: quem aparece é o texto desenhado pela camada, que
- * muda a cada tecla; daqui vêm só o cursor e o teclado, no mesmo lugar, tamanho e fonte.
+ * muda a cada tecla; daqui vêm só o cursor e o teclado, no mesmo lugar, tamanho e fonte. A moldura é a do texto
+ * selecionado (`PhotoStage`): o campo não tem a dele.
  */
 export function TextOnPhoto({ element, plan, zoom, onChange, onEnd }: TextOnPhotoProps) {
   const area = useRef<HTMLTextAreaElement>(null)
@@ -74,7 +75,7 @@ export function TextOnPhoto({ element, plan, zoom, onChange, onEnd }: TextOnPhot
         event.preventDefault()
         event.currentTarget.blur()
       }}
-      className="absolute resize-none overflow-hidden border-0 bg-transparent p-0 text-transparent caret-accent outline-2 outline-accent select-text selection:bg-accent-soft"
+      className="absolute resize-none overflow-hidden border-0 bg-transparent p-0 text-transparent caret-accent outline-none select-text selection:bg-accent-soft"
       style={{ left: box.x * zoom - width / 2 + trailing, top: box.y * zoom - height / 2, width, height, paddingInline: size, rotate: `${element.rotation}deg`, fontFamily: fontOf(element.font).family, fontWeight: textWeight(element), fontStyle: element.italic ? 'italic' : undefined, fontSize: size, lineHeight: leading, letterSpacing: spacing * size, textTransform: element.upper ? 'uppercase' : undefined, textAlign: element.align }}
     />
   )

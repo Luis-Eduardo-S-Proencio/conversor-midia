@@ -58,7 +58,7 @@ function finishedAnnouncement(succeeded: number, total: number, labels: BatchLab
  * e entrega os resultados. Arquivos, resultados e URLs temporárias ficam em referências (fora do
  * estado do React) e são liberados ao remover, recomeçar ou sair da tela.
  * `labels` deve ser uma constante do módulo da ferramenta. `maxFiles` limita quantas imagens a ferramenta usa
- * (a colagem, até 9); sem ele, não há número máximo (decisão do usuário em 11/12/2026).
+ * (a colagem, até 15); sem ele, não há número máximo (decisão do usuário em 11/12/2026).
  */
 export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_INFINITY }: { maxFiles?: number } = {}) {
   const [state, dispatch] = useReducer(batchReducer, INITIAL_BATCH_STATE)
@@ -136,13 +136,17 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
       const file = await keepFile(chosen, { signal: controller.signal })
       if (controller.signal.aborted) return 'cancelled'
       files.current.set(id, file)
+      // O cabeçalho sem canal de transparência basta; com o canal, quem sabe se ele é usado são os pixels.
+      let inspectPixels = true
       let headerless = await headerlessFormat(file)
       if (controller.signal.aborted) return 'cancelled'
       if (!headerless) {
         const inspection = await inspectImageFile(file)
         if (controller.signal.aborted) return 'cancelled'
-        if (inspection.ok) dispatch({ type: 'inspected', id, image: inspection.image })
-        else if (inspection.reason.code !== 'corrupt') return reject(inspection.reason)
+        if (inspection.ok) {
+          inspectPixels = inspection.image.hasAlpha
+          dispatch({ type: 'inspected', id, image: inspection.image })
+        } else if (inspection.reason.code !== 'corrupt') return reject(inspection.reason)
         // Cabeçalho fora do comum (câmeras e apps de edição): quem diz se a imagem abre é o navegador, logo abaixo.
         else headerless = (await detectFileKind(file)) as SourceFormat
       }
@@ -151,7 +155,7 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
       if (!worker) return 'cancelled'
       // A prévia também prova que o arquivo decodifica: se falhar, ele é recusado já aqui.
       const output = await worker.run(
-        { kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE, inspect: headerless !== undefined },
+        { kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE, inspect: inspectPixels },
         controller.signal,
       )
       if (headerless) {
@@ -163,9 +167,9 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
       const thumbnailUrl = URL.createObjectURL(output.thumbnail)
       const previewUrl = URL.createObjectURL(output.preview)
       objectUrls.current.set(id, [thumbnailUrl, previewUrl])
-      const { width, height, replacement } = output
+      const { width, height, hasAlpha, replacement } = output
       if (replacement) files.current.set(id, new File([replacement], file.name, { type: replacement.type }))
-      dispatch({ type: 'previewed', id, thumbnailUrl, previewUrl, width, height, ...(replacement && { notice: reducedNotice(file.name, width, height) }) })
+      dispatch({ type: 'previewed', id, thumbnailUrl, previewUrl, width, height, ...(hasAlpha !== undefined && { hasAlpha }), ...(replacement && { notice: reducedNotice(file.name, width, height) }) })
       return 'ready'
     } catch (error) {
       if (isAbortError(error)) return 'cancelled'

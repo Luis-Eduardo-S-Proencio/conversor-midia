@@ -8,7 +8,7 @@ import { encodeAnimatedGifForTest } from '../test/gif-builder'
 import { buildTiff } from '../test/tiff-builder'
 import type { ImproveSettings } from '../core/image/improve'
 import { createImageWorkerClient } from './image-client'
-import type { CollageJob, DetailJob } from './image-protocol'
+import type { CollageJob, DetailJob, ImageJob } from './image-protocol'
 import heicUrl from '../../tests/fixtures/images/quadrantes.heic?url'
 import tiffUrl from '../../tests/fixtures/images/quadrantes.tif?url'
 
@@ -576,7 +576,7 @@ describe('Colagem no Worker (Chromium real)', () => {
     placement,
   })
 
-  function jobFor(plan: CollagePlan, files: Blob[]): CollageJob {
+  function jobFor(plan: CollagePlan, files: Blob[], sizes: { width: number; height: number }[] = []): CollageJob {
     return {
       kind: 'collage',
       width: plan.width,
@@ -591,7 +591,39 @@ describe('Colagem no Worker (Chromium real)', () => {
         border: piece.border,
         borderColor: FREE_FRAME_COLOR,
         source: piece.source,
+        photo: sizes[piece.index],
       })),
+    }
+  }
+
+  /** O maior lado das imagens que o Worker abre nas tarefas, do pedido à resposta. */
+  async function largestOpened(jobs: ImageJob[]): Promise<number> {
+    const channel = new BroadcastChannel('imagens-abertas')
+    const sides: number[] = []
+    channel.onmessage = (event: MessageEvent<number>) => sides.push(event.data)
+    // O Worker de verdade, com a abertura de imagens anotada. Os pedidos que chegam antes de ele carregar esperam.
+    const script = `
+      const channel = new BroadcastChannel('imagens-abertas')
+      const open = self.createImageBitmap
+      self.createImageBitmap = async (...input) => {
+        const bitmap = await open(...input)
+        channel.postMessage(Math.max(bitmap.width, bitmap.height))
+        return bitmap
+      }
+      const early = []
+      const keep = (event) => early.push(event.data)
+      self.addEventListener('message', keep)
+      await import('${new URL('./image.worker.ts', import.meta.url).href}')
+      self.removeEventListener('message', keep)
+      for (const data of early) self.dispatchEvent(new MessageEvent('message', { data }))`
+    const watched = createImageWorkerClient(() => new Worker(URL.createObjectURL(new Blob([script], { type: 'text/javascript' })), { type: 'module' }))
+    try {
+      for (const job of jobs) await watched.run(job)
+      await expect.poll(() => sides.length).toBeGreaterThan(0)
+      return Math.max(...sides)
+    } finally {
+      watched.dispose()
+      channel.close()
     }
   }
 
@@ -683,6 +715,117 @@ describe('Colagem no Worker (Chromium real)', () => {
     const output = await inspect((await client.run(jobFor(plan, [stripe, stripe]))).blob)
     expectColor(output.pixel(540, 300), [255, 0, 0]) // acima do centro, na faixa em pé
     expectColor(output.pixel(300, 540), [0, 0, 255]) // à esquerda do centro, fora da faixa
+  })
+
+  /** Quatro quadrantes de cores diferentes, em JPG com as medidas de uma foto. */
+  const largePhoto = () =>
+    makeImage(
+      3200,
+      2400,
+      (context, width, height) => {
+        quadrants(context, width, height)
+        context.fillStyle = '#ffffff'
+        context.fillRect(width / 2, height / 2, width / 2, height / 2)
+      },
+      'image/jpeg',
+      0.95,
+    )
+  const gridOf = (framing: CollagePhoto['framing'], size = { width: 3200, height: 2400 }) =>
+    planCollage(
+      {
+        mode: 'grid',
+        ratio: '1:1',
+        layoutId: '2-lado',
+        photos: [{ ...collagePhoto(size.width, size.height), framing }, collagePhoto(size.width, size.height)],
+        style: { spacing: 0, radius: 0, color: '#ffffff', shadow: false },
+      },
+      300,
+    )
+  const LARGE = { width: 3200, height: 2400 }
+
+  it('foto grande: abre só no tamanho de que o espaço precisa, na prévia e no arquivo', async () => {
+    const photo = await largePhoto()
+    expect(await largestOpened([{ kind: 'preview', file: photo, previewSize: 1024, thumbnailSize: 96, smaller: true }])).toBe(1600)
+    expect(await largestOpened([jobFor(gridOf(DEFAULT_FRAMING), [photo, photo], [LARGE, LARGE])])).toBe(800)
+  })
+
+  it('foto grande muito ampliada: abre inteira, para não perder nitidez', async () => {
+    const photo = await largePhoto()
+    expect(await largestOpened([jobFor(gridOf({ focusX: 0.5, focusY: 0.5, zoom: 4 }), [photo, photo], [LARGE, LARGE])])).toBe(3200)
+  })
+
+  it('nas outras ferramentas, a prévia continua a abrir a foto inteira', async () => {
+    expect(await largestOpened([{ kind: 'preview', file: await largePhoto(), previewSize: 1024, thumbnailSize: 96 }])).toBe(3200)
+  })
+
+  it('foto aberta menor: a prévia diz as medidas da foto inteira', async () => {
+    const result = await client.run({ kind: 'preview', file: await largePhoto(), previewSize: 1024, thumbnailSize: 96, smaller: true })
+    expect([result.width, result.height]).toEqual([3200, 2400])
+    const preview = await inspect(result.preview)
+    expect([preview.width, preview.height]).toEqual([1024, 768])
+    expectColor(preview.pixel(200, 150), [255, 0, 0])
+    expectColor(preview.pixel(800, 600), [255, 255, 255])
+  })
+
+  it('foto aberta menor: aparece a mesma parte que foi enquadrada', async () => {
+    const photo = await largePhoto()
+    // À direita e embaixo, ampliada 2 vezes: só o quadrante branco. Sem ampliar, no centro: os quatro.
+    const plan = gridOf({ focusX: 1, focusY: 1, zoom: 2 })
+    const output = await inspect((await client.run(jobFor(plan, [photo, photo], [LARGE, LARGE]))).blob)
+    expectColor(output.pixel(20, 20), [255, 255, 255])
+    expectColor(output.pixel(130, 280), [255, 255, 255])
+    expectColor(output.pixel(180, 60), [255, 0, 0])
+    expectColor(output.pixel(270, 60), [0, 255, 0])
+    expectColor(output.pixel(180, 250), [0, 0, 255])
+  })
+
+  it.each([
+    ['no centro', 0.5, [0, 255, 0]],
+    ['no alto', 0, [255, 0, 0]],
+    ['embaixo', 1, [0, 0, 255]],
+  ] as const)('foto girada pelo EXIF e enquadrada %s: o arquivo mostra a mesma parte que a prévia', async (_, focusY, expected) => {
+    // Deitada no arquivo; em pé, são três faixas: vermelha no alto, verde no meio e azul embaixo.
+    const lying = await makeImage(900, 300, (context) => {
+      for (const [index, color] of ['#ff0000', '#00ff00', '#0000ff'].entries()) {
+        context.fillStyle = color
+        context.fillRect(index * 300, 0, 300, 300)
+      }
+    }, 'image/jpeg', 0.95)
+    const photo = new Blob([withExifOrientation(new Uint8Array(await lying.arrayBuffer()), 6)], { type: 'image/jpeg' })
+    const size = { width: 300, height: 900 }
+    const plan = planCollage(
+      { mode: 'grid', ratio: '1:1', layoutId: '2-cima', photos: [{ ...collagePhoto(300, 900), framing: { focusX: 0.5, focusY, zoom: 1 } }, collagePhoto(300, 900)], style: { spacing: 0, radius: 0, color: '#ffffff', shadow: false } },
+      600,
+    )
+    const output = await inspect((await client.run(jobFor(plan, [photo, photo], [size, size]))).blob)
+    for (const y of [20, 150, 280]) expectColor(output.pixel(300, y), [...expected])
+  })
+
+  it('a parte que aparece começa num pixel inteiro da foto, sem uma sobra do pixel vizinho', async () => {
+    // Quatro colunas de 1 px: a parte pedida começa no meio da segunda, que entra inteira.
+    const columns = await makeImage(4, 4, (context) => {
+      for (const [x, color] of ['#ff0000', '#00ff00', '#0000ff', '#ffffff'].entries()) {
+        context.fillStyle = color
+        context.fillRect(x, 0, 1, 4)
+      }
+    })
+    const job = jobFor(gridOf(DEFAULT_FRAMING, { width: 4, height: 4 }), [columns, columns], [{ width: 4, height: 4 }])
+    const [piece] = job.pieces
+    if (!piece) throw new Error('plano incompleto')
+    piece.source = { x: 1.5, y: 0, width: 2, height: 4 }
+    const output = await inspect((await client.run(job)).blob)
+    // Ampliar 75 vezes suaviza a emenda (até uns 30 de 255); começar no meio do pixel daria 100.
+    const [left = [], right = []] = [output.pixel(30, 150), output.pixel(120, 150)]
+    expect(Math.min(left[1] ?? 0, right[2] ?? 0)).toBeGreaterThan(215)
+    expect(Math.max(left[2] ?? 255, right[1] ?? 255, right[0] ?? 255)).toBeLessThan(40)
+  })
+
+  it('arquivo com menos pixels do que as medidas do plano: o enquadramento é o mesmo', async () => {
+    const small = await makeImage(320, 240, quadrants, 'image/png')
+    const plan = gridOf({ focusX: 1, focusY: 0, zoom: 2 })
+    const output = await inspect((await client.run(jobFor(plan, [small, small], [LARGE, LARGE]))).blob)
+    expectColor(output.pixel(20, 20), [0, 255, 0])
+    expectColor(output.pixel(130, 280), [0, 255, 0])
   })
 
   it('uma foto ilegível faz a colagem falhar com erro de leitura, sem resposta pendente', async () => {

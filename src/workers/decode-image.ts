@@ -127,16 +127,15 @@ function isLeanPhone(): boolean {
  * A foto decodificada já menor, sem passar pelo tamanho inteiro (o JPG guarda a imagem em blocos que abrem em oitavos).
  * Só onde o navegador tem o `ImageDecoder`; a orientação vem aplicada.
  */
-async function decodeReduced(file: Blob, kind: FileKind, size: Dimensions, maxPixels: number): Promise<ImageBitmap | null> {
+async function decodeReduced(file: Blob, kind: FileKind, size: Dimensions, eighths: number): Promise<ImageBitmap | null> {
   const type = IMAGE_TYPES[kind]
-  if (!type || typeof ImageDecoder === 'undefined') return null
-  const eighths = Math.floor(8 * Math.min(1, Math.sqrt(maxPixels / (size.width * size.height))))
-  if (eighths < 1) return null
+  if (!type || typeof ImageDecoder === 'undefined' || eighths < 1) return null
   // As medidas pedidas são as do arquivo, antes de a orientação virar a foto.
   const bytes = await file.arrayBuffer()
   const turned = kind === 'jpeg' && jpegOrientation(new Uint8Array(bytes)) >= 5
   const [width, height] = turned ? [size.height, size.width] : [size.width, size.height]
-  const decoder = new ImageDecoder({ data: bytes, type, preferAnimation: false, desiredWidth: Math.ceil((width * eighths) / 8), desiredHeight: Math.ceil((height * eighths) / 8) })
+  // `transfer` entrega os bytes ao decodificador, que os libera ao fechar: copiados, cada foto deixaria o arquivo na memória.
+  const decoder = new ImageDecoder({ data: bytes, transfer: [bytes], type, preferAnimation: false, desiredWidth: Math.ceil((width * eighths) / 8), desiredHeight: Math.ceil((height * eighths) / 8) })
   try {
     const { image } = await decoder.decode()
     try {
@@ -146,6 +145,69 @@ async function decodeReduced(file: Blob, kind: FileKind, size: Dimensions, maxPi
     }
   } finally {
     decoder.close()
+  }
+}
+
+/** A maior redução, em oitavos do lado, que cabe em `maxPixels`. */
+const eighthsFor = (size: Dimensions, maxPixels: number) => Math.floor(8 * Math.min(1, Math.sqrt(maxPixels / (size.width * size.height))))
+
+let reducesWell: Promise<boolean> | undefined
+
+/**
+ * O motor abre o JPG menor tirando a média dos pixels? O Chromium, sim; o Firefox pula pixels, e a foto ganha serrilhado.
+ * Listras de 1 px abertas pela metade revelam isso (devem virar cinza), como a sonda de `draw-scaled.ts`.
+ */
+function opensSmallerWell(): Promise<boolean> {
+  reducesWell ??= (async () => {
+    try {
+      const { canvas, context } = createCanvas(64, 64)
+      context.fillStyle = '#ffffff'
+      context.fillRect(0, 0, 64, 64)
+      context.fillStyle = '#000000'
+      for (let x = 0; x < 64; x += 2) context.fillRect(x, 0, 1, 64)
+      const stripes = await canvas.convertToBlob({ type: 'image/jpeg', quality: 1 })
+      const bitmap = await decodeReduced(stripes, 'jpeg', { width: 64, height: 64 }, 4)
+      if (!bitmap) return false
+      context.drawImage(bitmap, 0, 0)
+      const { data } = context.getImageData(0, 0, 32, 32)
+      const half = bitmap.width === 32 && bitmap.height === 32
+      bitmap.close()
+      return half && data.every((value, index) => index % 4 === 3 || Math.abs(value - 128) <= 8)
+    } catch {
+      return false // na dúvida, abre inteira: mais memória, mas sem defeito
+    }
+  })()
+  return reducesWell
+}
+
+/** Reduções que saem tão boas quanto abrir inteira e reduzir depois (medido em 30/12/2026; 3/8, 5/8 e 6/8 saem piores). */
+const CLEAN_EIGHTHS = [1, 2, 4] as const
+
+export interface SmallerPhoto extends Dimensions {
+  /** A foto menor, em pé; `width` e `height` são as medidas da foto inteira. */
+  bitmap: ImageBitmap
+}
+
+/**
+ * O JPG aberto já menor, com pelo menos `scale` do lado da foto inteira (de 0 a 1), sem nunca ocupar a memória dela.
+ * `null` quando não dá, ou não vale a pena: quem chama abre a foto pelo caminho comum, que também dá os erros.
+ */
+export async function decodeSmaller(file: Blob, scale: number | ((size: Dimensions) => number)): Promise<SmallerPhoto | null> {
+  try {
+    if ((await detectFileKind(file)) !== 'jpeg') return null
+    const inspection = await inspectImageFile(file)
+    if (!inspection.ok) return null
+    const { width, height } = inspection.image
+    const wanted = typeof scale === 'number' ? scale : scale({ width, height })
+    let eighths: number | undefined = CLEAN_EIGHTHS.find((count) => count / 8 >= wanted)
+    // Inteira, ela derrubaria a página de um celular fraco: abre no maior tamanho que cabe.
+    if (!eighths && width * height > LEAN_PIXELS && isLeanPhone()) eighths = eighthsFor({ width, height }, LEAN_PIXELS)
+    if (!eighths || !(await opensSmallerWell())) return null
+    const bitmap = await decodeReduced(file, 'jpeg', { width, height }, eighths)
+    return bitmap && { bitmap, width, height }
+  } catch (error) {
+    if (import.meta.env.DEV) console.warn('Foto não aberta menor:', error)
+    return null
   }
 }
 
@@ -170,7 +232,7 @@ export async function openPhoto(file: Blob): Promise<OpenedPhoto> {
     for (const maxPixels of size ? REDUCED_PIXELS : []) {
       if (!size || size.width * size.height <= maxPixels) continue
       try {
-        const bitmap = await decodeReduced(file, kind, size, maxPixels)
+        const bitmap = await decodeReduced(file, kind, size, eighthsFor(size, maxPixels))
         if (!bitmap) return null
         const { canvas, context } = createCanvas(bitmap.width, bitmap.height)
         context.drawImage(bitmap, 0, 0)

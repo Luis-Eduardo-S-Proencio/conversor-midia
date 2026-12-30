@@ -60,7 +60,7 @@ function isReady(item: BatchItem): item is BatchItem & { image: NonNullable<Batc
  * estado do React, e a URL temporária dele é liberada ao editar de novo, recomeçar ou sair.
  */
 export function useCollage() {
-  const batch = useImageBatch(COLLAGE_LABELS, { maxFiles: COLLAGE_LIMITS.maxPhotos })
+  const batch = useImageBatch(COLLAGE_LABELS, { maxFiles: COLLAGE_LIMITS.maxPhotos, smallerPreview: true })
   const [state, dispatch] = useReducer(collageReducer, INITIAL_COLLAGE_STATE)
   const [phase, setPhase] = useState<CollagePhase>('editing')
   const [result, setResult] = useState<CollageResult>()
@@ -127,7 +127,7 @@ export function useCollage() {
       const photo = photos[piece.index]
       const file = photo && batch.getFile(photo.id)
       if (!file) return []
-      return [{ file, box: piece.box, radius: piece.radius, border: piece.border, borderColor: FREE_FRAME_COLOR, source: piece.source }]
+      return [{ file, box: piece.box, radius: piece.radius, border: piece.border, borderColor: FREE_FRAME_COLOR, source: piece.source, photo: { width: photo.width, height: photo.height } }]
     })
     if (pieces.length !== photos.length) return
 
@@ -164,6 +164,9 @@ export function useCollage() {
       setAnnouncement(message)
     } finally {
       running.current = null
+      // O Worker guardaria a memória que usou até a pessoa sair da tela; o próximo pedido abre outro.
+      client.current?.dispose()
+      client.current = null
     }
   }, [canCreate, plan, photos, ready, batch, dropResult])
 

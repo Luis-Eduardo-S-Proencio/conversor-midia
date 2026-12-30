@@ -58,9 +58,10 @@ function finishedAnnouncement(succeeded: number, total: number, labels: BatchLab
  * e entrega os resultados. Arquivos, resultados e URLs temporárias ficam em referências (fora do
  * estado do React) e são liberados ao remover, recomeçar ou sair da tela.
  * `labels` deve ser uma constante do módulo da ferramenta. `maxFiles` limita quantas imagens a ferramenta usa
- * (a colagem, até 15); sem ele, não há número máximo (decisão do usuário em 11/12/2026).
+ * (a colagem, até 15); sem ele, não há número máximo (decisão do usuário em 11/12/2026). `smallerPreview` abre o JPG já
+ * menor na prévia: só para a ferramenta que reabre a foto no tamanho de que precisa.
  */
-export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_INFINITY }: { maxFiles?: number } = {}) {
+export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_INFINITY, smallerPreview = false }: { maxFiles?: number; smallerPreview?: boolean } = {}) {
   const [state, dispatch] = useReducer(batchReducer, INITIAL_BATCH_STATE)
   const [webpSupported, setWebpSupported] = useState<boolean>()
   const [announcement, setAnnouncement] = useState('')
@@ -155,7 +156,7 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
       if (!worker) return 'cancelled'
       // A prévia também prova que o arquivo decodifica: se falhar, ele é recusado já aqui.
       const output = await worker.run(
-        { kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE, inspect: inspectPixels },
+        { kind: 'preview', file, previewSize: PREVIEW_SIZE, thumbnailSize: THUMBNAIL_SIZE, inspect: inspectPixels, ...(smallerPreview && { smaller: true }) },
         controller.signal,
       )
       if (headerless) {
@@ -179,7 +180,7 @@ export function useImageBatch(labels: BatchLabels, { maxFiles = Number.POSITIVE_
     } finally {
       preparing.current.delete(id)
     }
-  }, [])
+  }, [smallerPreview])
 
   const addFiles = useCallback(
     (incoming: File[]) => {

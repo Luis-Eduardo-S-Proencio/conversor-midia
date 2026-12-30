@@ -51,6 +51,8 @@ export interface PreviewJob {
   /** Maior lado, em pixels. */
   previewSize: number
   thumbnailSize: number
+  /** Abre o JPG já menor, no tamanho da prévia, e deixa o arquivo como está: quem exporta reabre no tamanho de que precisa. */
+  smaller?: boolean
 }
 
 export interface ProbeJob {
@@ -73,6 +75,8 @@ export interface CollageJobPiece {
   borderColor: string
   /** Parte da foto que aparece, em pixels da foto já orientada. */
   source: PixelRect
+  /** Medidas da foto a que `source` se refere: ela pode ser aberta menor. Sem elas, são as da foto aberta. */
+  photo?: Dimensions
 }
 
 /** Várias fotos num quadro só, desenhadas na ordem (a última fica por cima), gravado em JPG. */

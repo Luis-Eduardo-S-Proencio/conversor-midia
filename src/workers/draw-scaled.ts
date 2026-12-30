@@ -47,29 +47,32 @@ function downscalesInOneStep(): boolean {
  * Desenha `source` no retângulo `area`, reduzindo ou ampliando. Onde um passo só cria listras falsas
  * (Firefox), reduções fortes passam por etapas de metade: a cada metade, qualquer motor tira a média
  * dos pixels. Cada etapa ocupa um quarto da memória da anterior e é liberada em seguida.
+ * `crop` é a parte de `source` que entra (sem ela, a imagem inteira): sai direto dela, sem uma cópia no meio.
  */
-export function drawScaled(source: ImageBitmap | OffscreenCanvas, context: OffscreenCanvasRenderingContext2D, area: Area, createSurface: (width: number, height: number) => Surface): void {
+export function drawScaled(source: ImageBitmap | OffscreenCanvas, context: OffscreenCanvasRenderingContext2D, area: Area, createSurface: (width: number, height: number) => Surface, crop?: Area): void {
   const { x, y, width, height } = area
+  const part = crop ?? { x: 0, y: 0, width: source.width, height: source.height }
   if (downscalesInOneStep()) {
     context.imageSmoothingQuality = 'high'
-    context.drawImage(source, x, y, width, height)
+    context.drawImage(source, part.x, part.y, part.width, part.height, x, y, width, height)
     return
   }
   let step: OffscreenCanvas | undefined
   try {
     for (;;) {
-      const current = step ?? source
+      const current = step ? { x: 0, y: 0, width: step.width, height: step.height } : part
       const stepWidth = current.width >= width * 2 ? Math.round(current.width / 2) : current.width
       const stepHeight = current.height >= height * 2 ? Math.round(current.height / 2) : current.height
       if (stepWidth === current.width && stepHeight === current.height) break
       const next = createSurface(stepWidth, stepHeight)
       next.context.imageSmoothingQuality = 'high'
-      next.context.drawImage(current, 0, 0, stepWidth, stepHeight)
+      next.context.drawImage(step ?? source, current.x, current.y, current.width, current.height, 0, 0, stepWidth, stepHeight)
       if (step) step.width = step.height = 0
       step = next.canvas
     }
     context.imageSmoothingQuality = 'high'
-    context.drawImage(step ?? source, x, y, width, height)
+    const last = step ? { x: 0, y: 0, width: step.width, height: step.height } : part
+    context.drawImage(step ?? source, last.x, last.y, last.width, last.height, x, y, width, height)
   } finally {
     if (step) step.width = step.height = 0
   }

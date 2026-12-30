@@ -34,7 +34,7 @@ import type {
   ZipJob,
   ZipOutput,
 } from './image-protocol'
-import { CanvasError, HeicUnavailable, PhotoTooHeavy, decodeImage, hasTransparency, openPhoto, tiffPages } from './decode-image'
+import { CanvasError, HeicUnavailable, PhotoTooHeavy, decodeImage, decodeSmaller, hasTransparency, openPhoto, tiffPages, type OpenedPhoto } from './decode-image'
 import { drawScaled, type Area } from './draw-scaled'
 import { encodeAvif } from './encode-avif'
 import { cutOut, improve, improveDetail } from './improve'
@@ -107,7 +107,7 @@ function release(canvas: OffscreenCanvas) {
 }
 
 /** Reduz sem listras falsas (moiré), com os canvas deste Worker. */
-const drawResized = (source: ImageBitmap | OffscreenCanvas, context: OffscreenCanvasRenderingContext2D, area: Area) => drawScaled(source, context, area, createSurface)
+const drawResized = (source: ImageBitmap | OffscreenCanvas, context: OffscreenCanvasRenderingContext2D, area: Area, crop?: Area) => drawScaled(source, context, area, createSurface, crop)
 
 async function encode(canvas: OffscreenCanvas, mimeType: string, quality?: number): Promise<Blob> {
   let blob: Blob
@@ -341,13 +341,18 @@ async function inspected(file: Blob, { canvas, context }: Surface): Promise<Pick
   return { hasAlpha: hasTransparency(context, canvas.width, canvas.height), animated, ...(pages > 1 && { pages }) }
 }
 
+/** Folga da foto aberta menor sobre o tamanho em que ela aparece: na prévia, menos; no arquivo, o bastante para sair igual. */
+const PREVIEW_MARGIN = 1.5
+const FINAL_MARGIN = 2
+
 /**
  * Prévia e miniatura reduzidas: a imagem original inteira nunca vai para a tela. A miniatura sai da
  * prévia, e não da original: reduzir a imagem inteira de novo custaria quase o dobro do tempo.
  */
 async function preview(job: PreviewJob): Promise<PreviewOutput> {
-  const { bitmap, replacement } = await decoding(openPhoto(job.file))
-  const { width, height } = bitmap
+  const small = job.smaller ? await decodeSmaller(job.file, (size) => (PREVIEW_MARGIN * job.previewSize) / Math.max(size.width, size.height)) : null
+  const { bitmap, replacement }: OpenedPhoto = small ?? (await decoding(openPhoto(job.file)))
+  const { width, height } = small ?? bitmap
   let large: Surface | undefined
   try {
     const mimeType = (await canEncodeWebp()) ? 'image/webp' : 'image/png'
@@ -392,31 +397,29 @@ function roundedRect(context: OffscreenCanvasRenderingContext2D, width: number, 
   context.roundRect(-width / 2, -height / 2, width, height, Math.max(0, Math.min(radius, width / 2, height / 2)))
 }
 
-/**
- * Uma foto da colagem: decodifica, separa a parte que aparece e a reduz para o tamanho do espaço antes de
- * desenhar. Uma foto por vez: nove fotos de 12 MP decodificadas juntas passariam de 400 MB.
- */
-async function drawCollagePiece(context: OffscreenCanvasRenderingContext2D, piece: CollageJobPiece, shadow: CollageJob['shadow']) {
-  const bitmap = await decode(piece.file)
-  let region: ImageBitmap | undefined
+const tileSize = ({ box }: CollageJobPiece) => ({ width: Math.max(1, Math.round(box.width)), height: Math.max(1, Math.round(box.height)) })
+
+/** O JPG aberto só no tamanho de que o espaço dele precisa; `null` se a foto tem de ser aberta inteira. */
+function openForTile(piece: CollageJobPiece): ReturnType<typeof decodeSmaller> {
+  const tile = tileSize(piece)
+  return decodeSmaller(piece.file, FINAL_MARGIN * Math.max(tile.width / piece.source.width, tile.height / piece.source.height))
+}
+
+/** Uma foto da colagem: desenha no espaço dela, direto da foto aberta, a parte que aparece. Fecha a foto. */
+function drawCollagePiece(context: OffscreenCanvasRenderingContext2D, piece: CollageJobPiece, bitmap: ImageBitmap, shadow: CollageJob['shadow']) {
+  const { width: tileWidth, height: tileHeight } = tileSize(piece)
   let tile: Surface | undefined
   try {
-    // A parte pedida, em pixels inteiros e sempre dentro da foto (o plano veio das medidas desta mesma decodificação).
-    const x = Math.min(bitmap.width - 1, Math.max(0, Math.floor(piece.source.x)))
-    const y = Math.min(bitmap.height - 1, Math.max(0, Math.floor(piece.source.y)))
-    const width = Math.max(1, Math.min(bitmap.width - x, Math.round(piece.source.width)))
-    const height = Math.max(1, Math.min(bitmap.height - y, Math.round(piece.source.height)))
-    try {
-      region = await createImageBitmap(bitmap, x, y, width, height)
-    } catch {
-      throw new JobError('canvas-unavailable')
-    }
-    bitmap.close()
-    const tileWidth = Math.max(1, Math.round(piece.box.width))
-    const tileHeight = Math.max(1, Math.round(piece.box.height))
+    // A parte pedida, em pixels inteiros e sempre dentro da foto do plano; a foto aberta pode ser menor do que ela.
+    const photo = piece.photo ?? bitmap
+    const x = Math.min(photo.width - 1, Math.max(0, Math.floor(piece.source.x)))
+    const y = Math.min(photo.height - 1, Math.max(0, Math.floor(piece.source.y)))
+    const width = Math.max(1, Math.min(photo.width - x, Math.round(piece.source.width)))
+    const height = Math.max(1, Math.min(photo.height - y, Math.round(piece.source.height)))
+    const [across, down] = [bitmap.width / photo.width, bitmap.height / photo.height]
     tile = createSurface(tileWidth, tileHeight)
-    drawResized(region, tile.context, { x: 0, y: 0, width: tileWidth, height: tileHeight })
-    region.close()
+    drawResized(bitmap, tile.context, { x: 0, y: 0, width: tileWidth, height: tileHeight }, { x: x * across, y: y * down, width: width * across, height: height * down })
+    bitmap.close()
 
     context.save()
     context.translate(piece.box.cx, piece.box.cy)
@@ -442,21 +445,33 @@ async function drawCollagePiece(context: OffscreenCanvasRenderingContext2D, piec
     context.restore()
   } finally {
     bitmap.close()
-    region?.close()
     if (tile) release(tile.canvas)
   }
 }
 
+/**
+ * As fotos entram uma por vez. Só a que abre menor é adiantada, enquanto a anterior termina; inteiras, nunca há duas:
+ * nove fotos de 12 MP decodificadas juntas passariam de 400 MB.
+ */
 async function collage(job: CollageJob): Promise<CollageOutput> {
   const surface = createSurface(job.width, job.height)
+  let ahead: ReturnType<typeof decodeSmaller> | undefined
   try {
     surface.context.fillStyle = job.background
     surface.context.fillRect(0, 0, job.width, job.height)
     surface.context.imageSmoothingQuality = 'high'
-    for (const piece of job.pieces) await drawCollagePiece(surface.context, piece, job.shadow)
+    for (const [index, piece] of job.pieces.entries()) {
+      const current = ahead ?? openForTile(piece)
+      const next = job.pieces[index + 1]
+      ahead = next && openForTile(next)
+      // Adiantada, ela pode ter falhado só porque havia outra aberta: tenta de novo menor antes de abrir inteira.
+      const { bitmap } = (await current) ?? (await openForTile(piece)) ?? (await decoding(openPhoto(piece.file)))
+      drawCollagePiece(surface.context, piece, bitmap, job.shadow)
+    }
     const blob = await encode(surface.canvas, 'image/jpeg', job.quality)
     return { kind: 'collage', blob, width: job.width, height: job.height }
   } finally {
+    void ahead?.then((photo) => photo?.bitmap.close())
     release(surface.canvas)
   }
 }

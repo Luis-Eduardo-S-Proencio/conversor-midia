@@ -221,7 +221,7 @@ O objetivo é terminar com uma revisão técnica completa do Moldak, garantindo 
 | 1 | PDF e documentos | 10 ferramentas, 22 funções | Concluída em 30/12/2026, na `main` (`3f4486f`) | 12 | 12 |
 | 2 | Imagens | 9 ferramentas, 13 funções | Concluída em 30/12/2026, na `main` (`5b94818` e `985894c`) | 14 + 1 achado na otimização | 15 |
 | 3 | Vídeos | 4 ferramentas, 19 funções | Concluída em 31/12/2026, na `main` (`3f18092`) | 15 | 15 |
-| 4 | Áudio | 5 ferramentas, 8 funções | Não iniciada | – | – |
+| 4 | Áudio | 5 ferramentas, 8 funções | Concluída em 31/12/2026, na `main` (`91cb361`) | 14 | 14 |
 | 5 | Utilitários | 6 ferramentas, 1 função | Não iniciada | – | – |
 | 6 | PWA, navegação, páginas gerais e compartilhados | 13 itens | Não iniciada | – | – |
 
@@ -229,14 +229,14 @@ Estados possíveis: não iniciada, auditoria em andamento, aguardando aprovaçã
 
 **Aparelho:** o Galaxy A23 citado no prompt foi só um exemplo, não é do usuário (ele avisou em 30/12/2026). Não citar esse modelo: dizer "um celular de verdade".
 
-**Próxima ação:** Fase 4, Áudio, em uma sessão nova.
+**Próxima ação:** Fase 5, Utilitários, em uma sessão nova. A Fase 4 está concluída e na `main`.
 
 ## 2. Situação em 29/12/2026, quando o plano foi criado
 
 - Nenhuma auditoria foi feita. Os testes foram apenas listados e contados, não executados.
 - Código a auditar: commit `0b48859`, igual à `main` do GitHub nessa data. A cópia que está nele é `C:\Users\EXCELLENCE\Documents\Programas\conversor-midia\melhorar-imagem`, onde fica este arquivo.
 - A cópia `conversor-midia\conversor-midia` está em `d5a4857`, de 24/12: **não serve para auditar**, falta o trabalho de 24 a 29/12.
-- A cópia `abrir-celular` tem 8 arquivos alterados sem commit: Vite fixado em 8.3.8 e correção da caixa de seleção do texto no Editar imagem. Não estão na `main`. Não descartar nem misturar com a revisão sem perguntar.
+- A cópia `abrir-celular` não tem mais nada pendente (conferido em 31/12/2026): o Vite 8.3.8 foi para a `main` em `2008ebb`, e a correção da caixa de seleção do texto já tinha sido feita na Fase 2 (F2-IMG-08).
 - `docs/revisao/` está no Git desde 31/12/2026, a pedido do usuário. O repositório é público: nada de arquivo pessoal aqui. Commit só com autorização.
 
 Pistas anotadas na memória do projeto. São pontos de partida, **não** problemas confirmados:
@@ -1203,11 +1203,11 @@ Código: `src/features/video-tools/gif/`, `src/core/video/gif.ts`, `src/core/vid
 
 ### Preparação
 
-- [ ] Preparação comum (seção 3) feita e commit anotado no registro
-- [ ] Testes de lógica e de componentes: `npx vitest run src/core/audio src/workers/media src/workers/transcribe`
-- [ ] Testes próprios no navegador, 200 casos: `npx playwright test audio-edit audio-tools transcribe`
-- [ ] Testes gerais que passam por esta categoria, 69 casos: `npx playwright test robustness kit-a11y e2e.a11y e2e.layout tool-help operation-progress open-files --grep "/audio"`
-- [ ] Amostras reais desta fase separadas (seção 4)
+- [x] Preparação comum (seção 3) feita e commit anotado no registro
+- [x] Testes de lógica e de componentes: `npx vitest run src/core/audio src/workers/media src/workers/transcribe`
+- [x] Testes próprios no navegador, 200 casos: `npx playwright test audio-edit audio-tools transcribe`
+- [x] Testes gerais que passam por esta categoria, 69 casos: `npx playwright test robustness kit-a11y e2e.a11y e2e.layout tool-help operation-progress open-files --grep "/audio"`
+- [x] Amostras reais desta fase separadas (seção 4)
 
 ### Ferramentas
 
@@ -1215,140 +1215,215 @@ Código: `src/features/video-tools/gif/`, `src/core/video/gif.ts`, `src/core/vid
 
 Código: `src/features/media-tools/audio-edit/`, `src/core/audio/`, `src/workers/media/`
 
-- [ ] A. Código e arquitetura (roteiro A)
-- [ ] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
-  - [ ] Função: Cortar áudio (`?painel=cortes`)
-  - [ ] Função: Juntar áudios (`?painel=cortes`)
-  - [ ] Função: Dividir áudio (`?painel=cortes`)
-  - [ ] Função: Mudar volume (`?painel=volume`)
-  - [ ] Função: Velocidade do áudio (`?painel=velocidade`)
-  - [ ] Função: Remover silêncio (`?painel=limpeza`)
-  - [ ] Função: Reduzir ruído (`?painel=limpeza`)
-  - [ ] Grupo do editor: Cortes
-  - [ ] Grupo do editor: Volume
-  - [ ] Grupo do editor: Velocidade
-  - [ ] Grupo do editor: Limpeza
-  - [ ] Comparar a prévia com o arquivo salvo (duração e volume)
-  - [ ] Vários áudios com taxas e canais diferentes
-  - [ ] Estalos nos pontos de corte
-  - [ ] Redução de ruído medida antes e depois
-  - [ ] Mais de 1 hora de áudio
-- [ ] C. Design e consistência (roteiro C)
-- [ ] D. Celular: 10 medidas, na matriz da fase
-- [ ] E. Computador: 1030 px e tela maior, na matriz da fase
+- [x] A. Código e arquitetura (roteiro A)
+- [x] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
+  - [x] Função: Cortar áudio (`?painel=cortes`)
+  - [x] Função: Juntar áudios (`?painel=cortes`)
+  - [x] Função: Dividir áudio (`?painel=cortes`)
+  - [x] Função: Mudar volume (`?painel=volume`)
+  - [x] Função: Velocidade do áudio (`?painel=velocidade`)
+  - [x] Função: Remover silêncio (`?painel=limpeza`)
+  - [x] Função: Reduzir ruído (`?painel=limpeza`)
+  - [x] Grupo do editor: Cortes
+  - [x] Grupo do editor: Volume
+  - [x] Grupo do editor: Velocidade
+  - [x] Grupo do editor: Limpeza
+  - [x] Comparar a prévia com o arquivo salvo (duração e volume)
+  - [x] Vários áudios com taxas e canais diferentes
+  - [x] Estalos nos pontos de corte
+  - [x] Redução de ruído medida antes e depois
+  - [x] Mais de 1 hora de áudio
+- [x] C. Design e consistência (roteiro C)
+- [x] D. Celular: 10 medidas, na matriz da fase
+- [x] E. Computador: 1030 px e tela maior, na matriz da fase
 
 #### F4.2 Converter áudio (`/audio/converter`)
 
 Código: `src/features/media-tools/audio-tools.tsx`, `src/workers/media/audio-tasks.ts`
 
-- [ ] A. Código e arquitetura (roteiro A)
-- [ ] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
-  - [ ] Entradas MP3, WAV, M4A, AAC, OGG, FLAC, OPUS; saídas MP3, WAV, M4A, OGG
-  - [ ] Duração, canais e taxa conferidos
-  - [ ] Aviso quando o arquivo cresce
-  - [ ] Lote
-- [ ] C. Design e consistência (roteiro C)
-- [ ] D. Celular: 10 medidas, na matriz da fase
-- [ ] E. Computador: 1030 px e tela maior, na matriz da fase
+- [x] A. Código e arquitetura (roteiro A)
+- [x] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
+  - [x] Entradas MP3, WAV, M4A, AAC, OGG, FLAC, OPUS; saídas MP3, WAV, M4A, OGG (o OPUS foi testado dentro de OGG e WEBM, sem um arquivo `.opus`)
+  - [x] Duração, canais e taxa conferidos
+  - [x] Aviso quando o arquivo cresce
+  - [x] Lote
+- [x] C. Design e consistência (roteiro C)
+- [x] D. Celular: 10 medidas, na matriz da fase
+- [x] E. Computador: 1030 px e tela maior, na matriz da fase
 
 #### F4.3 Comprimir áudio (`/audio/comprimir`)
 
 Código: `src/features/media-tools/audio-tools.tsx`
 
-- [ ] A. Código e arquitetura (roteiro A)
-- [ ] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
-  - [ ] Estimativa contra o tamanho real
-  - [ ] Áudio já leve: aviso, sem crescer calado
-  - [ ] Voz e música
-- [ ] C. Design e consistência (roteiro C)
-- [ ] D. Celular: 10 medidas, na matriz da fase
-- [ ] E. Computador: 1030 px e tela maior, na matriz da fase
+- [x] A. Código e arquitetura (roteiro A)
+- [x] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
+  - [x] Estimativa contra o tamanho real
+  - [x] Áudio já leve: aviso, sem crescer calado
+  - [x] Voz e música
+- [x] C. Design e consistência (roteiro C)
+- [x] D. Celular: 10 medidas, na matriz da fase
+- [x] E. Computador: 1030 px e tela maior, na matriz da fase
 
 #### F4.4 Gravar áudio (`/audio/gravar`)
 
 Código: `src/features/media-tools/record-tools.tsx`, `src/features/media-tools/useRecorder.ts`
 
-- [ ] A. Código e arquitetura (roteiro A)
-- [ ] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
-  - [ ] Microfone simulado do Chromium: gravar, pausar, continuar, parar, ouvir, baixar
-  - [ ] Permissão negada e sem microfone
-  - [ ] Sair no meio da gravação
-  - [ ] Tela apagada e ligação recebida: só em aparelho físico
-- [ ] C. Design e consistência (roteiro C)
-- [ ] D. Celular: 10 medidas, na matriz da fase
-- [ ] E. Computador: 1030 px e tela maior, na matriz da fase
+- [x] A. Código e arquitetura (roteiro A)
+- [x] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
+  - [x] Microfone simulado do Chromium: gravar, pausar, continuar, parar, ouvir, baixar
+  - [x] Permissão negada e sem microfone
+  - [x] Sair no meio da gravação
+  - [ ] Tela apagada e ligação recebida: só em aparelho físico (não testado)
+- [x] C. Design e consistência (roteiro C)
+- [x] D. Celular: 10 medidas, na matriz da fase
+- [x] E. Computador: 1030 px e tela maior, na matriz da fase
 
 #### F4.5 Transcrever áudio (`/audio/transcrever`)
 
 Código: `src/features/media-tools/transcribe-tools.tsx`, `src/workers/transcribe.worker.ts`, `src/workers/transcribe/`, `src/core/audio/transcript.ts`
 
-- [ ] A. Código e arquitetura (roteiro A)
-- [ ] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
-  - [ ] Função: Transcrever vídeo (`?de=video`)
-  - [ ] Português, inglês, dois falantes e silêncio
-  - [ ] TXT, SRT e VTT: tempos certos e acentos
-  - [ ] Primeira vez (baixa o modelo, com confirmação) e falha no download
-  - [ ] Cancelar no meio
-  - [ ] Vídeo como entrada
-- [ ] C. Design e consistência (roteiro C)
-- [ ] D. Celular: 10 medidas, na matriz da fase
-- [ ] E. Computador: 1030 px e tela maior, na matriz da fase
+- [x] A. Código e arquitetura (roteiro A)
+- [x] B. Funcionamento (roteiro B inteiro), mais o que é próprio desta ferramenta:
+  - [x] Função: Transcrever vídeo (`?de=video`)
+  - [x] Português, inglês, dois falantes e silêncio
+  - [x] TXT, SRT e VTT: tempos certos e acentos
+  - [ ] Primeira vez (baixa o modelo, com confirmação) e falha no download: a primeira parte foi testada; a falha no download, não
+  - [x] Cancelar no meio
+  - [x] Vídeo como entrada
+- [x] C. Design e consistência (roteiro C)
+- [x] D. Celular: 10 medidas, na matriz da fase
+- [x] E. Computador: 1030 px e tela maior, na matriz da fase
 ### Matriz de responsividade da Fase 4
 
 | Tela | 320 V | 320 H | 360 V | 360 H | 390 V | 390 H | 412 V | 412 H | 430 V | 430 H | 1030 | 1440 | 1920 |
 |---|---|---|---|---|---|---|---|---|---|---|---|---|---|
-| F4.1 Editar áudio | – | – | – | – | – | – | – | – | – | – | – | – | – |
-| F4.2 Converter áudio | – | – | – | – | – | – | – | – | – | – | – | – | – |
-| F4.3 Comprimir áudio | – | – | – | – | – | – | – | – | – | – | – | – | – |
-| F4.4 Gravar áudio | – | – | – | – | – | – | – | – | – | – | – | – | – |
-| F4.5 Transcrever áudio | – | – | – | – | – | – | – | – | – | – | – | – | – |
+| F4.1 Editar áudio | 11 | 10 | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok | ok |
+| F4.2 Converter áudio | ok | ok | ok | 09 | ok | 09 | ok | 09 | ok | 09 | ok | ok | ok |
+| F4.3 Comprimir áudio | ok | ok | ok | 09 | ok | 09 | ok | 09 | ok | 09 | ok | ok | ok |
+| F4.4 Gravar áudio | ok | 08 | ok | 08 | ok | 08 | ok | 08 | ok | 08 | ok | ok | ok |
+| F4.5 Transcrever áudio | ok | ok | ok | 09 | ok | 09 | ok | 09 | ok | 09 | 09 | ok | ok |
+
+Os números são os finais dos IDs (F4-AUD-08). O F4-AUD-14 vale para toda largura. Todas as medidas passaram pelo script de rolagem, cortes e alvos, no tema escuro; no claro, 390 x 844, 844 x 390, 1030 e 1440 (menos Comprimir e Transcrever). As capturas foram olhadas por amostra, não todas.
+
+A tabela é a da auditoria. **Depois das correções** (31/12/2026), as mesmas 13 medidas foram refeitas no tema escuro: nenhuma tela com botão principal abaixo da borda, rolagem lateral ou alvo pequeno; 140 capturas ficaram iguais às de antes, pixel a pixel, e as outras mudaram onde foi pedido. No claro, só as telas alteradas, em 320 x 568, 568 x 320, 844 x 390 e 1030 x 640.
 
 ### Fechamento
 
-- [ ] Todas as ferramentas acima com A, B, C, D e E marcados, ou com o motivo escrito no registro
-- [ ] Relatório apresentado ao usuário, do mais grave ao mais leve
-- [ ] Usuário respondeu quais problemas corrigir
-- [ ] Correções aprovadas feitas, testadas e registradas (seção 7)
-- [ ] Registro preenchido e tabela de andamento atualizada
-- [ ] Mensagem de encerramento e prompt inteiro entregues
+- [x] Todas as ferramentas acima com A, B, C, D e E marcados, ou com o motivo escrito no registro
+- [x] Relatório apresentado ao usuário, do mais grave ao mais leve
+- [x] Usuário respondeu quais problemas corrigir
+- [x] Correções aprovadas feitas, testadas e registradas (seção 7)
+- [x] Registro preenchido e tabela de andamento atualizada
+- [x] Mensagem de encerramento e prompt inteiro entregues
 
 ### Registro da Fase 4
 
-**Estado:** não iniciada. **Commit auditado:** – **Sessões:** –
+**Estado:** os 14 problemas corrigidos, testados e na `main` (`91cb361`), com autorização do usuário em 31/12/2026. **Commit auditado:** `1be08e6` (a `main` passou a `2008ebb` durante a fase: só a atualização do Vite, com o mesmo código do site) **Sessões:** 1
 
-**Parou em:** –
+**Parou em:** nada pendente na Fase 4, além das duas suspeitas abaixo e do teste em um celular de verdade. A próxima sessão começa a Fase 5.
+
+**Decisões do usuário (31/12/2026):** corrigir os 14. Visual, escolhido na página https://claude.ai/artifact/CYe2vQQu1KTBqodYzjU4PF: 1B (Gravar deitado em uma linha), 2A (celular deitado: botão na barra do alto), 3A (Transcrever em janela baixa: botão preso no pé do cartão), 4A e 5A (nomes curtos no editor, só em celular pequeno) e 6A ("15 palavras", "3 legendas").
 
 | Testes automatizados | Data | Passaram | Falharam | Pulados | Observação |
 |---|---|---|---|---|---|
-| – | – | – | – | – | – |
+| Vitest (`src/core/audio src/workers/media src/workers/transcribe src/features/media-tools`) | 31/12/2026 | 110 | 0 | 0 | 10 arquivos, 175 s |
+| Playwright próprios (200 casos) | 31/12/2026 | 144 | 0 | 56 | Computador 39, celular 35, tablet 34, Firefox 35, WebKit 1. O WebKit pula 39: esse motor não tem `OffscreenCanvas` aqui |
+| Playwright gerais (69 casos) | 31/12/2026 | 63 | 0 | 6 | Computador 23, celular 20, tablet 20. Os pulados não dependem da largura |
+| **Depois das correções:** Vitest inteiro | 31/12/2026 | 2.773 | 0 | 0 | 252 arquivos |
+| Playwright do áudio, com o `audio-fit` novo, nos cinco projetos | 31/12/2026 | 181 | 5 | 96 | Computador 46, celular 54, tablet 42, Firefox 38, WebKit 1. As cinco são do Transcrever, ver a linha seguinte |
+| As cinco repetidas sozinhas | 31/12/2026 | 28 | 0 | 0 | Quatro no computador esgotaram o tempo com quatro transcrições ao mesmo tempo: sozinhas, 8 de 8, em 5 a 21 s. "Cancelar no meio" no Firefox: 20 de 20; a falha foi um erro interno do motor de IA ao encerrar ("The worker is shutting down"), visto uma vez |
+| "Editor no celular pequeno", 30 repetições | 31/12/2026 | 120 | 0 | 0 | O teste novo falhava às vezes: media a onda enquanto o segundo áudio ainda era lido. A espera foi corrigida; o mínimo não mudou |
+| Outras categorias que usam as mesmas telas, computador | 31/12/2026 | 317 | 0 | 36 | PDF, imagens, utilitários, planilhas, vídeos, telas gerais |
+| As mesmas, celular | 31/12/2026 | 333 | 1 | 19 | A falha já existia: alvos de 20 px na página de Licenças (ver Fase 6) |
 
-| Teste no navegador | Arquivo usado | Resultado | Como foi conferido |
+| Teste no navegador (Chromium, build de produção) | Arquivo usado | Resultado | Como foi conferido |
 |---|---|---|---|
-| – | – | – | – |
+| Converter WAV (44,1 e 48 kHz) e FLAC para MP3, M4A, OGG e WAV | bipes em 1, 5 e 9 s, canais diferentes | Certo: 12 de 12, tempos com 0,1 ms de diferença, canais no lugar | Arquivo lido pelo decodificador do navegador |
+| Converter 8, 11, 16 e 32 kHz | bipes, mono | Duração e tempos certos | Idem |
+| Qualidades de 64 a 320 em M4A, OGG e MP3 | música sintética de 60 s | MP3 e OGG certos; M4A: F4-AUD-04 | Tamanho e duração |
+| Tons de 1 a 18 kHz com mudança de taxa | tons gerados | F4-AUD-03 | Comparado com a conversão do próprio navegador |
+| Som 5.1 | seis canais, um tom em cada | F4-AUD-01 em Converter, Comprimir, Editar e Transcrever | Força de cada tom no arquivo; transcrição |
+| Cortar, volume, nivelar, velocidade de 0,25 a 4×, juntar, dividir | tons e bipes | Certo: sem estalo na emenda, duração exata; F4-AUD-13 | Idem |
+| Reduzir ruído a 30, 55 e 100% | fala da voz do Windows com chiado somado | Chiado de −38,8 para −49,3, −55,7 e −63,5 dB; voz muda menos de 0,4 dB | Comparado com a fala limpa |
+| Remover silêncio | fala de 42,6 s | 9 pausas, 35,8 s | Duração |
+| Prévia contra arquivo | bipes, com corte e entrada gradual | Mesmos tempos e duração, sem falhas entre os pedaços | O que a prévia toca foi capturado |
+| 75 minutos: abrir, achar pausas, cancelar, exportar em WAV | gerado, 144 MB | Abre em 1,8 s; exporta em cerca de 20 s | Tela |
+| Gravar, pausar, continuar, parar, salvar nos quatro formatos | microfone simulado | Certo; F4-AUD-02 ao sair | Arquivo e tela |
+| Permissão negada, sem microfone | – | Mensagens claras | Tela |
+| Transcrever: tempos com 10 s e 50 s de silêncio | fala em 10 s e em 60 s | Legendas em 9,9 s e 59,9 s, com acentos | SRT |
+| Vazio, texto, foto disfarçada, extensão trocada, nome com emoji e com 180 letras, nomes iguais no lote | oito arquivos | Certo | Tela e nomes no ZIP |
+| Cortados e danificados | nove arquivos | F4-AUD-05 e 07 | Duração do arquivo |
 
-**Problemas confirmados** (ficha completa na seção 6)
+**Problemas confirmados** (capturas em `evidencias/fase-4/`)
 
 | ID | Ferramenta | Gravidade | Problema | Tipo | Celular, computador ou ambos | Situação |
 |---|---|---|---|---|---|---|
-| – | – | – | – | – | – | – |
+| F4-AUD-01 | Converter, Comprimir, Editar e Transcrever | Crítica | Som 5.1 (filmes, alguns vídeos): só ficam os canais da frente; o do centro, onde costuma estar a voz, some sem aviso. O Transcrever responde "Nenhuma fala foi encontrada" | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-02 | Gravar áudio | Alta | Gravação não salva se perde sem pergunta: ao sair, ao recarregar, ao sair gravando e em "Gravar novamente" | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-03 | Converter, Comprimir e Editar | Média | Mudar a taxa (sempre no OGG a partir de 44,1 kHz, e ao juntar taxas diferentes) suja os agudos: distorção de −27 dB em 10 kHz e −15 dB em 15 kHz; no navegador, −80 e −74 | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-04 | Comprimir, Converter e Editar | Média | M4A só sai entre 96 e 192 kbit/s: pedir 64 entrega 96 (estimativa de 469 KB, arquivo de 715 KB); pedir 256 ou 320 entrega 192. Nada avisa | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-05 | Converter (Comprimir usa o mesmo laço) | Média | Um arquivo danificado no lote perde todos, e a mensagem não diz qual é | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-06 | Converter e Comprimir (Editar, só lido no código) | Média | Título, artista e álbum da música somem sem aviso | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-07 | Converter (as outras leem do mesmo jeito) | Média | Áudio incompleto ou danificado sai como pronto, sem aviso: WAV de 60 s com 20 s; MP3 danificado de 60 s que vira 48 s | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-08 | Gravar áudio | Média | Celular deitado: "Gravar", "Pausar" e "Parar" ficam abaixo da tela nas cinco larguras | Design | Celular | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-10 | Editar áudio | Média | 568 x 320: a onda fica com uns 20 px de altura e, com um grupo aberto, é coberta | Design | Celular | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-09 | Converter, Comprimir e Transcrever | Baixa | Celular deitado a partir de 780 px: botão principal de 270 a 510 px abaixo da tela, e o de baixar também. No Transcrever, também no computador de 1030 x 640 (248 px abaixo). É o F3-VID-09 dos vídeos | Design | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-11 | Editar áudio | Baixa | 320 x 568 com um grupo aberto: "Ouvir o trecho" e o texto da análise ficam por cima da onda | Design | Celular | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-12 | Editar áudio | Baixa | Remover um áudio já editado não pergunta, e Desfazer não o traz de volta; se era o único, a edição inteira se perde | Funcionamento | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-13 | Editar áudio | Baixa | Nivelar diz que todos ficam com o mesmo volume, mas para em 20 dB: um áudio muito baixo ficou em −23 dB, e o outro em −16 | Código | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+| F4-AUD-14 | Transcrever áudio | Baixa | No resultado, "15" e "3" aparecem sem dizer que são palavras e legendas (o nome só existe para o leitor de tela) | Design | Ambos | corrigido em 31/12/2026, na `main` (`91cb361`) |
+
+| ID | Causa vista no código | Solução recomendada |
+|---|---|---|
+| F4-AUD-01 | `planesOf` (`workers/media/pcm.ts`) lê no máximo dois canais | Misturar centro e traseiros na frente, com os pesos usuais. O Editar vídeo usa a mesma leitura (`readPcm`): repetir os testes dele |
+| F4-AUD-02 | `KitToolPage` só protege o resultado, não a gravação guardada nas opções | Perguntar antes de sair ou gravar por cima, como nas outras telas |
+| F4-AUD-03 | `Resampler` (`core/audio/dsp.ts`) usa interpolação cúbica, sem filtro | Trocar por um filtro próprio para isso, medindo tempo e qualidade |
+| F4-AUD-04 | `bitrateFor` (`pcm.ts`) arredonda para 96 a 192, o que o Windows aceita; a tela não sabe | No M4A, mostrar só as qualidades que existem e estimar por elas |
+| F4-AUD-05 | O laço de `run` para no primeiro erro | Entregar os que deram certo e dizer qual falhou |
+| F4-AUD-06 | `encodePcm` não grava as etiquetas | Copiar título, artista, álbum e capa |
+| F4-AUD-07 | Ninguém compara o que foi lido com o que o arquivo dizia ter | Avisar com os segundos que restam, como no F3-VID-02 |
+| F4-AUD-08, 09, 10, 11 | Partes fixas mais altas que a tela | Apresentar opções antes; no 09, as escolhas dos vídeos: 1C no celular (botão na barra do alto) e 2A no computador (botão preso no pé do cartão) |
+| F4-AUD-12 | `onRemove` age fora do histórico | Perguntar quando há edição |
+| F4-AUD-13 | `normalizeGain` limita a 20 dB | Dizer na tela quando o limite foi atingido |
+| F4-AUD-14 | `MetaChips` só mostra o valor | "15 palavras" e "3 legendas" |
 
 **Suspeitas ainda sem confirmação**
 
 | ID | Ferramenta | O que foi visto | O que falta investigar |
 |---|---|---|---|
-| – | – | – | – |
+| F4-AUD-S01 | Converter | WAV acima de 4 GB: só o Editar áudio confere o limite; no Converter, a mensagem seria a genérica (lido no código) | Testar com mais de 6 horas em estéreo |
+| F4-AUD-S02 | Editar áudio | Em 0,25×, bipes até 0,1 s adiantados (é o F3-VID-S01 dos vídeos) | Ouvir com fala e música |
+
+**Descartada:** a leitura limita buracos a 10 s, mas um áudio com 28 s de buraco saiu com os tempos certos.
 
 **Correções aprovadas e executadas**
 
 | ID | Causa raiz | Arquivos alterados | Testes repetidos e resultado | Capturas antes e depois |
 |---|---|---|---|---|
-| – | – | – | – | – |
+| F4-AUD-01 | `planesOf` lia só dois canais | `core/audio/dsp.ts` (`toStereo`), `workers/media/pcm.ts` | `dsp.test.ts` e `audio-tasks.test.tsx`: falharam antes, passam agora | não muda a tela |
+| F4-AUD-02 | `KitToolPage` só protegia o resultado | `kit/types.ts`, `kit/KitToolPage.tsx`, `record-tools.tsx` | `audio-tools.spec.ts`: falharam antes, passam agora | pergunta nova, no formato das outras |
+| F4-AUD-03 | `Resampler` sem filtro | `core/audio/dsp.ts` | `dsp.test.ts`: 15 kHz foi de −15 dB para cerca de −93 dB; mais lento, cerca de 16 s por hora de som no computador (eram 5 s) | não muda a tela |
+| F4-AUD-04 | a tela não sabia o limite do M4A | `core/audio/bitrate.ts` (novo), `common.ts`, `audio-tools.tsx`, `AudioEditor.tsx` | `bitrate.test.ts` e `audio-tools.spec.ts` | lista de qualidades |
+| F4-AUD-05 | o laço parava no primeiro erro | `audio-tools.tsx`, `rpc-host.ts` | `audio-tools.spec.ts` | aviso já usado nas outras |
+| F4-AUD-06 | `encodePcm` não gravava etiquetas | `pcm.ts`, `audio-tasks.ts`, `render-audio.ts` | `audio-tasks.test.tsx`: MP3, M4A, OGG e WAV | não muda a tela |
+| F4-AUD-07 | ninguém comparava o lido com o anunciado | `core/audio/incomplete.ts`, `workers/playable-end.ts`, `workers/media/declared.ts` (novos) | `incomplete.test.ts`, `audio-tasks.test.tsx`, `audio-tools.spec.ts`. OGG, AAC e M4A gravado em pedaços não dizem a duração: neles não há como avisar | aviso já usado nos vídeos |
+| F4-AUD-12 | `onRemove` agia fora do histórico | `AudioEditor.tsx` | `audio-edit.spec.ts` | pergunta nova, no formato das outras |
+| F4-AUD-13 | o limite de 20 dB não era dito | `core/audio/edit.ts`, `AudioPanels.tsx`, `export-audio.ts` | `edit.test.ts` e `audio-edit.spec.ts` | texto do Nivelar |
+| F4-AUD-08 | círculo, tempo e botões empilhados, sem versão para a tela baixa | `record-tools.tsx` | `audio-fit.spec.ts`: falhou antes, passa agora, em cinco medidas deitadas | `depois-F4-AUD-08-*` |
+| F4-AUD-09 | `KitToolPage` deixava o botão no fim da página ou do cartão | `components/layout/action-on-top.ts` (novo, a regra que era dos vídeos), `kit/KitToolPage.tsx`, `VideoToolPage.tsx` | `audio-fit.spec.ts`: falhou antes, passa agora | `depois-F4-AUD-09-*` |
+| F4-AUD-10 | os nomes dos três botões não encolhiam e espremiam o tempo e a onda | `audio-edit/PartButton.tsx` (novo), `AudioEditor.tsx`, `styles/base.css` (variante `cramped`) | `audio-fit.spec.ts`: a onda foi de cerca de 20 px para 119 px (87 px com um aviso embaixo) | `depois-F4-AUD-10-*` |
+| F4-AUD-11 | a mesma do 10, com a tela em pé | os do 10 | `audio-fit.spec.ts`: os três botões em uma linha, e nada sobre a onda | `depois-F4-AUD-11-*` |
+| F4-AUD-14 | a etiqueta só mostrava o número | `transcribe-tools.tsx` | `transcribe.spec.ts`: falhou antes, passa agora | `depois-F4-AUD-14-*` |
 
-**Apenas analisado, sem executar:** –
+**Fica igual por enquanto:** PDF, imagens e utilitários usam a mesma tela (`KitToolPage`), mas o botão na barra do alto e preso no pé do cartão vale só para o áudio, porque só ali foi aprovado. Ver na Fase 5 e, para PDF e imagens, só se o usuário pedir.
 
-**Não foi possível testar:** –
+**Testado só pelos testes automáticos, com os modelos de verdade:** separar quem fala, detectar o idioma, lista de nomes e vídeo como entrada no Transcrever; manter o original quando o Comprimir não diminui.
 
-**Conferir em um celular de verdade:** –
+**Apenas analisado, sem executar:** falha ao baixar o modelo; etiquetas no Editar áudio.
+
+**Não foi possível testar:** Safari de verdade; velocidade e memória em celular; ouvir o resultado (tudo foi medido, não ouvido); microfone de verdade; M4A em outro sistema (as qualidades foram vistas no Windows).
+
+**Conferir em um celular de verdade:** gravar com a tela apagando e ao receber uma ligação; gravar deitado; transcrever um áudio de alguns minutos; arrastar as alças da onda com o dedo.
 
 ---
 

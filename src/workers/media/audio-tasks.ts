@@ -1,10 +1,14 @@
 /** Ferramentas de áudio: abrir e converter. O Editar áudio está em render-audio.ts. */
 import type { Planes } from '../../core/audio/dsp'
 import type { TaskContext } from '../rpc-host'
-import { encodePcm, openAudio, rateFor, readPcm, type AudioTarget, type OpenedAudio } from './pcm'
+import { audioLength } from './declared'
+import { encodePcm, openAudio, rateFor, readPcm, tagsOf, type AudioTarget, type OpenedAudio } from './pcm'
 
 export interface AudioInfo {
+  /** O que dá para usar, em segundos. */
   duration: number
+  /** O que o arquivo anuncia, só quando falta uma parte dele. */
+  declaredDuration?: number
   rate: number
   channels: number
   codec: string
@@ -52,10 +56,14 @@ export interface AudioResult {
 }
 
 export const inspectAudio = ({ file }: { file: Blob }): Promise<AudioInfo> =>
-  withAudio(file, async ({ track, duration, rate, channels }) => ({ duration, rate, channels, codec: (await track.getCodec()) ?? '', bitrate: duration > 0 ? (file.size * 8) / duration : 0 }))
+  withAudio(file, async (opened) => {
+    const { track, rate, channels } = opened
+    const length = await audioLength(file, opened)
+    return { ...length, rate, channels, codec: (await track.getCodec()) ?? '', bitrate: length.duration > 0 ? (file.size * 8) / length.duration : 0 }
+  })
 
 export const convertAudio = ({ file, output }: FileInput, context: TaskContext): Promise<AudioResult> =>
   withAudio(file, async (opened) => {
     const { rate, channels } = settings(opened, output)
-    return encodePcm(counted(readPcm(opened.track, { rate, channels }), rate, opened.duration, context), { ...output, rate, channels })
+    return encodePcm(counted(readPcm(opened.track, { rate, channels }), rate, opened.duration, context), { ...output, rate, channels, tags: await tagsOf(opened.input) })
   })

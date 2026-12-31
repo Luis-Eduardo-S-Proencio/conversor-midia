@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { Denoiser, NoiseProfile, Resampler, fft, toDb } from './dsp'
+import { Denoiser, NoiseProfile, Resampler, fft, toDb, toStereo } from './dsp'
 
 const RATE = 48_000
 const tone = (seconds: number, frequency = 440, level = 0.5) => Float32Array.from({ length: Math.round(seconds * RATE) }, (_, index) => level * Math.sin((2 * Math.PI * frequency * index) / RATE))
@@ -52,6 +52,80 @@ describe('taxa de amostragem', () => {
     const split = run(1001)
     expect(split.length).toBe(whole.length)
     expect(Math.max(...split.map((value, index) => Math.abs(value - (whole[index] ?? 0))))).toBeLessThan(1e-5)
+  })
+
+  /** Um tom passado de uma taxa a outra: o nível em que saiu e tudo o que não é o tom (sujeira), em dB sobre o original. */
+  function quality(from: number, to: number, frequency: number) {
+    const input = Float32Array.from({ length: Math.round(from) }, (_, index) => 0.5 * Math.sin((2 * Math.PI * frequency * index) / from))
+    const resampler = new Resampler(1, from, to)
+    const parts = [...blocks(input)].map((block) => resampler.push([block])[0] as Float32Array)
+    const out = Float32Array.from([...parts, resampler.push([new Float32Array(0)], true)[0] as Float32Array].flatMap((part) => Array.from(part))).subarray(to * 0.2, to * 0.8)
+    const angle = (index: number) => (2 * Math.PI * frequency * index) / to
+    let sine = 0
+    let cosine = 0
+    for (const [index, value] of out.entries()) {
+      sine += (2 * value * Math.sin(angle(index))) / out.length
+      cosine += (2 * value * Math.cos(angle(index))) / out.length
+    }
+    const rest = out.map((value, index) => value - sine * Math.sin(angle(index)) - cosine * Math.cos(angle(index)))
+    return { level: toDb(Math.hypot(sine, cosine) / 0.5), dirt: toDb(rms(rest) / (0.5 / Math.SQRT2)), total: toDb(rms(out) / (0.5 / Math.SQRT2)) }
+  }
+
+  it.each([
+    [44_100, 48_000, 1000],
+    [44_100, 48_000, 10_000],
+    [44_100, 48_000, 15_000],
+    [44_100, 48_000, 18_000],
+    [48_000, 44_100, 15_000],
+    [96_000, 44_100, 15_000],
+    [48_000 * 1.05, 48_000, 10_000],
+  ])('de %d para %d Hz, um tom de %d Hz sai limpo e no mesmo volume', (from, to, frequency) => {
+    const { level, dirt } = quality(from, to, frequency)
+    expect(Math.abs(level)).toBeLessThan(0.5)
+    expect(dirt).toBeLessThan(-60)
+  })
+
+  it.each([
+    [96_000, 44_100, 30_000],
+    [48_000, 16_000, 12_000],
+  ])('de %d para %d Hz, o que não cabe na taxa nova (%d Hz) sai, em vez de virar outro som', (from, to, frequency) => {
+    expect(quality(from, to, frequency).total).toBeLessThan(-60)
+  })
+})
+
+describe('de vários canais para dois', () => {
+  const planes = (...values: number[]) => values.map((value) => Float32Array.of(value))
+  /** O peso de costume do centro e dos traseiros (−3 dB). */
+  const HALF_POWER = Math.SQRT1_2
+  const mixed = (...values: number[]) => toStereo(planes(...values)).map((plane) => plane[0] ?? Number.NaN)
+  const expectMix = (values: number[], left: number, right: number) => {
+    const [a, b] = mixed(...values)
+    expect(a).toBeCloseTo(left, 5)
+    expect(b).toBeCloseTo(right, 5)
+  }
+
+  it('5.1: o centro (a voz dos filmes) vai para os dois lados, e cada traseiro para o seu', () => {
+    expectMix([0, 0, 0.4, 0, 0, 0], 0.4 * HALF_POWER, 0.4 * HALF_POWER)
+    expectMix([0, 0, 0, 0, 0.4, 0], 0.4 * HALF_POWER, 0)
+    expectMix([0, 0, 0, 0, 0, 0.4], 0, 0.4 * HALF_POWER)
+    expectMix([0.3, 0.2, 0, 0, 0, 0], 0.3, 0.2)
+  })
+
+  it('3 canais, quatro (sem centro), 5.0, 6.1 e 7.1', () => {
+    expectMix([0, 0, 0.4], 0.4 * HALF_POWER, 0.4 * HALF_POWER)
+    expectMix([0, 0, 0.4, 0], 0.4 * HALF_POWER, 0)
+    expectMix([0, 0, 0, 0, 0.4], 0, 0.4 * HALF_POWER)
+    expectMix([0, 0, 0, 0, 0, 0.4, 0], 0.4 * HALF_POWER, 0)
+    expectMix([0, 0, 0, 0, 0, 0, 0.4, 0], 0.4 * HALF_POWER, 0)
+  })
+
+  it('todos altos ao mesmo tempo: a soma não passa do máximo', () => {
+    for (const value of mixed(0.9, 0.9, 0.9, 0.9, 0.9, 0.9)) expect(value).toBeLessThanOrEqual(1)
+  })
+
+  it('mono e estéreo passam como estão', () => {
+    const stereo = planes(0.95, -0.95)
+    expect(toStereo(stereo)).toBe(stereo)
   })
 })
 

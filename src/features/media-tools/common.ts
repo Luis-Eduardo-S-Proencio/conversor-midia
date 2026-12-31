@@ -1,10 +1,12 @@
+import { bitrateFor, bitratesOf } from '../../core/audio/bitrate'
+import { incompleteAudio } from '../../core/audio/incomplete'
 import { AUDIO_KINDS, VIDEO_KINDS } from '../../core/file-kind'
 import { safeBaseName } from '../../core/file-name'
 import { formatTime } from '../../core/video/time'
 import { runMedia } from '../../workers/media-tools-client'
 import type { AudioInfo, AudioOutputOptions } from '../../workers/media/audio-tasks'
 import type { AudioTarget } from '../../workers/media/pcm'
-import type { Choice, FieldSpec, Inspected, InputSpec } from '../kit/types'
+import type { Choice, FieldSpec, Inspected, InputSpec, KitFile, Warning } from '../kit/types'
 import { canSaveAudio, missingAudioNote } from './audio-support'
 
 export type { AudioInfo }
@@ -16,6 +18,12 @@ export const videoInput = (max = 1, extra: Partial<InputSpec> = {}): InputSpec =
 export async function inspectAudio(file: File, _kind: unknown, signal: AbortSignal): Promise<Inspected<AudioInfo>> {
   const info = await runMedia('inspectAudio', { file }, { signal })
   return { info, meta: [{ label: 'Duração', value: formatTime(info.duration) }] }
+}
+
+/** Aviso, antes de processar, dos áudios que não vieram inteiros. */
+export function incompleteWarning(_options: unknown, files: ReadonlyArray<KitFile<AudioInfo>>): Warning | null {
+  const text = incompleteAudio(files.flatMap(({ file, info }) => (info ? [{ name: file.name, ...info }] : [])))
+  return text ? { title: 'Áudio incompleto', text } : null
 }
 
 export const mediaBase = (file: File, fallback: string) => safeBaseName(file.name, fallback)
@@ -52,7 +60,7 @@ export const TARGET_NOTES: Record<AudioTarget, string> = {
   ogg: 'O menor arquivo, em Opus. Alguns aparelhos antigos não reproduzem este formato.',
 }
 
-export const BITRATE_CHOICES = [
+const BITRATE_CHOICES = [
   { value: '320', label: '320 kbit/s (máxima)' },
   { value: '256', label: '256 kbit/s' },
   { value: '192', label: '192 kbit/s (boa)' },
@@ -61,12 +69,23 @@ export const BITRATE_CHOICES = [
   { value: '64', label: '64 kbit/s (menor)' },
 ]
 
-export function audioFields<O extends AudioOptions>(): FieldSpec<O>[] {
+/** As qualidades que o formato entrega (o M4A não passa de 192 nem desce de 96), da maior para a menor. */
+export function bitrateChoices(target: AudioTarget, highest = Number.POSITIVE_INFINITY): Choice[] {
+  const kept = bitratesOf(target, BITRATE_CHOICES.map(({ value }) => Number(value)))
+  return BITRATE_CHOICES.filter(({ value }) => kept.includes(Number(value)) && Number(value) <= highest)
+}
+
+/** A qualidade que vale neste formato: a escolhida ou, se ele não a entrega, a mais próxima. A escolhida continua guardada para os outros. */
+export const bitrateIn = ({ target, bitrate }: AudioOptions): string => String(bitrateFor(target, Number(bitrate) * 1000) / 1000)
+
+export const isBitrate = (value: unknown): boolean => BITRATE_CHOICES.some((choice) => choice.value === value)
+
+export function audioFields<O extends AudioOptions>(options: O): FieldSpec<O>[] {
   const key = (name: keyof AudioOptions) => name as Extract<keyof O, string>
   return [
     { type: 'segmented', key: key('target'), label: 'Salvar em', columns: 4, options: availableTargets(), hint: ({ target }) => TARGET_NOTES[target] },
     ...missingTargetFields<O>(),
-    { type: 'select', key: key('bitrate'), label: 'Qualidade', options: BITRATE_CHOICES, when: ({ target }) => target !== 'wav' },
+    { type: 'select', key: key('bitrate'), label: 'Qualidade', options: bitrateChoices(options.target), shown: bitrateIn(options), when: ({ target }) => target !== 'wav' },
   ]
 }
 

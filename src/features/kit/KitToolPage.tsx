@@ -1,6 +1,7 @@
 import { ArrowDown, ArrowUp, Plus, RefreshCw, RotateCcw, SlidersHorizontal, Trash2 } from 'lucide-react'
 import { Fragment, useEffect, useId, useRef, useState, type ReactNode, type Ref } from 'react'
 import { categoryInfo, toolById, type Category } from '../../app/tool-catalog'
+import { ACTION_ON_TOP } from '../../components/layout/action-on-top'
 import { ActionBar } from '../../components/layout/ActionBar'
 import { ToolStage } from '../../components/layout/ToolStage'
 import { TopAppBar } from '../../components/layout/TopAppBar'
@@ -26,6 +27,8 @@ import { Button, IconButton } from '../../components/ui/Button'
 import { ConfirmDialog } from '../../components/ui/ConfirmDialog'
 import { cx } from '../../components/ui/cx'
 import { MetaChips } from '../../components/ui/MetaChips'
+import { useMediaQuery } from '../../components/ui/useMediaQuery'
+import { useOverflowsY } from '../../components/ui/useOverflowsY'
 import { FILE_KINDS } from '../../core/file-kind'
 import { formatBytes } from '../../core/format'
 import { subjectOf } from '../../core/operation'
@@ -88,13 +91,21 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const pickerButton = useRef<HTMLButtonElement>(null)
   const focusPicker = useRef(false)
   const [zipping, setZipping] = useState(false)
-  const [confirming, setConfirming] = useState<ConfirmRequest | null>(null)
+  const [confirming, setConfirming] = useState<{ request: ConfirmRequest; onConfirm: () => void; destructive?: boolean } | null>(null)
+  /** O trabalho feito na tela (uma gravação) que já foi baixado. */
+  const [savedWork, setSavedWork] = useState<unknown>(null)
 
   const busy = phase === 'processing'
   const done = phase === 'done' && result !== null
   const empty = input !== undefined && files.length === 0
   const max = input ? maxFiles(input, files) : 1
   const min = input?.min ?? 1
+  // O botão que começa nunca sai da vista: na barra do alto, com o celular deitado, e no pé do cartão, na janela baixa do
+  // computador. Só no áudio, onde o usuário escolheu isto (31/12/2026), como nos vídeos.
+  const actionInView = entry.media === 'audio'
+  const [panel, panelRolls] = useOverflowsY()
+  const startOnTop = useMediaQuery(ACTION_ON_TOP) && actionInView && !empty && !done
+  const pinned = actionInView && !done
   const [supported] = useState(tool.supported ?? SUPPORTED)
   const dragging = usePageFileDrop(kit.addFiles, supported && input !== undefined && !busy)
   usePasteFiles(kit.addFiles, supported && input !== undefined && !busy)
@@ -103,8 +114,13 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
 
   // Ao terminar, leva o foco ao resultado, onde estão os botões de baixar.
   useEffect(() => {
-    if (kit.completedRuns > 0) resultHeading.current?.focus()
-  }, [kit.completedRuns])
+    if (kit.completedRuns === 0) return
+    const heading = resultHeading.current
+    // Quem começou pela barra do alto pode estar no começo da tela: o resultado sobe inteiro, com Baixar à vista.
+    const onTop = actionInView && window.matchMedia(ACTION_ON_TOP).matches
+    heading?.focus({ preventScroll: onTop })
+    if (onTop) heading?.closest('section')?.scrollIntoView({ block: 'start' })
+  }, [kit.completedRuns, actionInView])
 
   // O botão focado some ao limpar: o foco vai para o de escolher, não para o topo.
   useEffect(() => {
@@ -116,13 +132,21 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   /** Pergunta antes, quando a ferramenta pede (ex.: baixar o modelo); senão, começa já. */
   async function requestStart() {
     const request = tool.confirm ? await tool.confirm(kit.options, kit.ready) : null
-    if (request) setConfirming(request)
+    if (request) setConfirming({ request, onConfirm: () => void kit.start() })
     else void kit.start()
   }
 
-  function handleReset() {
+  function reset() {
     focusPicker.current = true
     kit.reset()
+  }
+
+  const work = tool.unsavedWork?.(kit.options) ?? null
+  const unsavedWork = work && work.key !== savedWork ? work : null
+
+  function handleReset() {
+    if (unsavedWork) setConfirming({ request: unsavedWork.discard, onConfirm: reset, destructive: true })
+    else reset()
   }
 
   const fields = typeof tool.fields === 'function' ? tool.fields({ options: kit.options, files: kit.ready }) : (tool.fields ?? [])
@@ -143,10 +167,17 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
   const getFiles = () => result?.files.map((file) => new File([file.blob], file.name, { type: file.blob.type })) ?? []
   const { unsaved, markSaved, markChanged } = useUnsavedResult(done && result.files.length > 0 && !tool.disposableResult)
 
+  function handleSaved() {
+    markSaved()
+    if (work) setSavedWork(work.key)
+  }
+
   function handleReplace(index: number, blob: Blob) {
     kit.replaceFile(index, blob)
     markChanged()
   }
+
+  const missingNote = missing && <p className="text-xs text-fg-subtle">{missing}</p>
 
   async function bundle() {
     setZipping(true)
@@ -158,7 +189,8 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     }
   }
 
-  const actions = (size: 'md' | 'lg') => {
+  /** `inBar`: na barra do alto, só a largura do nome; o motivo de estar desligado continua no cartão. */
+  const actions = (size: 'md' | 'lg', inBar = false) => {
     if (done) {
       // Só o download: no celular ele fica sozinho na barra fixa (Baixar e o ícone de compartilhar, numa linha);
       // recomeçar fica no cartão do resultado, em toda largura.
@@ -172,7 +204,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
           size={size}
           stacked={size === 'md'}
           inline={size === 'lg'}
-          onSaved={markSaved}
+          onSaved={handleSaved}
         />
       )
     }
@@ -180,10 +212,10 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       <OperationSlot onStage operation={operation} onCancel={kit.cancel} size={size}>
         {(starting) => (
           <div className="grid gap-2">
-            <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block icon={tool.actionIcon ?? icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
+            <Button loading={starting} variant={(typeof tool.secondaryAction === 'function' ? tool.secondaryAction(kit.options) : tool.secondaryAction) ? 'secondary' : 'primary'} size={size} block={!inBar} icon={tool.actionIcon ?? icon} disabled={!starting && !kit.canStart} onClick={() => void requestStart()}>
               {label(tool.action)}
             </Button>
-            {missing && <p className="text-xs text-fg-subtle">{missing}</p>}
+            {!inBar && missingNote}
           </div>
         )}
       </OperationSlot>
@@ -201,11 +233,11 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       // Continua montada com o resultado na tela: voltar às opções não perde o que foi feito.
       (typeof tool.stickyWorkspace === 'function' ? tool.stickyWorkspace(kit.options, kit.ready) : tool.stickyWorkspace) ? (
         <StickyStage key="trabalho" className={done ? 'hidden' : undefined}>
-          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />)}
+          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} unsaved={unsavedWork !== null} />)}
         </StickyStage>
       ) : (
         <div key="trabalho" className={cx('min-w-0', done && 'hidden')}>
-          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} />)}
+          {stage(<Workspace files={kit.ready} options={kit.options} onChange={kit.updateOptions} busy={busy} unsaved={unsavedWork !== null} />)}
         </div>
       )
     ) : (
@@ -257,7 +289,13 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
     <>
       <title>{`${title} · Moldak`}</title>
       <ToolStage category={entry.media} empty={empty}>
-        <TopAppBar title={title} icon={icon} backTo={category.to} note={caveat} actions={<ToolMenuButton media={entry.media} />} />
+        <TopAppBar title={title} icon={icon} backTo={category.to} note={caveat} actions={
+            <>
+              <ToolMenuButton media={entry.media} />
+              {supported && startOnTop && <div className="mr-3 ml-1">{actions('md', true)}</div>}
+            </>
+          }
+        />
         {/* Arquivo e painel de opções lado a lado a partir de 1024 px. */}
         <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
           {input && !supported ? (
@@ -316,6 +354,7 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
               </div>
 
               <section
+                ref={actionInView ? panel : undefined}
                 aria-labelledby={done ? undefined : optionsId}
                 aria-label={done ? 'Baixar o resultado' : undefined}
                 // Sem opções, sem cartão: o botão fica sozinho (um cartão vazio dizendo "Pronto para começar" contradizia o
@@ -352,7 +391,16 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
                     )}
                   </>
                 )}
-                <div className="hidden gap-2 md:not-empty:grid">{actions('md')}</div>
+                <div
+                  data-pinned={(pinned && panelRolls) || undefined}
+                  className={cx(
+                    'hidden gap-2 md:not-empty:grid',
+                    // O `-bottom-5` desconta o espaço interno do cartão, de onde o navegador mede o `sticky`.
+                    pinned && 'lg:sticky lg:-bottom-5 lg:z-10 lg:-mx-5 lg:-mt-3 lg:-mb-5 lg:border-t lg:border-transparent lg:bg-surface-1 lg:px-5 lg:pt-[11px] lg:pb-5 lg:data-pinned:border-border',
+                  )}
+                >
+                  {startOnTop ? missingNote : actions('md')}
+                </div>
                 {done && (
                   <div className="grid gap-2">
                     <Button variant="ghost" block icon={RotateCcw} disabled={zipping} onClick={handleReset}>
@@ -377,18 +425,21 @@ export function KitToolPage<O extends object, I>({ tool }: { tool: ToolDefinitio
       <PageDropOverlay active={dragging} label="Solte para abrir" />
       <ConfirmDialog
         open={confirming !== null}
-        title={confirming?.title ?? ''}
-        description={confirming?.description}
-        confirmLabel={confirming?.confirmLabel ?? ''}
-        cancelLabel={confirming?.cancelLabel}
+        title={confirming?.request.title ?? ''}
+        description={confirming?.request.description}
+        confirmLabel={confirming?.request.confirmLabel ?? ''}
+        cancelLabel={confirming?.request.cancelLabel}
+        destructive={confirming?.destructive}
         onConfirm={() => {
           setConfirming(null)
-          void kit.start()
+          confirming?.onConfirm()
         }}
         onCancel={() => setConfirming(null)}
       />
       {busy ? (
         <LeaveGuard active bySearch title="Cancelar o processamento?" description="O processamento ainda não terminou. Se sair agora, ele será cancelado." confirmLabel="Sair e cancelar" cancelLabel="Continuar aqui" />
+      ) : unsavedWork && !done ? (
+        <LeaveGuard active bySearch {...unsavedWork.leave} />
       ) : (
         <LeaveGuard active={unsaved} bySearch letHandOffThrough {...LEAVE_UNSAVED} />
       )}

@@ -83,6 +83,14 @@ describe('silêncio e volume', () => {
     expect(toDb(0.5 / Math.SQRT2) + toDb(sounds[1]?.gain ?? 0)).toBeCloseTo(-16)
   })
 
+  it('nivelar muda no máximo 20 dB: diz quanto falta num som baixo demais', () => {
+    const { sounds } = planAudio(project({ volume: { mode: 'normalize', gain: 0 } }), [sound('sussurro', [0.01, 0.01]), loud('alto', 2)])
+    // −43 dB de média, 20 a mais: chega a −23, e faltam 7 para os −16.
+    expect(sounds.sussurro?.missing).toBeCloseTo(-16 - (toDb(0.01 / Math.SQRT2) + 20), 1)
+    expect(sounds.alto?.missing).toBe(0)
+    expect(planAudio(project({ volume: { mode: 'manual', gain: 6 } }), [sound('sussurro', [0.01])]).sounds.sussurro?.missing).toBe(0)
+  })
+
   it('sem a medida do som, nada é tirado nem nivelado', () => {
     const edit = project({ silence, volume: { mode: 'normalize', gain: 0 } })
     expect(trackOf(edit, [{ ...lesson, levels: null }]).sounds).toEqual([{ id: 'aula', pieces: [range(0, 6)], gain: 1 }])

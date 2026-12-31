@@ -1,5 +1,6 @@
 import { Download, Eye, Headphones, RefreshCw, SlidersHorizontal, type LucideIcon } from 'lucide-react'
 import { useEffect, useId, useRef, type ReactNode } from 'react'
+import { ACTION_ON_TOP } from '../../../components/layout/action-on-top'
 import { ActionBar } from '../../../components/layout/ActionBar'
 import { ToolStage } from '../../../components/layout/ToolStage'
 import { TopAppBar } from '../../../components/layout/TopAppBar'
@@ -35,9 +36,6 @@ import { VideoActions, VideoFollowUps } from './VideoActions'
 import { outputTexts, purposeOf, type VideoTool, type VideoToolLabels, type VideoToolState } from './useVideoTool'
 import { videoMetaItems } from './video-meta'
 import { VideoWorkspaceContext } from './video-workspace'
-
-/** Celular deitado largo demais para a barra de baixo (768 px) e estreito demais para o painel ao lado (1024 px). */
-const ACTION_ON_TOP = '(max-height: 29.99rem) and (min-width: 48rem) and (max-width: 63.99rem)'
 
 interface ItemView {
   state: FileItemState

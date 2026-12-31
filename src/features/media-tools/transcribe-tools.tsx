@@ -8,7 +8,7 @@ import { formatTime } from '../../core/video/time'
 import { runTranscribe } from '../../workers/transcribe-client'
 import { bytesToDownload, downloadsFor, packsToDownload } from '../../workers/models/model-store'
 import type { ConfirmRequest, RunResult, ToolDefinition } from '../kit/types'
-import { audioInput, inspectAudio, mediaBase, type AudioInfo } from './common'
+import { audioInput, incompleteWarning, inspectAudio, mediaBase, type AudioInfo } from './common'
 
 /*
  * Transcrever áudio: o Whisper roda no próprio aparelho (Worker com o Transformers.js) e devolve o texto, a legenda em
@@ -99,7 +99,7 @@ function caveat({ precision, speakers }: TranscribeOptions): string {
 
 const countWords = (text: string) => text.split(/\s+/).filter((word) => /[\p{L}\p{N}]/u.test(word)).length
 
-const peopleLabel = (count: number) => (count === 1 ? '1 pessoa' : `${count.toLocaleString('pt-BR')} pessoas`)
+const counted = (count: number, one: string, many: string) => `${count.toLocaleString('pt-BR')} ${count === 1 ? one : many}`
 
 /** "pt" → "Português", no idioma da interface. */
 function languageName(code: string): string {
@@ -115,6 +115,7 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
   id: 'audio-transcribe',
   input: audioInput(1),
   inspect: inspectAudio,
+  warning: incompleteWarning,
   // No computador, a alta: em falas reais, erra pouco mais da metade das palavras que a normal erra. No celular, a
   // memória dela (1,4 GB) derrubaria a página em muitos aparelhos: fica à escolha da pessoa.
   defaults: { language: 'pt', precision: LIGHT_DEVICE ? 'normal' : 'high', speakers: false, words: '' },
@@ -187,10 +188,10 @@ export const transcribe: ToolDefinition<TranscribeOptions, AudioInfo> = {
       text,
       details: [
         { label: 'Duração', value: formatTime(duration) },
-        { label: 'Palavras', value: countWords(text).toLocaleString('pt-BR') },
-        { label: 'Legendas', value: cues.length.toLocaleString('pt-BR') },
+        { label: 'Palavras', value: counted(countWords(text), 'palavra', 'palavras') },
+        { label: 'Legendas', value: counted(cues.length, 'legenda', 'legendas') },
         ...(options.language === 'auto' ? [{ label: 'Idioma detectado', value: languageName(language) }] : []),
-        ...(options.speakers ? [{ label: 'Pessoas', value: peopleLabel(speakerCount(segments)) }] : []),
+        ...(options.speakers ? [{ label: 'Pessoas', value: counted(speakerCount(segments), 'pessoa', 'pessoas') }] : []),
       ],
       zipName: `${base}-transcricao.zip`,
     }

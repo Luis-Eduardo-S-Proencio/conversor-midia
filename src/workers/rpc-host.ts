@@ -3,6 +3,7 @@
  * de sucesso ou com a mensagem para a pessoa. Os tipos das tarefas saem do próprio Worker (`export type ...Tasks`).
  */
 import { userMessage } from '../core/user-error'
+import { isDecodeError } from './decode-errors'
 
 export interface TaskContext {
   /** De 0 a 1. */
@@ -33,6 +34,9 @@ function bitmapsIn(output: unknown): ImageBitmap[] {
   return Object.values(output).filter((value) => value instanceof ImageBitmap)
 }
 
+/** Um pedaço que o navegador não consegue decodificar é defeito do arquivo (só em quem chama `watchDecoders`: as ferramentas de áudio). */
+const DAMAGED_PART = 'Uma parte deste arquivo está danificada, e não é possível ler o áudio dela. Use outra cópia do áudio.'
+
 export function serveTasks(handlers: TaskHandlers): void {
   const respond = (response: RpcResponse, transfer: Transferable[] = []) => postMessage(response, { transfer })
   addEventListener('message', ({ data }: MessageEvent<RpcRequest>) => {
@@ -55,7 +59,7 @@ export function serveTasks(handlers: TaskHandlers): void {
       (output) => respond({ rpc, type: 'done', output }, bitmapsIn(output)),
       (error: unknown) => {
         if (import.meta.env.DEV) console.error(error) // detalhe técnico só em desenvolvimento
-        respond({ rpc, type: 'error', message: userMessage(error) })
+        respond({ rpc, type: 'error', message: isDecodeError(error) ? DAMAGED_PART : userMessage(error) })
       },
     )
   })

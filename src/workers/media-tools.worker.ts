@@ -1,4 +1,5 @@
 /** Worker das ferramentas de som e de vídeo do kit (Mediabunny): cada tarefa está num módulo de `media/`. */
+import { watchDecoders } from './decode-errors'
 import * as audio from './media/audio-tasks'
 import * as audioEdit from './media/render-audio'
 import * as video from './media/video-tasks'
@@ -17,4 +18,5 @@ const tasks = {
 
 export type MediaTasks = typeof tasks
 
+watchDecoders()
 serveTasks(tasks)

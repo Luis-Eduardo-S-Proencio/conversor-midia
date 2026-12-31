@@ -331,6 +331,40 @@ test.describe('o editor', () => {
     await expect(sheet.getByRole('heading', { name: 'Áudio pronto' })).toBeVisible({ timeout: EXPORT_TIMEOUT })
   })
 
+  test('remover um áudio já editado pergunta antes; sem edição nele, sai direto', async ({ page }) => {
+    await openEditor(page, [makeWav([[300, 2]], 'a.wav'), makeWav([[600, 2]], 'b.wav')])
+    await expect(soundButton(page, 'b.wav')).toBeEnabled()
+    await mark(page, 1, 2, 2)
+    await page.getByRole('button', { name: 'Remover o trecho' }).click()
+    const ask = page.getByRole('alertdialog', { name: 'Remover a.wav?' })
+    await page.getByRole('button', { name: 'Remover a.wav' }).click()
+    await ask.getByRole('button', { name: 'Manter o áudio' }).click()
+    await expect(soundButton(page, 'a.wav')).toBeVisible()
+
+    await soundButton(page, 'b.wav').click()
+    await page.getByRole('button', { name: 'Remover b.wav' }).click()
+    await expect(page.getByRole('alertdialog')).toHaveCount(0)
+    await expect(soundButton(page, 'b.wav')).toHaveCount(0)
+
+    // O único que sobrou leva a edição inteira junto.
+    await page.getByRole('button', { name: 'Remover a.wav' }).click()
+    await ask.getByRole('button', { name: 'Remover', exact: true }).click()
+    await expect(startHandle(page)).toHaveCount(0)
+  })
+
+  test('nivelar um áudio baixo demais diz que ele não chega ao volume dos outros', async ({ page }) => {
+    await openEditor(page, [makeWav([[440, 2, 0.008]], 'baixo.wav'), makeWav([[440, 2, 0.5]], 'alto.wav')], '?painel=volume')
+    await openPanel(page, 'Volume')
+    await (await reveal(page.getByRole('radio', { name: 'Nivelar' }))).click()
+    await expect(await reveal(page.getByText(/^Este áudio está muito baixo: o aumento máximo é de 20 dB, e ele ficará \d+(,\d)? dB abaixo do nível padrão\.$/))).toBeVisible({ timeout: 30_000 })
+  })
+
+  test('áudio incompleto: o aviso aparece ao abrir', async ({ page }) => {
+    const whole = makeWav([[440, 6]], 'aula.wav')
+    await openEditor(page, [{ ...whole, buffer: whole.buffer.subarray(0, 44 + 96_000 * 2) }])
+    await expect(page.locator('[data-toast-region]').getByText(/^aula\.wav está incompleto ou danificado: apenas 0:02 de 0:06 podem ser usados/)).toBeVisible()
+  })
+
   test('arquivo que não é som é recusado; junto de um bom, só o aviso', async ({ page }) => {
     watchErrors(page)
     await page.goto('/audio/editar')

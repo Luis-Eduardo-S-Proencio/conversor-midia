@@ -31,75 +31,156 @@ export function fade(planes: Planes, from: number, total: number, fadeIn: number
   }
 }
 
-/** Muda a taxa de amostragem em fluxo (interpolação cúbica, com filtro ao reduzir). */
+/** Metade do tamanho do filtro, em amostras da taxa mais baixa: com 16, tudo até uns 18 kHz passa intacto a 44,1 kHz (a 24, levava metade a mais do tempo). */
+const HALF_TAPS = 16
+/** Formato da janela de Kaiser: o que o filtro deixa escapar fica perto de −80 dB. */
+const KAISER = 7
+/** Meio da descida do filtro, em relação à metade da taxa mais baixa. */
+const CUTOFF = 0.95
+/** Posições entre duas amostras que a tabela guarda quando as taxas não têm uma razão simples (mudar a velocidade). */
+const PHASES = 512
+/** Até aqui, a tabela guarda cada posição exata (44,1 para 48 kHz usa 160). */
+const MAX_EXACT_PHASES = 1024
+
+const commonDivisor = (a: number, b: number): number => (b === 0 ? a : commonDivisor(b, a % b))
+
+/** Função de Bessel que dá a forma da janela de Kaiser. */
+function bessel(x: number): number {
+  let sum = 1
+  let term = 1
+  for (let k = 1; term > sum * 1e-9; k += 1) {
+    term *= (x / (2 * k)) ** 2
+    sum += term
+  }
+  return sum
+}
+
+/** O filtro em cada posição entre duas amostras: uma linha de `taps` pesos por posição, cada linha somando 1. */
+function filterTable(phases: number, half: number, cutoff: number): Float32Array {
+  const taps = half * 2
+  const table = new Float32Array((phases + 1) * taps)
+  const edge = bessel(KAISER)
+  for (let phase = 0; phase <= phases; phase += 1) {
+    const row = table.subarray(phase * taps, (phase + 1) * taps)
+    let sum = 0
+    for (let tap = 0; tap < taps; tap += 1) {
+      const distance = tap - half + 1 - phase / phases
+      const angle = Math.PI * distance * cutoff
+      const window = bessel(KAISER * Math.sqrt(Math.max(0, 1 - (distance / half) ** 2))) / edge
+      const weight = (angle === 0 ? 1 : Math.sin(angle) / angle) * window
+      row[tap] = weight
+      sum += weight
+    }
+    for (let tap = 0; tap < taps; tap += 1) row[tap] = (row[tap] ?? 0) / sum
+  }
+  return table
+}
+
+/**
+ * Muda a taxa de amostragem em fluxo. Cada amostra nova é a soma das vizinhas com os pesos de um filtro passa-baixas
+ * (sinc com janela de Kaiser), que não suja os agudos e tira o que não cabe na taxa menor.
+ */
 export class Resampler {
   private readonly step: number
-  private readonly taps: number
-  private history: Planes = []
-  /** As últimas amostras de cada canal, para a média do próximo bloco. */
-  private readonly tails: Planes = []
-  private position = 0
-  private readonly channels: number
+  private readonly phases: number
+  private readonly half: number
+  private readonly table: Float32Array
+  /** O fim do que já veio, com o que o filtro ainda precisa. */
+  private history: Planes
+  /** Quantas amostras de entrada já saíram do histórico, e quantas de saída já foram feitas. */
+  private dropped: number
+  private made = 0
+  private received = 0
 
   constructor(channels: number, from: number, to: number) {
-    this.channels = channels
     this.step = from / to
-    this.taps = Math.max(1, Math.round(this.step))
-  }
-
-  /**
-   * Média móvel do tamanho do passo: tira o que viraria chiado ao reduzir. Continua a do bloco anterior, para o som
-   * não depender de como foi dividido em blocos.
-   */
-  private smooth(plane: Float32Array, channel: number): Float32Array {
-    if (this.taps < 2) return plane
-    const tail = this.tails[channel] ?? new Float32Array(0)
-    const joined = new Float32Array(tail.length + plane.length)
-    joined.set(tail)
-    joined.set(plane, tail.length)
-    const out = new Float32Array(plane.length)
-    let sum = tail.reduce((total, value) => total + value, 0)
-    for (let index = 0; index < plane.length; index += 1) {
-      const at = index + tail.length
-      sum += joined[at] ?? 0
-      if (at >= this.taps) sum -= joined[at - this.taps] ?? 0
-      out[index] = sum / Math.min(at + 1, this.taps)
-    }
-    this.tails[channel] = joined.slice(Math.max(0, joined.length - this.taps + 1))
-    return out
+    const exact = Number.isInteger(from) && Number.isInteger(to) ? to / commonDivisor(from, to) : Number.POSITIVE_INFINITY
+    this.phases = exact <= MAX_EXACT_PHASES ? exact : PHASES
+    const scale = Math.max(1, this.step)
+    this.half = Math.ceil(HALF_TAPS * scale)
+    this.table = this.step === 1 ? new Float32Array(0) : filterTable(this.phases, this.half, CUTOFF / scale)
+    // Silêncio antes da primeira amostra, para o filtro ter vizinhas desde o começo.
+    this.history = Array.from({ length: channels }, () => new Float32Array(this.half))
+    this.dropped = -this.half
   }
 
   push(input: Planes, last = false): Planes {
     if (this.step === 1) return input
-    const joined = Array.from({ length: this.channels }, (_, channel) => {
-      const previous = this.history[channel] ?? new Float32Array(0)
-      const next = this.smooth(input[channel] ?? input[0] ?? new Float32Array(0), channel)
-      const out = new Float32Array(previous.length + next.length + (last ? 3 : 0))
+    const added = input[0]?.length ?? 0
+    this.received += added
+    const joined = this.history.map((previous, channel) => {
+      const next = input[channel] ?? input[0] ?? new Float32Array(0)
+      const out = new Float32Array(previous.length + added + (last ? this.half + 1 : 0))
       out.set(previous)
       out.set(next, previous.length)
       return out
     })
-    const length = joined[0]?.length ?? 0
-    const count = Math.max(0, Math.floor((length - 3 - this.position) / this.step) + 1)
-    const output = joined.map((plane) => {
-      const out = new Float32Array(count)
-      for (let index = 0; index < count; index += 1) {
-        const at = this.position + index * this.step
-        const base = Math.floor(at)
-        const t = at - base
-        const p0 = plane[Math.max(0, base - 1)] ?? 0
-        const p1 = plane[base] ?? 0
-        const p2 = plane[base + 1] ?? 0
-        const p3 = plane[base + 2] ?? 0
-        out[index] = p1 + 0.5 * t * (p2 - p0 + t * (2 * p0 - 5 * p1 + 4 * p2 - p3 + t * (3 * (p1 - p2) + p3 - p0)))
-      }
-      return out
-    })
-    const consumed = Math.max(0, Math.floor(this.position + count * this.step) - 1)
-    this.position = this.position + count * this.step - consumed
-    this.history = joined.map((plane) => plane.slice(consumed))
+    // Só o que tem todas as vizinhas; no fim, tudo o que cabe na duração.
+    const reach = this.received + (last ? 0 : -this.half)
+    const until = Math.max(this.made, Math.ceil(reach / this.step - 1e-9))
+    const output = joined.map((plane) => this.filter(plane, until - this.made))
+    this.made = until
+    const keepFrom = Math.max(0, Math.min((joined[0]?.length ?? 0) - 1, Math.floor(this.made * this.step) - this.half - this.dropped))
+    this.history = joined.map((plane) => plane.slice(keepFrom))
+    this.dropped += keepFrom
     return output
   }
+
+  private filter(plane: Float32Array, count: number): Float32Array {
+    const { step, phases, half, table, made, dropped } = this
+    const taps = half * 2
+    const out = new Float32Array(count)
+    for (let index = 0; index < count; index += 1) {
+      const at = (made + index) * step
+      let base = Math.floor(at)
+      let phase = (at - base) * phases
+      let row = Math.floor(phase + 1e-6)
+      phase = Math.max(0, phase - row)
+      if (row === phases) {
+        base += 1
+        row = 0
+      }
+      const start = base - dropped - half + 1
+      let weights = row * taps
+      let sum = 0
+      if (phase < 1e-4) {
+        // De dois em dois (`taps` é sempre par): é a conta mais repetida de toda a conversão.
+        for (let tap = 0; tap < taps; tap += 2) sum += (plane[start + tap] as number) * (table[weights + tap] as number) + (plane[start + tap + 1] as number) * (table[weights + tap + 1] as number)
+      } else {
+        for (let tap = 0; tap < taps; tap += 1) {
+          const weight = table[weights] as number
+          sum += (plane[start + tap] as number) * (weight + phase * ((table[weights + taps] as number) - weight))
+          weights += 1
+        }
+      }
+      out[index] = sum
+    }
+    return out
+  }
+}
+
+/** Onde fica cada canal além dos dois da frente, pela quantidade de canais (a ordem comum a WAV, FLAC, AAC e Opus): C, centro; L e R, cada lado; B, os dois; -, graves. */
+const SURROUND: Readonly<Record<number, string>> = { 3: 'C', 4: 'LR', 5: 'CLR', 6: 'C-LR', 7: 'C-BLR', 8: 'C-LRLR' }
+
+/**
+ * Som de filme (de 3 a 8 canais) em dois: o centro, onde costuma estar a voz, vai para os dois lados, e cada traseiro
+ * para o seu, a −3 dB; o canal só de graves fica de fora, como é de costume. A soma passa pelo limitador.
+ */
+export function toStereo(planes: Planes): Planes {
+  const layout = SURROUND[planes.length]
+  if (planes.length <= 2) return planes
+  const [left = new Float32Array(0), right = left] = planes
+  const mixed = [left.slice(), right.slice()]
+  for (const [index, place] of [...(layout ?? '')].entries()) {
+    const plane = planes[index + 2]
+    if (!plane || place === '-') continue
+    for (const [side, out] of mixed.entries()) {
+      if (place === (side === 0 ? 'R' : 'L')) continue
+      for (let at = 0; at < out.length; at += 1) out[at] = (out[at] as number) + (plane[at] as number) * Math.SQRT1_2
+    }
+  }
+  for (const out of mixed) for (let at = 0; at < out.length; at += 1) out[at] = softLimit(out[at] as number)
+  return mixed
 }
 
 /** Mono vira estéreo (e o contrário, pela média). */

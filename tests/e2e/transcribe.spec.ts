@@ -89,6 +89,9 @@ test('pergunta antes de baixar os modelos, transcreve e entrega texto, SRT e VTT
   await expect(page.locator('h2:focus')).toHaveCount(1)
   // Sem separar quem fala, o texto não tem nomes.
   expect(text).not.toContain('pessoa 1')
+  // Cada número diz o que conta.
+  await expect(page.getByText(/^\d+ palavras$/)).toBeVisible()
+  await expect(page.getByText(/^\d+ legendas?$/)).toBeVisible()
 
   const txt = Buffer.from(await downloadOne(page, 'fala-curta.txt')).toString('utf8')
   expect(plain(txt)).toContain('gravacao de teste')

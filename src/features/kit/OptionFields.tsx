@@ -149,7 +149,7 @@ export function OptionFields<O extends object>({ fields, options, onChange, disa
           case 'select':
             return (
               <Field key={field.key} label={field.label} hint={hint}>
-                {(control) => <Select {...control} options={field.options} value={String(value)} disabled={disabled} onChange={(next) => set(field.key, next)} />}
+                {(control) => <Select {...control} options={field.options} value={field.shown ?? String(value)} disabled={disabled} onChange={(next) => set(field.key, next)} />}
               </Field>
             )
           case 'slider':

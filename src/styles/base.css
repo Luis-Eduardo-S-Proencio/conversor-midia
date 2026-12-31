@@ -105,6 +105,17 @@
   animation-delay: calc(min(var(--i, 0), 6) * 30ms);
 }
 
+/*
+ * Editar áudio no celular pequeno: aqui os botões do trecho cobriam a onda ou a espremiam (medido em 31/12/2026), e
+ * passam a ter nomes curtos. Deitado, até 640 px de largura; em pé, até 640 px de altura (704 px na tela estreita, em
+ * que os nomes inteiros ocupam três linhas). Antes de `short`, que decide quando as duas valem.
+ */
+@custom-variant cramped {
+  @media ((height < 30rem) and (width >= 35rem) and (width < 40rem)), ((height < 40rem) and (width < 35rem)), ((height < 44rem) and (width < 23.4rem)) {
+    @slot;
+  }
+}
+
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
 /* O celular pequeno deitado (320 px de altura): só os espaços encolhem, para o painel do Editar vídeo caber sem rolar. */

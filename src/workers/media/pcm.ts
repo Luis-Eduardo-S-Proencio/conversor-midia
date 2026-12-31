@@ -24,13 +24,15 @@ import {
   canEncodeAudio,
   type AudioCodec,
   type InputAudioTrack,
+  type MetadataTags,
   type OutputFormat,
   type StreamTargetChunk,
 } from 'mediabunny'
-import { Resampler, matchChannels, type Planes } from '../../core/audio/dsp'
+import { bitrateFor, type AudioTarget } from '../../core/audio/bitrate'
+import { Resampler, matchChannels, toStereo, type Planes } from '../../core/audio/dsp'
 import { UserError } from '../../core/user-error'
 
-export type AudioTarget = 'mp3' | 'wav' | 'm4a' | 'ogg'
+export type { AudioTarget }
 
 export interface AudioTargetInfo {
   codec: AudioCodec
@@ -77,13 +79,13 @@ export async function openAudio(file: Blob): Promise<OpenedAudio> {
 }
 
 function planesOf(sample: AudioSample, channels: number): Planes {
-  const count = Math.min(sample.numberOfChannels, Math.max(2, channels))
-  const planes = Array.from({ length: count }, (_, planeIndex) => {
+  // Todos os canais: num som de filme (5.1), a voz costuma estar no do centro, e não nos dois primeiros.
+  const planes = Array.from({ length: sample.numberOfChannels }, (_, planeIndex) => {
     const plane = new Float32Array(sample.numberOfFrames)
     sample.copyTo(plane, { planeIndex, format: 'f32-planar' })
     return plane
   })
-  return matchChannels(planes, channels)
+  return matchChannels(toStereo(planes), channels)
 }
 
 export interface ReadOptions {
@@ -142,14 +144,6 @@ export async function readAllPcm(track: InputAudioTrack, options: ReadOptions): 
     }
     return out
   })
-}
-
-/** Taxas que o codificador de AAC do Windows aceita. */
-const AAC_BITRATES = [96_000, 128_000, 160_000, 192_000]
-
-export function bitrateFor(target: AudioTarget, bitrate: number): number {
-  if (target !== 'm4a') return bitrate
-  return AAC_BITRATES.reduce((best, option) => (Math.abs(option - bitrate) < Math.abs(best - bitrate) ? option : best), 128_000)
 }
 
 /** Taxa de amostragem que o formato aceita. */
@@ -263,10 +257,23 @@ export interface EncodeOptions {
   bitrate: number
   rate: number
   channels: number
+  tags?: MetadataTags
+}
+
+/** Título, artista, álbum, capa e o resto que identifica a música, para o arquivo novo. Os dados sem nome conhecido (`raw`) ficam de fora. */
+export async function tagsOf(input: Input): Promise<MetadataTags> {
+  try {
+    const { raw: _raw, creationTime: _creationTime, ...tags } = await input.getMetadataTags()
+    return tags
+  } catch (error) {
+    // Etiqueta estragada não impede de converter o som.
+    if (import.meta.env.DEV) console.warn(error)
+    return {}
+  }
 }
 
 /** Arquivo de som a partir de blocos de amostras. */
-export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate, rate, channels }: EncodeOptions): Promise<{ blob: Blob; duration: number }> {
+export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate, rate, channels, tags = {} }: EncodeOptions): Promise<{ blob: Blob; duration: number }> {
   await ensureEncoder(target)
   const info = AUDIO_TARGETS[target]
   // Os comprimidos cabem na memória e o M4A fica com o índice no começo, para tocar antes de baixar tudo.
@@ -274,6 +281,7 @@ export async function encodePcm(blocks: AsyncIterable<Planes>, { target, bitrate
   const output = new Output({ format: info.format(), target: parts?.target ?? new BufferTarget() })
   const source = new AudioSampleSource({ codec: info.codec, ...(info.lossy && { quality: new Quality({ bitrate: bitrateFor(target, bitrate) }) }) })
   output.addAudioTrack(source)
+  output.setMetadataTags(tags)
   await output.start()
   const writer = new PcmWriter(source, rate)
   for await (const planes of blocks) await writer.write(matchChannels(planes, channels))

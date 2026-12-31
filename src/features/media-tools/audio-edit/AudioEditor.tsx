@@ -5,10 +5,14 @@ import { toolById } from '../../../app/tool-catalog'
 import { ToolMenuButton } from '../../../components/tool/ToolMenuButton'
 import { BusyNote } from '../../../components/ui/BusyNote'
 import { Alert } from '../../../components/ui/Alert'
-import { Button, IconButton } from '../../../components/ui/Button'
+import { IconButton } from '../../../components/ui/Button'
+import { ConfirmDialog } from '../../../components/ui/ConfirmDialog'
+import { cx } from '../../../components/ui/cx'
 import { Field } from '../../../components/ui/Field'
 import { SegmentedControl } from '../../../components/ui/SegmentedControl'
 import { Select } from '../../../components/ui/Select'
+import { useToast } from '../../../components/ui/toast-context'
+import { incompleteAudio } from '../../../core/audio/incomplete'
 import { subjectOf } from '../../../core/operation'
 import { NEUTRAL_PROJECT, cutRange, cutsOf, excerpt, inOrder, isUntouched, keepRange, moveSound, planAudio, restoreRange, silentParts, splitPoints, splitProblem, toResult, toSource, type AudioProject, type SoundInput, type SoundTime, type TrackPlan } from '../../../core/audio/edit'
 import { addRange, outside, totalLength, within, type TimeRange } from '../../../core/audio/ranges'
@@ -24,9 +28,10 @@ import type { InputSpec } from '../../kit/types'
 import { acceptFor } from '../../kit/useKitFiles'
 import type { RunTask } from '../../kit/useRun'
 import { missingAudioNote } from '../audio-support'
-import { BITRATE_CHOICES, TARGET_NOTES, availableTargets } from '../common'
+import { TARGET_NOTES, availableTargets, bitrateChoices, bitrateIn } from '../common'
 import { CleanPanel, CutsPanel, SpeedPanel, VolumePanel } from './AudioPanels'
 import { EXPORT_CHECKS, EXPORT_DEFAULTS, exportAudio, type SoundFile } from './export-audio'
+import { PartButton } from './PartButton'
 import { SoundStage } from './SoundStage'
 import { SoundStrip } from './SoundStrip'
 import { useAudioPreview } from './useAudioPreview'
@@ -76,6 +81,8 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   const [cursor, setCursor] = useState<SoundTime | null>(null)
   const [original, setOriginal] = useState(false)
   const [spoken, setSpoken] = useState('')
+  const [removing, setRemoving] = useState<SoundFile | null>(null)
+  const toast = useToast()
   const [options, setOptions] = useSessionOptions('editar-audio', EXPORT_DEFAULTS, EXPORT_CHECKS)
   const preview = useAudioPreview()
   const { playing, play, stop, position } = preview
@@ -103,6 +110,12 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   const measuredHere = inputs.find(({ id }) => id === current.id)?.levels != null
   const selection = useMemo(() => (marked?.id === current.id ? marked.range : whole(duration)), [marked, current.id, duration])
   const markedPart = selection.start > TINY || selection.end < duration - TINY
+
+  // Um áudio que não veio inteiro é dito ao abrir.
+  const incomplete = incompleteAudio(sounds.flatMap(({ file, info }) => (info ? [{ name: file.name, ...info }] : [])), true)
+  useEffect(() => {
+    if (incomplete) toast({ message: incomplete, action: { label: 'Entendi', onClick: () => {} } })
+  }, [incomplete, toast])
 
   /* O que se ouve */
 
@@ -164,6 +177,18 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
   function toggleOriginal(next: boolean) {
     setOriginal(next)
     if (playing && playingAt) resume(next ? 'original' : 'result', playingAt)
+  }
+
+  function remove(id: string) {
+    if (playing) stop()
+    onRemove(id)
+  }
+
+  /** Desfazer não traz um áudio de volta: com edição só dele (ou com a edição toda, se é o único), pergunta antes. */
+  function requestRemove(id: string) {
+    const target = ordered.find((sound) => sound.id === id)
+    if (target && (cutsOf(project, id).length > 0 || (!many && !isUntouched(project, ordered)))) setRemoving(target)
+    else remove(id)
   }
 
   function choose(id: string) {
@@ -245,128 +270,130 @@ export function AudioEditor({ sounds, files, problems, onDismissProblems, input,
 
   const contents: Record<string, ShellPanel['content']> = {
     cortes: <CutsPanel selection={selection} duration={duration} onSelection={(range) => setMarked({ id: current.id, range })} locked={busy} project={project} change={changeProject} name={current.file.name} cuts={cuts} onRestore={restore} count={ordered.length} splitProblem={problemOfSplit} />,
-    volume: <VolumePanel project={project} change={changeProject} normalized={measuredHere && planned ? planned.gain : null} />,
+    volume: <VolumePanel project={project} change={changeProject} normalized={measuredHere && planned ? planned.gain : null} missing={planned?.missing ?? 0} />,
     velocidade: <SpeedPanel project={project} change={changeProject} duration={plan.tracks.reduce((sum, item) => sum + item.duration, 0)} />,
     limpeza: <CleanPanel project={project} change={changeProject} pauses={measuredHere && planned ? planned.silence : null} />,
   }
   const panels = (HOMES.find((home) => home.id === TOOL.id)?.panels ?? []).map(({ id, title }): ShellPanel => ({ id, title, icon: PANEL_ICONS[id] ?? SlidersHorizontal, content: contents[id], dock: { start: START_OPTIONS[id] } }))
 
   return (
-    <EditorShell
-      title={TOOL.title}
-      fileName={many ? `${current.file.name} (${ordered.indexOf(current) + 1} de ${ordered.length})` : current.file.name}
-      backTo="/audio"
-      history={history}
-      original={{ active: original, onChange: toggleOriginal }}
-      actions={<ToolMenuButton media="audio" />}
-      onDelete={canCut ? cut : undefined}
-      preview={
-        <div className="flex size-full flex-col gap-3">
-          {problems.length > 0 && (
-            <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
-              <ul className="grid gap-1">
-                {problems.map((text) => (
-                  <li key={text}>{text}</li>
-                ))}
-              </ul>
-            </Alert>
-          )}
-          {/* Em tela baixa (celular deitado), os botões passam para o lado da onda: embaixo dela, ficavam por cima. */}
-          <div className="flex min-h-0 flex-1 flex-col gap-3 short:flex-row">
-            <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
-              <div className="min-h-0 flex-1">
-                <SoundStage
-                  key={current.id}
-                  label={`${original ? 'Original' : 'Edição'}: ${current.file.name}`}
-                  info={
-                    <div className="flex min-w-0 items-center gap-3">
-                      <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" className="shrink-0" disabled={busy || !shownInput} onClick={togglePlay} />
-                      <div className="grid min-w-0">
-                        <p className="text-sm text-fg tabular-nums">
-                          {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
-                        </p>
-                        <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
+    <>
+      <EditorShell
+        title={TOOL.title}
+        fileName={many ? `${current.file.name} (${ordered.indexOf(current) + 1} de ${ordered.length})` : current.file.name}
+        backTo="/audio"
+        history={history}
+        original={{ active: original, onChange: toggleOriginal }}
+        actions={<ToolMenuButton media="audio" />}
+        onDelete={canCut ? cut : undefined}
+        preview={
+          <div className="flex size-full flex-col gap-3">
+            {problems.length > 0 && (
+              <Alert variant="error" title="Alguns arquivos não foram abertos" action={<IconButton icon={X} label="Fechar aviso" tooltipAlign="end" onClick={onDismissProblems} />}>
+                <ul className="grid gap-1">
+                  {problems.map((text) => (
+                    <li key={text}>{text}</li>
+                  ))}
+                </ul>
+              </Alert>
+            )}
+            {/* Em tela baixa (celular deitado), os botões passam para o lado da onda: embaixo dela, ficavam por cima. */}
+            <div className="flex min-h-0 flex-1 flex-col gap-3 short:flex-row">
+              <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-3">
+                <div className="min-h-0 flex-1">
+                  <SoundStage
+                    key={current.id}
+                    label={`${original ? 'Original' : 'Edição'}: ${current.file.name}`}
+                    info={
+                      <div className="flex min-w-0 items-center gap-3">
+                        <IconButton variant="secondary" icon={playing ? Pause : Play} label={playing ? 'Pausar' : 'Ouvir'} tooltipAlign="start" className="shrink-0" disabled={busy || !shownInput} onClick={togglePlay} />
+                        <div className="grid min-w-0">
+                          <p className="text-sm text-fg tabular-nums">
+                            {formatTime(Math.min(time, length))} <span className="text-fg-muted">de {formatTime(length)}</span>
+                          </p>
+                          <p className="text-caption font-normal text-fg-subtle tabular-nums">{original ? 'Original, sem as alterações' : markedPart ? `Trecho: ${formatTime(selection.start)} a ${formatTime(selection.end)}` : 'Arraste as alças para selecionar um trecho.'}</p>
+                        </div>
                       </div>
-                    </div>
-                  }
-                  duration={duration}
-                  levels={measured.levels(current.id)}
-                  status={waveStatus}
-                  cuts={original ? [] : cuts}
-                  silences={silences}
-                  splits={splits}
-                  selection={selection}
-                  onSelection={(range) => setMarked({ id: current.id, range })}
-                  cursor={cursorTime}
-                  onSeek={seek}
-                  following={playing !== null}
-                  disabled={busy}
-                />
+                    }
+                    duration={duration}
+                    levels={measured.levels(current.id)}
+                    status={waveStatus}
+                    cuts={original ? [] : cuts}
+                    silences={silences}
+                    splits={splits}
+                    selection={selection}
+                    onSelection={(range) => setMarked({ id: current.id, range })}
+                    cursor={cursorTime}
+                    onSeek={seek}
+                    following={playing !== null}
+                    disabled={busy}
+                  />
+                </div>
+                {workStatus && <BusyNote className="shrink-0 text-caption font-normal tabular-nums">{workStatus}</BusyNote>}
+                {preview.error && (
+                  <p role="alert" className="shrink-0 text-sm text-danger">
+                    {preview.error}
+                  </p>
+                )}
               </div>
-              {workStatus && <BusyNote className="shrink-0 text-caption font-normal tabular-nums">{workStatus}</BusyNote>}
-              {preview.error && (
-                <p role="alert" className="shrink-0 text-sm text-danger">
-                  {preview.error}
-                </p>
-              )}
+              {/* Com um grupo aberto ao lado, os botões (já fora de alcance) saem, e a largura fica para a onda. */}
+              <div className={cx('flex shrink-0 flex-wrap items-center gap-2 cramped:grid', canRestore ? 'cramped:grid-cols-2' : 'cramped:grid-cols-3', 'short:flex short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2')}>
+                <PartButton icon={Headphones} name="Ouvir" rest="o trecho" disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)} />
+                {!original && (
+                  <>
+                    <PartButton icon={Scissors} name="Remover" rest="o trecho" disabled={busy || !canCut} onClick={cut} />
+                    <PartButton icon={Crop} name="Manter" rest="apenas o trecho" disabled={busy || !canKeep} onClick={keep} />
+                    {canRestore && <PartButton icon={Undo2} name="Restaurar" rest="o trecho" disabled={busy} onClick={() => restore(selection)} />}
+                  </>
+                )}
+              </div>
             </div>
-            {/* Com um grupo aberto ao lado, os botões (já fora de alcance) saem, e a largura fica para a onda. */}
-            <div className="flex shrink-0 flex-wrap items-center gap-2 short:min-h-0 short:flex-col short:flex-nowrap short:items-stretch short:gap-0.5 short:overflow-y-auto short:*:shrink-0 short:*:focus-visible:-outline-offset-2">
-              <Button icon={Headphones} disabled={busy || !markedPart || !excerptInput} onClick={() => excerptInput && void play('excerpt', excerptInput, 0)}>
-                Ouvir o trecho
-              </Button>
-              {!original && (
-                <>
-                  <Button icon={Scissors} disabled={busy || !canCut} onClick={cut}>
-                    Remover o trecho
-                  </Button>
-                  <Button icon={Crop} disabled={busy || !canKeep} onClick={keep}>
-                    Manter apenas o trecho
-                  </Button>
-                  {canRestore && (
-                    <Button icon={Undo2} disabled={busy} onClick={() => restore(selection)}>
-                      Restaurar o trecho
-                    </Button>
-                  )}
-                </>
-              )}
+            {wouldEmpty && markedPart && !original && <p className="shrink-0 text-caption font-normal text-fg-subtle">Selecione apenas uma parte: não é possível remover o áudio inteiro.</p>}
+            <p role="status" className="sr-only">
+              {spoken}
+            </p>
+          </div>
+        }
+        footer={
+          <SoundStrip
+            sounds={[...ordered, ...files.filter((item) => item.status === 'opening')]}
+            currentId={current.id}
+            onSelect={choose}
+            onMove={project.together && many ? (id, step) => change((present) => moveSound(present, ordered.map((item) => item.id), id, step)) : undefined}
+            onRemove={requestRemove}
+            onAdd={onAdd}
+            accept={acceptFor(input)}
+            canAdd={files.length < (input.max ?? 1)}
+            busy={busy}
+          />
+        }
+        panels={panels}
+        exporter={exporter}
+        exportBlocker={blocker}
+        exportOptions={
+          <div className="grid gap-5">
+            <div className="grid gap-2">
+              <SegmentedControl label="Salvar em" columns={4} options={availableTargets()} value={options.target} onChange={(target) => setOptions({ target: target as AudioTarget })} />
+              <p className="text-xs text-fg-subtle">{TARGET_NOTES[options.target]}</p>
+              {missingAudioNote() && <p className="text-xs text-fg-subtle">{missingAudioNote()}</p>}
             </div>
+            {options.target !== 'wav' && <Field label="Qualidade">{(control) => <Select {...control} options={bitrateChoices(options.target)} value={bitrateIn(options)} onChange={(bitrate) => setOptions({ bitrate })} />}</Field>}
           </div>
-          {wouldEmpty && markedPart && !original && <p className="shrink-0 text-caption font-normal text-fg-subtle">Selecione apenas uma parte: não é possível remover o áudio inteiro.</p>}
-          <p role="status" className="sr-only">
-            {spoken}
-          </p>
-        </div>
-      }
-      footer={
-        <SoundStrip
-          sounds={[...ordered, ...files.filter((item) => item.status === 'opening')]}
-          currentId={current.id}
-          onSelect={choose}
-          onMove={project.together && many ? (id, step) => change((present) => moveSound(present, ordered.map((item) => item.id), id, step)) : undefined}
-          onRemove={(id) => {
-            if (playing) stop()
-            onRemove(id)
-          }}
-          onAdd={onAdd}
-          accept={acceptFor(input)}
-          canAdd={files.length < (input.max ?? 1)}
-          busy={busy}
-        />
-      }
-      panels={panels}
-      exporter={exporter}
-      exportBlocker={blocker}
-      exportOptions={
-        <div className="grid gap-5">
-          <div className="grid gap-2">
-            <SegmentedControl label="Salvar em" columns={4} options={availableTargets()} value={options.target} onChange={(target) => setOptions({ target: target as AudioTarget })} />
-            <p className="text-xs text-fg-subtle">{TARGET_NOTES[options.target]}</p>
-            {missingAudioNote() && <p className="text-xs text-fg-subtle">{missingAudioNote()}</p>}
-          </div>
-          {options.target !== 'wav' && <Field label="Qualidade">{(control) => <Select {...control} options={BITRATE_CHOICES} value={options.bitrate} onChange={(bitrate) => setOptions({ bitrate })} />}</Field>}
-        </div>
-      }
-    />
+        }
+      />
+      <ConfirmDialog
+        open={removing !== null}
+        title={`Remover ${removing?.file.name ?? ''}?`}
+        description={many ? 'As partes removidas deste áudio serão perdidas. Não é possível desfazer.' : 'Todas as alterações serão perdidas. Não é possível desfazer.'}
+        confirmLabel="Remover"
+        cancelLabel="Manter o áudio"
+        destructive
+        onConfirm={() => {
+          if (removing) remove(removing.id)
+          setRemoving(null)
+        }}
+        onCancel={() => setRemoving(null)}
+      />
+    </>
   )
 }

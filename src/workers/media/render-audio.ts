@@ -11,7 +11,7 @@ import { UserError } from '../../core/user-error'
 import { createTimeStretcher } from '../../core/video/time-stretch'
 import type { TaskContext } from '../rpc-host'
 import { counted, settings, withAudio, type AudioOutputOptions, type AudioResult } from './audio-tasks'
-import { encodePcm, openAudio, readPcm, type OpenedAudio } from './pcm'
+import { encodePcm, openAudio, readPcm, tagsOf, type OpenedAudio } from './pcm'
 
 /** Um som aberto, com o retrato do ruído dele (quando o ruído é reduzido). */
 export interface RenderSource {
@@ -171,10 +171,18 @@ export interface RenderAudioInput extends RenderInput {
   output: AudioOutputOptions
 }
 
+/** As etiquetas da música (título, artista, capa), quando o arquivo sai de um som só: juntos, os sons já são outra coisa. */
+async function trackTags({ track, sources }: RenderInput) {
+  const [only, ...others] = track.sounds
+  const source = only && sources[only.id]
+  return source && others.length === 0 ? withAudio(source.file, ({ input }) => tagsOf(input)) : {}
+}
+
 /** O arquivo pronto (ou as partes), com toda a edição numa passada só. */
 export async function renderAudio({ split, output, ...input }: RenderAudioInput, context: TaskContext): Promise<AudioResult[]> {
   const { duration } = input.track
   const format = await outputFormat(input, output)
+  const tags = await trackTags(input)
   const reader = new BlockReader(counted(renderBlocks(input, format), format.rate, duration, context))
   const edges = splitPoints(split, duration).map((point) => Math.round(point * format.rate))
   const results: AudioResult[] = []
@@ -182,7 +190,7 @@ export async function renderAudio({ split, output, ...input }: RenderAudioInput,
   for (const to of [...edges, Number.POSITIVE_INFINITY]) {
     // Arquivo um pouco menor do que dizia ser: sem som para a última parte, ela não existe.
     const [first, rest] = await peek(reader.take(to - from))
-    if (first) results.push(await encodePcm(startingWith(first, rest), { ...output, ...format }))
+    if (first) results.push(await encodePcm(startingWith(first, rest), { ...output, ...format, tags }))
     from = to
   }
   if (results.length === 0) throw new UserError('O resultado ficaria vazio. Altere as opções.')

@@ -7,7 +7,7 @@ import type { RenderSource } from '../../../workers/media/render-audio'
 import type { OptionChecks } from '../../editor/session-options'
 import type { KitFile, RunResult } from '../../kit/types'
 import type { RunTask } from '../../kit/useRun'
-import { AUDIO_DEFAULTS, BITRATE_CHOICES, audioOutput, availableTargets, durationLabel, mediaBase, type AudioInfo, type AudioOptions } from '../common'
+import { AUDIO_DEFAULTS, audioOutput, availableTargets, durationLabel, isBitrate, mediaBase, type AudioInfo, type AudioOptions } from '../common'
 
 export type SoundFile = KitFile<AudioInfo>
 
@@ -15,7 +15,7 @@ export const EXPORT_DEFAULTS: AudioOptions = AUDIO_DEFAULTS
 
 export const EXPORT_CHECKS: OptionChecks<AudioOptions> = {
   target: (value) => availableTargets().some((choice) => choice.value === value && !choice.disabled),
-  bitrate: (value) => BITRATE_CHOICES.some((choice) => choice.value === value),
+  bitrate: isBitrate,
 }
 
 const NO_PAUSE_NOTE = 'Nenhuma pausa foi encontrada com esses ajustes. Aumente o limite de volume ou diminua a duração mínima.'
@@ -24,6 +24,9 @@ export const signedDb = (gain: number) => {
   const db = toDb(gain)
   return `${db > 0 ? '+' : ''}${db.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dB`
 }
+
+/** Por que um som não chega ao volume dos outros no Nivelar. */
+export const shortLevelNote = (missing: number, name = 'Este áudio') => `${name} está muito baixo: o aumento máximo é de 20 dB, e ele ficará ${missing.toLocaleString('pt-BR', { maximumFractionDigits: 1 })} dB abaixo do nível padrão.`
 
 export const pausesLabel = (count: number) => (count === 1 ? '1 pausa' : `${count} pausas`)
 
@@ -70,5 +73,6 @@ export async function exportAudio({ sounds, inputs, sources, project, options }:
     ...(project.silence.on && pauses > 0 ? [{ label: 'Removido', value: `${durationLabel(removed)} em ${pausesLabel(pauses)}` }] : []),
   ]
   const zipBase = sounds.length === 1 && sounds[0] ? `${mediaBase(sounds[0].file, 'audio')}-partes` : 'audios-editados'
-  return { files, zipName: `${zipBase}.zip`, details, notes: project.silence.on && pauses === 0 ? [NO_PAUSE_NOTE] : [] }
+  const quiet = planned.flatMap(({ id, missing }) => (missing > 0 ? [shortLevelNote(missing, sounds.length > 1 ? sounds.find((sound) => sound.id === id)?.file.name : undefined)] : []))
+  return { files, zipName: `${zipBase}.zip`, details, notes: [...(project.silence.on && pauses === 0 ? [NO_PAUSE_NOTE] : []), ...quiet] }
 }

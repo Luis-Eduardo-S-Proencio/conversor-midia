@@ -14,7 +14,7 @@ import type { TimeRange } from '../../../core/audio/ranges'
 import { formatTime, parseTime } from '../../../core/video/time'
 import { NumberInput } from '../../kit/OptionFields'
 import { durationLabel } from '../common'
-import { pausesLabel, signedDb } from './export-audio'
+import { pausesLabel, shortLevelNote, signedDb } from './export-audio'
 
 export interface AudioPanelProps {
   project: AudioProject
@@ -176,9 +176,11 @@ const VOLUME_MODES = [
 interface VolumePanelProps extends AudioPanelProps {
   /** Quanto o nivelar muda o som à mostra; `null` enquanto ele é medido. */
   normalized: number | null
+  /** Quantos dB faltam para o nível padrão, quando o aumento máximo não basta. */
+  missing: number
 }
 
-export function VolumePanel({ project, change, normalized }: VolumePanelProps) {
+export function VolumePanel({ project, change, normalized, missing }: VolumePanelProps) {
   const { volume } = project
   return (
     <div className="grid gap-5">
@@ -190,6 +192,7 @@ export function VolumePanel({ project, change, normalized }: VolumePanelProps) {
           <div className="grid gap-1">
             <Caption>Analisa o áudio e ajusta o volume médio ao nível padrão de podcasts (−16 dB). Com vários áudios, cada um é analisado, e todos ficam com o mesmo volume.</Caption>
             <p className="text-sm text-fg-muted">{normalized === null ? 'Analisando o áudio…' : `Neste áudio: ${signedDb(normalized)}`}</p>
+            {normalized !== null && missing > 0 && <Caption>{shortLevelNote(missing)}</Caption>}
           </div>
         </DockOption>
       )}

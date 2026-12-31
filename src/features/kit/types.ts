@@ -125,7 +125,8 @@ export interface Choice {
 export type FieldSpec<O> = FieldBase<O> &
   (
     | { type: 'segmented'; key: Key<O>; label: string; options: readonly Choice[]; columns?: 2 | 3 | 4 }
-    | { type: 'select'; key: Key<O>; label: string; options: readonly Choice[] }
+    /** `shown`: a escolha que vale agora, quando a guardada não está entre as opções (a qualidade de outro formato). */
+    | { type: 'select'; key: Key<O>; label: string; options: readonly Choice[]; shown?: string }
     | { type: 'slider'; key: Key<O>; label: string; min: number; max: number; step?: number; format?: (value: number) => string }
     | { type: 'number'; key: Key<O>; label: string; min?: number; max?: number; step?: number; unit?: string }
     | {
@@ -150,6 +151,18 @@ export interface WorkspaceProps<O, I> {
   options: O
   onChange: (changes: Partial<O>) => void
   busy: boolean
+  /** O trabalho feito nesta área (`ToolDefinition.unsavedWork`) ainda não foi baixado: pergunte antes de trocá-lo. */
+  unsaved?: boolean
+}
+
+/** Trabalho da pessoa que não está em nenhum arquivo dela (uma gravação): sair da tela o perderia. */
+export interface UnsavedWork {
+  /** Muda quando o trabalho muda: depois de baixado, o mesmo não pergunta mais. */
+  key: unknown
+  /** A pergunta ao sair. */
+  leave: { title: string; description: string; confirmLabel: string; cancelLabel: string }
+  /** A pergunta ao recomeçar ou limpar. */
+  discard: ConfirmRequest
 }
 
 /** Texto fixo ou que muda com as opções e os arquivos abertos (ex.: o nome da ação em cada modo). */
@@ -209,6 +222,8 @@ export interface ToolDefinition<O extends object, I = unknown> {
    * Nas outras, sair com um resultado que não foi baixado nem compartilhado pede confirmação (`useUnsavedResult`).
    */
   disposableResult?: boolean
+  /** O que se perde ao sair, mesmo antes de haver um resultado; `null` quando não há nada. */
+  unsavedWork?: (options: O) => UnsavedWork | null
   /** A lista de arquivos vem antes da área de trabalho: a ordem deles muda o que ela mostra (Juntar PDF). */
   fileListFirst?: boolean
   /** A lista de arquivos some quando a área de trabalho já mostra tudo. */

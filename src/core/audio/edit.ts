@@ -3,7 +3,7 @@
  * diz que partes de cada som ficam, com que volume e em que ordem; ouvir e exportar seguem o mesmo. Funções puras.
  */
 import { everySeconds, parsePoints } from '../video/parse-points'
-import { fromDb } from './dsp'
+import { fromDb, toDb } from './dsp'
 import { averageLevel, keptRanges, normalizeGain, silencesIn, type Levels } from './levels'
 import { addRange, outside, queuedAt, slice, takeRange, tidyRanges, totalLength, unqueuedAt, within, type TimeRange } from './ranges'
 
@@ -145,7 +145,14 @@ export interface SilenceSummary {
   removed: number
 }
 
-function planSound(project: AudioProject, sound: SoundInput): PlannedSound & { silence: SilenceSummary } {
+/** Um som como vai ficar, com o que a tela conta dele. */
+export interface SoundSummary extends PlannedSound {
+  silence: SilenceSummary
+  /** Quantos dB faltam para o nível comum quando o limite do Nivelar não deixa chegar nele; 0 quando chega. */
+  missing: number
+}
+
+function planSound(project: AudioProject, sound: SoundInput): SoundSummary {
   const { silence, volume } = project
   const afterCuts = outside(cutsOf(project, sound.id), sound.duration)
   const total = totalLength(afterCuts)
@@ -156,15 +163,17 @@ function planSound(project: AudioProject, sound: SoundInput): PlannedSound & { s
     count = silences.length
     pieces = keptRanges(silences, total, silence.pause).flatMap(({ start, end }) => slice(afterCuts, start, end))
   }
-  const gain = volume.mode === 'manual' ? fromDb(volume.gain) : sound.levels ? normalizeGain(averageLevel(sound.levels, pieces), NORMAL_LEVEL) : 1
-  return { id: sound.id, pieces, gain, silence: { count, removed: total - totalLength(pieces) } }
+  const average = volume.mode === 'normalize' && sound.levels ? averageLevel(sound.levels, pieces) : 0
+  const gain = volume.mode === 'manual' ? fromDb(volume.gain) : normalizeGain(average, NORMAL_LEVEL)
+  const short = average === 0 ? 0 : NORMAL_LEVEL - toDb(average * gain)
+  return { id: sound.id, pieces, gain, missing: short > 0.05 ? short : 0, silence: { count, removed: total - totalLength(pieces) } }
 }
 
 export interface AudioPlan {
   /** Um arquivo, com os sons em sequência, ou um por som. Sem nada a gravar, vazio. */
   tracks: TrackPlan[]
   /** O que acontece com cada som. */
-  sounds: Record<string, PlannedSound & { silence: SilenceSummary }>
+  sounds: Record<string, SoundSummary>
 }
 
 /** Os arquivos que saem, com os sons já na ordem. */

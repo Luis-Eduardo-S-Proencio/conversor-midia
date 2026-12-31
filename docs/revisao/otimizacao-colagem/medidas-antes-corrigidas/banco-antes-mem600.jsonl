@@ -1,0 +1,3 @@
+{"rotulo":"antes-mem600","tipo":"50mp","n":15,"falha":"page.waitForFunction: Target page, context or browser has been closed","fotos":-1,"avisos":"","pico":596,"processos":[3,3]}
+{"rotulo":"antes-mem600","tipo":"50mp","n":15,"falha":"Não foi possível criar a colagem","fotos":15,"avisos":"Não foi possível criar a colagem\n\nEste aparelho não tem memória suficiente para criar esta colagem. Use menos fotos ou um computador.","pico":540,"processos":[3,3]}
+{"rotulo":"antes-mem600","tipo":"50mp","n":15,"falha":"sem resposta em 15 s","fotos":-1,"avisos":"tela não responde","pico":582,"processos":[3,2]}

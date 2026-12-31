@@ -59,7 +59,7 @@ function ImageCard({ image, marked, onChange, onRemove, disabled }: Omit<ImagesS
         <h4 id={titleId} className="min-w-0 flex-1 truncate text-sm text-fg">
           {image.name}
         </h4>
-        <IconButton icon={X} size="sm" label={`Tirar ${image.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onRemove(image.id)} />
+        <IconButton icon={X} size="sm" label={`Remover ${image.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onRemove(image.id)} />
       </div>
       <Slider label="Tamanho da imagem" min={IMAGE_LIMITS.scale.min} max={IMAGE_LIMITS.scale.max} value={image.scale} resetTo={IMAGE_DEFAULTS.scale} formatValue={ofWidth} disabled={disabled} onChange={(scale) => change({ scale }, 'tamanho')} />
       <Slider label="Opacidade da imagem" min={IMAGE_LIMITS.opacity.min} max={IMAGE_LIMITS.opacity.max} value={image.opacity} resetTo={IMAGE_DEFAULTS.opacity} formatValue={percent} disabled={disabled} onChange={(opacity) => change({ opacity }, 'opacidade')} />
@@ -228,16 +228,18 @@ export function SubtitlesSection({ subtitles, onChange, disabled }: SubtitlesSec
 
 interface MarkSectionProps {
   mark: VideoMark | null
+  /** O canto em que uma marca nova começa. */
+  corner: OverlayPlace
   onChange: (update: (mark: VideoMark | null) => VideoMark | null, group?: string) => void
   disabled: boolean
 }
 
 /** Marca d'água de texto no vídeo inteiro (o logo é uma imagem). */
-export function MarkSection({ mark, onChange, disabled }: MarkSectionProps) {
+export function MarkSection({ mark, corner, onChange, disabled }: MarkSectionProps) {
   const set = (patch: Partial<VideoMark>, group?: string) => onChange((current) => (current ? { ...current, ...patch } : current), group === undefined ? undefined : `marca-${group}`)
   return (
     <div className="grid gap-4">
-      <Toggle label="Adicionar marca d’água de texto" checked={mark !== null} disabled={disabled} hint="Aplicada ao vídeo inteiro. Para adicionar um logotipo, use Imagens." onChange={(on) => onChange(() => (on ? MARK_DEFAULTS : null))} />
+      <Toggle label="Adicionar marca d’água de texto" checked={mark !== null} disabled={disabled} hint="Aplicada ao vídeo inteiro. Para adicionar um logotipo, use Imagens." onChange={(on) => onChange(() => (on ? { ...MARK_DEFAULTS, place: corner } : null))} />
       {mark && (
         <>
           <Field label="Texto da marca" error={mark.text.trim() === '' ? 'Digite o texto da marca.' : undefined}>

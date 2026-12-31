@@ -24,7 +24,8 @@ import { codecLabel } from '../../../core/video/formats'
 import { MIN_VIDEO_CROP_SIDE } from '../../../core/video/crop'
 import { colorMatrix, type ColorEffect } from '../../../core/video/effects'
 import { PLAIN_FRAME, cropFraction, cropPixels, framedSize, outputSize, turnFrame, type VideoFrame } from '../../../core/video/frame'
-import type { VideoImage, VideoMark, VideoSubtitles } from '../../../core/video/overlays'
+import { incompleteNotice } from '../../../core/video/messages'
+import { freeCorner, type VideoImage, type VideoMark, type VideoSubtitles } from '../../../core/video/overlays'
 import { setMusicEdge } from '../../../core/video/music'
 import { addClips, clipsOf, leadClip, piecesHaveAudio, projectChanges, projectEdges, removeClip, renderPlans, startProject, videoSplitProblem, type VideoProject, type VideoSound } from '../../../core/video/project'
 import { saveBlocker } from '../../../core/video/save-check'
@@ -203,6 +204,12 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   const edges = useMemo(() => projectEdges({ clips }), [clips])
   const duration = edges.at(-1) ?? 0
   const queue = useMemo(() => clips.flatMap((clip) => sources.get(clip.id) ?? []), [clips, sources])
+  // Um vídeo que não veio inteiro é dito ao abrir, e de novo na lista dos vídeos e ao exportar.
+  const incomplete = queue.flatMap(({ clip, info }) => incompleteNotice(info, clip.name) ?? [])
+  const latestIncomplete = incomplete.at(-1)
+  useEffect(() => {
+    if (latestIncomplete) toast({ message: latestIncomplete, action: { label: 'Entendi', onClick: () => {} } })
+  }, [latestIncomplete, toast])
   const sourceOf = (clip: { id: string } | undefined) => (clip ? sources.get(clip.id) : undefined)
 
   // Os vídeos que terminaram de abrir entram no fim, todos de uma vez (quando nenhum ainda está abrindo), num passo de desfazer.
@@ -426,8 +433,9 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
 
   /* Imagens, legendas e marca d'água */
 
+  const takenPlaces = ({ images, mark }: VideoProject) => [...images, ...(mark ? [mark] : [])].map((item) => item.place)
   const addImage = (image: Omit<VideoImage, 'id'>) => {
-    change((present) => ({ ...present, images: [...present.images, { ...image, id: present.nextImageId }], nextImageId: present.nextImageId + 1 }))
+    change((present) => ({ ...present, images: [...present.images, { ...image, id: present.nextImageId, place: freeCorner(takenPlaces(present)) }], nextImageId: present.nextImageId + 1 }))
     say(`${image.name} foi adicionada ao vídeo.`)
   }
   const changeImage = (id: number, update: (image: VideoImage) => VideoImage, group?: string) => change((present) => ({ ...present, images: present.images.map((image) => (image.id === id ? update(image) : image)) }), group)
@@ -637,7 +645,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
   )
   const imagesSection = <ImagesSection images={project.images} marked={markedRange} onAdd={addImage} onChange={changeImage} onRemove={removeImage} disabled={busy} />
   const subtitlesSection = <SubtitlesSection subtitles={project.subtitles} onChange={changeSubtitles} disabled={busy} />
-  const markSection = <MarkSection mark={project.mark} onChange={changeMark} disabled={busy} />
+  const markSection = <MarkSection mark={project.mark} corner={freeCorner(takenPlaces(project))} onChange={changeMark} disabled={busy} />
   const contents: Record<string, ShellPanel['content']> = {
     edicao: editPanel(),
     velocidade: (
@@ -926,6 +934,7 @@ export function VideoEditor({ files, problems, onDismissProblems, accept, onAdd,
             videos={used.length}
             output={output}
             extraTracks={used.some((clip) => sources.get(clip.id)?.info.extraTracks === true)}
+            incomplete={used.flatMap((clip) => incompleteNotice(sources.get(clip.id)?.info ?? clip, clip.name) ?? [])}
           />
         }
       />

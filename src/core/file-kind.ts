@@ -2,6 +2,7 @@ import { isPdf } from './document/signature'
 import { readAscii } from './image/bytes'
 import { detectImageType } from './image/signature'
 import { detectCompound } from './office/legacy/compound'
+import { utf16Of } from './text-encoding'
 import { detectVideoType } from './video/signature'
 
 /** O que um arquivo é de verdade, pelo conteúdo. */
@@ -112,7 +113,7 @@ function mpegAudio(bytes: Uint8Array): FileKind | null {
 }
 
 function textKind(bytes: Uint8Array): FileKind {
-  const text = new TextDecoder().decode(bytes.subarray(0, 2048)).trimStart()
+  const text = new TextDecoder(utf16Of(bytes) ?? 'utf-8').decode(bytes.subarray(0, 2048)).trimStart()
   if (text.startsWith('WEBVTT')) return 'vtt'
   return /^\d+\s*\r?\n\s*\d{1,2}:\d{2}:\d{2}[,.]\d{1,3}\s*-->/.test(text) ? 'srt' : 'unknown'
 }
@@ -136,7 +137,9 @@ export function kindFromBytes(bytes: Uint8Array, names = ''): FileKind {
   if (bytes[0] === 0x1a && bytes[1] === 0x45 && bytes[2] === 0xdf && bytes[3] === 0xa3) return 'mkv'
   if (isPdf(bytes)) return 'pdf'
   if (readAscii(bytes, 0, 3) === 'ID3') return 'mp3'
-  return mpegAudio(bytes) ?? textKind(bytes)
+  // A marca do UTF-16 (FF FE) também serviria de começo a um quadro de MP3: o texto é conferido antes.
+  const text = utf16Of(bytes) ? textKind(bytes) : 'unknown'
+  return text === 'unknown' ? (mpegAudio(bytes) ?? textKind(bytes)) : text
 }
 
 /**

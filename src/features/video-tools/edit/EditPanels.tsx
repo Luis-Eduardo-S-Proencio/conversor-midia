@@ -15,12 +15,14 @@ import type { SplitEdit } from '../../../core/audio/edit'
 import type { TimeRange } from '../../../core/audio/ranges'
 import { SPEEDS, speedLabel } from '../../../core/video/effects'
 import { codecLabel } from '../../../core/video/formats'
+import { incompleteNotice } from '../../../core/video/messages'
 import { parseTimeRanges } from '../../../core/video/parse-points'
 import { addSilence, removeSilence, slicePieces, type VideoSound } from '../../../core/video/project'
 import { formatTime } from '../../../core/video/time'
 import { HOLD_LIMITS, clampHold, editedDuration, isFreeze, setAllSpeeds, sharedSpeed, type Edit, type Piece } from '../../../core/video/timeline'
 import type { VideoText } from '../../../core/video/text'
 import { NumberInput } from '../../kit/OptionFields'
+import { Note } from '../shared/Note'
 import type { ClipFile } from './clip-files'
 import { TextPanel } from './TextPanel'
 
@@ -109,17 +111,17 @@ export function EditPanel({ part, phone = false, target, moves, onMove, total, s
               label="Ao contrário"
               checked={target.reverse}
               disabled={disabled}
-              hint="Reproduz de trás para a frente, com o áudio também invertido (se o áudio do vídeo foi removido, o resultado fica sem som). Na prévia, uma cópia leve é preparada no aparelho."
+              hint="Reproduz de trás para a frente, com o áudio também invertido (se o áudio do vídeo foi removido, o resultado fica sem áudio). Na prévia, uma cópia leve é preparada no aparelho."
               onChange={(reverse) => onPiece((piece) => ({ ...piece, reverse }))}
             />
           </>
         )}
         {moves && (
-          <div className="grid grid-cols-2 gap-2">
-            <Button icon={ArrowLeft} disabled={disabled || !moves.back} onClick={() => onMove(-1)} className="px-2">
+          <div className="grid gap-2">
+            <Button icon={ArrowLeft} disabled={disabled || !moves.back} onClick={() => onMove(-1)}>
               Mover para trás
             </Button>
-            <Button icon={ArrowRight} disabled={disabled || !moves.forward} onClick={() => onMove(1)} className="px-2">
+            <Button icon={ArrowRight} disabled={disabled || !moves.forward} onClick={() => onMove(1)}>
               Mover para a frente
             </Button>
           </div>
@@ -159,7 +161,7 @@ export function EditPanel({ part, phone = false, target, moves, onMove, total, s
                 <span className="truncate text-sm text-fg">{video.clip.name}</span>
                 <span className="text-caption font-normal text-fg-subtle tabular-nums">{clipSummary(video)}</span>
               </span>
-              {many && <IconButton icon={X} size="sm" label={`Tirar ${video.clip.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onRemoveVideo(video.clip.id)} />}
+              {many && <IconButton icon={X} size="sm" label={`Remover ${video.clip.name}`} disabled={disabled} tooltipAlign="end" onClick={() => onRemoveVideo(video.clip.id)} />}
             </li>
           ))}
           {opening.map((name) => (
@@ -170,6 +172,16 @@ export function EditPanel({ part, phone = false, target, moves, onMove, total, s
           ))}
         </ul>
           </div>
+        {videos.map(({ clip, info }) => {
+          const notice = incompleteNotice(info, clip.name)
+          return (
+            notice && (
+              <Note key={clip.id} tone="text-warning">
+                {notice}
+              </Note>
+            )
+          )
+        })}
         <Caption>{phone ? 'Os vídeos adicionados entram no fim, completos. Para alterar a ordem, use o botão Ordem.' : 'Os vídeos adicionados entram no fim, completos. Para alterar a ordem, selecione o segmento na barra e use Mover para trás ou Mover para a frente.'} O arquivo final segue o formato e as medidas do primeiro vídeo reproduzido.</Caption>
         <div className="flex flex-wrap gap-2">
           {add}

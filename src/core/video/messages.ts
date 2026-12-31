@@ -1,4 +1,5 @@
 import { COMMON_VIDEO_INPUT } from './formats'
+import { formatDuration } from './time'
 import type { NonVideoCategory } from './signature'
 
 /** Por que um vídeo foi recusado antes de abri-lo. */
@@ -16,6 +17,7 @@ export const VIDEO_ERROR_CODES = [
   'encode-unsupported',
   'audio-encode-unsupported',
   'music-unreadable',
+  'damaged',
   'memory',
   'worker-failed',
   'unexpected',
@@ -39,6 +41,14 @@ export function videoRejectionMessage(reason: VideoRejectionReason, accepted = C
   }
 }
 
+/** O arquivo não veio inteiro (um envio que parou no meio): quanto dele dá para usar; `null` quando está completo. */
+export function incompleteNotice({ duration, declaredDuration }: { duration: number; declaredDuration?: number }, name = 'Este arquivo'): string | null {
+  if (declaredDuration === undefined) return null
+  // O que dá para usar, como na linha do arquivo (segundos completos); a anunciada, arredondada (9,98 s são 0:10).
+  const usable = formatDuration(Math.max(1, duration))
+  return `${name} está incompleto: apenas os primeiros ${usable} de ${formatDuration(Math.round(declaredDuration))} podem ser usados. Se possível, use outra cópia do vídeo.`
+}
+
 const ERROR_MESSAGES: Record<VideoErrorCode, string> = {
   'read-failed': 'Não foi possível ler o vídeo. O arquivo pode estar corrompido ou incompleto.',
   'no-video': 'Não há vídeo neste arquivo.',
@@ -48,6 +58,7 @@ const ERROR_MESSAGES: Record<VideoErrorCode, string> = {
   'encode-unsupported': 'Este navegador não consegue gerar o vídeo. Use o Chrome, o Edge ou o Firefox.',
   'audio-encode-unsupported': 'Este navegador não consegue gerar o áudio deste vídeo. Use o Chrome, o Edge ou o Safari.',
   'music-unreadable': 'Não foi possível ler o áudio escolhido. O arquivo pode estar corrompido, ou este navegador não lê esse formato. Escolha outro arquivo de áudio.',
+  damaged: 'Uma parte deste arquivo está danificada, e não é possível ler a imagem ou o áudio dela. Use outra cópia do vídeo.',
   memory: 'Este aparelho não tem memória suficiente para processar este vídeo. Tente em um computador ou com um vídeo menor.',
   'worker-failed': 'O processamento foi interrompido inesperadamente. Tente novamente.',
   unexpected: 'Ocorreu um erro ao processar o vídeo. Tente novamente.',

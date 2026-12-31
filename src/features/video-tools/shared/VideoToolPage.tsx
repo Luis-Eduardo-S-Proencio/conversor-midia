@@ -23,7 +23,11 @@ import { LEAVE_UNSAVED, useUnsavedResult } from '../../../components/tool/useUns
 import { Alert } from '../../../components/ui/Alert'
 import { Button, IconButton } from '../../../components/ui/Button'
 import { BusyNote } from '../../../components/ui/BusyNote'
+import { cx } from '../../../components/ui/cx'
+import { useMediaQuery } from '../../../components/ui/useMediaQuery'
+import { useOverflowsY } from '../../../components/ui/useOverflowsY'
 import { formatBytes } from '../../../core/format'
+import { incompleteNotice } from '../../../core/video/messages'
 import type { Operation } from '../../../core/operation'
 import { supportsVideoWorker } from '../../../workers/video-client'
 import { useOpenFilesSource } from '../../shared/file-handoff'
@@ -32,6 +36,8 @@ import { outputTexts, purposeOf, type VideoTool, type VideoToolLabels, type Vide
 import { videoMetaItems } from './video-meta'
 import { VideoWorkspaceContext } from './video-workspace'
 
+/** Celular deitado largo demais para a barra de baixo (768 px) e estreito demais para o painel ao lado (1024 px). */
+const ACTION_ON_TOP = '(max-height: 29.99rem) and (min-width: 48rem) and (max-width: 63.99rem)'
 
 interface ItemView {
   state: FileItemState
@@ -102,11 +108,16 @@ export function VideoToolPage({
   const resultHeading = useRef<HTMLHeadingElement>(null)
   const pickerButton = useRef<HTMLButtonElement>(null)
   const compareRef = useRef<HTMLDivElement>(null)
+  const [panel, panelRolls] = useOverflowsY()
   const focusPickerWhenEmpty = useRef(false)
   const supported = supportsVideoWorker()
   const texts = outputTexts(labels)
+  const incomplete = state.info ? incompleteNotice(state.info) : null
   const ResultMedia = labels.output === 'audio' ? ResultAudio : ResultVideo
   const busy = state.phase === 'processing'
+  const done = state.phase === 'done'
+  // Ali, o botão que começa fica na barra do alto; o resultado e Baixar continuam no painel.
+  const startOnTop = useMediaQuery(ACTION_ON_TOP) && state.phase !== 'empty' && !done
   const { unsaved, markSaved } = useUnsavedResult(state.phase === 'done' && state.result !== null)
   const opened = state.phase === 'ready' || state.phase === 'processing' || state.phase === 'done' || state.phase === 'failed'
 
@@ -125,7 +136,12 @@ export function VideoToolPage({
 
   // Ao terminar, leva o foco ao resultado, onde estão os botões de download.
   useEffect(() => {
-    if (tool.completedRuns > 0) resultHeading.current?.focus()
+    if (tool.completedRuns === 0) return
+    const heading = resultHeading.current
+    // Com o botão na barra do alto, quem começou pode estar no começo da tela: o resultado sobe inteiro, com Baixar à vista.
+    const onTop = window.matchMedia(ACTION_ON_TOP).matches
+    heading?.focus({ preventScroll: onTop })
+    if (onTop) heading?.closest('section')?.scrollIntoView({ block: 'start' })
   }, [tool.completedRuns])
 
   // O botão focado some ao limpar: o foco vai para "Selecionar vídeo", não para o topo.
@@ -155,12 +171,13 @@ export function VideoToolPage({
     markSaved()
   }
 
-  const actions = (size: 'md' | 'lg') => (
+  const actions = (size: 'md' | 'lg', inBar = false) => (
     <VideoActions
       state={state}
       labels={labels}
       icon={actionIcon}
       size={size}
+      inBar={inBar}
       canStart={canStart}
       onStart={onStart}
       onCancel={tool.cancel}
@@ -177,7 +194,13 @@ export function VideoToolPage({
         <VideoWorkspaceContext value={{ operation, resultHeading, onSaved: markSaved, onReset: handleReset }}>{workspace}</VideoWorkspaceContext>
       ) : (
       <ToolStage category="video" empty={state.phase === 'empty'}>
-        <TopAppBar title={title} backTo="/videos" actions={<ToolMenuButton media="video" />} />
+        <TopAppBar title={title} backTo="/videos" actions={
+            <>
+              <ToolMenuButton media="video" />
+              {supported && startOnTop && <div className="mr-3 ml-1">{actions('md', true)}</div>}
+            </>
+          }
+        />
         {/* Prévia e painel de opções lado a lado a partir de 1024 px. */}
         <div className="mx-auto grid w-full max-w-editor gap-4 px-(--gutter) pt-4 pb-6 lg:grid-cols-[minmax(0,1fr)_var(--panel-w)] lg:gap-x-6">
           {!supported ? (
@@ -226,6 +249,11 @@ export function VideoToolPage({
                       {state.notice}
                     </Alert>
                   )}
+                  {incomplete && (
+                    <Alert variant="warning" title="Vídeo incompleto" live={false}>
+                      {incomplete}
+                    </Alert>
+                  )}
 
                   {opened &&
                     (state.phase === 'done' && state.result ? (
@@ -260,9 +288,14 @@ export function VideoToolPage({
                 </section>
               </div>
               <section
+                ref={panel}
                 aria-labelledby={state.phase === 'done' ? undefined : optionsHeadingId}
                 aria-label={state.phase === 'done' ? 'Baixar o resultado' : undefined}
-                className="grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start"
+                className={cx(
+                  'grid content-start gap-5 rounded-xl border border-border bg-surface-1 p-4 md:p-5 lg:sticky lg:top-[calc(var(--header-h)+1rem)] lg:self-start',
+                  // Em uma janela baixa, as opções rolam dentro do cartão, e o botão continua à vista no pé dele.
+                  !done && 'lg:max-h-[calc(100dvh-var(--header-h)-2rem)] lg:scroll-pb-20 lg:overflow-y-auto lg:[scrollbar-width:thin]',
+                )}
               >
                 {state.phase === 'done' && state.file && state.result ? (
                   <div className="grid gap-4">
@@ -284,7 +317,18 @@ export function VideoToolPage({
                     {state.phase === 'failed' && <OperationError onRetry={canStart ? onStart : undefined}>{state.message}</OperationError>}
                   </>
                 )}
-                <div className="hidden gap-2 md:grid">{actions('md')}</div>
+                {!startOnTop && (
+                  <div
+                    data-pinned={(!done && panelRolls) || undefined}
+                    className={cx(
+                      'hidden gap-2 md:grid',
+                      // O `-bottom-5` desconta o espaço interno do cartão, de onde o navegador mede o `sticky`.
+                      !done && 'lg:sticky lg:-bottom-5 lg:z-10 lg:-mx-5 lg:-mt-3 lg:-mb-5 lg:border-t lg:border-transparent lg:bg-surface-1 lg:px-5 lg:pt-[11px] lg:pb-5 lg:data-pinned:border-border',
+                    )}
+                  >
+                    {actions('md')}
+                  </div>
+                )}
                 {state.phase === 'done' && (
                   // Depois do download (no celular, ele fica sozinho na barra fixa), o que fazer em seguida.
                   <div className="grid gap-2">

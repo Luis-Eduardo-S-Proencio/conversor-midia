@@ -18,7 +18,7 @@ export function parsePoints(text: string, duration: number): PointsResult {
     if (seconds <= 0 || seconds >= duration) return { ok: false, message: `${part} fica fora da duração do arquivo.` }
     points.push(seconds)
   }
-  return points.length === 0 ? { ok: false, message: 'Escreva pelo menos um tempo, como 1:30.' } : { ok: true, points: [...new Set(points)].toSorted((a, b) => a - b) }
+  return points.length === 0 ? { ok: false, message: 'Digite pelo menos um tempo, como 1:30.' } : { ok: true, points: [...new Set(points)].toSorted((a, b) => a - b) }
 }
 
 export type RangesResult = { ok: true; ranges: Array<{ start: number; end: number }> } | { ok: false; message: string }
@@ -35,7 +35,7 @@ export function parseTimeRanges(text: string, duration: number): RangesResult {
     if (end <= start || start >= duration) return { ok: false, message: `O trecho ${part.trim()} não está dentro do arquivo.` }
     ranges.push({ start, end: Math.min(end, duration) })
   }
-  return ranges.length === 0 ? { ok: false, message: 'Escreva pelo menos um trecho, como 0:10-0:15.' } : { ok: true, ranges: ranges.toSorted((a, b) => a.start - b.start) }
+  return ranges.length === 0 ? { ok: false, message: 'Digite pelo menos um trecho, como 0:10-0:15.' } : { ok: true, ranges: ranges.toSorted((a, b) => a.start - b.start) }
 }
 
 /** Partes iguais de `every` segundos. */

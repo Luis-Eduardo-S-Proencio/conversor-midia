@@ -51,8 +51,8 @@ function howSaved(plans: readonly RenderPlan[], changes: readonly ProjectChange[
   const modes = new Set(plans.map((plan) => saveMode(plan, hasAudio)))
   if (modes.has('encode') || modes.has('draw')) {
     if (changes.includes('join')) return 'Para unir os vídeos, a imagem e o áudio são recodificados. Em vídeos longos, pode levar alguns minutos.'
-    if (['text', 'color', 'images', 'subtitles', 'mark'].some((change) => changes.includes(change as ProjectChange)))
-      return 'Com textos, legendas, imagens, marca d’água, filtro ou ajustes, o vídeo é recodificado para incluí-los nos quadros. Em vídeos longos, pode levar alguns minutos.'
+    if (['text', 'color', 'images', 'subtitles', 'mark', 'zoom'].some((change) => changes.includes(change as ProjectChange)))
+      return 'Com textos, legendas, imagens, marca d’água, zoom, filtro ou ajustes, o vídeo é recodificado para incluí-los nos quadros. Em vídeos longos, pode levar alguns minutos.'
     if (['rotate', 'crop', 'ratio'].some((change) => changes.includes(change as ProjectChange))) return 'Para alterar o enquadramento, o vídeo é recodificado. Em vídeos longos, pode levar alguns minutos.'
     if (changes.includes('speed')) return 'Com outra velocidade, o vídeo e o áudio são recodificados. Em vídeos longos, pode levar alguns minutos. O áudio acompanha a velocidade sem alterar o tom.'
     return 'O vídeo é recodificado. Em vídeos longos, pode levar alguns minutos. As emendas ficam no ponto exato.'
@@ -86,10 +86,12 @@ interface ExportSummaryProps {
   /** Medidas do arquivo. */
   output: Dimensions
   extraTracks: boolean
+  /** Os vídeos usados que não vieram inteiros, em uma frase cada. */
+  incomplete: readonly string[]
 }
 
 /** O resumo do vídeo editado e como ele será salvo. */
-function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos, output, extraTracks }: ExportSummaryProps) {
+function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos, output, extraTracks, incomplete }: ExportSummaryProps) {
   const { color, sound } = project
   const filter = color.filter !== 'original' && color.intensity > 0 ? FILTERS.find((item) => item.id === color.filter) : undefined
   const adjustments = ADJUSTMENTS.filter(({ id }) => color.adjust[id] !== 0).map(({ name }) => name)
@@ -100,6 +102,7 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
   const images = new Set(looks.flatMap((look) => look.images?.map((image) => image.id) ?? [])).size
   const subtitles = looks.find((look) => look.subtitles)?.subtitles
   const mark = looks.find((look) => look.mark)?.mark
+  const zooms = new Set(looks.flatMap((look) => look.zooms?.map((zoom) => zoom.id) ?? [])).size
   const framing = frameText(project)
   // Só os áudios que tocam em alguma parte do vídeo.
   const music = sound.music.filter((item) => item.start < total)
@@ -125,6 +128,7 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
         {plans.length > 1 && <Row term="Partes">{`${plans.length} partes, em um ZIP`}</Row>}
         <Row term="Medidas">{formatDimensions(output.width, output.height)}</Row>
         {framing && <Row term="Enquadramento">{framing}</Row>}
+        {zooms > 0 && <Row term="Zoom">{zooms === 1 ? '1 trecho' : `${zooms} trechos`}</Row>}
         {pieces.some((piece) => piece.reverse) && <Row term="Ao contrário">{pieces.every((piece) => piece.reverse || isFreeze(piece)) ? 'O vídeo todo' : 'Em parte'}</Row>}
         {pieces.some(isFreeze) && <Row term="Quadros parados">{String(pieces.filter(isFreeze).length)}</Row>}
         {changes.includes('speed') && <Row term="Velocidade">{speed === null ? 'Varia por segmento' : speedLabel(speed)}</Row>}
@@ -137,6 +141,11 @@ function VideoSummary({ project, pieces, plans, changes, total, hasAudio, videos
         <Row term="Áudio">{soundText}</Row>
       </dl>
       <p className="text-xs text-fg-muted">{howSaved(plans, changes, hasAudio)}</p>
+      {incomplete.map((notice) => (
+        <Note key={notice} tone="text-warning">
+          {notice}
+        </Note>
+      ))}
       {extraTracks && <Note>Algum vídeo tem mais de uma faixa de vídeo ou de áudio. O arquivo final mantém apenas a principal de cada tipo.</Note>}
     </div>
   )

@@ -131,11 +131,12 @@ export function CutPanel({ pieces, thumbnails, total, time, mark, onMark, onCut,
           </div>
         ))}
       </div>
-      <div className="flex gap-2">
-        <Button variant="danger" icon={Trash2} className="flex-1 border-danger! px-2 max-[22rem]:gap-1 max-[22rem]:px-1 max-[22rem]:text-[13px]" disabled={disabled} onClick={() => onCut(false)}>
+      {/* Pela largura do painel, e não da tela: com o celular deitado, ele ocupa só uma parte dela. */}
+      <div className="@container flex gap-2">
+        <Button variant="danger" icon={Trash2} className="flex-1 border-danger! px-2 @max-[20.25rem]:gap-1 @max-[20.25rem]:px-1 @max-[20.25rem]:text-[13px]" disabled={disabled} onClick={() => onCut(false)}>
           Remover parte
         </Button>
-        <Button className="flex-1 px-2 max-[22rem]:px-1 max-[22rem]:text-[13px]" disabled={disabled} onClick={() => onCut(true)}>
+        <Button className="flex-1 px-2 @max-[20.25rem]:px-1 @max-[20.25rem]:text-[13px]" disabled={disabled} onClick={() => onCut(true)}>
           Ficar só com ela
         </Button>
       </div>

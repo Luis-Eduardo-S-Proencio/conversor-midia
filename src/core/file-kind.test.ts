@@ -18,6 +18,10 @@ describe('o que um arquivo é, pelo conteúdo', () => {
     ['aac', bytes(0xff, 0xf1, 0x50, 0x80)],
     ['vtt', bytes('WEBVTT\n')],
     ['srt', bytes('1\r\n00:00:01,000 --> 00:00:02,000\r\nOi')],
+    // O "Unicode" do Bloco de Notas: a marca dele (FF FE) começa como um quadro de MP3.
+    ['srt', bytes(0xff, 0xfe, ...Array.from('1\r\n00:00:01,000 --> 00:00:02,000\r\nOi').flatMap((char) => [char, 0]))],
+    ['srt', bytes(0xfe, 0xff, ...Array.from('1\r\n00:00:01,000 --> 00:00:02,000\r\nOi').flatMap((char) => [0, char]))],
+    ['vtt', bytes(0xff, 0xfe, ...Array.from('WEBVTT\n').flatMap((char) => [char, 0]))],
     ['unknown', bytes('texto comum')],
     ['unknown', bytes()],
   ] as const)('%s', (kind, data) => {

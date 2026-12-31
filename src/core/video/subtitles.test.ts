@@ -20,6 +20,17 @@ describe('legendas', () => {
     expect(parseSubtitles('nada aqui')).toEqual([])
   })
 
+  it('UTF-16 (o "Unicode" do Bloco de Notas), nas duas ordens de bytes', () => {
+    const encode = (text: string, little: boolean) => {
+      const bytes = new Uint8Array(2 + text.length * 2)
+      const view = new DataView(bytes.buffer)
+      view.setUint16(0, 0xfeff, little)
+      for (let index = 0; index < text.length; index += 1) view.setUint16(2 + index * 2, text.charCodeAt(index), little)
+      return bytes
+    }
+    for (const little of [true, false]) expect(decodeSubtitles(encode('Olá, ação', little))).toBe('Olá, ação')
+  })
+
   it('arquivo antigo em Windows-1252', () => {
     expect(decodeSubtitles(new Uint8Array([0x61, 0xe7, 0xe3, 0x6f]))).toBe('ação')
     expect(decodeSubtitles(new TextEncoder().encode('ação'))).toBe('ação')

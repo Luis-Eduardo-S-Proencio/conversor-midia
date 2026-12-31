@@ -1,5 +1,16 @@
 import { describe, expect, it } from 'vitest'
-import { VIDEO_ERROR_CODES, videoErrorMessage, videoRejectionMessage } from './messages'
+import { VIDEO_ERROR_CODES, incompleteNotice, videoErrorMessage, videoRejectionMessage } from './messages'
+
+describe('incompleteNotice', () => {
+  it('diz quanto do vídeo dá para usar', () => {
+    expect(incompleteNotice({ duration: 3.9, declaredDuration: 10.005 })).toBe('Este arquivo está incompleto: apenas os primeiros 0:03 de 0:10 podem ser usados. Se possível, use outra cópia do vídeo.')
+    expect(incompleteNotice({ duration: 0.2, declaredDuration: 75 }, 'viagem.mp4')).toBe('viagem.mp4 está incompleto: apenas os primeiros 0:01 de 1:15 podem ser usados. Se possível, use outra cópia do vídeo.')
+  })
+
+  it('arquivo inteiro: nada', () => {
+    expect(incompleteNotice({ duration: 10 })).toBeNull()
+  })
+})
 
 describe('videoRejectionMessage', () => {
   it('explica a recusa em linguagem simples', () => {

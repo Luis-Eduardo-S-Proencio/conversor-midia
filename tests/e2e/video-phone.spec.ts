@@ -247,6 +247,22 @@ const cutOff = (page: Page) =>
       .map((item) => item.getAttribute('aria-label') ?? item.textContent)
   })
 
+test('Cortar com o celular pequeno deitado: tudo do painel cabe, sem rolar', async ({ page }) => {
+  await page.setViewportSize({ width: 568, height: 320 })
+  await open(page)
+  await openVideoOption(page, 'Cortar')
+  for (const name of ['Remover parte', 'Ficar só com ela']) await expect(button(page, name)).toBeInViewport({ ratio: 1 })
+  expect(await cutOff(page)).toEqual([])
+  expect(await smallTouchTargets(page)).toEqual([])
+  const rolls = await page.locator('[data-phone-panel]').evaluate((panel) =>
+    [...panel.querySelectorAll('*')].filter((item) => /auto|scroll/.test(getComputedStyle(item).overflowY) && item.scrollHeight > item.clientHeight).length,
+  )
+  expect(rolls).toBe(0)
+  // Um pouco maior, a coluna tem a mesma largura: os nomes também cabem.
+  await page.setViewportSize({ width: 640, height: 360 })
+  expect(await cutOff(page)).toEqual([])
+})
+
 for (const width of [360, 320]) {
   test(`cada painel em ${width} px: acessível, sem nada cortado e com alvos de 44 px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 320 ? 568 : 740 })

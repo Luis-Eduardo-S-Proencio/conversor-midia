@@ -4,7 +4,7 @@ import { keepFile } from '../../../core/local-file'
 import { samePercent } from '../../../core/operation'
 import { userMessage } from '../../../core/user-error'
 import { checkVideoFile, type VideoCheck } from '../../../core/video/inspect'
-import { videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
+import { incompleteNotice, videoErrorMessage, videoRejectionMessage } from '../../../core/video/messages'
 import { VideoJobError, createVideoWorkerClient, isAbortError, type VideoWorkerClient } from '../../../workers/video-client'
 import type { ProcessingJob, ThumbnailsJob, VideoInfo, VideoOutputFor } from '../../../workers/video-protocol'
 import { useHandedOffFiles } from '../../shared/file-handoff'
@@ -187,7 +187,7 @@ export function useVideoTool(labels: VideoToolLabels, { checkSizeControl = false
         sourceUrl.current = url
         setState((current) => (current.fileId === fileId ? { ...current, phase: 'ready', info, sourceUrl: url } : current))
         const now = currentLabels.current
-        setAnnouncement(now.output === 'audio' && !info.hasAudio ? 'Vídeo aberto. Ele não tem áudio para extrair.' : `Vídeo pronto para ${purposeOf(now)}.`)
+        setAnnouncement(now.output === 'audio' && !info.hasAudio ? 'Vídeo aberto. Ele não tem áudio para extrair.' : [`Vídeo pronto para ${purposeOf(now)}.`, incompleteNotice(info)].filter(Boolean).join(' '))
       } catch (error) {
         if (isAbortError(error) || stale()) return
         reject(errorMessage(error, input.labels))

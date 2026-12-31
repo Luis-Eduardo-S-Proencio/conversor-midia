@@ -54,6 +54,7 @@ describe('o que impede exportar', () => {
   it('sem refazer a imagem: o motivo de cada mudança', () => {
     const project = startProject([clip()])
     expect(blocker({ ...project, texts: [newText(1, 0, 10, 'Oi')] }, NO_VIDEO)).toBe('Para incluir textos, o vídeo precisa ser recodificado, e este navegador não processa vídeos HEVC. Use o Chrome, o Edge ou o Safari.')
+    expect(blocker({ ...project, zooms: [{ id: 1, start: 1, end: 3, scale: 1.5, x: 0.5, y: 0.5 }] }, NO_VIDEO)).toMatch(/^Para aplicar zoom, o vídeo precisa ser recodificado/)
     expect(blocker(withPiece((piece) => ({ ...piece, speed: 2 })), NO_VIDEO)).toMatch(/^Para alterar a velocidade, o vídeo precisa ser recodificado/)
     expect(blocker(withPiece((piece) => ({ ...piece, reverse: true })), NO_VIDEO)).toMatch(/^Para reproduzir ao contrário, o vídeo precisa ser recodificado/)
     expect(blocker({ ...project, cut: freezeAt(project.cut, 5)?.edit ?? project.cut }, NO_VIDEO)).toMatch(/^Para congelar um quadro, o vídeo precisa ser recodificado/)

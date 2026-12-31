@@ -107,6 +107,8 @@
 
 /* Tela baixa e larga (o celular deitado): o que ficaria empilhado passa para o lado. */
 @custom-variant short (@media (height < 30rem) and (width >= 35rem));
+/* O celular pequeno deitado (320 px de altura): só os espaços encolhem, para o painel do Editar vídeo caber sem rolar. */
+@custom-variant tiny (@media (height < 22rem) and (width >= 35rem));
 
 /* Tela alta o bastante para a roda de cores inteira caber na linha de cima da barra, com a foto ainda à vista. */
 @custom-variant tall (@media (height >= 45rem));
@@ -135,6 +137,15 @@
   /* Editar vídeo: a tela própria dele, embaixo da prévia. */
   :root:has([data-phone-zone]) {
     --toast-lift: 18.875rem;
+  }
+}
+/* No Editar vídeo do celular deitado, os painéis ocupam a metade da direita (a grade do EditorShell): o aviso fica sobre
+   o vídeo, e não sobre um controle. */
+@media (width < 64rem) and (height < 30rem) and (width >= 35rem) {
+  :root:has([data-phone-zone]) [data-toast-region] {
+    right: max(20rem, 50%);
+    bottom: calc(env(safe-area-inset-bottom) + 12px);
+    padding-inline: max(12px, env(safe-area-inset-left)) 12px;
   }
 }
 

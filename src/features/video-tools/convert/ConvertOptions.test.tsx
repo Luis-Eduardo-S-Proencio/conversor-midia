@@ -35,6 +35,15 @@ function renderOptions(source: ConvertSource, target: VideoFormat, mode: VideoMo
   )
 }
 
+it('o vídeo já está no formato pedido antes de abrir: diz isso', async () => {
+  const mp4: ConvertSource = { format: 'mp4', codec: 'avc', audioCodec: 'aac', rotated: false, reencodable: capable }
+  const asked = await renderOptions(mp4, 'mov', undefined, { alreadyIn: 'mp4' })
+  await expect.element(asked.getByText('Este vídeo já está em MP4. Escolha abaixo outro formato, se precisar.')).toBeVisible()
+  await asked.unmount()
+  const free = await renderOptions(mp4, 'mov')
+  await expect.element(free.getByText(/já está em/)).not.toBeInTheDocument()
+})
+
 /** Texto do detalhe ("Vídeo", "Som") abaixo das opções. */
 const detail = (screen: Awaited<ReturnType<typeof renderOptions>>, term: string) =>
   screen

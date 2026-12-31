@@ -97,8 +97,8 @@ export function PanelFrame({ title, tabs, onClose, children }: PanelFrameProps) 
         )}
         {tabs ? <IconButton icon={Check} label="Pronto" variant="primary" tooltipAlign="end" onClick={onClose} /> : <Button variant="primary" onClick={onClose}>Pronto</Button>}
       </div>
-      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))]">
-        <div className="mx-auto grid min-h-full max-w-xl grid-cols-[minmax(0,1fr)] content-center gap-3">{children}</div>
+      <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-3.5 pt-3 pb-[calc(0.75rem+env(safe-area-inset-bottom))] tiny:pt-1.5 tiny:pb-[calc(0.375rem+env(safe-area-inset-bottom))]">
+        <div className="mx-auto grid min-h-full max-w-xl grid-cols-[minmax(0,1fr)] content-center gap-3 tiny:gap-2">{children}</div>
       </div>
     </section>
   )

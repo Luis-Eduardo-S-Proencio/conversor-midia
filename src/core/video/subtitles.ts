@@ -1,4 +1,5 @@
 /** Legendas SRT e WebVTT: leitura do texto do arquivo, já com tempos em segundos. */
+import { utf16Of } from '../text-encoding'
 
 export interface Cue {
   start: number
@@ -42,8 +43,10 @@ export function parseSubtitles(source: string): Cue[] {
   return cues.toSorted((a, b) => a.start - b.start)
 }
 
-/** Arquivos antigos vêm em Windows-1252: se não for UTF-8 válido, é lido assim. */
+/** UTF-8, UTF-16 (com a marca no começo) ou, nos arquivos antigos, Windows-1252: o que não for UTF-8 válido é lido assim. */
 export function decodeSubtitles(bytes: Uint8Array): string {
+  const utf16 = utf16Of(bytes)
+  if (utf16) return new TextDecoder(utf16).decode(bytes)
   try {
     return new TextDecoder('utf-8', { fatal: true }).decode(bytes)
   } catch {

@@ -1,7 +1,21 @@
 import { describe, expect, it } from 'vitest'
-import { MARK_DEFAULTS, SUBTITLE_DEFAULTS, cuesAt, imageBox, imageShownAt, imagesInRanges, markLayout, placeAt, sanitizeImages, sanitizeMark, sanitizeSubtitles, subtitlesInRanges, type VideoImage } from './overlays'
+import { MARK_DEFAULTS, SUBTITLE_DEFAULTS, cuesAt, freeCorner, imageBox, imageShownAt, imagesInRanges, markLayout, placeAt, sanitizeImages, sanitizeMark, sanitizeSubtitles, subtitlesInRanges, type VideoImage } from './overlays'
 
 const FRAME = { width: 1000, height: 500 }
+
+describe('canto livre', () => {
+  it('o primeiro continua embaixo, à direita; os seguintes não caem por cima', () => {
+    expect(freeCorner([])).toBe('bottom-right')
+    expect(freeCorner(['bottom-right'])).toBe('top-right')
+    expect(freeCorner(['bottom-right', 'top-right'])).toBe('top-left')
+    expect(freeCorner(['bottom-right', 'top-right', 'top-left'])).toBe('bottom-left')
+    expect(freeCorner(['top-right'])).toBe('bottom-right')
+  })
+
+  it('com os quatro ocupados, volta ao de sempre', () => {
+    expect(freeCorner(['bottom-right', 'top-right', 'top-left', 'bottom-left'])).toBe('bottom-right')
+  })
+})
 
 describe('lugar no quadro', () => {
   it('margem de 3% do lado menor, nos cantos, no meio de cada lado e no centro', () => {

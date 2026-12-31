@@ -88,6 +88,7 @@ export function ConvertPage() {
           codec={info.codec}
           audioBitrate={convert.audioBitrate}
           extraTracks={info.extraTracks}
+          alreadyIn={convert.pickedTarget === info.format ? info.format : undefined}
           disabled={busy}
         />
       )

@@ -1,7 +1,7 @@
 import { useCallback, useMemo, useState } from 'react'
 import { useSearchParams } from 'react-router'
 import type { SizeDestinationId } from '../../../app/destinations'
-import { DEFAULT_ADVANCED, DEFAULT_COMPRESSION, KEPT_ORIGINAL_VIDEO_NOTE, keepsOriginal } from '../../../core/video/compress'
+import { DEFAULT_ADVANCED, DEFAULT_COMPRESSION, KEPT_ORIGINAL_VIDEO_NOTE, keepsOriginal, overLimitNote } from '../../../core/video/compress'
 import { VIDEO_FORMATS, VIDEO_INPUT_WITH_MKV } from '../../../core/video/formats'
 import { videoOutputName } from '../../../core/video/output-name'
 import { useVideoTool, type Delivery } from '../shared/useVideoTool'
@@ -61,13 +61,13 @@ export function useCompressTool() {
 
   const apply = useCallback(() => {
     if (!plan || plan.blocked || blocker || !info) return
-    const { size, bitrate, frameRate, suffix, keepSmaller } = plan
+    const { size, bitrate, frameRate, suffix, keepSmaller, target } = plan
     const { format } = info
     /** Nunca entrega algo maior ao comprimir: se a versão nova não ganhar espaço, o original volta intacto, com o motivo. */
     const deliver = (output: { blob: Blob }, original: File): Delivery =>
       keepSmaller && keepsOriginal(output.blob.size, original.size)
         ? { blob: new Blob([original], { type: VIDEO_FORMATS[format].mimeType }), name: videoOutputName(original.name, format, ''), note: KEPT_ORIGINAL_VIDEO_NOTE }
-        : { blob: output.blob, name: videoOutputName(original.name, format, suffix) }
+        : { blob: output.blob, name: videoOutputName(original.name, format, suffix), note: overLimitNote(output.blob.size, target) }
     void run((chosen) => ({ kind: 'compress', file: chosen, width: size.width, height: size.height, bitrate, ...(frameRate !== undefined && { frameRate }) }), deliver)
   }, [plan, blocker, info, run])
 

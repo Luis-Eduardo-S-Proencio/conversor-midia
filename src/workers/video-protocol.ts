@@ -138,8 +138,10 @@ export type ProcessingJob = Exclude<VideoJob, InspectJob | ThumbnailsJob | Rever
 
 export interface VideoInfo {
   format: VideoFormat
-  /** Em segundos. */
+  /** Em segundos; num arquivo incompleto, só o que dá para ler. */
   duration: number
+  /** Só num arquivo incompleto (ex.: um envio que parou no meio): a duração que o cabeçalho dele anuncia. */
+  declaredDuration?: number
   /** Medidas do quadro como ele aparece: rotação e proporção de pixel já aplicadas. */
   width: number
   height: number

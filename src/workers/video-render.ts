@@ -57,6 +57,7 @@ import { editedDuration, isFreeze, pieceLength, pieceOffsets, sourceTimeAt, type
 import { TIME_TOLERANCE } from '../core/video/trim'
 import { zoomAt, zoomMatrix } from '../core/video/zoom'
 import { PcmWriter, openAudio, readAllPcm, readPcm, type OpenedAudio } from './media/pcm'
+import { withEncoderRate } from './encoder-rate'
 import { textFontLoader } from './text-font-files'
 import {
   AUDIO_CODECS,
@@ -67,11 +68,12 @@ import {
   convert,
   copyableStart,
   displaySize,
+  frameRateOf,
   openVideo,
   outputFormatFor,
+  playableDuration,
   qualityBitrate,
   reading,
-  selectedTracks,
   throttled,
   toJobError,
   transcodeOptions,
@@ -88,6 +90,8 @@ const BLOCK = 4096
 
 /** Acelerado, o vídeo não passa de 60 quadros por segundo: os quadros a mais saem, como em qualquer vídeo acelerado. */
 const MAX_FRAME_RATE = 60
+/** Quanto um quadro pode adiantar em relação ao ritmo de 60 por segundo: meio quadro. */
+const EARLY_FRAME = 0.5 / MAX_FRAME_RATE
 /** O quadro parado se repete 15 vezes por segundo: o vídeo continua andando (e a barra do tocador também). */
 const FREEZE_STEP = 1 / 15
 /** Duração de um quadro sem duração no arquivo (o último, em alguns vídeos). */
@@ -138,7 +142,7 @@ async function openSources(files: readonly Blob[]): Promise<Sources> {
     for (const file of files) {
       const opened = await openVideo(file)
       try {
-        const duration = await reading(opened.input.computeDuration(selectedTracks(opened)))
+        const duration = await reading(playableDuration(opened))
         list.push({ opened, start, duration, size: await reading(displaySize(opened.video)) })
         start += duration
       } catch (error) {
@@ -276,14 +280,19 @@ interface FrameWriter {
   fits(time: number): boolean
 }
 
+/**
+ * No máximo 60 quadros por segundo, contados pelo ritmo e não pela distância até o quadro anterior: o WEBM arredonda os
+ * tempos (17, 33 e 50 ms) e os celulares gravam com intervalos desiguais, e um vídeo de 60 perdia um terço dos quadros
+ * por décimos de milésimo. Um quadro pode adiantar meio passo, mas o seguinte é cobrado a partir do ritmo.
+ */
 function frameWriter(source: CanvasSource): FrameWriter {
-  let last = Number.NEGATIVE_INFINITY
-  const fits = (time: number) => time >= last + 1 / MAX_FRAME_RATE - 1e-6
+  let due = Number.NEGATIVE_INFINITY
+  const fits = (time: number) => time >= due - EARLY_FRAME - 1e-6
   return {
     fits,
     async add(time, duration) {
       if (!fits(time)) return false
-      last = time
+      due = Math.max(due, time) + 1 / MAX_FRAME_RATE
       await source.add(time, Math.max(duration, 1e-3))
       return true
     },
@@ -678,6 +687,16 @@ async function copyVideoWithSound(sources: Sources, plan: Pick<RenderPlan, 'piec
   }
 }
 
+/** Quadros por segundo do vídeo editado, em média: cada pedaço na velocidade dele, no máximo 60, e 15 nos parados. */
+async function editedFrameRate(sources: Sources, pieces: readonly Piece[]): Promise<number> {
+  let frames = 0
+  for (const piece of pieces) {
+    const rate = isFreeze(piece) ? 1 / FREEZE_STEP : (await frameRateOf(sourceOf(sources, piece).opened.video)) * piece.speed
+    frames += pieceLength(piece) * Math.min(MAX_FRAME_RATE, rate)
+  }
+  return frames / editedDuration(pieces)
+}
+
 interface EncodeSettings {
   size: Dimensions
   videoCodec: VideoCodec
@@ -755,8 +774,10 @@ async function encode(sources: Sources, plan: EncodePlan, settings: EncodeSettin
       await writeSound(new PcmWriter(audioSource, RATE), sources, plan)
       audioSource.close()
     }
-    await Promise.all([frames(), sound()])
-    await output.finalize()
+    await withEncoderRate(await editedFrameRate(sources, plan.pieces), async () => {
+      await Promise.all([frames(), sound()])
+      await output.finalize()
+    })
     const { buffer } = output.target
     if (!buffer) throw new JobError('unexpected')
     return new Blob([buffer], { type: settings.container.mimeType })

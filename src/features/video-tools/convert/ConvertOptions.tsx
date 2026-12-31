@@ -40,6 +40,8 @@ interface ConvertOptionsProps {
   /** Taxa do som, se ele for refeito, em bits por segundo. */
   audioBitrate: number
   extraTracks: boolean
+  /** O formato pedido antes de abrir (atalho), quando o vídeo já está nele. */
+  alreadyIn?: VideoFormat
   disabled?: boolean
 }
 
@@ -55,6 +57,7 @@ export function ConvertOptions({
   codec,
   audioBitrate,
   extraTracks,
+  alreadyIn,
   disabled = false,
 }: ConvertOptionsProps) {
   const targets = choices.map(({ target, available }) => ({ value: target, label: VIDEO_FORMATS[target].label, disabled: !available }))
@@ -63,6 +66,7 @@ export function ConvertOptions({
 
   return (
     <div className="grid gap-6">
+      {alreadyIn && <Note tone="text-warning">{`Este vídeo já está em ${VIDEO_FORMATS[alreadyIn].label}. Escolha abaixo outro formato, se precisar.`}</Note>}
       <div className="grid gap-2">
         <SegmentedControl label="Formato de saída" options={targets} value={plan.target} onChange={onTargetChange} disabled={disabled} />
         {modes.length === 0 && <p className="text-xs text-fg-muted">{describePlan(plan)}</p>}

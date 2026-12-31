@@ -16,7 +16,8 @@ describe('tempos escritos pela pessoa', () => {
     expect(parsePoints('70', 60)).toMatchObject({ ok: false, message: expect.stringContaining('fora da duração') })
     expect(parsePoints('0', 60)).toMatchObject({ ok: false })
     expect(parsePoints('x', 60)).toMatchObject({ ok: false, message: expect.stringContaining('"x"') })
-    expect(parsePoints('  ', 60)).toMatchObject({ ok: false })
+    expect(parsePoints('  ', 60)).toEqual({ ok: false, message: 'Digite pelo menos um tempo, como 1:30.' })
+    expect(parseTimeRanges('  ', 60)).toEqual({ ok: false, message: 'Digite pelo menos um trecho, como 0:10-0:15.' })
   })
 
   it('trechos: o fim é limitado à duração; invertido e fora são recusados', () => {

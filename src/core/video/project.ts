@@ -328,7 +328,8 @@ export function sanitizePieces(pieces: readonly Piece[], edges: number | readonl
     if (!(SPEEDS as readonly number[]).includes(piece.speed) || typeof piece.reverse !== 'boolean' || end - piece.start < 0.01) return null
     result.push({ id: index, start: piece.start, end, speed: piece.speed, reverse: piece.reverse })
   }
-  return result.some((piece) => !isFreeze(piece)) && piecesWithinClips(marks, result) ? result : null
+  // Só com o quadro parado também vale: ao dividir em arquivos, ele pode ocupar uma parte inteira.
+  return piecesWithinClips(marks, result) ? result : null
 }
 
 /** Som válido; `null` com qualquer coisa fora do lugar. */

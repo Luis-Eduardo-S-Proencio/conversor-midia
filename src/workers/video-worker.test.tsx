@@ -1,4 +1,4 @@
-import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, canEncodeAudio } from 'mediabunny'
+import { BufferTarget, CanvasSource, Mp4OutputFormat, Output, Quality, WebMOutputFormat, canEncodeAudio } from 'mediabunny'
 import { afterAll, describe, expect, it } from 'vitest'
 import comSomUrl from '../../tests/fixtures/videos/com-som.mov?url'
 import cortadoUrl from '../../tests/fixtures/videos/cortado.mp4?url'
@@ -14,6 +14,7 @@ import segundosWebmUrl from '../../tests/fixtures/videos/segundos.webm?url'
 import soAudioUrl from '../../tests/fixtures/videos/so-audio.mp4?url'
 import somPcmUrl from '../../tests/fixtures/videos/som-pcm.mov?url'
 import textoUrl from '../../tests/fixtures/videos/texto.mp4?url'
+import { NO_COLOR } from '../core/video/effects'
 import { PLAIN_FRAME, turnFrame, type VideoFrame } from '../core/video/frame'
 import { MARK_DEFAULTS, SUBTITLE_DEFAULTS } from '../core/video/overlays'
 import type { RenderMusic } from '../core/video/music'
@@ -22,7 +23,7 @@ import type { VideoText } from '../core/video/text'
 import type { Piece } from '../core/video/timeline'
 import { audioPackets, measureTone, readAudio } from '../test/audio-reader'
 import { decodeGif } from '../test/format-readers'
-import { classify, fixtureBlob, readVideo, videoPackets } from '../test/video-reader'
+import { classify, fixtureBlob, readVideo, videoPackets, videoTimes } from '../test/video-reader'
 import { VideoJobError, createVideoWorkerClient, isAbortError } from './video-client'
 import type { ConvertJob, ExtractAudioJob, FramesJob, GifJob, RenderJob } from './video-protocol'
 
@@ -57,6 +58,45 @@ async function noiseVideo(): Promise<Blob> {
   await output.finalize()
   return new Blob([output.target.buffer ?? new ArrayBuffer(0)], { type: 'video/mp4' })
 }
+
+/**
+ * Um vídeo de `seconds` a `fps`, com uma textura que anda (o codificador precisa da taxa inteira) e os tempos passados
+ * por `timeOf` (ex.: irregulares, como os de um celular).
+ */
+async function movingVideo(format: 'mp4' | 'webm', fps: number, seconds: number, timeOf = (frame: number) => frame / fps): Promise<Blob> {
+  const output = new Output({ format: format === 'mp4' ? new Mp4OutputFormat({ fastStart: 'in-memory' }) : new WebMOutputFormat(), target: new BufferTarget() })
+  const canvas = new OffscreenCanvas(640, 360)
+  const context = canvas.getContext('2d')
+  const texture = new OffscreenCanvas(900, 600)
+  const pen = texture.getContext('2d')
+  if (!context || !pen) throw new Error('Sem canvas')
+  let seed = 7
+  const next = (limit: number) => {
+    seed = (seed * 16_807) % 2_147_483_647
+    return seed % limit
+  }
+  for (let spot = 0; spot < 6000; spot += 1) {
+    pen.fillStyle = `hsl(${next(360)} 60% ${30 + next(40)}%)`
+    pen.fillRect(next(900), next(600), 4 + next(24), 4 + next(24))
+  }
+  const source = new CanvasSource(canvas, { codec: format === 'mp4' ? 'avc' : 'vp9', quality: new Quality({ bitrate: 12_000_000 }) })
+  output.addVideoTrack(source)
+  await output.start()
+  const frames = Math.round(fps * seconds)
+  for (let frame = 0; frame < frames; frame += 1) {
+    const at = timeOf(frame)
+    context.setTransform(1, 0, 0, 1, 0, 0)
+    context.translate(-(at * 77) % 200, -(at * 41) % 200)
+    context.rotate(Math.sin(at) * 0.05)
+    context.drawImage(texture, 0, 0)
+    await source.add(at, timeOf(frame + 1) - at)
+  }
+  await output.finalize()
+  return new Blob([output.target.buffer ?? new ArrayBuffer(0)], { type: `video/${format}` })
+}
+
+/** O começo do arquivo, como o de um envio que parou no meio. */
+const cutShort = (blob: Blob, share: number) => blob.slice(0, Math.floor(blob.size * share), blob.type)
 
 const canEncodeAac = () => canEncodeAudio('aac', { numberOfChannels: 2, sampleRate: 48_000 })
 
@@ -258,9 +298,9 @@ describe('Worker de vídeo: vários pedaços (Editar vídeo)', () => {
     }
   })
 
-  it('pedaço fora do vídeo, velocidade estranha, só quadros parados ou nenhum pedaço: recusados', async () => {
+  it('pedaço fora do vídeo, velocidade estranha ou nenhum pedaço: recusados', async () => {
     const file = await fixtureBlob(segundosWebmUrl)
-    const bad: Piece[][] = [[clip(1, 9)], [clip(0, 2, { speed: 7 })], [clip(1, 1, { hold: 2 })], [clip(0, 1), clip(1, 1, { hold: 99 })], []]
+    const bad: Piece[][] = [[clip(1, 9)], [clip(0, 2, { speed: 7 })], [clip(0, 1), clip(1, 1, { hold: 99 })], []]
     for (const pieces of bad) {
       await expect(client.run(renderJob(file, pieces))).rejects.toEqual(new VideoJobError('unexpected'))
     }
@@ -1542,5 +1582,115 @@ describe('Worker de vídeo: efeitos (Editar vídeo)', () => {
 
   it('velocidade fora das oferecidas é recusada', async () => {
     await expect(client.run(renderJob(await fixtureBlob(segundosMp4Url), [clip(0, 2, { speed: 7 })]))).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+})
+
+describe('Worker de vídeo: 60 quadros por segundo', () => {
+  /** A folga do codificador num clipe curto: o dobro (a falha) nunca passa. */
+  const CLOSE = 1.3
+  const SECONDS = 4
+
+  it('comprimir respeita a taxa pedida, sem mexer nos tempos dos quadros', { timeout: 60_000 }, async () => {
+    const rate = 1_200_000
+    for (const format of ['mp4', 'webm'] as const) {
+      const file = await movingVideo(format, 60, SECONDS)
+      const { blob } = await client.run({ kind: 'compress', file, width: 640, height: 360, bitrate: rate })
+      expect((blob.size * 8) / SECONDS / rate).toBeLessThan(CLOSE)
+      expect(await videoTimes(blob)).toEqual(await videoTimes(file))
+    }
+  })
+
+  it('tempos irregulares continuam os do original depois de comprimir', { timeout: 60_000 }, async () => {
+    const file = await movingVideo('mp4', 60, 2, (frame) => (frame + (frame % 3 === 1 ? 0.35 : 0)) / 60)
+    const { blob } = await client.run({ kind: 'compress', file, width: 640, height: 360, bitrate: 1_200_000 })
+    const [before, after] = [await videoTimes(file), await videoTimes(blob)]
+    expect(after).toHaveLength(before.length)
+    for (const [index, time] of after.entries()) expect(time).toBeCloseTo(before[index] ?? 0, 3)
+  })
+
+  it('Editar vídeo mantém todos os quadros, também com tempos arredondados ou irregulares', { timeout: 60_000 }, async () => {
+    const steady = await movingVideo('webm', 60, 2)
+    const shaky = await movingVideo('mp4', 60, 2, (frame) => (frame + (frame % 3 === 1 ? 0.35 : 0)) / 60)
+    for (const file of [steady, shaky]) {
+      const color = { ...NO_COLOR, adjust: { ...NO_COLOR.adjust, contrast: 10 } }
+      const { blob } = await client.run(renderJob(file, [clip(0, 2)], { look: { texts: [], color } }))
+      expect(await videoTimes(blob)).toHaveLength(120)
+    }
+  })
+
+  it('acelerado, continua com no máximo 60 por segundo em média', { timeout: 60_000 }, async () => {
+    const { blob } = await client.run(renderJob(await movingVideo('mp4', 60, 2), [clip(0, 2, { speed: 2 })]))
+    const times = await videoTimes(blob)
+    expect(times.length).toBeGreaterThanOrEqual(59)
+    expect(times.length).toBeLessThanOrEqual(61)
+  })
+})
+
+describe('Worker de vídeo: arquivo incompleto ou danificado', () => {
+  it('MP4 cortado: a duração é a que dá para ler, e a do cabeçalho vai junto', SLOW, async () => {
+    const file = cutShort(await fixtureBlob(segundosMp4Url), 0.6)
+    const { info } = await client.run({ kind: 'inspect', file })
+    expect(info.duration).toBeCloseTo(2.5, 1)
+    expect(info.declaredDuration).toBeCloseTo(4, 1)
+  })
+
+  it('WEBM cortado: idem', SLOW, async () => {
+    const { info } = await client.run({ kind: 'inspect', file: cutShort(await fixtureBlob(segundosWebmUrl), 0.6) })
+    expect(info.duration).toBeCloseTo(2, 1)
+    expect(info.declaredDuration).toBeCloseTo(4, 1)
+  })
+
+  it('arquivos inteiros não ganham o aviso', SLOW, async () => {
+    for (const url of [segundosMp4Url, segundosWebmUrl, quadrantesMkvUrl, comSomUrl, giradoUrl, longoUrl]) {
+      const { info } = await client.run({ kind: 'inspect', file: await fixtureBlob(url) })
+      expect(info.declaredDuration).toBeUndefined()
+    }
+  })
+
+  it('GIF e edição do arquivo cortado vão até onde há imagem', SLOW, async () => {
+    const file = cutShort(await fixtureBlob(segundosMp4Url), 0.6)
+    const gif = await client.run({ kind: 'gif', file, start: 0, end: 4, width: 320, height: 240, fps: 10 })
+    expect(gif.frames).toBe(25)
+    await expect(client.run(renderJob(file, [clip(0, 4)]))).rejects.toEqual(new VideoJobError('unexpected'))
+  })
+
+  it('imagem danificada no meio: diz que o arquivo está danificado', SLOW, async () => {
+    const bytes = new Uint8Array(await (await movingVideo('mp4', 30, 2)).arrayBuffer())
+    bytes.fill(0x55, Math.floor(bytes.length * 0.4), Math.floor(bytes.length * 0.6))
+    const file = new Blob([bytes], { type: 'video/mp4' })
+    await expect(client.run({ kind: 'compress', file, width: 640, height: 360, bitrate: 1_000_000 })).rejects.toEqual(new VideoJobError('damaged'))
+    await expect(client.run({ kind: 'gif', file, start: 0, end: 2, width: 320, height: 180, fps: 10 })).rejects.toEqual(new VideoJobError('damaged'))
+  })
+})
+
+describe('Worker de vídeo: o áudio copiado ao refazer a imagem', () => {
+  it('comprimir um WEBM leva os mesmos pacotes de Opus, e não um áudio refeito', SLOW, async () => {
+    const file = await fixtureBlob(segundosWebmUrl)
+    const { blob } = await client.run({ kind: 'compress', file, width: 320, height: 240, bitrate: 300_000 })
+    // Em texto, um pacote por linha: a falha mostra qual mudou, sem listar milhares de bytes.
+    const lines = async (source: Blob) => (await audioPackets(source)).map((bytes) => `${bytes.length}:${bytes.slice(0, 8).join('.')}:${bytes.reduce((sum, byte) => (sum * 31 + byte) | 0, 0)}`)
+    expect(await lines(blob)).toEqual(await lines(file))
+    const video = await readVideo(blob)
+    try {
+      expect(video.firstTimestamp).toBe(0)
+      // Só a data em que o arquivo foi feito, como em todos os que saem.
+      expect(Object.keys(video.tags)).toEqual(['creationTime'])
+    } finally {
+      video.dispose()
+    }
+  })
+})
+
+describe('Worker de vídeo: uma parte só com o quadro parado', () => {
+  it('sai com o quadro e em silêncio', SLOW, async () => {
+    if (!(await canEncodeAac())) return
+    const { blob } = await client.run(renderJob(await fixtureBlob(segundosMp4Url), [{ id: 1, start: 2.5, end: 2.5, speed: 1, reverse: false, hold: 1.5 }]))
+    const video = await readVideo(blob)
+    try {
+      expect(video.duration).toBeCloseTo(1.5, 1)
+      expect(await video.colorAt(1, 160, 120)).toBe('blue')
+    } finally {
+      video.dispose()
+    }
   })
 })

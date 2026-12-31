@@ -32,8 +32,11 @@ import {
 import type { Dimensions } from '../core/image/resize'
 import { encodableSize } from '../core/video/crop'
 import { VIDEO_FORMATS, type VideoFormat } from '../core/video/formats'
+import { isMatroskaCutShort } from '../core/video/matroska-size'
 import type { VideoErrorCode } from '../core/video/messages'
 import { cappedVideoBitrate } from '../core/video/sizing'
+import { isDecodeError } from './decode-errors'
+import { withEncoderRate } from './encoder-rate'
 
 export class JobError extends Error {
   readonly code: VideoErrorCode
@@ -85,8 +88,7 @@ export interface OpenedVideo {
   video: InputVideoTrack
   audio: InputAudioTrack | null
   extraTracks: boolean
-  /** Tamanho do arquivo, em bytes: com a duração, dá a taxa do original. */
-  bytes: number
+  file: Blob
 }
 
 function formatOf(format: InputFormat): VideoFormat {
@@ -105,6 +107,7 @@ function isMemoryError(error: unknown): boolean {
 export function toJobError(error: unknown, fallback: VideoErrorCode): JobError {
   if (error instanceof JobError) return error
   if (import.meta.env.DEV) console.error(error)
+  if (fallback === 'unexpected' && isDecodeError(error)) return new JobError('damaged')
   return new JobError(isMemoryError(error) ? 'memory' : fallback)
 }
 
@@ -135,7 +138,7 @@ export async function openVideo(file: Blob): Promise<OpenedVideo> {
     const audio = await input.getPrimaryAudioTrack({ filter: async (track) => (await track.getCodec()) !== null })
     // Áudio que não dá para ler nem copiar: melhor recusar do que entregar o vídeo mudo sem avisar.
     if (audioTracks.length > 0 && !audio) throw new JobError('codec-unsupported')
-    return { input, format, video, audio, extraTracks: videoTracks.length > 1 || audioTracks.length > 1, bytes: file.size }
+    return { input, format, video, audio, extraTracks: videoTracks.length > 1 || audioTracks.length > 1, file }
   } catch (error) {
     input.dispose()
     throw toJobError(error, 'read-failed')
@@ -143,6 +146,56 @@ export async function openVideo(file: Blob): Promise<OpenedVideo> {
 }
 
 export const selectedTracks = ({ video, audio }: OpenedVideo) => (audio ? [video, audio] : [video])
+
+/** Precisão da busca pelo fim do que dá para ler, em segundos: menos que um quadro. */
+const END_PRECISION = 0.005
+/** Diferença a partir da qual o arquivo conta como incompleto (menos que isso é só o arredondamento do fim). */
+const MISSING_SECONDS = 0.25
+
+/**
+ * Até onde uma faixa pode ser lida. O índice do MP4 e do MOV fica no começo do arquivo e cita também o que não chegou:
+ * num envio que parou no meio, ele promete os 10 s, e os bytes acabam nos 4. Os outros formatos não têm esse índice.
+ */
+async function playableEnd(track: InputVideoTrack | InputAudioTrack): Promise<number> {
+  const sink = new EncodedPacketSink(track)
+  const end = await track.computeDuration()
+  if (await sink.getPacket(Infinity)) return end
+  let low = await track.getFirstTimestamp()
+  let last = await sink.getPacket(low)
+  for (let high = end; last && high - low > END_PRECISION; ) {
+    const middle = (low + high) / 2
+    const packet = await sink.getPacket(middle)
+    if (packet) [low, last] = [middle, packet]
+    else high = middle
+  }
+  return last ? last.timestamp + last.duration : 0
+}
+
+/** Duração do que dá para ler, em segundos: a do vídeo inteiro ou, num arquivo incompleto, até onde ele vai. */
+export async function playableDuration(opened: OpenedVideo): Promise<number> {
+  return Math.max(...(await Promise.all(selectedTracks(opened).map(playableEnd))))
+}
+
+/** Começo do arquivo lido para saber se um WEBM ou MKV está inteiro. */
+const HEAD_BYTES = 1024
+
+/** A duração que o cabeçalho anuncia, só quando o arquivo está incompleto (`playable`: a que dá para ler). */
+export async function declaredDuration(opened: OpenedVideo, playable: number): Promise<number | undefined> {
+  const { input, file } = opened
+  const matroska = opened.format === 'webm' || opened.format === 'mkv'
+  if (matroska && !isMatroskaCutShort(new Uint8Array(await file.slice(0, HEAD_BYTES).arrayBuffer()), file.size)) return undefined
+  const declared = matroska ? await input.getDurationFromMetadata() : await input.computeDuration(selectedTracks(opened))
+  return declared !== null && declared - playable > MISSING_SECONDS ? declared : undefined
+}
+
+/** Quadros lidos para medir os quadros por segundo (4 s a 30 qps): basta para a média, sem ler o vídeo inteiro. */
+const FRAME_RATE_PACKETS = 120
+
+/** Quadros por segundo do original, com duas casas: mostrado no Comprimir › Avançado e dito ao codificador. */
+export async function frameRateOf(video: InputVideoTrack): Promise<number> {
+  const { averagePacketRate } = await video.computePacketStats(FRAME_RATE_PACKETS)
+  return Math.round(averagePacketRate * 100) / 100
+}
 
 /**
  * Medidas do quadro como ele aparece: pixels quadrados (proporção de pixel aplicada) e rotação aplicada.
@@ -207,6 +260,8 @@ export interface ConvertOptions {
    * milissegundos antes do zero, e sem isto o Mediabunny preferiria refazê-lo).
    */
   copyOnly?: boolean
+  /** O mesmo, só para o som: a imagem é refeita, e o som, copiado como está. */
+  copyAudio?: boolean
 }
 
 /** Gera o arquivo (por padrão, o vídeo no mesmo formato do original), sem metadados (localização, data, aparelho). */
@@ -214,28 +269,36 @@ export async function convert(opened: OpenedVideo, options: ConvertOptions, onPr
   const { input, format, video, audio } = opened
   const container = options.container ?? { format: outputFormatFor(format), mimeType: VIDEO_FORMATS[format].mimeType }
   const output = new Output({ format: container.format, target: new BufferTarget() })
-  let conversion: Conversion
+  const shared = { input, output, trim: options.trim, showWarnings: false }
+  const videoOf = (track: InputVideoTrack) => (track.id === video.id ? options.video : { discard: true })
+  const audioOf = (track: InputAudioTrack) => (audio && track.id === audio.id ? (options.audio ?? {}) : { discard: true })
+  const forced = { mode: 'forced' as const }
+  // Copiar à força vale para a conversão inteira: com a imagem refeita, o som vai numa segunda, para o mesmo arquivo.
+  const apart = options.copyAudio === true && audio !== null
+  let conversions: Conversion[]
   try {
-    conversion = await Conversion.init({
-      input,
-      output,
-      trim: options.trim,
-      ...(options.copyOnly && { copy: { mode: 'forced' as const } }),
-      video: (track) => (track.id === video.id ? options.video : { discard: true }),
-      audio: (track) => (audio && track.id === audio.id ? (options.audio ?? {}) : { discard: true }),
-      tags: {},
-      showWarnings: false,
-    })
+    conversions = apart
+      ? [
+          await Conversion.init({ ...shared, composable: true, video: videoOf, audio: { discard: true } }),
+          await Conversion.init({ ...shared, composable: true, copy: forced, video: { discard: true }, audio: audioOf }),
+        ]
+      : [await Conversion.init({ ...shared, ...(options.copyOnly && { copy: forced }), video: videoOf, audio: audioOf, tags: {} })]
   } catch (error) {
     throw toJobError(error, 'read-failed')
   }
-  const discarded = discardError(conversion.discardedTracks)
+  const discarded = discardError(conversions.flatMap((conversion) => conversion.discardedTracks))
   if (discarded) throw discarded
-  if (!conversion.isValid) throw new JobError('unexpected')
+  if (!conversions.every((conversion) => conversion.isValid)) throw new JobError('unexpected')
 
-  conversion.onProgress = throttled(onProgress)
+  const [main] = conversions
+  if (main) main.onProgress = throttled(onProgress)
   try {
-    await conversion.execute()
+    await withEncoderRate(options.video.frameRate ?? (await frameRateOf(video)), async () => {
+      if (!apart) return main?.execute()
+      await output.start()
+      await Promise.all(conversions.map((conversion) => conversion.execute()))
+      await output.finalize()
+    })
   } catch (error) {
     throw toJobError(error, 'unexpected')
   }
@@ -261,11 +324,11 @@ export interface TranscodeRequest {
  * já comprimido (ex.: do WhatsApp) com qualidade constante alta, e um trecho sairia maior que o vídeo inteiro.
  */
 export async function qualityBitrate(opened: OpenedVideo, target: Dimensions, format: VideoFormat): Promise<number> {
-  const { input, video, audio, bytes } = opened
+  const { video, audio, file } = opened
   const source = {
     original: await displaySize(video),
-    originalBytes: bytes,
-    duration: await input.computeDuration(selectedTracks(opened)),
+    originalBytes: file.size,
+    duration: await playableDuration(opened),
     audioBitrate: audio ? await audioBitrate(audio) : null,
     codec: (await video.getCodec()) ?? undefined,
   }

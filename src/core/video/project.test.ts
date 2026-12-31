@@ -230,7 +230,7 @@ describe('validação no Worker', () => {
     expect(sanitizePieces([piece(0, 4, { speed: 7 })], 10)).toBeNull()
     expect(sanitizePieces([piece(0, 12)], 10)).toBeNull()
     expect(sanitizePieces([piece(0, 200, { reverse: true })], 300)).toHaveLength(1)
-    expect(sanitizePieces([piece(4, 4, { hold: 2 })], 10)).toBeNull()
+    expect(sanitizePieces([piece(4, 4, { hold: 2 })], 10)).toHaveLength(1)
     expect(sanitizePieces([piece(4, 4, { hold: 30 }), piece(0, 1)], 10)).toBeNull()
     expect(sanitizePieces([], 10)).toBeNull()
   })

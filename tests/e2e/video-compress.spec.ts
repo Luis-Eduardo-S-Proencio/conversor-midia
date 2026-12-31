@@ -370,6 +370,18 @@ test.describe('Comprimir vídeo: Avançado (era FPS e bitrate)', () => {
     await expect(page.getByRole('heading', { name: 'Vídeo recodificado' })).toHaveCount(0)
   })
 
+  // Cada navegador descreve o defeito com outras palavras: a mensagem não pode depender delas.
+  test('vídeo danificado no meio: diz que o arquivo está danificado', async ({ page }) => {
+    await openAdvanced(page)
+    test.skip(!(await canDecodeVideo(page)), UNSUPPORTED_DECODING)
+    const buffer = await readFile(videoFixture('segundos.mp4'))
+    buffer.fill(0x55, Math.floor(buffer.length * 0.4), Math.floor(buffer.length * 0.6))
+    await fileInput(page).setInputFiles({ name: 'danificado.mp4', mimeType: 'video/mp4', buffer })
+    await page.getByLabel('Quadros por segundo').selectOption('15', { timeout: OPEN_TIMEOUT })
+    await button(page, 'Aplicar').click()
+    await expect(page.getByRole('alert').filter({ hasText: 'Uma parte deste arquivo está danificada' })).toBeVisible({ timeout: PROCESS_TIMEOUT })
+  })
+
   test('MKV: aceito, sai em MKV, sem metadados (título, localização)', async ({ page }) => {
     await openAdvanced(page)
     await loadAdvanced(page, 'quadrantes.mkv')

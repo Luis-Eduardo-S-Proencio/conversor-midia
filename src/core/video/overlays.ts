@@ -39,6 +39,12 @@ export function placeAt(place: OverlayPlace, size: Dimensions, frame: Dimensions
   return { x, y }
 }
 
+/** Cantos por ordem de preferência para o que entra por cima do vídeo. */
+const CORNERS: readonly OverlayPlace[] = ['bottom-right', 'top-right', 'top-left', 'bottom-left']
+
+/** O primeiro canto livre: uma imagem e a marca d'água não começam uma sobre a outra. */
+export const freeCorner = (taken: readonly OverlayPlace[]): OverlayPlace => CORNERS.find((corner) => !taken.includes(corner)) ?? 'bottom-right'
+
 const clamp = (value: number, min: number, max: number) => Math.min(max, Math.max(min, value))
 const HEX = /^#[0-9a-f]{6}$/i
 const FONT_IDS = new Set<string>(TEXT_FONTS.map((font) => font.id))

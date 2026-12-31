@@ -1,5 +1,18 @@
 import { describe, expect, it } from 'vitest'
-import { TARGET_MARGIN, compressedSize, compressedVideoBitrate, estimateCompressedBytes, keepsOriginal, planForTarget } from './compress'
+import { TARGET_MARGIN, compressedSize, compressedVideoBitrate, estimateCompressedBytes, keepsOriginal, overLimitNote, planForTarget } from './compress'
+
+describe('overLimitNote', () => {
+  const target = { maxBytes: 20 * 1024 * 1024, maxShortSide: null }
+
+  it('passou do limite: diz o tamanho e o que fazer', () => {
+    expect(overLimitNote(21.5 * 1024 * 1024, target)).toBe('O arquivo ficou com 21,5 MB, acima do limite de 20 MB. Escolha um tamanho menor para o vídeo caber.')
+  })
+
+  it('dentro do limite ou sem limite: nada', () => {
+    expect(overLimitNote(20 * 1024 * 1024, target)).toBeUndefined()
+    expect(overLimitNote(21_500_000, undefined)).toBeUndefined()
+  })
+})
 
 describe('compressedSize', () => {
   it('Leve mantém a resolução; Média limita a 1080p; Forte a 720p, deitado ou em pé', () => {

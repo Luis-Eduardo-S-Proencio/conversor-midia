@@ -893,7 +893,7 @@ test.describe('Editar vídeo: efeitos', () => {
 
     const result = await exportVideo(page, async (sheet) => {
       await expect(summary(sheet, 'Filtro')).toHaveText('P&B')
-      await expect(sheet.getByText(/^Com textos, legendas, imagens, marca d’água, filtro ou ajustes, o vídeo é recodificado/)).toBeVisible()
+      await expect(sheet.getByText(/^Com textos, legendas, imagens, marca d’água, zoom, filtro ou ajustes, o vídeo é recodificado/)).toBeVisible()
     })
     expect(result.name).toBe('segundos-editado.mp4')
     expect((await probeVideo(result.bytes)).duration).toBeCloseTo(4, 1)
@@ -1156,6 +1156,20 @@ test.describe('Editar vídeo: imagens, legendas e marca d’água', () => {
     // 25% da largura (80 px), a 7 px do canto: o quarto vermelho e o verde do logo, sobre o vídeo.
     expect(await frameColors(page, result.bytes, 0.5, [[27, 27], [67, 27], [200, 160]])).toEqual(['red', 'green', 'red'])
     expect(await frameColors(page, result.bytes, 2.5, [[27, 27], [67, 27], [200, 160]])).toEqual(['red', 'green', 'blue'])
+  })
+
+  test('imagem e marca d’água começam em cantos diferentes, em qualquer ordem', async ({ page }) => {
+    await openWithDecoding(page)
+    await load(page)
+    await openPanel(page, 'Texto e legendas')
+    const group = panel(page, 'Texto e legendas')
+    const add = () => reveal(group.getByRole('button', { name: 'Adicionar imagem' }))
+    await chooseBy(page, await add(), fixture('quadrantes.png'))
+    await expect(await reveal(group.getByLabel('Posição da imagem'))).toHaveValue('bottom-right')
+    await (await reveal(group.getByRole('switch', { name: 'Adicionar marca d’água de texto' }))).check()
+    await expect(await reveal(group.getByLabel('Posição da marca'))).toHaveValue('top-right')
+    await chooseBy(page, await add(), fixture('quadrantes.png'))
+    await expect((await reveal(group.getByLabel('Posição da imagem'))).last()).toHaveValue('top-left')
   })
 
   test('imagem só na parte marcada', async ({ page }) => {

@@ -58,6 +58,20 @@ export async function videoPackets(blob: Blob): Promise<Uint8Array[]> {
   }
 }
 
+/** O tempo de cada quadro, em segundos, na ordem em que aparecem. */
+export async function videoTimes(blob: Blob): Promise<number[]> {
+  const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
+  try {
+    const track = await input.getPrimaryVideoTrack()
+    if (!track) throw new Error('sem faixa de vídeo')
+    const times: number[] = []
+    for await (const packet of new EncodedPacketSink(track).packets(undefined, undefined, { metadataOnly: true })) times.push(packet.timestamp)
+    return times.toSorted((a, b) => a - b)
+  } finally {
+    input.dispose()
+  }
+}
+
 export async function readVideo(blob: Blob): Promise<VideoReport> {
   const input = new Input({ source: new BlobSource(blob), formats: ALL_FORMATS })
   const video = await input.getPrimaryVideoTrack()

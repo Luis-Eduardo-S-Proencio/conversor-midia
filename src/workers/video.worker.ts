@@ -18,7 +18,6 @@ import {
   type AudioCodec,
   type ConversionAudioOptions,
   type InputAudioTrack,
-  type InputVideoTrack,
   type OutputFormat,
   type VideoCodec,
 } from 'mediabunny'
@@ -40,17 +39,20 @@ import {
   TRANSCODE_CODECS,
   audioBitrate,
   convert,
+  declaredDuration,
   displaySize,
+  frameRateOf,
   openVideo,
   outputFormatFor,
+  playableDuration,
   reading,
-  selectedTracks,
   throttled,
   toJobError,
   transcodeOptions,
   type OpenedVideo,
   type ProgressReporter,
 } from './video-common'
+import { watchDecoders } from './decode-errors'
 import { frames, render, reversePreview } from './video-render'
 import type {
   CompressJob,
@@ -70,6 +72,8 @@ import type {
   VideoWorkerRequest,
   VideoWorkerResponse,
 } from './video-protocol'
+
+watchDecoders()
 
 /* Clipes de teste para saber se o codificador respeita a taxa: meio segundo, pequeno, com textura. */
 const PROBE_SIZE = { width: 320, height: 240 }
@@ -162,21 +166,13 @@ async function leastVideoBitrate(opened: OpenedVideo, size: Dimensions, duration
   }
 }
 
-/** Quadros lidos para medir os quadros por segundo (4 s a 30 qps): basta para a média, sem ler o vídeo inteiro. */
-const FRAME_RATE_PACKETS = 120
-
-/** Quadros por segundo do original, com duas casas: mostrado no Comprimir › Avançado. */
-async function frameRateOf(video: InputVideoTrack): Promise<number> {
-  const { averagePacketRate } = await video.computePacketStats(FRAME_RATE_PACKETS)
-  return Math.round(averagePacketRate * 100) / 100
-}
-
 async function inspect(job: InspectJob): Promise<InspectOutput> {
   const opened = await openVideo(job.file)
   try {
-    const { input, format, video, audio, extraTracks } = opened
-    const duration = await input.computeDuration(selectedTracks(opened))
+    const { format, video, audio, extraTracks } = opened
+    const duration = await playableDuration(opened)
     if (!(duration > 0)) throw new JobError('read-failed')
+    const declared = await declaredDuration(opened, duration)
     const { width, height } = await displaySize(video)
     const even = encodableSize({ width, height })
     const canDecodeVideo = await video.canDecode()
@@ -198,6 +194,7 @@ async function inspect(job: InspectJob): Promise<InspectOutput> {
       info: {
         format,
         duration,
+        ...(declared !== undefined && { declaredDuration: declared }),
         width,
         height,
         frameRate: await frameRateOf(video),
@@ -244,7 +241,7 @@ async function compress(job: CompressJob, onProgress: ProgressReporter): Promise
       bitrate > 0
     if (!valid) throw new JobError('unexpected')
     const video = await reading(transcodeOptions(opened, { size: { width, height }, bitrate, frameRate }))
-    const blob = await convert(opened, { video }, onProgress)
+    const blob = await convert(opened, { video, copyAudio: true }, onProgress)
     return { kind: 'compress', blob }
   } finally {
     opened.input.dispose()
@@ -353,7 +350,8 @@ async function convertFormat(job: ConvertJob, onProgress: ProgressReporter): Pro
     const container = { format: outputFormatFor(job.format), mimeType: VIDEO_FORMATS[job.format].mimeType }
     // Tudo copiado, como a tela prometeu: nada é refeito em silêncio.
     const copyOnly = actions.video === 'copy' && actions.audio !== 'encode'
-    const blob = await convert(opened, { video: videoOptions, audio: audioOptions, container, copyOnly }, onProgress)
+    const copyAudio = actions.video !== 'copy' && actions.audio === 'copy'
+    const blob = await convert(opened, { video: videoOptions, audio: audioOptions, container, copyOnly, copyAudio }, onProgress)
     return { kind: 'convert', blob, ...actions }
   } finally {
     opened.input.dispose()
@@ -382,9 +380,9 @@ async function createGif(job: GifJob, onProgress: ProgressReporter): Promise<Gif
   if (!valid) throw new JobError('unexpected')
   const opened = await openVideo(job.file)
   try {
-    const { input, video } = opened
+    const { video } = opened
     const full = await reading(displaySize(video))
-    const duration = await reading(input.computeDuration(selectedTracks(opened)))
+    const duration = await reading(playableDuration(opened))
     // Nunca maior que o vídeo (arredondar a proporção pode dar 1 px a mais).
     if (job.width > full.width + 1 || job.height > full.height + 1 || job.start >= duration) throw new JobError('unexpected')
     if (!(await reading(video.canDecode()))) throw new JobError('decode-unsupported')
@@ -446,9 +444,9 @@ async function thumbnails(job: ThumbnailsJob, onProgress: ProgressReporter): Pro
   if (!valid) throw new JobError('unexpected')
   const opened = await openVideo(job.file)
   try {
-    const { input, video } = opened
+    const { video } = opened
     const full = await reading(displaySize(video))
-    const duration = await reading(input.computeDuration(selectedTracks(opened)))
+    const duration = await reading(playableDuration(opened))
     if (!(await reading(video.canDecode()))) throw new JobError('decode-unsupported')
     const { count, height } = job
     const width = Math.max(1, Math.round((height * full.width) / full.height))

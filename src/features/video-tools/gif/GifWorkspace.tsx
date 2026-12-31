@@ -18,6 +18,7 @@ import { formatBytes, formatDimensions } from '../../../core/format'
 import { codecLabel } from '../../../core/video/formats'
 import { MAX_GIF_SECONDS } from '../../../core/video/gif'
 import { lengthOf, rangeLength, withLength } from '../../../core/video/gif-range'
+import { incompleteNotice } from '../../../core/video/messages'
 import { formatTime } from '../../../core/video/time'
 import { TIME_TOLERANCE, type TrimFocusRequest } from '../../../core/video/trim'
 import { useVideoWorkspace } from '../shared/video-workspace'
@@ -202,11 +203,17 @@ export function GifWorkspace({ gif }: { gif: GifTool }) {
     }
   }
 
+  const incomplete = info && phase !== 'done' ? incompleteNotice(info) : null
   const notices = (
     <>
       {state.notice && (
         <Alert variant="warning" title="Um vídeo por vez" live={false}>
           {state.notice}
+        </Alert>
+      )}
+      {incomplete && (
+        <Alert variant="warning" title="Vídeo incompleto" live={false}>
+          {incomplete}
         </Alert>
       )}
       {phase === 'failed' && <OperationError onRetry={() => void gif.apply()}>{state.message}</OperationError>}

@@ -2,6 +2,7 @@
  * Comprimir vídeo: níveis, resolução final, taxa de bits do vídeo e tamanho estimado.
  * Funções puras: sem React nem DOM.
  */
+import { formatBytes } from '../format'
 import type { Dimensions } from '../image/resize'
 import type { VideoFormat } from './formats'
 import { FORMAT_EFFICIENCY, cappedVideoBitrate, fitShortSide, roundBitrate, videoBitrateFor } from './sizing'
@@ -80,6 +81,15 @@ export interface SizeTarget {
   /** Maior lado menor aceito pelo destino (720 = "720p"); `null` sem limite de resolução. */
   maxShortSide: number | null
 }
+
+/**
+ * O arquivo passou do limite pedido: a taxa do codificador varia, e num vídeo curto a folga pode não bastar. Melhor
+ * dizer do que a pessoa descobrir na hora de enviar.
+ */
+export const overLimitNote = (resultBytes: number, target: SizeTarget | undefined): string | undefined =>
+  target && resultBytes > target.maxBytes
+    ? `O arquivo ficou com ${formatBytes(resultBytes)}, acima do limite de ${formatBytes(target.maxBytes)}. Escolha um tamanho menor para o vídeo caber.`
+    : undefined
 
 /** Folga sobre o limite (5%): a taxa real do codificador varia um pouco em torno da pedida. */
 export const TARGET_MARGIN = 0.95
